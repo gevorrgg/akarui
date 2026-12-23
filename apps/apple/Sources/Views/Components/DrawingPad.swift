@@ -1,0 +1,228 @@
+import SwiftUI
+
+/// Where the learner writes a character with a finger, a pencil or the mouse. In guided modes the
+/// engine judges every stroke as it is written (its order, direction and shape, from real stroke
+/// data); in free mode the whole character is judged at the end. The pad never judges by pixels.
+struct DrawingPad: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.akarui) private var akarui
+
+    let drawing: DrawingState
+    var isLocked = false
+    var finished: ((JSONValue) async -> Void)?
+
+    @State private var paths: StrokePaths
+    @State private var drawnCount = 0
+    @State private var nextStrokeIndex: Int?
+    @State private var message = ""
+    @State private var hintIndex: Int?
+    @State private var isFinished = false
+    @State private var isBusy = false
+    @State private var freehandStrokes: [[StrokePoint]] = []
+    @State private var liveStroke: [StrokePoint] = []
+
+    init(drawing: DrawingState, isLocked: Bool = false, finished: ((JSONValue) async -> Void)? = nil) {
+        self.drawing = drawing
+        self.isLocked = isLocked
+        self.finished = finished
+        _paths = State(initialValue: StrokePaths(drawing.strokes.paths))
+        _nextStrokeIndex = State(initialValue: drawing.nextStrokeIndex)
+    }
+
+    private var isDisabled: Bool { isLocked || isFinished || isBusy }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            StrokeCanvas(paths: paths, scene: createScene(), size: akarui.canvasSize)
+                .gesture(writingGesture, including: isDisabled ? .none : .all)
+
+            if !message.isEmpty {
+                MutedText(message).multilineTextAlignment(.center)
+            }
+
+            if !isLocked {
+                tools
+            }
+        }
+    }
+
+    // Writing
+
+    /// Every point the finger passes, in the 109-unit box; a stroke ends when the finger lifts.
+    private var writingGesture: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .onChanged { gesture in
+                let point = toModelPoint(gesture.location)
+                liveStroke.append(point)
+            }
+            .onEnded { _ in
+                let points = liveStroke
+                liveStroke = []
+                finishStroke(points)
+            }
+    }
+
+    private func finishStroke(_ points: [StrokePoint]) {
+        guard points.count >= 2 else {
+            return
+        }
+
+        if drawing.isFreehand {
+            freehandStrokes.append(points)
+            return
+        }
+
+        Task { await judgeStroke(points) }
+    }
+
+    private func toModelPoint(_ location: CGPoint) -> StrokePoint {
+        let unit = DrawingMetrics.modelBox / akarui.canvasSize
+        return StrokePoint(x: location.x * unit, y: location.y * unit)
+    }
+
+    // Asking the engine
+
+    private func judgeStroke(_ points: [StrokePoint]) async {
+        isBusy = true
+        defer { isBusy = false }
+
+        guard let verdict = try? await state.engine.send("drawing.stroke", ["points": Self.pointsToJson(points)], as: StrokeVerdict.self) else {
+            return
+        }
+
+        message = verdict.message
+        hintIndex = verdict.hintStrokeIndex
+
+        if verdict.isAccepted {
+            drawnCount = verdict.drawnCount
+            nextStrokeIndex = verdict.nextStrokeIndex
+        }
+
+        if let finishedDrawing = verdict.finishedDrawing {
+            await finish(finishedDrawing)
+        }
+    }
+
+    private func checkFreehand() async {
+        isBusy = true
+        defer { isBusy = false }
+
+        let strokes = JSONValue.array(freehandStrokes.map(Self.pointsToJson))
+
+        guard let result = try? await state.engine.send("drawing.check", ["strokes": strokes], as: FreehandResult.self) else {
+            return
+        }
+
+        await finish(result.drawing)
+    }
+
+    private func showHint() async {
+        let arguments: [String: JSONValue] = ["freehandStrokeCount": JSONValue(freehandStrokes.count)]
+        let hint = try? await state.engine.send("drawing.hint", arguments, as: HintResult.self)
+        hintIndex = hint?.hintStrokeIndex
+    }
+
+    private func startOver() async {
+        let result = try? await state.engine.send("drawing.restart", as: RestartResult.self)
+        freehandStrokes = []
+        drawnCount = 0
+        hintIndex = nil
+        message = ""
+        isFinished = false
+        nextStrokeIndex = result?.nextStrokeIndex
+    }
+
+    private func finish(_ judgedDrawing: JSONValue) async {
+        isFinished = true
+        await finished?(judgedDrawing)
+    }
+
+    // Tools
+
+    private var tools: some View {
+        let isWritingFreely = drawing.isFreehand && !isFinished
+        let canStartOver = drawing.isPractice || (drawing.isFreehand && isFinished)
+
+        return HStack(spacing: 8) {
+            if isWritingFreely {
+                Button("Undo") { _ = freehandStrokes.popLast() }
+                    .buttonStyle(.link)
+                    .keyboardShortcut("z", modifiers: .command)
+                Button("Clear") { freehandStrokes = [] }
+                    .buttonStyle(.link)
+            }
+
+            if !isFinished {
+                Button("Hint") { Task { await showHint() } }
+                    .buttonStyle(.link)
+            }
+
+            if canStartOver {
+                Button("Again") { Task { await startOver() } }
+                    .buttonStyle(.link)
+            }
+
+            if isWritingFreely {
+                Button("Check") { Task { await checkFreehand() } }
+                    .buttonStyle(.primary)
+                    .disabled(freehandStrokes.isEmpty || isBusy)
+            }
+        }
+    }
+
+    // What the pad shows
+
+    /// Ghosts to trace, what was written, a hint, and the model once judged.
+    private func createScene() -> StrokeScene {
+        let isRevealed = isLocked || isFinished
+        let ghost = akarui.colors.ink.opacity(DrawingMetrics.ghostOpacity)
+        var strokes: [ModelStroke] = []
+
+        for (position, strokeIndex) in drawing.strokesToDraw.enumerated() {
+            let isDrawn = !drawing.isFreehand && position < drawnCount
+
+            if isDrawn {
+                strokes.append(ModelStroke(index: strokeIndex, color: akarui.colors.ink, width: DrawingMetrics.inkWidth))
+            } else if isRevealed {
+                strokes.append(ModelStroke(index: strokeIndex, color: akarui.colors.ink.opacity(0.55)))
+            } else if drawing.isTraced {
+                strokes.append(ModelStroke(index: strokeIndex, color: ghost))
+            }
+        }
+
+        if let hintIndex {
+            strokes.append(ModelStroke(index: hintIndex, color: akarui.colors.accent, width: DrawingMetrics.inkWidth))
+        }
+
+        let ink = drawing.isFreehand ? freehandStrokes + [liveStroke] : [liveStroke]
+
+        return StrokeScene(
+            showsGrid: drawing.showsGrid,
+            strokes: strokes,
+            ink: ink,
+            inkColor: akarui.colors.ink,
+            directionOf: directionToShow(isRevealed: isRevealed),
+            directionColor: akarui.colors.accent
+        )
+    }
+
+    private func directionToShow(isRevealed: Bool) -> [StrokePoint]? {
+        guard drawing.showsDirection, !isRevealed, let nextStrokeIndex else {
+            return nil
+        }
+
+        guard drawing.strokes.points.indices.contains(nextStrokeIndex) else {
+            return nil
+        }
+
+        return drawing.strokes.points[nextStrokeIndex]
+    }
+
+    private static func pointsToJson(_ points: [StrokePoint]) -> JSONValue {
+        let jsonPoints = points.map { point -> JSONValue in
+            .object(["x": .number(point.x), "y": .number(point.y)])
+        }
+
+        return .array(jsonPoints)
+    }
+}

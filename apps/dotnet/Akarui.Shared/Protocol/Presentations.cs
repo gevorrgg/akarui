@@ -1,0 +1,213 @@
+using System.Text.Json;
+
+namespace Akarui.Shared.Protocol;
+
+// What the engine sends to draw cards, readings, words and strokes. See src/engine/presentation.ts.
+
+public sealed record ReadingPresentation(
+    string Kind,
+    string Label,
+    string Stem,
+    string Okurigana,
+    string Spoken,
+    string Romaji,
+    bool IsRare);
+
+public sealed record FuriganaSegment(string Text, string? Reading, bool IsTarget);
+
+public sealed record ExampleSentence(IReadOnlyList<FuriganaSegment> Segments, string Translation);
+
+public sealed record WordPresentation(
+    string Text,
+    string Reading,
+    string Meaning,
+    IReadOnlyList<FuriganaSegment> Segments,
+    ExampleSentence? Example);
+
+public sealed record KanaPresentation(string Romaji, string CounterpartLabel, string Counterpart);
+
+public sealed record CardPresentation(
+    string Symbol,
+    string Script,
+    string Meaning,
+    IReadOnlyList<ReadingPresentation> Readings,
+    bool ShowsMeaning,
+    bool ShowsReadings,
+    bool ShowsRomaji,
+    KanaPresentation? Kana,
+    IReadOnlyList<WordPresentation> Words,
+    string MainSound,
+    int StrokeCount,
+    string Facts)
+{
+    public bool IsKanji => Script == "kanji";
+}
+
+/// <summary>A point in the 109 by 109 box of KanjiVG.</summary>
+public sealed record StrokePoint(double X, double Y);
+
+public sealed record StrokePresentation(
+    string Symbol,
+    IReadOnlyList<string> Paths,
+    IReadOnlyList<IReadOnlyList<StrokePoint>> Points,
+    IReadOnlyList<StrokePoint> NumberPositions);
+
+public sealed record QuestionResources(
+    IReadOnlyDictionary<string, CardPresentation> Cards,
+    IReadOnlyDictionary<string, WordPresentation> Words,
+    IReadOnlyDictionary<string, StrokePresentation> Strokes,
+    IReadOnlyDictionary<string, string> ComponentNames);
+
+// Home
+
+public sealed record ProfileSummary(string Id, string Name, string Description, bool IsBuiltIn = false);
+
+public sealed record TodaySummary(int AnswerCount, int LearnedCount, double ActiveMilliseconds, string Text);
+
+public sealed record DaySquare(string Key, int Shade, int AnswerCount, string Description);
+
+public sealed record ActivitySquares(
+    IReadOnlyList<IReadOnlyList<DaySquare>> Weeks,
+    IReadOnlyList<string> MonthLabels,
+    int StreakDays,
+    string StreakText);
+
+public sealed record HomeState(
+    string Script,
+    IReadOnlyList<Choice> Scripts,
+    string NextSymbol,
+    int DueCount,
+    int NewCount,
+    string WorkText,
+    ProfileSummary Profile,
+    bool HasReachedLimit,
+    string LimitText,
+    TodaySummary Today,
+    ActivitySquares Activity,
+    bool HasStarted);
+
+// One character
+
+public sealed record ReadingChoice(ReadingPresentation Reading, bool IsChosen)
+{
+    /// <summary>The reading as the engine stores it, with the okurigana after a dot: "た.べる".</summary>
+    public string StoredForm => Reading.Okurigana == "" ? Reading.Stem : $"{Reading.Stem}.{Reading.Okurigana}";
+}
+
+public sealed record SkillPresentation(string Skill, string Name, double Strength, string NextReview, double? NextReviewAt);
+
+public sealed record CharacterDetail(
+    CardPresentation Card,
+    StrokePresentation Strokes,
+    IReadOnlyList<ReadingChoice> OnReadingChoices,
+    IReadOnlyList<ReadingChoice> KunReadingChoices,
+    IReadOnlyList<WordPresentation> Words,
+    bool IsIntroduced,
+    bool IsListed,
+    IReadOnlyList<SkillPresentation> Skills,
+    string Note);
+
+public sealed record CharacterTile(string Symbol, bool IsIntroduced, double Strength);
+
+public sealed record BrowseState(
+    string Script,
+    int Level,
+    string Filter,
+    string Search,
+    IReadOnlyList<Choice> Levels,
+    IReadOnlyList<Choice> Filters,
+    string CountText,
+    IReadOnlyList<CharacterTile> Tiles);
+
+// Statistics
+
+public sealed record StatisticsTotals(
+    string TimeText,
+    int LearnedCount,
+    int StartedCount,
+    int ReviewCount,
+    double? Retention,
+    string RetentionText,
+    double? Accuracy,
+    string AccuracyText);
+
+public sealed record ChartBar(string Key, string Title, string AxisLabel, double Value, string ValueText);
+
+public sealed record ActivityChart(
+    string Metric,
+    string Range,
+    IReadOnlyList<ChartBar> Bars,
+    double ScaleTop,
+    string ScaleTopText,
+    string TotalText,
+    string Caption);
+
+public sealed record LevelProgress(string Name, int LearnedCount, int StartedCount, int TotalCount);
+
+public sealed record ForecastDay(string Label, int Count);
+
+public sealed record SkillStrength(string Skill, string Name, double Strength);
+
+public sealed record DifficultCharacter(string Symbol, int MissCount, string WeakestSkill);
+
+public sealed record TrapCount(string Trap, string Name, string Advice, int Count);
+
+public sealed record StatisticsState(
+    StatisticsTotals Totals,
+    ActivitySquares Activity,
+    ActivityChart Chart,
+    IReadOnlyList<LevelProgress> Levels,
+    IReadOnlyList<ForecastDay> Forecast,
+    IReadOnlyList<SkillStrength> Skills,
+    IReadOnlyList<DifficultCharacter> DifficultCharacters,
+    IReadOnlyList<TrapCount> Traps);
+
+// Settings, session types and data
+
+public sealed record SettingControl(
+    string Type,
+    IReadOnlyList<Choice>? Choices,
+    bool? AtLeastOne,
+    double? Minimum,
+    double? Maximum,
+    double? Step,
+    string? Format);
+
+public sealed record SettingDescription(string Group, string Key, string Title, string Description, SettingControl Control);
+
+public sealed record SettingsSection(string Id, string Title, string Explanation, IReadOnlyList<SettingDescription> Settings);
+
+public sealed record SettingsState(Settings Values, IReadOnlyList<SettingsSection> Sections);
+
+public sealed record SettingsValues(Settings Values);
+
+public sealed record ProfilesState(string ActiveProfileId, IReadOnlyList<ProfileSummary> Profiles);
+
+public sealed record ExerciseInfo(
+    string Id,
+    string Name,
+    string Category,
+    string CategoryName,
+    string Description,
+    string Trains,
+    string AnswerMode,
+    double CognitiveLoad,
+    bool NeedsAudio,
+    bool? IsAvailable);
+
+public sealed record BackupExport(string FileName, string Text, int CharacterCount);
+
+public sealed record BackupInspection(int CharacterCount, int ReviewCount, string ExportedAt, string Question);
+
+public sealed record SyncResult(
+    bool HasChanges,
+    int AddedReviewCount,
+    int UpdatedCharacterCount,
+    int UnreadableFileCount,
+    string DeviceFileText,
+    HomeState Home);
+
+public sealed record EngineDescription(int ProtocolVersion, int DataVersion);
+
+/// <summary>Raw JSON that the app passes back to the engine unchanged, such as a finished drawing.</summary>
+public sealed record PassThrough(JsonElement Value);

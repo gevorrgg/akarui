@@ -1,0 +1,335 @@
+import Foundation
+
+// What the engine sends to draw cards, readings, words and strokes. See src/engine/presentation.ts.
+
+struct Choice: Codable, Hashable, Sendable {
+    let value: JSONValue
+    let label: String
+
+    /// The value as text, as buttons and lists compare it.
+    var valueText: String { value.text }
+}
+
+struct ReadingPresentation: Codable, Hashable, Sendable {
+    let kind: String
+    let label: String
+    let stem: String
+    @DefaultText var okurigana: String
+    let spoken: String
+    @DefaultText var romaji: String
+    @DefaultFalse var isRare: Bool
+}
+
+struct FuriganaSegment: Codable, Hashable, Sendable {
+    let text: String
+    let reading: String?
+    @DefaultFalse var isTarget: Bool
+}
+
+struct ExampleSentence: Codable, Hashable, Sendable {
+    let segments: [FuriganaSegment]
+    let translation: String
+}
+
+struct WordPresentation: Codable, Hashable, Sendable {
+    let text: String
+    let reading: String
+    let meaning: String
+    @DefaultList<FuriganaSegment> var segments: [FuriganaSegment]
+    let example: ExampleSentence?
+}
+
+struct KanaPresentation: Codable, Hashable, Sendable {
+    let romaji: String
+    let counterpartLabel: String
+    let counterpart: String
+}
+
+struct CardPresentation: Codable, Hashable, Sendable {
+    let symbol: String
+    let script: String
+    let meaning: String
+    @DefaultList<ReadingPresentation> var readings: [ReadingPresentation]
+    @DefaultTrue var showsMeaning: Bool
+    @DefaultTrue var showsReadings: Bool
+    @DefaultFalse var showsRomaji: Bool
+    let kana: KanaPresentation?
+    @DefaultList<WordPresentation> var words: [WordPresentation]
+    @DefaultText var mainSound: String
+    @DefaultZero var strokeCount: Int
+    @DefaultText var facts: String
+
+    var isKanji: Bool { script == "kanji" }
+}
+
+struct StrokePoint: Codable, Hashable, Sendable {
+    let x: Double
+    let y: Double
+}
+
+struct StrokePresentation: Codable, Hashable, Sendable {
+    let symbol: String
+    let paths: [String]
+    let points: [[StrokePoint]]
+    @DefaultList<StrokePoint> var numberPositions: [StrokePoint]
+}
+
+struct QuestionResources: Codable, Hashable, Sendable {
+    @DefaultMap<CardPresentation> var cards: [String: CardPresentation]
+    @DefaultMap<WordPresentation> var words: [String: WordPresentation]
+    @DefaultMap<StrokePresentation> var strokes: [String: StrokePresentation]
+    @DefaultMap<String> var componentNames: [String: String]
+}
+
+// Home
+
+struct ProfileSummary: Codable, Hashable, Sendable, Identifiable {
+    let id: String
+    let name: String
+    let description: String
+    @DefaultFalse var isBuiltIn: Bool
+}
+
+struct TodaySummary: Codable, Hashable, Sendable {
+    let answerCount: Int
+    let learnedCount: Int
+    let activeMilliseconds: Double
+    let text: String
+}
+
+struct DaySquare: Codable, Hashable, Sendable, Identifiable {
+    let key: String
+    let shade: Int
+    let answerCount: Int
+    let description: String
+
+    var id: String { key }
+}
+
+struct ActivitySquares: Codable, Hashable, Sendable {
+    let weeks: [[DaySquare]]
+    @DefaultList<String> var monthLabels: [String]
+    let streakDays: Int
+    let streakText: String
+}
+
+struct HomeState: Codable, Hashable, Sendable {
+    let script: String
+    let scripts: [Choice]
+    let nextSymbol: String
+    let dueCount: Int
+    let newCount: Int
+    let workText: String
+    let profile: ProfileSummary
+    let hasReachedLimit: Bool
+    let limitText: String
+    let today: TodaySummary
+    let activity: ActivitySquares
+    let hasStarted: Bool
+}
+
+// One character
+
+struct ReadingChoice: Codable, Hashable, Sendable {
+    let reading: ReadingPresentation
+    let isChosen: Bool
+
+    /// How the engine stores a reading: the okurigana after a dot.
+    var storedForm: String {
+        let hasOkurigana = !reading.okurigana.isEmpty
+
+        if hasOkurigana {
+            return "\(reading.stem).\(reading.okurigana)"
+        }
+
+        return reading.stem
+    }
+}
+
+struct SkillPresentation: Codable, Hashable, Sendable {
+    let skill: String
+    let name: String
+    let strength: Double
+    let nextReview: String
+    let nextReviewAt: Double?
+}
+
+struct CharacterDetail: Codable, Hashable, Sendable {
+    let card: CardPresentation
+    let strokes: StrokePresentation
+    @DefaultList<ReadingChoice> var onReadingChoices: [ReadingChoice]
+    @DefaultList<ReadingChoice> var kunReadingChoices: [ReadingChoice]
+    @DefaultList<WordPresentation> var words: [WordPresentation]
+    let isIntroduced: Bool
+    let isListed: Bool
+    @DefaultList<SkillPresentation> var skills: [SkillPresentation]
+    @DefaultText var note: String
+}
+
+struct CharacterTile: Codable, Hashable, Sendable, Identifiable {
+    let symbol: String
+    let isIntroduced: Bool
+    let strength: Double
+
+    var id: String { symbol }
+}
+
+struct BrowseState: Codable, Hashable, Sendable {
+    let script: String
+    let level: Int
+    let filter: String
+    let search: String
+    let levels: [Choice]
+    let filters: [Choice]
+    let countText: String
+    let tiles: [CharacterTile]
+}
+
+// Statistics
+
+struct StatisticsTotals: Codable, Hashable, Sendable {
+    let timeText: String
+    let learnedCount: Int
+    let startedCount: Int
+    let reviewCount: Int
+    let retention: Double?
+    let retentionText: String
+    let accuracy: Double?
+    let accuracyText: String
+}
+
+struct ChartBar: Codable, Hashable, Sendable, Identifiable {
+    let key: String
+    let title: String
+    let axisLabel: String
+    let value: Double
+    let valueText: String
+
+    var id: String { key }
+}
+
+struct ActivityChart: Codable, Hashable, Sendable {
+    let metric: String
+    let range: String
+    let bars: [ChartBar]
+    let scaleTop: Double
+    let scaleTopText: String
+    let totalText: String
+    let caption: String
+}
+
+struct LevelProgress: Codable, Hashable, Sendable {
+    let name: String
+    let learnedCount: Int
+    let startedCount: Int
+    let totalCount: Int
+}
+
+struct ForecastDay: Codable, Hashable, Sendable {
+    let label: String
+    let count: Int
+}
+
+struct SkillStrength: Codable, Hashable, Sendable {
+    let skill: String
+    let name: String
+    let strength: Double
+}
+
+struct DifficultCharacter: Codable, Hashable, Sendable {
+    let symbol: String
+    let missCount: Int
+    let weakestSkill: String
+}
+
+struct TrapCount: Codable, Hashable, Sendable {
+    let trap: String
+    let name: String
+    let advice: String
+    let count: Int
+}
+
+struct StatisticsState: Codable, Hashable, Sendable {
+    let totals: StatisticsTotals
+    let activity: ActivitySquares
+    let chart: ActivityChart
+    @DefaultList<LevelProgress> var levels: [LevelProgress]
+    @DefaultList<ForecastDay> var forecast: [ForecastDay]
+    @DefaultList<SkillStrength> var skills: [SkillStrength]
+    @DefaultList<DifficultCharacter> var difficultCharacters: [DifficultCharacter]
+    @DefaultList<TrapCount> var traps: [TrapCount]
+}
+
+// Settings, profiles and data
+
+struct SettingControl: Codable, Hashable, Sendable {
+    let type: String
+    let choices: [Choice]?
+    let atLeastOne: Bool?
+    let minimum: Double?
+    let maximum: Double?
+    let step: Double?
+    let format: String?
+}
+
+struct SettingDescription: Codable, Hashable, Sendable, Identifiable {
+    let group: String
+    let key: String
+    let title: String
+    @DefaultText var description: String
+    let control: SettingControl
+
+    var id: String { "\(group).\(key)" }
+}
+
+struct SettingsSection: Codable, Hashable, Sendable, Identifiable {
+    let id: String
+    let title: String
+    @DefaultText var explanation: String
+    let settings: [SettingDescription]
+}
+
+struct ProfilesState: Codable, Hashable, Sendable {
+    let activeProfileId: String
+    let profiles: [ProfileSummary]
+}
+
+struct ExerciseInfo: Codable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let category: String
+    let categoryName: String
+    @DefaultText var description: String
+    @DefaultText var trains: String
+    @DefaultText var answerMode: String
+    @DefaultZeroNumber var cognitiveLoad: Double
+    @DefaultFalse var needsAudio: Bool
+    let isAvailable: Bool?
+}
+
+struct BackupExport: Codable, Hashable, Sendable {
+    let fileName: String
+    let text: String
+    let characterCount: Int
+}
+
+struct BackupInspection: Codable, Hashable, Sendable {
+    let characterCount: Int
+    let reviewCount: Int
+    let exportedAt: String
+    let question: String
+}
+
+struct SyncResult: Codable, Hashable, Sendable {
+    let hasChanges: Bool
+    let addedReviewCount: Int
+    let updatedCharacterCount: Int
+    let unreadableFileCount: Int
+    let deviceFileText: String
+    let home: HomeState
+}
+
+struct TypedText: Codable, Hashable, Sendable {
+    @DefaultText var kana: String
+    @DefaultText var reading: String
+}

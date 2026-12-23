@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Application
+Name=Akarui
+GenericName=Kanji Trainer
+Comment=Learn to read and write Japanese kanji, a few minutes a day
+Exec=akarui
+Icon=app.akarui.Akarui
+Terminal=false
+Categories=Education;Languages;GTK;
+Keywords=Japanese;kanji;kana;hiragana;katakana;flashcards;SRS;
+StartupNotify=true
+StartupWMClass=app.akarui.Akarui
+Actions=learn;cards;progress;
+
+[Desktop Action learn]
+Name=Start Learning
+Exec=akarui --learn
+
+[Desktop Action cards]
+Name=Browse Cards
+Exec=akarui --page cards
+
+[Desktop Action progress]
+Name=Progress
+Exec=akarui --page progress

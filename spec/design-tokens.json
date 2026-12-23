@@ -1,0 +1,67 @@
+{
+  "description": "The visual language of Akarui on every platform. Values match the web app (src/styles/theme.css). Each native app copies them into its own theme resources; change them here first.",
+  "palettes": {
+    "blue": {
+      "light": { "page": "#fafcff", "surface": "#ffffff", "ink": "#17233a", "muted": "#55637a", "ghost": "#d2dbe9", "accent": "#125fe0", "accentSoft": "#e4eeff", "onAccent": "#ffffff" },
+      "dark": { "page": "#10141c", "surface": "#1a2130", "ink": "#edf2fa", "muted": "#a0acbf", "ghost": "#3c475a", "accent": "#78adff", "accentSoft": "#1b3157", "onAccent": "#0a1730" }
+    },
+    "red": {
+      "light": { "page": "#fffbfb", "surface": "#ffffff", "ink": "#2a1d1f", "muted": "#6d5c5f", "ghost": "#e0d3d4", "accent": "#d90f1f", "accentSoft": "#ffeeee", "onAccent": "#ffffff" },
+      "dark": { "page": "#171213", "surface": "#251c1e", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#ff7d80", "accentSoft": "#521d22", "onAccent": "#2a0a0c" }
+    },
+    "persimmon": {
+      "light": { "page": "#fdfaf7", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#c03d0b", "accentSoft": "#ffeee5", "onAccent": "#ffffff" },
+      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#f79c66", "accentSoft": "#51301f", "onAccent": "#1f1512" }
+    },
+    "yuzu": {
+      "light": { "page": "#fdfbf4", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#8a6100", "accentSoft": "#faefcb", "onAccent": "#ffffff" },
+      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#ebc152", "accentSoft": "#463918", "onAccent": "#1f1512" }
+    },
+    "sakura": {
+      "light": { "page": "#fefaf9", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#b93a60", "accentSoft": "#fce6eb", "onAccent": "#ffffff" },
+      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#f49cb0", "accentSoft": "#4f2935", "onAccent": "#1f1512" }
+    },
+    "azuki": {
+      "light": { "page": "#fcf9f6", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#8c2f39", "accentSoft": "#f6e1de", "onAccent": "#ffffff" },
+      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#ec9595", "accentSoft": "#4c2728", "onAccent": "#1f1512" }
+    },
+    "matcha": {
+      "light": { "page": "#fbfaf4", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#527028", "accentSoft": "#eaf0d8", "onAccent": "#ffffff" },
+      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#b9cf80", "accentSoft": "#37411f", "onAccent": "#1f1512" }
+    },
+    "indigo": {
+      "light": { "page": "#faf9f6", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#34507f", "accentSoft": "#e5ebf4", "onAccent": "#ffffff" },
+      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#a3bde8", "accentSoft": "#2c394f", "onAccent": "#1f1512" }
+    }
+  },
+  "semantic": {
+    "light": { "good": "#2c6e3a", "goodSoft": "#e2f2e2", "fair": "#855800", "fairSoft": "#f9e8bd", "missed": "#b0243f", "missedSoft": "#fce3e7" },
+    "dark": { "good": "#93d69b", "goodSoft": "#1f3a26", "fair": "#eec468", "fairSoft": "#43351a", "missed": "#f79aa9", "missedSoft": "#47232b" },
+    "note": "With the red palette, mistakes are purple (light #7d2a96 / #f4e4fa, dark #dba6f2 / #402350) so that they do not look like selections."
+  },
+  "activity": {
+    "light": ["#17233a14", "#bfe5b8", "#83cb80", "#45a254", "#20703a"],
+    "dark": ["#edf2fa14", "#1f4429", "#2f6f3c", "#4ea65a", "#8ede90"]
+  },
+  "spacing": { "unit": 4, "scale": [4, 8, 12, 16, 24, 32, 48, 64], "gap": { "comfortable": 16, "compact": 10 }, "rowHeight": { "comfortable": 52, "compact": 42 } },
+  "radius": { "control": 12, "option": 19, "card": 28, "pill": 999 },
+  "typography": {
+    "interface": "The platform's own: SF Pro (Apple), Segoe UI Variable (Windows), Roboto Flex or the system font (Android), Cantarell / Inter / the system font (Linux). The web app uses Figtree.",
+    "japanese": { "textbook": "Klee One SemiBold, bundled (apps/shared/fonts/klee-one.ttf)", "gothic": "Hiragino Sans, Yu Gothic UI, Noto Sans CJK JP, Noto Sans JP" },
+    "characterSize": { "small": 104, "medium": 136, "large": 176 },
+    "scale": { "caption": 13, "body": 15, "bodyLarge": 17, "title": 22, "headline": 28, "display": 40 }
+  },
+  "drawing": {
+    "canvasSize": { "small": 256, "medium": 336, "large": 448 },
+    "modelBox": 109,
+    "inkWidth": 4.2,
+    "modelStrokeWidth": 3.6,
+    "ghostOpacity": 0.28
+  },
+  "motion": {
+    "quick": 120,
+    "standard": 220,
+    "strokeAnimationPerUnit": 6,
+    "easing": "ease-out; never bounce. With animations off, every change is immediate."
+  }
+}

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Akarui for Linux: GTK 4 and libadwaita through GirCore, on the same shared engine, storage and
+    sync as the Windows app. Packaged as a Flatpak (packaging/linux/app.akarui.Akarui.yml) and as an
+    AppImage (packaging/linux/build-appimage.sh).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Akarui.Linux</RootNamespace>
+    <AssemblyName>Akarui</AssemblyName>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- LibraryImport (fontconfig) generates unsafe marshalling code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="GirCore.Adw-1" Version="0.8.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Akarui.Shared/Akarui.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(RepositoryRoot)public/icons/icon-512.png" Link="Assets/akarui.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets/icons/**/*.svg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

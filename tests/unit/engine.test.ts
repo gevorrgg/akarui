@@ -1,0 +1,318 @@
+/**
+ * The engine as the native apps use it: the built bundle, run in an empty sandbox, with progress
+ * saved only through the changes it reports.
+ */
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { HarnessApp, loadEngineBundle } from '../../tools/engineHarness.ts';
+import { recordStandardScenario, VECTORS_PATH } from '../../tools/buildEngineVectors.ts';
+import { DAY, SCENARIO_START, studyOneSession, type ScenarioOptions } from '../../tools/studyScenario.ts';
+import { mergeChanges } from '../../src/engine/RecordingStorage.ts';
+import type { StorageChange } from '../../src/engine/protocol.ts';
+
+const STUDY: ScenarioOptions = { seed: 3, stepLimit: 50, givesUpEvery: 3, marksKnownEvery: 0, millisecondsPerAnswer: 5000 };
+
+function createOpenedApp(startTime = SCENARIO_START): HarnessApp {
+  const app = new HarnessApp(startTime);
+  app.open(true);
+
+  return app;
+}
+
+/** A second app on the same saved data, as after closing and opening the app again. */
+function reopen(app: HarnessApp): HarnessApp {
+  const reopened = new HarnessApp(app.now);
+  reopened.saved.characters = new Map(app.saved.characters);
+  reopened.saved.general = app.saved.general;
+  reopened.saved.reviews = [...app.saved.reviews];
+  reopened.open(true);
+
+  return reopened;
+}
+
+describe('typed text', () => {
+  it('turns romaji into kana while typing and leaves a trailing n alone', () => {
+    const app = new HarnessApp(SCENARIO_START);
+
+    expect(app.call('text.to-kana', { text: 'kan', isFinished: false })).toEqual({ kana: 'かn', reading: 'かん' });
+    expect(app.call('text.to-kana', { text: 'kan', isFinished: true })).toEqual({ kana: 'かん', reading: 'かん' });
+  });
+
+  it('compares readings in one normal form', () => {
+    const app = new HarnessApp(SCENARIO_START);
+
+    expect(app.call('text.to-kana', { text: 'カ・ン' })).toMatchObject({ reading: 'かん' });
+  });
+});
+
+describe('the engine bundle', () => {
+  it('runs with nothing but standard JavaScript', () => {
+    const { AkaruiEngine } = loadEngineBundle();
+    expect(AkaruiEngine.protocolVersion).toBe(1);
+  });
+
+  it('saves the defaults on the very first start', () => {
+    const app = new HarnessApp(SCENARIO_START);
+    const home = app.open(true);
+
+    expect(home.hasStarted).toBe(false);
+    expect(home.script).toBe('kanji');
+    expect(app.saved.general?.version).toBe(3);
+  });
+
+  it('answers every failure with a code instead of throwing', () => {
+    const app = new HarnessApp(SCENARIO_START);
+
+    expect(app.send('home')).toMatchObject({ ok: false, error: { code: 'not-open' } });
+    app.open(true);
+    expect(app.send('no.such.command')).toMatchObject({ ok: false, error: { code: 'unknown-command' } });
+    expect(app.send('session.rate', { rating: 'good' })).toMatchObject({ ok: false, error: { code: 'no-session' } });
+
+    const badChange = app.send('settings.change', { group: 'study', key: 'newPerDay', value: 5000 });
+    expect(badChange).toMatchObject({ ok: false, error: { code: 'invalid-request' } });
+    expect(badChange.changes).toEqual([]);
+  });
+});
+
+describe('studying through the engine', () => {
+  let app: HarnessApp;
+
+  beforeAll(() => {
+    app = createOpenedApp();
+    studyOneSession(app, STUDY);
+  });
+
+  it('saves progress only through the reported changes', () => {
+    expect(app.saved.characters.size).toBeGreaterThan(0);
+    expect(app.saved.reviews.length).toBeGreaterThan(0);
+
+    const today = app.saved.general!.days['2026-01-05'];
+    expect(today.answerCount).toBeGreaterThan(5);
+  });
+
+  it('keeps the same progress after the app is opened again', () => {
+    const reopened = reopen(app);
+    const home = reopened.call('home');
+    const statistics = reopened.call('statistics');
+
+    expect(home.hasStarted).toBe(true);
+    expect(statistics.totals.startedCount).toBe(app.saved.characters.size);
+    expect(statistics.totals.reviewCount).toBe(app.saved.reviews.length);
+  });
+
+  it('explains why a question was asked and when it comes back', () => {
+    const later = reopen(app);
+    later.now += DAY;
+    let step = later.call('session.start', { seed: 11 });
+
+    while (step.kind === 'introduction') {
+      step = later.call('session.continue');
+    }
+
+    expect(step.kind).toBe('question');
+    expect(step.reason.length).toBeGreaterThan(10);
+
+    const answer = step.question.kind === 'choice' ? step.question.solution : null;
+    const feedback = later.call('session.answer', { answer, hasGivenUp: answer === null, milliseconds: 4000 });
+
+    if (feedback.isPassed) {
+      const intervals = feedback.ratings.map((rating: { intervalMilliseconds: number }) => rating.intervalMilliseconds);
+      const sortedIntervals = [...intervals].sort((first, second) => first - second);
+      expect(intervals).toEqual(sortedIntervals);
+    } else {
+      expect(feedback.ratings).toEqual([]);
+    }
+  });
+
+  it('counts an answered question when the session is closed early', () => {
+    const later = reopen(app);
+    const reviewCountBefore = later.saved.reviews.length;
+    let step = later.call('session.start', { seed: 12 });
+
+    while (step.kind === 'introduction') {
+      step = later.call('session.continue');
+    }
+
+    later.call('session.answer', { answer: null, hasGivenUp: true, milliseconds: 3000 });
+    const closed = later.call('session.close');
+
+    expect(closed.kind).toBe('summary');
+    expect(later.saved.reviews.length).toBeGreaterThan(reviewCountBefore);
+  });
+
+  it('is deterministic for the same seed, time and answers', () => {
+    const first = createOpenedApp();
+    const second = createOpenedApp();
+    studyOneSession(first, STUDY);
+    studyOneSession(second, STUDY);
+
+    expect(JSON.stringify(second.exchanges)).toBe(JSON.stringify(first.exchanges));
+  });
+});
+
+describe('settings', () => {
+  it('change what the card shows', () => {
+    const app = createOpenedApp();
+    const before = app.call('character', { symbol: '日' });
+    app.call('settings.change', { group: 'card', key: 'readingOrder', value: 'kun-first' });
+    const after = app.call('character', { symbol: '日' });
+
+    expect(before.card.readings.map((reading: { kind: string }) => reading.kind)).toEqual(['on', 'kun']);
+    expect(after.card.readings.map((reading: { kind: string }) => reading.kind)).toEqual(['kun', 'on']);
+  });
+
+  it('show exactly one on and one kun reading on the card', () => {
+    const app = createOpenedApp();
+    const detail = app.call('character', { symbol: '生' });
+
+    expect(detail.onReadingChoices.length).toBeGreaterThan(1);
+    expect(detail.kunReadingChoices.length).toBeGreaterThan(1);
+    expect(detail.card.readings).toHaveLength(2);
+  });
+
+  it('let the learner choose which reading the card shows', () => {
+    const app = createOpenedApp();
+    const detail = app.call('character', { symbol: '生' });
+    const otherKun = detail.kunReadingChoices.find((choice: { isChosen: boolean }) => !choice.isChosen);
+    const reading = `${otherKun.reading.stem}${otherKun.reading.okurigana ? `.${otherKun.reading.okurigana}` : ''}`;
+
+    const changed = app.call('character.prefer-reading', { symbol: '生', kind: 'kun', reading });
+    const shownKun = changed.card.readings.find((shown: { kind: string }) => shown.kind === 'kun');
+
+    expect(shownKun.spoken).toBe(otherKun.reading.spoken);
+  });
+
+  it('describe only choices that the engine accepts', () => {
+    const app = createOpenedApp();
+    const { sections, values } = app.call('settings');
+
+    for (const section of sections) {
+      for (const setting of section.settings) {
+        const currentValue = values[setting.group][setting.key];
+        const response = app.send('settings.change', { group: setting.group, key: setting.key, value: currentValue });
+        expect(response.ok, `${setting.group}.${setting.key}`).toBe(true);
+      }
+    }
+  });
+});
+
+describe('drawing', () => {
+  it('accepts the model strokes in order and reports a perfect drawing', () => {
+    const app = createOpenedApp();
+    const drawing = app.call('drawing.start', { symbol: '木' });
+    let lastVerdict: any = null;
+
+    for (const strokeIndex of drawing.strokesToDraw) {
+      lastVerdict = app.call('drawing.stroke', { points: drawing.strokes.points[strokeIndex] });
+      expect(lastVerdict.isAccepted).toBe(true);
+    }
+
+    expect(lastVerdict.isFinished).toBe(true);
+    expect(lastVerdict.finishedDrawing).toMatchObject({ kind: 'guided', missCount: 0, hintCount: 0 });
+  });
+
+  it('tells a reversed stroke from one that comes later', () => {
+    const app = createOpenedApp();
+    const drawing = app.call('drawing.start', { symbol: '木' });
+    const firstStroke = drawing.strokes.points[0];
+    const reversedFirstStroke = [...firstStroke].reverse();
+    const laterStroke = drawing.strokes.points[1];
+
+    const reversed = app.call('drawing.stroke', { points: reversedFirstStroke });
+    const outOfOrder = app.call('drawing.stroke', { points: laterStroke });
+
+    expect(reversed).toMatchObject({ isAccepted: false, problem: 'reversed' });
+    expect(outOfOrder).toMatchObject({ isAccepted: false, problem: 'out-of-order' });
+    expect(outOfOrder.hintStrokeIndex).toBe(0);
+  });
+
+  it('rejects points that are not numbers', () => {
+    const app = createOpenedApp();
+    app.call('drawing.start', { symbol: '木' });
+
+    expect(app.send('drawing.stroke', { points: [{ x: 'a', y: 1 }] })).toMatchObject({ ok: false, error: { code: 'invalid-request' } });
+  });
+});
+
+describe('backups and other devices', () => {
+  it('restores a backup on another device', () => {
+    const first = createOpenedApp();
+    studyOneSession(first, STUDY);
+    const backup = first.call('backup.export');
+
+    const second = createOpenedApp();
+    const inspected = second.call('backup.inspect', { text: backup.text });
+    second.call('backup.import', { text: backup.text });
+
+    expect(inspected.characterCount).toBe(first.saved.characters.size);
+    expect([...second.saved.characters.keys()].sort()).toEqual([...first.saved.characters.keys()].sort());
+    expect(second.saved.reviews).toHaveLength(first.saved.reviews.length);
+  });
+
+  it('refuses a file that is not a backup, and changes nothing', () => {
+    const app = createOpenedApp();
+    const response = app.send('backup.import', { text: '{"hello": 1}' });
+
+    expect(response).toMatchObject({ ok: false, error: { code: 'invalid-backup' } });
+    expect(response.changes).toEqual([]);
+  });
+
+  it('merges two devices to the same progress, and merging again changes nothing', () => {
+    const phone = createOpenedApp();
+    const desktop = createOpenedApp(SCENARIO_START + 3 * 60 * 60 * 1000);
+    desktop.call('settings.change', { group: 'study', key: 'levels', value: [4] });
+    studyOneSession(phone, STUDY);
+    studyOneSession(desktop, { ...STUDY, seed: 9 });
+
+    const phoneFile = phone.call('backup.export').text;
+    const desktopFile = desktop.call('backup.export').text;
+    const phoneMerge = phone.call('sync.merge', { texts: [desktopFile] });
+    const desktopMerge = desktop.call('sync.merge', { texts: [phoneFile] });
+
+    expect(phoneMerge.hasChanges).toBe(true);
+    expect(desktopMerge.hasChanges).toBe(true);
+
+    const phoneSymbols = [...phone.saved.characters.keys()].sort();
+    const desktopSymbols = [...desktop.saved.characters.keys()].sort();
+    expect(phoneSymbols).toEqual(desktopSymbols);
+    expect(phone.saved.reviews).toHaveLength(desktop.saved.reviews.length);
+
+    const repeatedMerge = phone.call('sync.merge', { texts: [desktopFile] });
+    expect(repeatedMerge.hasChanges).toBe(false);
+
+    // Settings stay with each device.
+    expect(phone.saved.general!.settings.study.levels).toEqual([5]);
+    expect(desktop.saved.general!.settings.study.levels).toEqual([4]);
+  });
+});
+
+describe('recorded changes', () => {
+  it('keep only the last state of each character and the last general data', () => {
+    const general = { version: 3 } as never;
+    const changes: StorageChange[] = [
+      { kind: 'save-character', progress: { symbol: '日', introducedAt: 1, learnedAt: null, memories: {} } },
+      { kind: 'save-general', general },
+      { kind: 'add-reviews', reviews: [{ symbol: '日', skill: 'meaning', exerciseId: 'x', score: 1, reviewedAt: 1 }] },
+      { kind: 'save-character', progress: { symbol: '日', introducedAt: 1, learnedAt: 2, memories: {} } },
+      { kind: 'save-general', general },
+    ];
+
+    const merged = mergeChanges(changes);
+
+    expect(merged.map(change => change.kind)).toEqual(['add-reviews', 'save-character', 'save-general']);
+  });
+});
+
+describe('the shared test vectors', () => {
+  it('match what the engine does now; run "npm run vectors" after changing it', () => {
+    const previousTimeZone = process.env.TZ;
+    process.env.TZ = 'UTC';
+
+    try {
+      const recorded = readFileSync(VECTORS_PATH, 'utf8');
+      expect(recordStandardScenario() === recorded).toBe(true);
+    } finally {
+      process.env.TZ = previousTimeZone;
+    }
+  });
+});

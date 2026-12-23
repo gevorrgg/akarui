@@ -1,0 +1,114 @@
+import Foundation
+import Observation
+
+/// One study session, step by step, as on every other Akarui: the engine decides what comes next; this
+/// keeps the step on screen, times the answer and plays what should be heard.
+@MainActor
+@Observable
+final class SessionController {
+    private(set) var step: SessionStep?
+    private(set) var feedback: Feedback?
+    private(set) var isBusy = false
+    private(set) var failure: String?
+
+    @ObservationIgnored private let state: AppState
+    @ObservationIgnored private var questionShownAt = Date()
+
+    init(state: AppState) {
+        self.state = state
+    }
+
+    func start(onlySymbols: [String]?) async {
+        let symbols = onlySymbols.map { JSONValue($0) } ?? .null
+        await show { try await self.state.engine.send("session.start", ["symbols": symbols], as: SessionStep.self) }
+    }
+
+    func goOn() async {
+        await show { try await self.state.engine.send("session.continue", as: SessionStep.self) }
+    }
+
+    func markAsKnown() async {
+        await show { try await self.state.engine.send("session.mark-known", as: SessionStep.self) }
+    }
+
+    func rate(_ rating: String) async {
+        await show { try await self.state.engine.send("session.rate", ["rating": .string(rating)], as: SessionStep.self) }
+    }
+
+    func answer(_ answer: JSONValue) async {
+        await judge(answer, hasGivenUp: false)
+    }
+
+    func giveUp() async {
+        await judge(.null, hasGivenUp: true)
+    }
+
+    /// Ends the session early; the engine answers with a summary when there is something to sum up.
+    func close() async -> SessionStep? {
+        state.speech.stop()
+        let closingStep = try? await state.engine.send("session.close", as: SessionStep.self)
+
+        guard let closingStep, closingStep.isSummary else {
+            return nil
+        }
+
+        step = closingStep
+        feedback = nil
+
+        return closingStep
+    }
+
+    func stop() {
+        state.speech.stop()
+    }
+
+    private func judge(_ answer: JSONValue, hasGivenUp: Bool) async {
+        let isAlreadyJudged = feedback != nil
+
+        if isBusy || isAlreadyJudged {
+            return
+        }
+
+        isBusy = true
+        defer { isBusy = false }
+
+        let milliseconds = Date().timeIntervalSince(questionShownAt) * 1000
+        let request: [String: JSONValue] = ["answer": answer, "hasGivenUp": .bool(hasGivenUp), "milliseconds": .number(milliseconds.rounded())]
+
+        do {
+            let judged = try await state.engine.send("session.answer", request, as: Feedback.self)
+            feedback = judged
+            state.playEffect(judged.soundEffect)
+            speakIfAutomatic(judged.speakNow)
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func show(_ next: @escaping () async throws -> SessionStep) async {
+        isBusy = true
+        defer { isBusy = false }
+
+        do {
+            let nextStep = try await next()
+            state.speech.stop()
+            feedback = nil
+            failure = nil
+            step = nextStep
+            questionShownAt = Date()
+            speakIfAutomatic(nextStep.speakNow)
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func speakIfAutomatic(_ text: String?) {
+        let playsAutomatically = state.settings?.sound.playsAutomatically ?? false
+
+        guard let text, playsAutomatically else {
+            return
+        }
+
+        state.speak(text)
+    }
+}

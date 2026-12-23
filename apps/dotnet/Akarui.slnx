@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Akarui.Shared.Tests/Akarui.Shared.Tests.csproj" />
+  <Project Path="Akarui.Shared/Akarui.Shared.csproj" />
+  <Project Path="Akarui.Windows/Akarui.Windows.csproj" />
+</Solution>

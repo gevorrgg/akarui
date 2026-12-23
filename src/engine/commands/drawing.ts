@@ -1,0 +1,128 @@
+/**
+ * Writing a character: for the current question, or free practice of one character. The engine
+ * judges each stroke against real stroke data (order, direction and shape), never by pixels.
+ */
+import type { DrawingSettings } from '../../core/settings.ts';
+import { chooseDrawingMode, DrawingJudge, getTolerance, type DrawingMode } from '../../questions/drawingJudge.ts';
+import type { CommandTable, EngineContext } from '../EngineContext.ts';
+import { presentStrokes } from '../presentation.ts';
+import { EngineFailure, type EngineRequest } from '../protocol.ts';
+import { readOptionalNumber, readPoints } from '../requests.ts';
+
+/** Free practice is judged as for a fairly easy question. */
+const PRACTICE_DIFFICULTY = 0.3;
+
+interface DrawingPlan {
+  symbol: string;
+  strokesToDraw: number[] | undefined;
+  mode: DrawingMode;
+  tolerance: number;
+  isTraced: boolean;
+}
+
+export function createDrawingCommands(context: EngineContext): CommandTable {
+  return {
+    'drawing.start': request => startDrawing(context, request),
+    'drawing.stroke': request => judgeStroke(context, request),
+    'drawing.hint': request => giveDrawingHint(context, request),
+    'drawing.check': request => checkFreehandDrawing(context, request),
+    'drawing.restart': () => restartDrawing(context),
+  };
+}
+
+function startDrawing(context: EngineContext, request: EngineRequest): unknown {
+  const preferences = context.requireLearner().settings.drawing;
+  const practiceSymbol = typeof request.symbol === 'string' ? request.symbol : null;
+  const plan = practiceSymbol ? planPractice(context, practiceSymbol, preferences) : planQuestionDrawing(context, preferences);
+
+  const strokes = presentStrokes(context.library, plan.symbol);
+  const allStrokeIndexes = strokes.points.map((_, index) => index);
+  const strokesToDraw = plan.strokesToDraw ?? allStrokeIndexes;
+  const judge = new DrawingJudge({
+    references: strokes.points,
+    strokesToDraw,
+    tolerance: plan.tolerance,
+    isTraced: plan.isTraced,
+    helpsWithOrder: preferences.helpsWithOrder,
+  });
+
+  context.drawing = { judge, mode: plan.mode };
+  const isPractice = plan.mode === 'practice';
+
+  return {
+    symbol: plan.symbol,
+    mode: plan.mode,
+    tolerance: plan.tolerance,
+    isTraced: plan.isTraced,
+    strokes,
+    strokesToDraw,
+    nextStrokeIndex: judge.nextStrokeIndex,
+    showsGrid: preferences.showsGrid,
+    showsDirection: plan.isTraced && preferences.showsDirection,
+    canvasSize: preferences.canvasSize,
+    clearsAutomatically: isPractice && preferences.clearsAutomatically,
+  };
+}
+
+function planPractice(context: EngineContext, practiceSymbol: string, preferences: DrawingSettings): DrawingPlan {
+  return {
+    symbol: context.findCharacter(practiceSymbol).symbol,
+    strokesToDraw: undefined,
+    mode: 'practice',
+    tolerance: getTolerance(preferences.strictness, PRACTICE_DIFFICULTY),
+    isTraced: preferences.helpsWithOrder,
+  };
+}
+
+function planQuestionDrawing(context: EngineContext, preferences: DrawingSettings): DrawingPlan {
+  const step = context.requireQuestionStep(context.requireSession());
+  const { question } = step;
+
+  if (question.kind !== 'drawing') {
+    throw new EngineFailure('invalid-request', 'The current question is not a drawing.');
+  }
+
+  return {
+    symbol: question.symbol,
+    strokesToDraw: question.strokesToDraw,
+    mode: chooseDrawingMode(question, preferences.judging),
+    tolerance: getTolerance(preferences.strictness, question.difficulty),
+    isTraced: question.guidance === 'trace',
+  };
+}
+
+function judgeStroke(context: EngineContext, request: EngineRequest): unknown {
+  const { judge } = context.requireDrawing();
+  const points = readPoints(request.points, 'points');
+  const verdict = judge.judgeStroke(points);
+
+  return { ...verdict, drawnCount: judge.drawnCount, nextStrokeIndex: judge.nextStrokeIndex, isFinished: judge.isFinished };
+}
+
+function giveDrawingHint(context: EngineContext, request: EngineRequest): unknown {
+  const { judge, mode } = context.requireDrawing();
+  const isFreehand = mode === 'when-finished';
+  const freehandStrokeCount = readOptionalNumber(request, 'freehandStrokeCount') ?? 0;
+  const hintStrokeIndex = judge.requestHint(isFreehand ? freehandStrokeCount : undefined);
+
+  return { hintStrokeIndex };
+}
+
+function checkFreehandDrawing(context: EngineContext, request: EngineRequest): unknown {
+  const { judge } = context.requireDrawing();
+
+  if (!Array.isArray(request.strokes)) {
+    throw new EngineFailure('invalid-request', '"strokes" must be a list of strokes.');
+  }
+
+  const inkStrokes = request.strokes.map((stroke, index) => readPoints(stroke, `strokes[${index}]`));
+
+  return judge.checkFreehandDrawing(inkStrokes);
+}
+
+function restartDrawing(context: EngineContext): unknown {
+  const { judge } = context.requireDrawing();
+  judge.restart();
+
+  return { nextStrokeIndex: judge.nextStrokeIndex };
+}

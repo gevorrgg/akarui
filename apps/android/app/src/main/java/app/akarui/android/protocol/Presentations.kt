@@ -1,0 +1,265 @@
+package app.akarui.android.protocol
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+
+// What the engine sends to draw cards, readings, words and strokes. See src/engine/presentation.ts.
+
+@Serializable
+data class Choice(val value: JsonElement, val label: String) {
+    /** The value as text, as buttons and lists compare it. */
+    val valueText: String
+        get() = value.toString().trim('"')
+}
+
+@Serializable
+data class ReadingPresentation(
+    val kind: String,
+    val label: String,
+    val stem: String,
+    val okurigana: String = "",
+    val spoken: String,
+    val romaji: String = "",
+    val isRare: Boolean = false,
+)
+
+@Serializable
+data class FuriganaSegment(val text: String, val reading: String? = null, val isTarget: Boolean = false)
+
+@Serializable
+data class ExampleSentence(val segments: List<FuriganaSegment>, val translation: String)
+
+@Serializable
+data class WordPresentation(
+    val text: String,
+    val reading: String,
+    val meaning: String,
+    val segments: List<FuriganaSegment> = emptyList(),
+    val example: ExampleSentence? = null,
+)
+
+@Serializable
+data class KanaPresentation(val romaji: String, val counterpartLabel: String, val counterpart: String)
+
+@Serializable
+data class CardPresentation(
+    val symbol: String,
+    val script: String,
+    val meaning: String,
+    val readings: List<ReadingPresentation> = emptyList(),
+    val showsMeaning: Boolean = true,
+    val showsReadings: Boolean = true,
+    val showsRomaji: Boolean = false,
+    val kana: KanaPresentation? = null,
+    val words: List<WordPresentation> = emptyList(),
+    val mainSound: String = "",
+    val strokeCount: Int = 0,
+    val facts: String = "",
+) {
+    val isKanji: Boolean
+        get() = script == "kanji"
+}
+
+@Serializable
+data class StrokePoint(val x: Double, val y: Double)
+
+@Serializable
+data class StrokePresentation(
+    val symbol: String,
+    val paths: List<String>,
+    val points: List<List<StrokePoint>>,
+    val numberPositions: List<StrokePoint> = emptyList(),
+)
+
+@Serializable
+data class QuestionResources(
+    val cards: Map<String, CardPresentation> = emptyMap(),
+    val words: Map<String, WordPresentation> = emptyMap(),
+    val strokes: Map<String, StrokePresentation> = emptyMap(),
+    val componentNames: Map<String, String> = emptyMap(),
+)
+
+// Home
+
+@Serializable
+data class ProfileSummary(val id: String, val name: String, val description: String, val isBuiltIn: Boolean = false)
+
+@Serializable
+data class TodaySummary(val answerCount: Int, val learnedCount: Int, val activeMilliseconds: Double, val text: String)
+
+@Serializable
+data class DaySquare(val key: String, val shade: Int, val answerCount: Int, val description: String)
+
+@Serializable
+data class ActivitySquares(
+    val weeks: List<List<DaySquare>>,
+    val monthLabels: List<String> = emptyList(),
+    val streakDays: Int,
+    val streakText: String,
+)
+
+@Serializable
+data class HomeState(
+    val script: String,
+    val scripts: List<Choice>,
+    val nextSymbol: String,
+    val dueCount: Int,
+    val newCount: Int,
+    val workText: String,
+    val profile: ProfileSummary,
+    val hasReachedLimit: Boolean,
+    val limitText: String,
+    val today: TodaySummary,
+    val activity: ActivitySquares,
+    val hasStarted: Boolean,
+)
+
+// One character
+
+@Serializable
+data class ReadingChoice(val reading: ReadingPresentation, val isChosen: Boolean) {
+    /** How the engine stores a reading: the okurigana after a dot. */
+    val storedForm: String
+        get() = if (reading.okurigana.isEmpty()) reading.stem else "${reading.stem}.${reading.okurigana}"
+}
+
+@Serializable
+data class SkillPresentation(val skill: String, val name: String, val strength: Double, val nextReview: String, val nextReviewAt: Double? = null)
+
+@Serializable
+data class CharacterDetail(
+    val card: CardPresentation,
+    val strokes: StrokePresentation,
+    val onReadingChoices: List<ReadingChoice> = emptyList(),
+    val kunReadingChoices: List<ReadingChoice> = emptyList(),
+    val words: List<WordPresentation> = emptyList(),
+    val isIntroduced: Boolean,
+    val isListed: Boolean,
+    val skills: List<SkillPresentation> = emptyList(),
+    val note: String = "",
+)
+
+@Serializable
+data class CharacterTile(val symbol: String, val isIntroduced: Boolean, val strength: Double)
+
+@Serializable
+data class BrowseState(
+    val script: String,
+    val level: Int,
+    val filter: String,
+    val search: String,
+    val levels: List<Choice>,
+    val filters: List<Choice>,
+    val countText: String,
+    val tiles: List<CharacterTile>,
+)
+
+// Statistics
+
+@Serializable
+data class StatisticsTotals(
+    val timeText: String,
+    val learnedCount: Int,
+    val startedCount: Int,
+    val reviewCount: Int,
+    val retention: Double? = null,
+    val retentionText: String,
+    val accuracy: Double? = null,
+    val accuracyText: String,
+)
+
+@Serializable
+data class ChartBar(val key: String, val title: String, val axisLabel: String, val value: Double, val valueText: String)
+
+@Serializable
+data class ActivityChart(
+    val metric: String,
+    val range: String,
+    val bars: List<ChartBar>,
+    val scaleTop: Double,
+    val scaleTopText: String,
+    val totalText: String,
+    val caption: String,
+)
+
+@Serializable
+data class LevelProgress(val name: String, val learnedCount: Int, val startedCount: Int, val totalCount: Int)
+
+@Serializable
+data class ForecastDay(val label: String, val count: Int)
+
+@Serializable
+data class SkillStrength(val skill: String, val name: String, val strength: Double)
+
+@Serializable
+data class DifficultCharacter(val symbol: String, val missCount: Int, val weakestSkill: String)
+
+@Serializable
+data class TrapCount(val trap: String, val name: String, val advice: String, val count: Int)
+
+@Serializable
+data class StatisticsState(
+    val totals: StatisticsTotals,
+    val activity: ActivitySquares,
+    val chart: ActivityChart,
+    val levels: List<LevelProgress> = emptyList(),
+    val forecast: List<ForecastDay> = emptyList(),
+    val skills: List<SkillStrength> = emptyList(),
+    val difficultCharacters: List<DifficultCharacter> = emptyList(),
+    val traps: List<TrapCount> = emptyList(),
+)
+
+// Settings, profiles and data
+
+@Serializable
+data class SettingControl(
+    val type: String,
+    val choices: List<Choice>? = null,
+    val atLeastOne: Boolean? = null,
+    val minimum: Double? = null,
+    val maximum: Double? = null,
+    val step: Double? = null,
+    val format: String? = null,
+)
+
+@Serializable
+data class SettingDescription(val group: String, val key: String, val title: String, val description: String = "", val control: SettingControl)
+
+@Serializable
+data class SettingsSection(val id: String, val title: String, val explanation: String = "", val settings: List<SettingDescription>)
+
+@Serializable
+data class ProfilesState(val activeProfileId: String, val profiles: List<ProfileSummary>)
+
+@Serializable
+data class ExerciseInfo(
+    val id: String,
+    val name: String,
+    val category: String,
+    val categoryName: String,
+    val description: String = "",
+    val trains: String = "",
+    val answerMode: String = "",
+    val cognitiveLoad: Double = 0.0,
+    val needsAudio: Boolean = false,
+    val isAvailable: Boolean? = null,
+)
+
+@Serializable
+data class BackupExport(val fileName: String, val text: String, val characterCount: Int)
+
+@Serializable
+data class BackupInspection(val characterCount: Int, val reviewCount: Int, val exportedAt: String, val question: String)
+
+@Serializable
+data class SyncResult(
+    val hasChanges: Boolean,
+    val addedReviewCount: Int,
+    val updatedCharacterCount: Int,
+    val unreadableFileCount: Int,
+    val deviceFileText: String,
+    val home: HomeState,
+)
+
+@Serializable
+data class TypedText(val kana: String = "", val reading: String = "")

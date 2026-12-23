@@ -1,0 +1,172 @@
+package app.akarui.android
+
+import android.content.Context
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import app.akarui.android.audio.EffectSounds
+import app.akarui.android.audio.JapaneseSpeech
+import app.akarui.android.data.DevicePreferences
+import app.akarui.android.data.ProgressDatabase
+import app.akarui.android.engine.EngineConnection
+import app.akarui.android.protocol.EngineJson
+import app.akarui.android.protocol.HomeState
+import app.akarui.android.protocol.Settings
+import app.akarui.android.protocol.SettingsValues
+import app.akarui.android.protocol.SyncResult
+import app.akarui.android.protocol.arguments
+import app.akarui.android.sync.FolderSync
+import app.akarui.android.ui.theme.DesignTokens
+import app.akarui.android.ui.theme.AkaruiAppearance
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+
+/** Whether the app is still opening, could not open, or is ready. */
+sealed interface StartupState {
+    data object Opening : StartupState
+    data class Failed(val message: String) : StartupState
+    data object Ready : StartupState
+}
+
+/**
+ * What every screen shares: the engine, the saved progress, the settings, speech and sync. One
+ * per app, made by [AkaruiApplication]. Screens ask the engine through it and observe its flows.
+ */
+class AppState(context: Context) {
+    private val appContext = context.applicationContext
+
+    val database: ProgressDatabase by lazy { ProgressDatabase.open(appContext) }
+    val preferences = DevicePreferences(appContext)
+    val speech = JapaneseSpeech(appContext)
+    val effects = EffectSounds()
+    val tokens: DesignTokens by lazy { DesignTokens.load(appContext.assets) }
+    private val folderSync = FolderSync(appContext)
+
+    /** Klee One, the textbook hand that ships with every Akarui; the gothic choice is the system font. */
+    private val textbookFont: FontFamily by lazy { FontFamily(Font("fonts/klee-one.ttf", appContext.assets)) }
+
+    lateinit var engine: EngineConnection
+        private set
+
+    private val startupFlow = MutableStateFlow<StartupState>(StartupState.Opening)
+    val startup: StateFlow<StartupState> = startupFlow.asStateFlow()
+
+    private val settingsFlow = MutableStateFlow<Settings?>(null)
+    val settings: StateFlow<Settings?> = settingsFlow.asStateFlow()
+
+    private val appearanceFlow = MutableStateFlow<AkaruiAppearance?>(null)
+    val appearance: StateFlow<AkaruiAppearance?> = appearanceFlow.asStateFlow()
+
+    /** Goes up whenever progress changes outside a session (import, sync, erase), so pages reload. */
+    private val progressVersionFlow = MutableStateFlow(0)
+    val progressVersion: StateFlow<Int> = progressVersionFlow.asStateFlow()
+
+    private var deviceIsDark = false
+
+    suspend fun start(deviceIsDark: Boolean) {
+        if (startupFlow.value == StartupState.Ready) {
+            return
+        }
+
+        this.deviceIsDark = deviceIsDark
+
+        try {
+            val (connection, _) = EngineConnection.start(appContext.assets, database.progress(), speech.isAvailable)
+            engine = connection
+            useSettings(readSettings(engine.send("settings")))
+            startupFlow.value = StartupState.Ready
+        } catch (error: Exception) {
+            startupFlow.value = StartupState.Failed(error.message ?: error.toString())
+        }
+    }
+
+    private fun readSettings(settingsState: JsonElement): Settings {
+        val values = (settingsState as JsonObject).getValue("values")
+
+        return EngineJson.decodeFromJsonElement(Settings.serializer(), values)
+    }
+
+    private fun useSettings(settings: Settings) {
+        settingsFlow.value = settings
+        appearanceFlow.value = createAppearance(settings)
+    }
+
+    private fun createAppearance(settings: Settings): AkaruiAppearance {
+        val appearance = settings.appearance
+        val isDark = when (appearance.colorMode) {
+            "dark" -> true
+            "light" -> false
+            else -> deviceIsDark
+        }
+
+        val characterFont = if (appearance.characterFont == "gothic") FontFamily.Default else textbookFont
+
+        return AkaruiAppearance(
+            colors = tokens.colors(appearance.palette, isDark),
+            characterFont = characterFont,
+            characterSize = tokens.characterSize(appearance.characterSize),
+            canvasSize = tokens.canvasSize(settings.drawing.canvasSize),
+            isCompact = appearance.layout == "compact",
+            usesAnimations = appearance.usesAnimations,
+        )
+    }
+
+    /** The system switched between light and dark. */
+    fun useDeviceDarkMode(isDark: Boolean) {
+        val hasChanged = deviceIsDark != isDark
+        deviceIsDark = isDark
+        val currentSettings = settingsFlow.value
+
+        if (hasChanged && currentSettings != null) {
+            appearanceFlow.value = createAppearance(currentSettings)
+        }
+    }
+
+    /** Changes one setting; the engine checks it and returns all values as they now are. */
+    suspend fun changeSetting(group: String, key: String, value: JsonElement): JsonObject {
+        val result = engine.send("settings.change", arguments("group" to group, "key" to key, "value" to value), SettingsValues.serializer())
+        useSettings(EngineJson.decodeFromJsonElement(Settings.serializer(), result.values))
+
+        return result.values
+    }
+
+    /** After an import, an erase or a profile change, settings may differ and every page reloads. */
+    suspend fun reloadAfterProgressChange() {
+        useSettings(readSettings(engine.send("settings")))
+        progressVersionFlow.value += 1
+    }
+
+    suspend fun home(): HomeState = engine.send("home", arguments(), HomeState.serializer())
+
+    fun speak(text: String) {
+        val sound = settingsFlow.value?.sound ?: return
+        speech.speak(text, sound.speed, sound.repetitions, sound.voiceName)
+    }
+
+    fun playEffect(effectName: String?) {
+        val playsEffects = settingsFlow.value?.sound?.playsEffects ?: false
+
+        if (effectName != null && playsEffects) {
+            effects.play(effectName)
+        }
+    }
+
+    suspend fun syncIfConfigured(): SyncResult? {
+        val folder = preferences.syncFolder
+
+        if (folder.isNullOrEmpty()) {
+            return null
+        }
+
+        val result = folderSync.sync(engine, folder, preferences.deviceId)
+        preferences.lastSyncedAt = System.currentTimeMillis()
+
+        if (result.hasChanges) {
+            progressVersionFlow.value += 1
+        }
+
+        return result
+    }
+}

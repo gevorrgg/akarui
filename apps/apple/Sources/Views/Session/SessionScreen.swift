@@ -1,0 +1,251 @@
+import SwiftUI
+
+/// The most important screen: one step at a time, nothing else competing with it. The card or
+/// question scrolls; the answer buttons and the feedback stay in reach at the bottom.
+struct SessionScreen: View {
+    @Environment(AppState.self) private var state
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.akarui) private var akarui
+    let request: StudyRequest
+    @State private var session: SessionController?
+
+    private static let contentWidth: CGFloat = 680
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SessionTopBar(progress: session?.step?.progress, close: close)
+
+            if let session, let step = session.step {
+                stepArea(session: session, step: step)
+                answerArea(session: session, step: step)
+            } else {
+                CenteredMessage(text: "Getting ready…")
+            }
+        }
+        .background(akarui.colors.page)
+        .task(id: request.id) {
+            let controller = SessionController(state: state)
+            session = controller
+            await controller.start(onlySymbols: request.onlySymbols)
+        }
+        .onDisappear { session?.stop() }
+        #if os(macOS)
+        .onExitCommand(perform: close)
+        #endif
+    }
+
+    private func stepArea(session: SessionController, step: SessionStep) -> some View {
+        ScrollView {
+            VStack(spacing: akarui.spacing) {
+                StepContent(session: session, step: step)
+            }
+            .frame(maxWidth: Self.contentWidth)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .id(stepIdentity(step))
+            .transition(stepTransition)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .animation(akarui.animation(.easeOut(duration: 0.22)), value: stepIdentity(step))
+    }
+
+    private func answerArea(session: SessionController, step: SessionStep) -> some View {
+        AnswerBar(session: session, step: step)
+            .frame(maxWidth: Self.contentWidth)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .animation(akarui.animation(.easeOut(duration: 0.2)), value: session.feedback)
+    }
+
+    /// Every new step gets a fresh identity, so it slides in even when it looks like the last one.
+    private func stepIdentity(_ step: SessionStep) -> String {
+        let answeredCount = step.progress?.answeredCount ?? 0
+        return "\(step.kind)|\(answeredCount)|\(step.question?.symbol ?? step.card?.symbol ?? "")|\(step.isRetry)"
+    }
+
+    private var stepTransition: AnyTransition {
+        guard akarui.usesAnimations else {
+            return .identity
+        }
+
+        let entering = AnyTransition.offset(x: 40).combined(with: .opacity)
+        return .asymmetric(insertion: entering, removal: .opacity)
+    }
+
+    private func close() {
+        Task {
+            let summary = await session?.close()
+
+            if summary == nil {
+                navigator.closeSession()
+            }
+        }
+    }
+}
+
+private struct SessionTopBar: View {
+    @Environment(\.akarui) private var akarui
+    let progress: StepProgress?
+    let close: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: close) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(akarui.colors.ink)
+                    .frame(width: 40, height: 40)
+                    .hoverHighlight(radius: 20)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("End the session")
+
+            ProgressLine(share: progress?.share ?? 0)
+
+            MutedText(progress?.label ?? "", size: 13)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+    }
+}
+
+/// A thin line that grows with the session.
+private struct ProgressLine: View {
+    @Environment(\.akarui) private var akarui
+    let share: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            let boundedShare = min(1, max(0, share))
+
+            ZStack(alignment: .leading) {
+                Capsule().fill(akarui.colors.ghost)
+                Capsule().fill(akarui.colors.accent).frame(width: geometry.size.width * boundedShare)
+            }
+        }
+        .frame(height: 3)
+        .animation(akarui.animation(.easeOut(duration: 0.3)), value: share)
+    }
+}
+
+private struct StepContent: View {
+    @Environment(AppState.self) private var state
+    @Environment(Navigator.self) private var navigator
+    let session: SessionController
+    let step: SessionStep
+
+    var body: some View {
+        if let label = step.label, !label.isEmpty {
+            MutedText(label, size: 13).frame(maxWidth: .infinity)
+        }
+
+        if let title = step.title, !title.isEmpty {
+            PageTitle(title).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+        }
+
+        content
+    }
+
+    @ViewBuilder private var content: some View {
+        if step.isIntroduction, let card = step.card {
+            CharacterCard(card: card, speak: state.speech.isAvailable ? { text in state.speak(text) } : nil)
+        } else if step.isQuestion {
+            QuestionHost(step: step, session: session)
+        } else if step.isSummary, let summary = step.summary {
+            SummaryView(summary: summary)
+        } else {
+            Color.clear.onAppear { navigator.closeSession() }
+        }
+    }
+}
+
+/// The buttons under the step: they change with it, and give way to the feedback after an answer.
+private struct AnswerBar: View {
+    @Environment(Navigator.self) private var navigator
+    let session: SessionController
+    let step: SessionStep
+
+    var body: some View {
+        if let feedback = session.feedback {
+            FeedbackPanel(feedback: feedback) { rating in
+                Task { await session.rate(rating) }
+            } openCharacter: { symbol in
+                navigator.open(character: symbol)
+            }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if step.isIntroduction {
+            HStack(spacing: 12) {
+                Button("I know this already") { Task { await session.markAsKnown() } }
+                    .buttonStyle(.quiet)
+                Button("Got it") { Task { await session.goOn() } }
+                    .buttonStyle(.primary)
+                    .keyboardShortcut(.defaultAction)
+            }
+            .disabled(session.isBusy)
+        } else if step.isQuestion {
+            Button("I don't know") { Task { await session.giveUp() } }
+                .buttonStyle(.link)
+                .disabled(session.isBusy)
+        } else if step.isSummary {
+            Button("Done") { navigator.showLearn() }
+                .buttonStyle(.primary)
+                .keyboardShortcut(.defaultAction)
+        }
+
+        if let failure = session.failure {
+            MutedText(failure, size: 13)
+        }
+    }
+}
+
+private struct SummaryView: View {
+    @Environment(\.akarui) private var akarui
+    let summary: SessionSummary
+
+    var body: some View {
+        VStack(spacing: 14) {
+            PageTitle(summary.title).multilineTextAlignment(.center)
+            MutedText(summary.text).multilineTextAlignment(.center)
+
+            SymbolGroup(title: "New", symbols: summary.newSymbols)
+            SymbolGroup(title: "To look at again", symbols: summary.missedSymbols)
+
+            if !summary.categories.isEmpty {
+                Heading("By kind of question")
+
+                ForEach(summary.categories, id: \.category) { category in
+                    MutedText("\(category.name): \(category.rightCount) of \(category.answerCount)")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 24)
+    }
+}
+
+private struct SymbolGroup: View {
+    @Environment(Navigator.self) private var navigator
+    let title: String
+    let symbols: [String]
+
+    var body: some View {
+        if !symbols.isEmpty {
+            Heading(title)
+
+            WrappingRow(spacing: 12, lineSpacing: 12) {
+                ForEach(symbols, id: \.self) { symbol in
+                    Button {
+                        navigator.open(character: symbol)
+                    } label: {
+                        JapaneseText(symbol, size: 36).padding(6).hoverHighlight(radius: 12)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,117 @@
+/**
+ * A scripted learner for the engine: it studies a few sessions, answers most questions right, gives
+ * up on some, and draws with the model strokes. The same script records the shared test vectors and
+ * drives the engine tests.
+ */
+import { getPerfectAnswer } from '../src/questions/evaluateAnswer.ts';
+import type { Question } from '../src/questions/types.ts';
+import type { HarnessApp } from './engineHarness.ts';
+
+export interface ScenarioOptions {
+  seed: number;
+  /** At most this many steps are taken in each session. */
+  stepLimit: number;
+  /** Every n-th question is answered with "I don’t know". 0 means never. */
+  givesUpEvery: number;
+  /** Every n-th new character is marked as already known. 0 means never. */
+  marksKnownEvery: number;
+  millisecondsPerAnswer: number;
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Draws a drawing question with the model strokes, through the engine's own judge. */
+function drawWithModelStrokes(app: HarnessApp): unknown {
+  const drawing = app.call('drawing.start');
+  const modelStrokes: Point[][] = drawing.strokes.points;
+
+  if (drawing.mode === 'when-finished') {
+    const inkStrokes = drawing.strokesToDraw.map((strokeIndex: number) => modelStrokes[strokeIndex]);
+    const checked = app.call('drawing.check', { strokes: inkStrokes });
+
+    return checked.drawing;
+  }
+
+  let finishedDrawing: unknown = null;
+
+  for (const strokeIndex of drawing.strokesToDraw as number[]) {
+    const verdict = app.call('drawing.stroke', { points: modelStrokes[strokeIndex] });
+    finishedDrawing = verdict.finishedDrawing ?? finishedDrawing;
+  }
+
+  return finishedDrawing;
+}
+
+function createAnswer(app: HarnessApp, question: Question): unknown {
+  if (question.kind === 'drawing') {
+    return drawWithModelStrokes(app);
+  }
+
+  return getPerfectAnswer(question);
+}
+
+/** Studies one session. Returns how many questions were answered. */
+export function studyOneSession(app: HarnessApp, options: ScenarioOptions): number {
+  let step = app.call('session.start', { seed: options.seed });
+  let questionCount = 0;
+  let introductionCount = 0;
+
+  for (let stepNumber = 0; stepNumber < options.stepLimit; stepNumber++) {
+    app.now += 4000;
+
+    if (step.kind === 'summary') {
+      return questionCount;
+    }
+
+    if (step.kind === 'introduction') {
+      introductionCount += 1;
+      const marksKnown = options.marksKnownEvery > 0 && introductionCount % options.marksKnownEvery === 0;
+      step = app.call(marksKnown ? 'session.mark-known' : 'session.continue');
+      continue;
+    }
+
+    questionCount += 1;
+    const givesUp = options.givesUpEvery > 0 && questionCount % options.givesUpEvery === 0;
+    const answer = givesUp ? null : createAnswer(app, step.question);
+    app.now += options.millisecondsPerAnswer;
+
+    const feedback = app.call('session.answer', { answer, hasGivenUp: givesUp, milliseconds: options.millisecondsPerAnswer });
+    step = app.call('session.rate', { rating: feedback.suggestedRating });
+  }
+
+  app.call('session.close');
+
+  return questionCount;
+}
+
+export const SCENARIO_START = Date.UTC(2026, 0, 5, 9);
+export const DAY = 24 * 60 * 60 * 1000;
+
+/** Three days of study, with a look at the progress screens in between. */
+export function runStandardScenario(app: HarnessApp): void {
+  const options: ScenarioOptions = { seed: 7, stepLimit: 60, givesUpEvery: 4, marksKnownEvery: 5, millisecondsPerAnswer: 6000 };
+
+  app.call('engine.describe');
+  app.open(true);
+  app.call('settings');
+
+  for (let day = 0; day < 3; day++) {
+    app.now = SCENARIO_START + day * DAY;
+    app.call('home');
+    studyOneSession(app, { ...options, seed: options.seed + day });
+  }
+
+  app.call('statistics', { metric: 'answers', range: 'week' });
+  app.call('browse', { script: 'kanji', level: 5, filter: 'all' });
+  app.call('character', { symbol: '日' });
+  app.call('settings.change', { group: 'card', key: 'readingOrder', value: 'kun-first' });
+  app.call('character', { symbol: '日' });
+  app.send('settings.change', { group: 'card', key: 'readingOrder', value: 'sideways' });
+  app.send('session.answer', { answer: null });
+  app.call('text.to-kana', { text: 'shinbun', isFinished: false });
+  app.call('text.to-kana', { text: 'Kyou no shinn', isFinished: true });
+  app.call('backup.export');
+}

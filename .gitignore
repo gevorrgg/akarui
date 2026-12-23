@@ -1,0 +1,42 @@
+# Dependencies and build output
+node_modules/
+dist/
+engine-dist/
+tools/.cache/
+test-results/
+playwright-report/
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+
+# Android
+apps/android/.gradle/
+apps/android/build/
+apps/android/app/build/
+apps/android/local.properties
+apps/android/.idea/
+*.apk
+*.aab
+
+# Apple
+apps/apple/*.xcodeproj/
+apps/apple/Resources/Info-*.plist
+apps/apple/Resources/*.entitlements
+DerivedData/
+xcuserdata/
+
+# Packages
+build-flatpak/
+.flatpak-builder/
+*.AppImage
+*.AppDir/
+*.msix
+*.pfx
+
+# System files
+.DS_Store
+Thumbs.db

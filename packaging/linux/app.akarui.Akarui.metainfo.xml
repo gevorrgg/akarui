@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.akarui.Akarui</id>
+  <name>Akarui</name>
+  <summary>Learn to read and write Japanese kanji</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <launchable type="desktop-id">app.akarui.Akarui.desktop</launchable>
+  <description>
+    <p>
+      Akarui teaches kana and kanji with spaced repetition. Press Start Learning and the next card
+      that is due appears: its meaning, one on'yomi and one kun'yomi, real words that use it, and a
+      writing pad that checks stroke order and direction against real stroke data.
+    </p>
+    <ul>
+      <li>FSRS scheduling with daily limits and a visible reason for every card</li>
+      <li>Eleven kinds of questions, from reading and meaning to writing from memory</li>
+      <li>Japanese speech through Open JTalk, cached for offline use</li>
+      <li>Statistics by day, week and JLPT level</li>
+      <li>Works offline; progress stays on this device, with optional folder sync to your other devices</li>
+    </ul>
+  </description>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+    <release version="3.0.0" date="2026-12-23"/>
+  </releases>
+</component>

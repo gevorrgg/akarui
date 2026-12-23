@@ -1,0 +1,177 @@
+[
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/acornima/1.9.1/acornima.1.9.1.nupkg",
+    "sha512": "8c7e5f8cb2d101214f8f9d6e7d52422545e484c5d50706c26671d7c80138d68ead617b0947666c9323761b0390d90308c9fdd1bd376afef375ca54216bb4408c",
+    "dest": "nuget-sources",
+    "dest-filename": "acornima.1.9.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.adw-1/0.8.1/gircore.adw-1.0.8.1.nupkg",
+    "sha512": "cc5cc037f00b4c74320ce9667e5d4ecc8734509b74b1663d5a7aab66dbe8f2f86ef32d258156fa418e5a9469ac32822f8ec675b79374664fe5c84906ae3702a5",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.adw-1.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.cairo-1.0/0.8.1/gircore.cairo-1.0.0.8.1.nupkg",
+    "sha512": "5ba908809dc604800ee31699e81fc276246aca3727aa7f7b7451f40c5f8a7f2d8ef39ff3b8b778ef1dd823c53e81a1e22fce67f81804c8f77a25613a153869e7",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.cairo-1.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.freetype2-2.0/0.8.1/gircore.freetype2-2.0.0.8.1.nupkg",
+    "sha512": "5626902169538a953c463e25443c50f4e862be0d71ba6dffa6fc4f941269049ecb61d7b49d29e419799e5f8af0edc295feec4882c78cd1983ebe784822d4bc67",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.freetype2-2.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.gdk-4.0/0.8.1/gircore.gdk-4.0.0.8.1.nupkg",
+    "sha512": "d1db87c98b57dec05f94be81b3214a7eefa4adaca369dfde4b3fee2dc845278e6290594f7748dc37bcb45fabeb690d3436f18aa3321940dc2b3ffc51e8413b11",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.gdk-4.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.gdkpixbuf-2.0/0.8.1/gircore.gdkpixbuf-2.0.0.8.1.nupkg",
+    "sha512": "cce4f65b67aa427c4fcca622d2f9fd85ac123ce40398066cf66e2b94ddc9c96ef2362acc7a2d31ee0dd270dcdc713ee3b72649381d6a01b7e3383829e684500a",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.gdkpixbuf-2.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.gio-2.0/0.8.1/gircore.gio-2.0.0.8.1.nupkg",
+    "sha512": "0cd84026ec89ae2fff24807130c07915e68bfb5d693b82f36733333d41f8cadfec0dbb069c459d1c6c6daa6f470bd6d7f3bdf1e5957e8a02f01e13763c9982d9",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.gio-2.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.glib-2.0/0.8.1/gircore.glib-2.0.0.8.1.nupkg",
+    "sha512": "49b232a87d67f8a242a7a7b27429bcb79a1bc2afe96168327b95f8644711560dc06bcaf2761a7a36ce3f6439ed802984784fd8a2f647cd6c46733b605935edce",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.glib-2.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.gobject-2.0/0.8.1/gircore.gobject-2.0.0.8.1.nupkg",
+    "sha512": "e63701fa17e3f69555bff865fb0f261247db000692465614d34f8e4900e571f63fc9f8e516cc9a1de40205fb7521cb8007b6d3c97367f618caec69fba9058f17",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.gobject-2.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.graphene-1.0/0.8.1/gircore.graphene-1.0.0.8.1.nupkg",
+    "sha512": "0f43905e6b4b27c8376ad2151864cea686f4f6f2df3c77e104ebc2815165385245faf1b24ee5d90a9ec8ae45206f56dc105ee7b6bc76ff3efa89a18c55f13e8a",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.graphene-1.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.gsk-4.0/0.8.1/gircore.gsk-4.0.0.8.1.nupkg",
+    "sha512": "e8dda20288e61c3a9945f90bcea2826c456680a6d00d5d43ffab1bb7d3af3c0950745b195b5ef38183c875a3471a4df70da27ae50bc2235661031ee33795acda",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.gsk-4.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.gtk-4.0/0.8.1/gircore.gtk-4.0.0.8.1.nupkg",
+    "sha512": "6f84acaa4793120b1c67e2843e91e90d27b72cb6246ac2e883e3fd8a1d53bbc6b7bad169e687f3da31474d7a3e404797c900c2a6dd2c3ed0309e1d999abcc4b3",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.gtk-4.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.harfbuzz-0.0/0.8.1/gircore.harfbuzz-0.0.0.8.1.nupkg",
+    "sha512": "7eb3591ff5d9e987163707ef5f720d0ccf73affb990cf452e2daaa05fa31e4fdaa411eda5ee8ec34fe9769c808acf746bbcee03a073eadf0ca3ebeb52383cc92",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.harfbuzz-0.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.pango-1.0/0.8.1/gircore.pango-1.0.0.8.1.nupkg",
+    "sha512": "2fee452717b3bdd83c62587078f32df360f42443a6230fef48b94c7b0f78a8fe973fd669835ac2d2559a55aadbb9f9a858a8cc1efc4aa1858c3a8d7596f7c22c",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.pango-1.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/gircore.pangocairo-1.0/0.8.1/gircore.pangocairo-1.0.0.8.1.nupkg",
+    "sha512": "0b0ce981bb24b447b452a6aaa13cea7eec0a3579f6fa5ebdaaba7ed494238d2b48a6d0687168ddd869bbb3284f79151b11baa2b8cabd742d9d0eaebda9002151",
+    "dest": "nuget-sources",
+    "dest-filename": "gircore.pangocairo-1.0.0.8.1.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/jint/4.18.2/jint.4.18.2.nupkg",
+    "sha512": "e52d611042eebb191ae717bdc3abed5d3f06873be4fc45605e3bd87f58f1ec87fa0c397ed414b736c1f81cecc99a33e6131bd3c31eaa0f69322dd6349d92565f",
+    "dest": "nuget-sources",
+    "dest-filename": "jint.4.18.2.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.app.runtime.linux-x64/10.0.16/microsoft.aspnetcore.app.runtime.linux-x64.10.0.16.nupkg",
+    "sha512": "69842046694fb565f8bb2633844a95acf1d8020eea4c032985e7eb46d7c1f3b702d927a4ca44a1e0b63f82a8971e2ff2512933162294c5b83371347a9bc3945c",
+    "dest": "nuget-sources",
+    "dest-filename": "microsoft.aspnetcore.app.runtime.linux-x64.10.0.16.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.data.sqlite/10.0.16/microsoft.data.sqlite.10.0.16.nupkg",
+    "sha512": "e41f5b106c6fc3adb27b14018fee9d8099fcf911a5e90a6fe55a6428408bf71392051e491da1a4bf233d31ea808621b7666e80508b14f36e7171d62dc0536614",
+    "dest": "nuget-sources",
+    "dest-filename": "microsoft.data.sqlite.10.0.16.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.data.sqlite.core/10.0.16/microsoft.data.sqlite.core.10.0.16.nupkg",
+    "sha512": "c34a87e7e260c63380f338b737324b4f91506742c6f7e48d797ff24bd968ae2f20347cbc06b9a52abb2b9f9b091c6b4e9ec813c0d92c030d5fda49eee2e327c6",
+    "dest": "nuget-sources",
+    "dest-filename": "microsoft.data.sqlite.core.10.0.16.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.host.linux-x64/10.0.16/microsoft.netcore.app.host.linux-x64.10.0.16.nupkg",
+    "sha512": "12f5aaa5e061a395cb5c3ad393134ee13d68a79c098bf7188db3c02b354e96601a8cf3b304c7c73858f21f6764df4166a8ed5ac4579498b5a145eea6498fb6c2",
+    "dest": "nuget-sources",
+    "dest-filename": "microsoft.netcore.app.host.linux-x64.10.0.16.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.linux-x64/10.0.16/microsoft.netcore.app.runtime.linux-x64.10.0.16.nupkg",
+    "sha512": "b4581ec53b743884f3505b4fd80cb8b3a00cc50e41536e4ce29ee23f965577778fa3ba91c7921b3824857962a1dfb890696b259950401bffb160ea7d7aa7d130",
+    "dest": "nuget-sources",
+    "dest-filename": "microsoft.netcore.app.runtime.linux-x64.10.0.16.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.bundle_e_sqlite3/2.1.14/sqlitepclraw.bundle_e_sqlite3.2.1.14.nupkg",
+    "sha512": "8ff83d17c5db7269cd6eb96527dc138f7f823f63e3c0a58501282dacef029523d3dea42b000c1b8635211de7f7b388b82f86da22b247e443df6e7d6c471fca1e",
+    "dest": "nuget-sources",
+    "dest-filename": "sqlitepclraw.bundle_e_sqlite3.2.1.14.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.core/2.1.14/sqlitepclraw.core.2.1.14.nupkg",
+    "sha512": "bf142a52ff5c26ba857054f3b9fa11006ddeba68ecc8efc5115705952471a7f05ff03ed8ed34c2d9a162d203d025c71cb2d368e2c96248df7f4c70870e0216bb",
+    "dest": "nuget-sources",
+    "dest-filename": "sqlitepclraw.core.2.1.14.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.lib.e_sqlite3/2.1.14/sqlitepclraw.lib.e_sqlite3.2.1.14.nupkg",
+    "sha512": "ea821cdad2dd3792458c7826e82b1afcd6ca31fcb6534cb0c3454de653bbbb92b474f0bc128e4cc0f8d92a91784072eb840169cbaec2071d4bb9702b95080327",
+    "dest": "nuget-sources",
+    "dest-filename": "sqlitepclraw.lib.e_sqlite3.2.1.14.nupkg"
+  },
+  {
+    "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/sqlitepclraw.provider.e_sqlite3/2.1.14/sqlitepclraw.provider.e_sqlite3.2.1.14.nupkg",
+    "sha512": "104465773e527c2836bc97ffc9a1ecb6fb8648cf420f9ac7496ab7e1f9f7a320032cc227ae5439ab091e9a6cb60a9d1e106be99766b0605b1f5a13d2ecfb4b94",
+    "dest": "nuget-sources",
+    "dest-filename": "sqlitepclraw.provider.e_sqlite3.2.1.14.nupkg"
+  }
+]

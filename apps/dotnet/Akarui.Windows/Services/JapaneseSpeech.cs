@@ -1,0 +1,183 @@
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Media.Core;
+using Windows.Media.Playback;
+using Windows.Media.SpeechSynthesis;
+using Windows.Storage.Streams;
+
+namespace Akarui.Windows.Services;
+
+/// <summary>
+/// Japanese pronunciation through the voices of Windows. Spoken audio is kept in memory, so a reading
+/// heard once plays again at once. When Windows has no Japanese voice, IsAvailable is false and the
+/// app says how to add one instead of showing buttons that do nothing.
+/// </summary>
+public sealed class JapaneseSpeech : IDisposable
+{
+    private const int MaximumCachedClips = 300;
+    private static readonly TimeSpan PauseBetweenRepetitions = TimeSpan.FromMilliseconds(450);
+
+    private readonly SpeechSynthesizer synthesizer = new();
+    private readonly MediaPlayer player = new();
+    private readonly Dictionary<string, byte[]> cachedClips = [];
+    private readonly LinkedList<string> clipsByAge = new();
+    private CancellationTokenSource? currentPlayback;
+
+    public JapaneseSpeech()
+    {
+        player.AudioCategory = MediaPlayerAudioCategory.Speech;
+        Voices = FindJapaneseVoices();
+    }
+
+    public IReadOnlyList<VoiceInformation> Voices { get; }
+
+    public bool IsAvailable => Voices.Count > 0;
+
+    public IReadOnlyList<string> VoiceNames => Voices.Select(voice => voice.DisplayName).ToList();
+
+    /// <summary>Natural (neural) voices first, then the others; women's voices are not preferred over men's.</summary>
+    private static List<VoiceInformation> FindJapaneseVoices()
+    {
+        var japaneseVoices = SpeechSynthesizer.AllVoices.Where(voice =>
+        {
+            var isJapanese = voice.Language.StartsWith("ja", StringComparison.OrdinalIgnoreCase);
+
+            return isJapanese;
+        });
+
+        var voicesInOrder = japaneseVoices.OrderBy(voice =>
+        {
+            var isNatural = voice.DisplayName.Contains("Natural", StringComparison.OrdinalIgnoreCase);
+
+            return isNatural ? 0 : 1;
+        });
+
+        return voicesInOrder.ToList();
+    }
+
+    /// <summary>Speaks the text, stopping whatever was playing.</summary>
+    public async Task SpeakAsync(string text, double speed, int repetitions, string voiceName)
+    {
+        Stop();
+
+        var hasNothingToSay = string.IsNullOrWhiteSpace(text) || !IsAvailable;
+
+        if (hasNothingToSay)
+        {
+            return;
+        }
+
+        var playback = new CancellationTokenSource();
+        currentPlayback = playback;
+
+        try
+        {
+            var voice = ChooseVoice(voiceName);
+            var clip = await GetClipAsync(text, speed, voice);
+
+            for (var repetition = 0; repetition < Math.Max(1, repetitions); repetition++)
+            {
+                if (repetition > 0)
+                {
+                    await Task.Delay(PauseBetweenRepetitions, playback.Token);
+                }
+
+                await PlayClipAsync(clip, playback.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Something else started speaking.
+        }
+    }
+
+    public void Stop()
+    {
+        currentPlayback?.Cancel();
+        currentPlayback = null;
+        player.Pause();
+    }
+
+    private VoiceInformation ChooseVoice(string voiceName)
+    {
+        var chosenVoice = Voices.FirstOrDefault(voice => voice.DisplayName == voiceName);
+
+        return chosenVoice ?? Voices[0];
+    }
+
+    private async Task<byte[]> GetClipAsync(string text, double speed, VoiceInformation voice)
+    {
+        var cacheKey = $"{voice.Id}|{speed:0.00}|{text}";
+
+        if (cachedClips.TryGetValue(cacheKey, out var cachedClip))
+        {
+            return cachedClip;
+        }
+
+        synthesizer.Voice = voice;
+        synthesizer.Options.SpeakingRate = Math.Clamp(speed, 0.5, 2);
+        using var stream = await synthesizer.SynthesizeTextToStreamAsync(text);
+        var clip = await ReadAllBytesAsync(stream);
+        RememberClip(cacheKey, clip);
+
+        return clip;
+    }
+
+    private void RememberClip(string cacheKey, byte[] clip)
+    {
+        cachedClips[cacheKey] = clip;
+        clipsByAge.AddLast(cacheKey);
+
+        while (clipsByAge.Count > MaximumCachedClips)
+        {
+            var oldestKey = clipsByAge.First!.Value;
+            clipsByAge.RemoveFirst();
+            cachedClips.Remove(oldestKey);
+        }
+    }
+
+    private static async Task<byte[]> ReadAllBytesAsync(IRandomAccessStream stream)
+    {
+        var bytes = new byte[stream.Size];
+        using var reader = new DataReader(stream.GetInputStreamAt(0));
+        await reader.LoadAsync((uint)stream.Size);
+        reader.ReadBytes(bytes);
+
+        return bytes;
+    }
+
+    private async Task PlayClipAsync(byte[] clip, CancellationToken cancellation)
+    {
+        var finished = new TaskCompletionSource();
+
+        void OnEnded(MediaPlayer sender, object args) => finished.TrySetResult();
+        void OnFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args) => finished.TrySetResult();
+
+        var stream = new InMemoryRandomAccessStream();
+        await stream.WriteAsync(clip.AsBuffer());
+        stream.Seek(0);
+
+        player.MediaEnded += OnEnded;
+        player.MediaFailed += OnFailed;
+
+        try
+        {
+            player.Source = MediaSource.CreateFromStream(stream, "audio/wav");
+            player.Play();
+
+            using var registration = cancellation.Register(() => finished.TrySetCanceled());
+            await finished.Task;
+        }
+        finally
+        {
+            player.MediaEnded -= OnEnded;
+            player.MediaFailed -= OnFailed;
+        }
+    }
+
+    public void Dispose()
+    {
+        Stop();
+        player.Dispose();
+        synthesizer.Dispose();
+    }
+}
