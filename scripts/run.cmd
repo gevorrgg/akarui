@@ -1,5 +1,5 @@
 @echo off
-rem Builds Akarui and starts it: run windows, run web, run android or run linux.
+rem Builds Akarui and starts it: run windows, run android or run linux.
 rem Without a name: the Windows app.
 setlocal
 cd /d "%~dp0.."

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds Akarui and starts it: scripts/run.sh macos, ios, linux, web or android.
+# Builds Akarui and starts it: scripts/run.sh macos, ios, linux or android.
 # Without a name: the app for this computer.
 set -eu
 cd "$(dirname "$0")/.."

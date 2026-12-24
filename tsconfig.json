@@ -1,20 +1,19 @@
 {
   "compilerOptions": {
     "target": "ES2025",
-    "lib": ["ES2025", "DOM", "DOM.Iterable"],
+    "lib": ["ES2025"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
-    "jsx": "react-jsx",
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["vite/client", "node", "vite-plugin-pwa/client"]
+    "types": ["node"]
   },
-  "include": ["src", "tools", "scripts", "tests", "e2e", "*.ts"]
+  "include": ["src", "tools", "scripts", "tests", "*.ts"]
 }

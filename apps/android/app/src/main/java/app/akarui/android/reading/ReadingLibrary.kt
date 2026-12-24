@@ -8,9 +8,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.zip.Inflater
 
 /**
  * The reading library: the bundled pack (content-packs/reading/akarui-reading.sqlite, built by
@@ -349,11 +347,12 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
             translation = row.optionalText(3)
         }
 
-        val text = String(body, Charsets.UTF_8)
-        val readingList = String(readings, Charsets.UTF_8).split('\u001F')
-        val decoded = decodeStructure(structure)
-        val forms = loadForms(decoded.tokens.map { it.form }.filter { it >= 0 }.toSet())
-        val paragraphs = buildParagraphs(text, decoded, readingList, forms)
+        val bodyText = String(body, Charsets.UTF_8)
+        // The source's readings are separated by the unit separator character.
+        val sourceReadings = String(readings, Charsets.UTF_8).split('\u001F')
+        val decoded = PackedTextStructure.decode(structure)
+        val forms = loadForms(decoded.words.filter { it.hasForm }.map { it.formId }.toSet())
+        val paragraphs = ReadingParagraphBuilder(bodyText, decoded, sourceReadings, forms).build()
 
         ReadingDocument(
             summary = summary,
@@ -425,185 +424,4 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
         }
         return forms
     }
-}
-
-/** Raw DEFLATE and unsigned LEB128 numbers, the two encodings of the pack (see tools/reading/pipeline/pack.ts). */
-object PackDecoding {
-    fun inflate(data: ByteArray?): ByteArray {
-        if (data == null || data.isEmpty()) return ByteArray(0)
-        val inflater = Inflater(true)
-        try {
-            inflater.setInput(data)
-            val output = ByteArrayOutputStream(data.size * 4)
-            val buffer = ByteArray(64 * 1024)
-            while (!inflater.finished()) {
-                val count = inflater.inflate(buffer)
-                if (count == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
-                output.write(buffer, 0, count)
-            }
-            return output.toByteArray()
-        } finally {
-            inflater.end()
-        }
-    }
-
-    /** N, then N × (id gap, count): the profiles and postings of the pack. */
-    fun counts(compressed: ByteArray?): List<Pair<Int, Int>> {
-        val reader = VarintReader(inflate(compressed))
-        val total = reader.next()
-        val pairs = ArrayList<Pair<Int, Int>>(total)
-        var id = 0
-        repeat(total) {
-            id += reader.next()
-            pairs += id to reader.next()
-        }
-        return pairs
-    }
-}
-
-/** Unsigned LEB128, seven bits at a time, lowest first. */
-class VarintReader(private val bytes: ByteArray) {
-    private var position = 0
-
-    fun next(): Int {
-        var value = 0
-        var shift = 0
-        while (position < bytes.size) {
-            val byte = bytes[position].toInt() and 0xFF
-            position += 1
-            value = value or ((byte and 0x7F) shl shift)
-            if (byte and 0x80 == 0) break
-            shift += 7
-        }
-        return value
-    }
-}
-
-// The structure blob (see tools/reading/pipeline/pack.ts)
-
-internal class DecodedStructure {
-    data class Paragraph(val length: Int, val isHeading: Boolean)
-    data class Token(val start: Int, val length: Int, val form: Int)
-    data class ExplicitRuby(val start: Int, val length: Int, val confidence: Int)
-
-    val paragraphs = mutableListOf<Paragraph>()
-    var sentenceCount = 0
-    val tokens = mutableListOf<Token>()
-    val explicitRuby = mutableListOf<ExplicitRuby>()
-}
-
-internal fun decodeStructure(data: ByteArray): DecodedStructure {
-    val reader = VarintReader(data)
-    val decoded = DecodedStructure()
-    reader.next()
-
-    repeat(reader.next()) {
-        val value = reader.next()
-        decoded.paragraphs += DecodedStructure.Paragraph(value / 2, value % 2 == 1)
-    }
-
-    decoded.sentenceCount = reader.next()
-    repeat(decoded.sentenceCount) {
-        reader.next()
-        reader.next()
-    }
-
-    var end = 0
-    repeat(reader.next()) {
-        val start = end + reader.next()
-        val length = reader.next()
-        decoded.tokens += DecodedStructure.Token(start, length, reader.next() - 1)
-        end = start + length
-    }
-
-    end = 0
-    repeat(reader.next()) {
-        val start = end + reader.next()
-        val length = reader.next()
-        decoded.explicitRuby += DecodedStructure.ExplicitRuby(start, length, reader.next())
-        end = start + length
-    }
-
-    return decoded
-}
-
-/**
- * Splits the body into paragraphs of pieces. A piece is a word, except that words under one furigana of
- * their own (a number compound, or a reading the source gives over two words) are joined, so that the
- * reading sits over all of them. Offsets are UTF-16 units, as Kotlin strings count them.
- */
-internal fun buildParagraphs(units: String, decoded: DecodedStructure, explicitReadings: List<String>, forms: Map<Int, ReadingForm>): List<ReadingParagraph> {
-    fun text(start: Int, length: Int): String {
-        val end = minOf(units.length, start + length)
-        return if (start < end) units.substring(start, end) else ""
-    }
-
-    val paragraphs = mutableListOf<ReadingParagraph>()
-    val tokens = decoded.tokens
-    val explicitRuby = decoded.explicitRuby
-    var tokenIndex = 0
-    var rubyIndex = 0
-    var paragraphStart = 0
-    var pieceNumber = 0
-
-    for ((paragraphNumber, paragraph) in decoded.paragraphs.withIndex()) {
-        val paragraphEnd = paragraphStart + paragraph.length
-        val pieces = mutableListOf<ReadingPiece>()
-        var position = paragraphStart
-
-        fun addPiece(start: Int, end: Int, vocabularyId: Int?, ruby: List<Ruby>) {
-            if (end <= start) return
-            val pieceText = text(start, end - start)
-            pieces += ReadingPiece(pieceNumber, pieceText, ruby, vocabularyId, ReaderProfile.kanjiIn(pieceText))
-            pieceNumber += 1
-        }
-
-        while (tokenIndex < tokens.size && tokens[tokenIndex].start < paragraphEnd) {
-            val token = tokens[tokenIndex]
-
-            if (token.start > position) addPiece(position, token.start, null, emptyList())
-
-            while (rubyIndex < explicitRuby.size && explicitRuby[rubyIndex].start + explicitRuby[rubyIndex].length <= token.start) {
-                rubyIndex += 1
-            }
-
-            var pieceEnd = token.start + token.length
-            var pieceVocabulary = if (token.form >= 0) forms[token.form]?.vocabularyId else null
-            var ruby = mutableListOf<Ruby>()
-            var lastToken = tokenIndex
-            var explicit = rubyIndex
-
-            // Furigana of its own over this word: take in every word it covers.
-            while (explicit < explicitRuby.size && explicitRuby[explicit].start < pieceEnd) {
-                val annotation = explicitRuby[explicit]
-                pieceEnd = maxOf(pieceEnd, annotation.start + annotation.length)
-
-                while (lastToken + 1 < tokens.size && tokens[lastToken + 1].start < pieceEnd) {
-                    lastToken += 1
-                    pieceEnd = maxOf(pieceEnd, tokens[lastToken].start + tokens[lastToken].length)
-                    if (pieceVocabulary == null && tokens[lastToken].form >= 0) pieceVocabulary = forms[tokens[lastToken].form]?.vocabularyId
-                }
-
-                val reading = explicitReadings.getOrElse(explicit) { "" }
-                ruby += Ruby(annotation.start - token.start, annotation.length, reading, annotation.confidence == 0)
-                explicit += 1
-            }
-
-            if (ruby.isEmpty() && token.form >= 0) {
-                forms[token.form]?.let { form -> ruby = form.ruby.toMutableList() }
-            }
-
-            addPiece(token.start, minOf(pieceEnd, paragraphEnd), pieceVocabulary, ruby)
-            position = minOf(pieceEnd, paragraphEnd)
-            tokenIndex = lastToken + 1
-            rubyIndex = explicit
-        }
-
-        if (position < paragraphEnd) addPiece(position, paragraphEnd, null, emptyList())
-
-        paragraphs += ReadingParagraph(paragraphNumber, paragraph.isHeading, pieces)
-        paragraphStart = paragraphEnd + 1
-    }
-
-    return paragraphs
 }

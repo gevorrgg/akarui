@@ -9,9 +9,10 @@ struct DrawingQuestionView: View {
 
     var body: some View {
         PromptView(context: context, prompt: question.prompt)
-        MutedText(question.guidance).multilineTextAlignment(.center)
 
-        Group {
+        // A stack, not a Group: a Group passes its modifiers on to its children, and before the
+        // drawing has arrived there is none, so the task that asks for it would never start.
+        VStack {
             if let drawing {
                 if isStudying {
                     BigCharacter(symbol: drawing.symbol)

@@ -59,7 +59,6 @@ fun DrawingQuestionView(context: QuestionContext, question: Question.Drawing) {
     }
 
     PromptView(context, question.prompt)
-    MutedText(question.guidance, Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 
     val shown = drawing ?: return
 

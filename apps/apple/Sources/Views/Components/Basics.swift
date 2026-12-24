@@ -249,13 +249,15 @@ extension View {
     /// What scrolls under the toolbar (the navigation bar on iPhone and iPad) fades into the page:
     /// the system's soft edge alone is faint over the app's pages, and on the Mac it does not show in
     /// full screen.
-    func toolbarHaze() -> some View {
-        overlay(alignment: .top) { ToolbarHaze() }
+    /// - Parameter color: The colour of what lies under the haze; nil for the app's page colour.
+    func toolbarHaze(color: Color? = nil) -> some View {
+        overlay(alignment: .top) { ToolbarHaze(color: color) }
     }
 }
 
 private struct WindowPageTitle: ViewModifier {
     let title: String
+    @Environment(\.isCoveredBySession) private var isCoveredBySession
 
     func body(content: Content) -> some View {
         #if os(macOS)
@@ -264,15 +266,18 @@ private struct WindowPageTitle: ViewModifier {
             .navigationTitle(title)
             .toolbar(removing: .title)
             .toolbar {
-                // Plain text, as a window title: no glass capsule behind it on macOS 26.
-                if #available(macOS 26, *) {
-                    ToolbarItem(placement: .principal) {
-                        titleText
-                    }
-                    .sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItem(placement: .principal) {
-                        titleText
+                // While a session covers the page the title would float above it, so it goes.
+                if !isCoveredBySession {
+                    // Plain text, as a window title: no glass capsule behind it on macOS 26.
+                    if #available(macOS 26, *) {
+                        ToolbarItem(placement: .principal) {
+                            titleText
+                        }
+                        .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .principal) {
+                            titleText
+                        }
                     }
                 }
             }
@@ -292,9 +297,12 @@ private struct SoftWindowTop: ViewModifier {
     func body(content: Content) -> some View {
         #if os(macOS)
         if #available(macOS 26, *) {
+            // The system's soft edge is hidden: every page draws its own haze of the page's
+            // colour under the toolbar (`toolbarHaze`, `pageHeader`). The system's took about
+            // 1.5 s to settle into a new theme, so it changed in view after the rest of the page.
             content
                 .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-                .scrollEdgeEffectStyle(.soft, for: .top)
+                .scrollEdgeEffectHidden(true, for: .top)
         } else {
             content
         }
@@ -312,6 +320,8 @@ private struct SoftWindowTop: ViewModifier {
 /// toolbar, thinning out just below it. For where the system's soft scroll edge does not show.
 struct ToolbarHaze: View {
     @Environment(\.akarui) private var akarui
+    /// The colour of what lies under the haze; nil for the app's page colour.
+    var color: Color?
 
     var body: some View {
         GeometryReader { geometry in
@@ -322,7 +332,7 @@ struct ToolbarHaze: View {
             #else
             let height = max(toolbar, 1)
             #endif
-            let page = akarui.colors.page
+            let page = color ?? akarui.colors.page
 
             #if os(macOS)
             let stops: [Gradient.Stop] = [

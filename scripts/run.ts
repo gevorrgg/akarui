@@ -2,12 +2,12 @@
  * Builds Akarui for one platform and starts it. Called by run.cmd and run.sh:
  *
  *   run              the app for this computer
- *   run <platform>   web, windows, linux, android, macos or ios
+ *   run <platform>   windows, linux, android, macos or ios
  */
 import { runAndroid } from './android.ts';
 import { runIos, runMacos } from './apple.ts';
 import { RunError } from './commands.ts';
-import { runLinux, runWeb, runWindows } from './desktop.ts';
+import { runLinux, runWindows } from './desktop.ts';
 
 interface Platform {
   /** The systems (process.platform) this app can be built on. */
@@ -16,7 +16,6 @@ interface Platform {
 }
 
 const PLATFORMS = new Map<string, Platform>([
-  ['web', { buildsOn: ['win32', 'darwin', 'linux'], run: runWeb }],
   ['windows', { buildsOn: ['win32'], run: runWindows }],
   ['linux', { buildsOn: ['linux', 'win32'], run: runLinux }],
   ['android', { buildsOn: ['win32', 'darwin', 'linux'], run: runAndroid }],

@@ -7,7 +7,6 @@ and no server: devices sync, if wanted, through a folder that a sync service alr
 
 | Platform | Interface | Engine runs in | Folder |
 | --- | --- | --- | --- |
-| Web (PWA) | React | the browser | `src/` |
 | Windows | WinUI 3 (Windows App SDK) | Jint | `apps/dotnet/Akarui.Windows` |
 | Linux | GTK 4 and libadwaita (Gir.Core) | Jint | `apps/dotnet/Akarui.Linux` |
 | Android | Jetpack Compose, Material 3 | QuickJS | `apps/android` |
@@ -29,7 +28,6 @@ One command builds an app and starts it:
 | Mac | | `scripts/run.sh macos` | |
 | iPhone (simulator) | | `scripts/run.sh ios` | |
 | Android | `.\scripts\run android` | `scripts/run.sh android` | `scripts/run.sh android` |
-| Web | `.\scripts\run web` | `scripts/run.sh web` | `scripts/run.sh web` |
 
 Without a name it runs the app for this computer. It builds the engine first and says what to install
 when a tool is missing. Android uses a connected phone, or else an emulator, which it creates the first
@@ -38,8 +36,7 @@ time. The steps are in `scripts/`.
 ## Start here
 
     npm ci
-    npm run engine       builds engine-dist/akarui-engine.js, which every native app loads
-    npm run dev          the web app, http://localhost:8321/
+    npm run engine       builds engine-dist/akarui-engine.js, which every app loads
 
 The engine bundle is a build output and is not kept in the repository: run `npm run engine` once after
 cloning, and again after changing anything in `src/`. The native builds copy it from `engine-dist/`.
@@ -61,7 +58,6 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 | `src/content/` | Types and lookup for the study material |
 | `src/exercises/`, `src/questions/`, `src/training/` | Exercises, judging answers, choosing the next question, sessions |
 | `src/engine/` | The engine the native apps load: one JSON command interface over the code above |
-| `src/app/`, `src/pages/`, `src/components/`, `src/services/`, `src/styles/` | The web app |
 | `public/content/` | Generated study material, loaded level by level. Separate from progress. |
 | `content-sources/reading/` | AKARUI's own reading texts and the reading library's exclusions and corrections |
 | `content-packs/reading/` | The reading pack the Mac app bundles (built, not kept in git), its manifest and build report |
@@ -70,13 +66,12 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 | `packaging/` | Flatpak, AppImage and MSIX packaging |
 | `scripts/` | Builds and starts each app: `run.cmd`, `run.sh` and their steps |
 | `tools/` | Builds the content, the font, the engine test vectors; `tools/reading/` the reading library |
-| `tests/`, `e2e/` | Unit tests of the logic and the engine; browser tests of the web app |
+| `tests/` | Unit tests of the logic and the engine |
 
 ## Check it
 
     npm run typecheck
     npm test                     logic, content and the built engine
-    npm run test:browser         the built web app in Chrome
     dotnet test apps/dotnet/Akarui.Shared.Tests
 
 ## Rebuild the content

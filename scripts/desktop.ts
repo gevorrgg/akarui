@@ -1,15 +1,13 @@
-/** The web app, and the .NET apps for Windows and Linux. */
+/** The .NET apps for Windows and Linux. */
 import { join } from 'node:path';
 import {
   IS_WINDOWS,
   PROJECT_DIRECTORY,
   announce,
   buildEngine,
-  installPackagesWhenMissing,
   mentionMissingReadingLibrary,
   requireProgram,
   run,
-  runNpm,
 } from './commands.ts';
 
 /** Its global.json chooses the .NET SDK, so dotnet has to start here. */
@@ -18,14 +16,6 @@ const DOTNET_ADVICE = 'The .NET 10 SDK is missing: install it from https://dotne
 
 const LINUX_PACKAGES_ADVICE = `The Linux app needs the .NET 10 SDK, GTK 4 and libadwaita. On Ubuntu or Debian:
   sudo apt install dotnet-sdk-10.0 libgtk-4-1 libadwaita-1-0`;
-
-export function runWeb(): void {
-  installPackagesWhenMissing();
-  announce('Building the web app');
-  runNpm('run', 'build');
-  announce('Starting the web app (Ctrl+C stops it)');
-  runNpm('run', 'preview', '--', '--open');
-}
 
 export function runWindows(): void {
   requireProgram('dotnet', ['--version'], DOTNET_ADVICE);

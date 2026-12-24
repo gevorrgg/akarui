@@ -208,6 +208,28 @@ final class StudyFlowUITests: XCTestCase {
         app.buttons["Like Guided strokes"].firstMatch.tap()
     }
 
+    /// A writing exercise started from Exercises shows its writing pad once the new characters have
+    /// been introduced (the pad was missing when its drawing was never asked for).
+    func testAWritingExerciseShowsItsPad() {
+        openPage("Exercises")
+        let writing = button(startingWith: "Writing")
+        XCTAssertTrue(scrollTo(writing), "The library should list Writing.")
+        writing.tap()
+
+        let start = app.buttons["Start Guided strokes"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+
+        let gotIt = app.buttons["Got it"].firstMatch
+        for _ in 0..<15 where gotIt.waitForExistence(timeout: 3) {
+            gotIt.tap()
+        }
+
+        let pad = app.descendants(matching: .any)["Writing pad"].firstMatch
+        XCTAssertTrue(pad.waitForExistence(timeout: 10), "The writing pad should be shown.")
+        keepScreenshot("writing-pad")
+    }
+
     /// Holding a card shows it and letting go hides it, as on the Mac: nothing opens, and the app goes
     /// on running (the system's context menu preview, used before, could stop it).
     func testHoldingACardPeeksWithoutOpeningIt() {

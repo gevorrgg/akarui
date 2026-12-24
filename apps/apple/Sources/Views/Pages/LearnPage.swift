@@ -107,10 +107,8 @@ private struct HomeContent: View {
     private func mainAction(isCompact: Bool, showsNextSymbol: Bool = true) -> some View {
         VStack(spacing: isCompact ? 12 : 24) {
             if home.scripts.count > 1 {
-                SegmentedChoice(choices: home.scripts, chosenValue: home.script) { script in
-                    Task { await state.attempt("Changing the script") { try await state.changeSetting(group: "study", key: "script", value: .string(script)) } }
-                }
-                .fixedSize()
+                // The same glass choice as the script on Cards.
+                GlassChoice(choices: home.scripts, chosenValue: home.script, label: "Script", choose: changeScript)
             }
 
             VStack(spacing: 12) {
@@ -144,6 +142,15 @@ private struct HomeContent: View {
             }
 
             ActivitySquaresView(activity: home.activity, square: isCompact ? 9 : 11, gap: isCompact ? 2 : 3)
+        }
+    }
+
+    /// Studies another script (kanji, hiragana or katakana) from now on.
+    private func changeScript(to script: String) {
+        Task {
+            await state.attempt("Changing the script") {
+                try await state.changeSetting(group: "study", key: "script", value: .string(script))
+            }
         }
     }
 }
