@@ -274,6 +274,9 @@ extension EnvironmentValues {
     @Entry var isShownPage = true
     /// Whether the page is shown over Learn (on a narrow screen), and so has a close button.
     @Entry var isOverLearn = false
+    /// Whether a study session covers the pages: then their toolbar controls (the Mac's sidebar
+    /// button and page title) are taken away, as they would have nothing to act on.
+    @Entry var isCoveredBySession = false
 }
 
 extension View {

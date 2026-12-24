@@ -1,0 +1,140 @@
+using Akarui.Linux.Controls;
+using Akarui.Linux.Services;
+using Akarui.Linux.Views;
+using Akarui.Shared;
+using Akarui.Shared.Protocol;
+
+namespace Akarui.Linux;
+
+/// <summary>Moving between pages, starting a study session, and opening a character.</summary>
+public sealed partial class MainWindow
+{
+    private void OnPageChosen(string chosenPage)
+    {
+        if (split.GetCollapsed())
+        {
+            split.SetShowSidebar(false);
+        }
+
+        var isAlreadyShown = chosenPage == currentPage && currentView is not null && currentView is not SessionView;
+
+        if (!isAlreadyShown)
+        {
+            ShowPage(chosenPage);
+        }
+    }
+
+    private int viewRequestNumber;
+
+    /// <summary>
+    /// Shows a page once it has what it needs; the stack slides to it from the side it lies on
+    /// in the switcher. A page the learner has already moved past is dropped.
+    /// </summary>
+    private void ShowPage(string page)
+    {
+        if (app is null)
+        {
+            return;
+        }
+
+        currentPage = page;
+        var view = CreateView(page);
+        currentView?.Leave();
+        currentView = view;
+
+        sidebar.MarkPageAsShown(page);
+
+        _ = LoadAndShowAsync(view, () =>
+        {
+            var host = pageHosts[page];
+            Ui.RemoveAllChildren(host);
+            host.Append(view.Widget);
+            pageSlides.SetVisibleChildName(page);
+            modeStack.SetVisibleChildName("pages");
+        });
+    }
+
+    private async Task LoadAndShowAsync(AppView view, Action show)
+    {
+        var requestNumber = ++viewRequestNumber;
+
+        try
+        {
+            await view.LoadAsync();
+        }
+        catch (Exception error)
+        {
+            await ShowErrorAsync("Something went wrong", error);
+
+            return;
+        }
+
+        var isStillWanted = requestNumber == viewRequestNumber;
+
+        if (isStillWanted)
+        {
+            show();
+        }
+    }
+
+    private AppView CreateView(string page)
+    {
+        return page switch
+        {
+            "cards" => new CardsView(app!, this),
+            "decks" => new DecksView(app!, this),
+            "reading" => new ReadingView(app!, this),
+            "exercises" => new ExercisesView(app!, this),
+            "progress" => new ProgressView(app!, this),
+            "settings" => new SettingsView(app!, this),
+            _ => new LearnView(app!, this),
+        };
+    }
+
+    public void ShowLearn()
+    {
+        ShowPage("learn");
+    }
+
+    public void ShowPageNamed(string page)
+    {
+        ShowPage(page);
+    }
+
+    public void StartSession(IReadOnlyList<string>? onlySymbols = null, SessionFocus? focus = null)
+    {
+        var session = new SessionView(app!, this, onlySymbols, focus);
+        currentView?.Leave();
+        currentView = session;
+
+        _ = LoadAndShowAsync(session, () =>
+        {
+            Ui.RemoveAllChildren(sessionHost);
+            sessionHost.Append(session.Widget);
+            modeStack.SetVisibleChildName("session");
+        });
+    }
+
+    public async Task OpenCharacterAsync(string symbol)
+    {
+        try
+        {
+            var viewBefore = currentView;
+            var dialog = new CharacterDialog(app!, this, symbol);
+            await dialog.ShowAsync();
+
+            // Its progress may have changed; unless the dialog started a session, show it again.
+            var isStillOnSamePage = currentView == viewBefore;
+            var isOnBrowsingPage = currentView is CardsView or LearnView or ProgressView;
+
+            if (isStillOnSamePage && isOnBrowsingPage)
+            {
+                ShowPage(currentPage);
+            }
+        }
+        catch (Exception error)
+        {
+            await ShowErrorAsync("This card could not be opened", error);
+        }
+    }
+}

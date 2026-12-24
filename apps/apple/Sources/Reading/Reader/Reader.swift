@@ -1,0 +1,325 @@
+import SwiftUI
+
+/// The reader: one text, paragraph by paragraph, with furigana over its words.
+///
+/// Clicking a word shows what it is and its kanji, each of which can be added to My list or opened.
+/// The reader remembers where the learner was, and Mark as Read records the text as finished.
+struct Reader: View {
+    @Environment(ReadingState.self) private var reading
+    @Environment(\.akarui) private var akarui
+    let uid: String
+    let openCharacter: (String) -> Void
+
+    @AppStorage("reading.furigana") private var furiganaModeName = FuriganaMode.newKanji.rawValue
+    @AppStorage("reading.textSize") private var textSize = 20.0
+    @State private var document: ReadingDocument?
+    @State private var problem: String?
+    /// The paragraph at the top of the screen, saved as the place to come back to.
+    @State private var topParagraph: Int?
+    @State private var hasRestoredPosition = false
+
+    var body: some View {
+        Group {
+            if let document {
+                textPage(document)
+            } else if let problem {
+                ContentUnavailableView("This Text Cannot Be Opened", systemImage: "doc.questionmark", description: Text(problem))
+            } else {
+                LoadingIndicator()
+            }
+        }
+        .background(akarui.colors.page)
+        .softWindowTop()
+        .navigationTitle(document?.summary.title ?? "")
+        .toolbar {
+            ReaderToolbar(
+                furiganaModeName: $furiganaModeName,
+                textSize: $textSize,
+                isFinished: isFinished,
+                isTextOpen: document != nil,
+                toggleFinished: toggleFinished
+            )
+        }
+        #if os(iOS)
+        // The text has the whole screen, as in Books.
+        .toolbar(.hidden, for: .tabBar)
+        #endif
+        .task(id: uid) { await openDocument() }
+    }
+
+    private var isFinished: Bool { reading.entry(uid)?.finishedAt != nil }
+
+    private var furiganaMode: FuriganaMode { FuriganaMode(rawValue: furiganaModeName) ?? .newKanji }
+
+    private func textPage(_ document: ReadingDocument) -> some View {
+        ScrollViewReader { scroller in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: textSize * 0.7) {
+                    ReaderTextHeader(document: document, textSize: textSize)
+                        .padding(.bottom, 12)
+
+                    ForEach(document.paragraphs) { paragraph in
+                        ReaderParagraph(paragraph: paragraph, textSize: textSize, furiganaMode: furiganaMode,
+                                        learner: reading.profile, openCharacter: openCharacter)
+                            .id(paragraph.id)
+                    }
+
+                    ReaderTextFooter(document: document, isFinished: isFinished, toggleFinished: toggleFinished)
+                        .padding(.top, 32)
+                }
+                .scrollTargetLayout()
+                .frame(maxWidth: 760, alignment: .leading)
+                .padding(.horizontal, 32)
+                .padding(.vertical, 24)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollPosition(id: $topParagraph, anchor: .top)
+            .toolbarHaze()
+            .onAppear { scrollToSavedPosition(scroller) }
+            .onChange(of: topParagraph) { _, paragraph in
+                guard let paragraph, hasRestoredPosition else {
+                    return
+                }
+                Task { await reading.recordPosition(uid, paragraph: paragraph) }
+            }
+        }
+    }
+
+    private func openDocument() async {
+        await reading.open()
+        guard let library = reading.library else {
+            problem = reading.problem
+            return
+        }
+
+        do {
+            let opened = try await library.document(uid: uid)
+            document = opened
+            await reading.recordOpening(opened.summary)
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+
+    /// Back where the learner last was, if they had read on.
+    private func scrollToSavedPosition(_ scroller: ScrollViewProxy) {
+        let savedParagraph = reading.entry(uid)?.paragraph ?? 0
+        if savedParagraph > 0 {
+            scroller.scrollTo(savedParagraph, anchor: .top)
+        }
+        hasRestoredPosition = true
+    }
+
+    private func toggleFinished() {
+        Task { await reading.setFinished(uid, !isFinished) }
+    }
+}
+
+/// Which furigana the reader shows.
+enum FuriganaMode: String, CaseIterable, Identifiable {
+    case all
+    /// Only over kanji the learner has not made strong yet.
+    case newKanji
+    case none
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .all: "All"
+        case .newKanji: "New Kanji"
+        case .none: "None"
+        }
+    }
+}
+
+/// The reader's toolbar: the furigana mode and the text size (on iPhone and iPad in one menu, as in
+/// Books), and Mark as Read.
+private struct ReaderToolbar: ToolbarContent {
+    @Binding var furiganaModeName: String
+    @Binding var textSize: Double
+    let isFinished: Bool
+    let isTextOpen: Bool
+    let toggleFinished: () -> Void
+
+    var body: some ToolbarContent {
+        #if os(macOS)
+        ToolbarItem(placement: .primaryAction) {
+            furiganaPicker
+                .pickerStyle(.segmented)
+                .help("Furigana over every word, only over kanji you have not learned, or none")
+        }
+        ToolbarItem(placement: .primaryAction) {
+            textSizeButtons
+                .help("Text size")
+        }
+        #else
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                textSizeButtons
+                    .controlGroupStyle(.compactMenu)
+                furiganaPicker
+                    .pickerStyle(.inline)
+            } label: {
+                Label("Text Options", systemImage: "textformat.size")
+            }
+            .menuActionDismissBehavior(.disabled)
+        }
+        #endif
+
+        ToolbarItem(placement: .primaryAction) {
+            MarkAsReadButton(isFinished: isFinished, toggleFinished: toggleFinished)
+                .help(isFinished ? "You finished this text. Click to mark it unread." : "Record this text as read")
+                .disabled(!isTextOpen)
+        }
+    }
+
+    private var furiganaPicker: some View {
+        Picker("Furigana", selection: $furiganaModeName) {
+            ForEach(FuriganaMode.allCases) { mode in Text(mode.label).tag(mode.rawValue) }
+        }
+    }
+
+    /// Text sizes from 14 to 36 points, in steps of 2.
+    private var textSizeButtons: some View {
+        ControlGroup {
+            Button { textSize = max(14, textSize - 2) } label: { Label("Smaller Text", systemImage: "textformat.size.smaller") }
+                .keyboardShortcut("-", modifiers: .command)
+            Button { textSize = min(36, textSize + 2) } label: { Label("Larger Text", systemImage: "textformat.size.larger") }
+                .keyboardShortcut("+", modifiers: .command)
+        }
+    }
+}
+
+/// "Mark as Read", or "Read" with a filled tick once the text is finished.
+private struct MarkAsReadButton: View {
+    let isFinished: Bool
+    let toggleFinished: () -> Void
+
+    var body: some View {
+        Button(action: toggleFinished) {
+            Label(isFinished ? "Read" : "Mark as Read", systemImage: isFinished ? "checkmark.circle.fill" : "checkmark.circle")
+        }
+    }
+}
+
+/// The text's title and subtitle, its level, author, length and categories.
+private struct ReaderTextHeader: View {
+    @Environment(ReadingState.self) private var reading
+    @Environment(\.akarui) private var akarui
+    let document: ReadingDocument
+    let textSize: Double
+
+    private var summary: ReadingTextSummary { document.summary }
+
+    private var details: String {
+        ([summary.author, summary.titleEnglish, "\(summary.readingMinutes) min", "\(summary.characters.formatted()) characters"] as [String?])
+            .compactMap { $0 }
+            .joined(separator: " · ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(summary.title)
+                .font(akarui.characterFont(size: textSize * 1.6))
+                .foregroundStyle(akarui.colors.ink)
+                .textSelection(.enabled)
+
+            if let subtitle = summary.subtitle {
+                Text(subtitle).font(akarui.characterFont(size: textSize)).foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 10) {
+                LevelBadge(level: summary.level)
+                Text(details).foregroundStyle(.secondary)
+            }
+
+            if !document.categories.isEmpty {
+                Text(document.categories.compactMap(reading.categoryName).joined(separator: " · "))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// After the text: Mark as Read, the translation if there is one, and where the text comes from.
+private struct ReaderTextFooter: View {
+    let document: ReadingDocument
+    let isFinished: Bool
+    let toggleFinished: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HairlineDivider()
+
+            MarkAsReadButton(isFinished: isFinished, toggleFinished: toggleFinished)
+                .prominentAction()
+                .controlSize(.large)
+
+            if let translation = document.translation {
+                Text("Translation").font(.headline)
+                Text(translation).textSelection(.enabled)
+            }
+
+            TextSourceNotes(provenance: document.provenance)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The text's source, licence and level note, and, behind a disclosure, its edition and how it
+/// was processed.
+private struct TextSourceNotes: View {
+    let provenance: ReadingProvenance
+    @State private var isShowingEdition = false
+
+    private var sourceLink: URL? {
+        guard let url = URL(string: provenance.textUrl), url.scheme?.hasPrefix("http") == true else {
+            return nil
+        }
+        return url
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Source").font(.headline)
+            Text(provenance.attribution).textSelection(.enabled)
+            Text(provenance.licence).foregroundStyle(.secondary).textSelection(.enabled)
+            if let sourceLink {
+                Link(provenance.sourceName, destination: sourceLink)
+            }
+            Text(provenance.difficultyNote).foregroundStyle(.secondary)
+        }
+        .font(.callout)
+
+        DisclosureGroup("Edition and Processing", isExpanded: $isShowingEdition) {
+            editionAndProcessing
+                .padding(.top, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.callout)
+    }
+
+    private var editionAndProcessing: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(provenance.publication.sorted(by: { $0.key < $1.key }), id: \.key) { key, value in
+                if key != "colophon" {
+                    Text("\(key): \(value)").font(.caption)
+                }
+            }
+
+            if let colophon = provenance.publication["colophon"] {
+                Text(colophon).font(.caption).textSelection(.enabled)
+            }
+
+            ForEach(provenance.processingNotes, id: \.self) { note in
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
+
+            Text("Furigana: the source's own readings where it gives them; elsewhere readings from the IPADIC dictionary, checked against JMdict. Personal names and uncertain number readings are left without furigana.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}

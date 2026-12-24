@@ -19,7 +19,11 @@ namespace Akarui.Windows.Controls;
 /// (or the whole drawing in freehand mode) against the KanjiVG strokes: their order, direction and
 /// shape. The pad only draws what the engine decided.
 /// </summary>
-public sealed class DrawingPad : UserControl
+/// <remarks>
+/// This file builds the pad, draws the reference strokes and offers the tools; DrawingPad.Pointer
+/// turns pointer movements into ink, and DrawingPad.Judging sends strokes to the engine.
+/// </remarks>
+public sealed partial class DrawingPad : UserControl
 {
     private const int MissedInkMilliseconds = 380;
     private const int DelayBeforeFinishing = 250;
@@ -153,54 +157,27 @@ public sealed class DrawingPad : UserControl
 
     private readonly record struct StrokeAppearance(Color Color, double Opacity);
 
+    /// <summary>The colour and opacity of a reference stroke, from how the shared rules say it is shown.</summary>
     private StrokeAppearance DescribeModelStroke(int strokeIndex)
     {
-        var position = IndexOf(drawing.StrokesToDraw, strokeIndex);
-        var isGiven = position < 0;
-        var isDrawn = !drawing.IsFreehand && position < drawnCount;
-        var isRevealed = IsLocked || (drawing.IsFreehand && isFinished);
+        var look = ReferenceStrokes.LookOf(drawing, strokeIndex, drawnCount, IsLocked, isFinished);
 
-        if (isGiven)
+        return look switch
         {
-            return new StrokeAppearance(theme.Muted, 1);
-        }
-
-        if (isDrawn)
-        {
-            return new StrokeAppearance(theme.Ink, 1);
-        }
-
-        if (isRevealed)
-        {
-            return new StrokeAppearance(theme.Muted, 0.55);
-        }
-
-        if (drawing.IsTraced)
-        {
-            return new StrokeAppearance(theme.Ink, Theme.GhostOpacity);
-        }
-
-        return new StrokeAppearance(theme.Ink, 0);
+            ReferenceStrokeLook.Given => new StrokeAppearance(theme.Muted, 1),
+            ReferenceStrokeLook.Drawn => new StrokeAppearance(theme.Ink, 1),
+            ReferenceStrokeLook.Revealed => new StrokeAppearance(theme.Muted, 0.55),
+            ReferenceStrokeLook.Traced => new StrokeAppearance(theme.Ink, Theme.GhostOpacity),
+            _ => new StrokeAppearance(theme.Ink, 0),
+        };
     }
 
-    private static int IndexOf(IReadOnlyList<int> list, int value)
-    {
-        for (var index = 0; index < list.Count; index++)
-        {
-            if (list[index] == value)
-            {
-                return index;
-            }
-        }
-
-        return -1;
-    }
-
+    /// <summary>An arrow on the stroke to write next, when the learner asked to see directions.</summary>
     private void RedrawDirectionMark()
     {
         overlay.Children.Clear();
         var showsDirection = drawing.ShowsDirection && !IsDisabled;
-        var nextStrokeIndex = FindNextStrokeIndex();
+        var nextStrokeIndex = ReferenceStrokes.NextStrokeToDraw(drawing, drawnCount, freehandStrokes.Count);
 
         if (showsDirection && nextStrokeIndex is int strokeIndex)
         {
@@ -208,16 +185,6 @@ public sealed class DrawingPad : UserControl
             markCanvas.AddDirectionMark(drawing.Strokes.Points[strokeIndex]);
             overlay.Children.Add(markCanvas);
         }
-    }
-
-    private int? FindNextStrokeIndex()
-    {
-        var position = drawing.IsFreehand
-            ? Math.Min(freehandStrokes.Count, drawing.StrokesToDraw.Count - 1)
-            : drawnCount;
-        var isPastTheEnd = position >= drawing.StrokesToDraw.Count;
-
-        return isPastTheEnd ? null : drawing.StrokesToDraw[position];
     }
 
     private void BuildTools()
@@ -251,230 +218,6 @@ public sealed class DrawingPad : UserControl
             var checkButton = Ui.PrimaryButton("Check", async (_, _) => await CheckFreehandDrawingAsync());
             checkButton.IsEnabled = freehandStrokes.Count > 0;
             tools.Children.Add(checkButton);
-        }
-    }
-
-    // Following the pointer
-
-    private Point ToDrawingPoint(PointerPoint point)
-    {
-        return new Point(point.Position.X / canvas.DrawingScale, point.Position.Y / canvas.DrawingScale);
-    }
-
-    private void StartStroke(object sender, PointerRoutedEventArgs args)
-    {
-        var point = args.GetCurrentPoint(inputSurface);
-        var isOtherMouseButton = args.Pointer.PointerDeviceType == PointerDeviceType.Mouse && !point.Properties.IsLeftButtonPressed;
-        var isAlreadyDrawing = livePointerId is not null;
-        var cannotDraw = IsDisabled || isAlreadyDrawing || isOtherMouseButton || isBusy;
-
-        if (cannotDraw)
-        {
-            return;
-        }
-
-        inputSurface.CapturePointer(args.Pointer);
-        livePointerId = args.Pointer.PointerId;
-        livePoints = [];
-        liveInk = StrokeCanvas.CreateInkLine(theme.Accent);
-        canvas.Layer.Children.Add(liveInk);
-        AddLivePoint(ToDrawingPoint(point));
-        args.Handled = true;
-    }
-
-    private void ContinueStroke(object sender, PointerRoutedEventArgs args)
-    {
-        var isLivePointer = livePointerId == args.Pointer.PointerId;
-
-        if (!isLivePointer)
-        {
-            return;
-        }
-
-        // Points the system collected between two events, so fast strokes stay smooth.
-        var pointsInOrder = args.GetIntermediatePoints(inputSurface).OrderBy(point => point.Timestamp);
-
-        foreach (var point in pointsInOrder)
-        {
-            AddLivePoint(ToDrawingPoint(point));
-        }
-
-        args.Handled = true;
-    }
-
-    private void AddLivePoint(Point point)
-    {
-        var roundedPoint = new StrokePoint(Math.Round(point.X, 1), Math.Round(point.Y, 1));
-        var lastPoint = livePoints!.Count > 0 ? livePoints[^1] : null;
-        var isRepeat = lastPoint is not null && lastPoint.X == roundedPoint.X && lastPoint.Y == roundedPoint.Y;
-
-        if (isRepeat)
-        {
-            return;
-        }
-
-        livePoints.Add(roundedPoint);
-        liveInk!.Points.Add(new Point(roundedPoint.X, roundedPoint.Y));
-    }
-
-    private async void EndStroke(object sender, PointerRoutedEventArgs args)
-    {
-        var isLivePointer = livePointerId == args.Pointer.PointerId;
-
-        if (!isLivePointer)
-        {
-            return;
-        }
-
-        var points = livePoints!;
-        var ink = liveInk!;
-        ResetLiveStroke();
-        inputSurface.ReleasePointerCapture(args.Pointer);
-        args.Handled = true;
-
-        var isRealStroke = points.Count >= 2;
-
-        if (!isRealStroke)
-        {
-            canvas.Layer.Children.Remove(ink);
-
-            return;
-        }
-
-        if (drawing.IsFreehand)
-        {
-            KeepFreehandStroke(points, ink);
-        }
-        else
-        {
-            canvas.Layer.Children.Remove(ink);
-            await JudgeStrokeAsync(points);
-        }
-    }
-
-    private void CancelStroke(object sender, PointerRoutedEventArgs args)
-    {
-        var isLivePointer = livePointerId == args.Pointer.PointerId;
-
-        if (isLivePointer)
-        {
-            canvas.Layer.Children.Remove(liveInk);
-            ResetLiveStroke();
-        }
-    }
-
-    private void ResetLiveStroke()
-    {
-        livePointerId = null;
-        livePoints = null;
-        liveInk = null;
-    }
-
-    // Guided drawing: the engine judges each stroke
-
-    private async Task JudgeStrokeAsync(List<StrokePoint> points)
-    {
-        isBusy = true;
-
-        try
-        {
-            var verdict = await app.Engine.SendAsync<StrokeVerdict>("drawing.stroke", new { points });
-            drawnCount = verdict.DrawnCount;
-            messageText.Text = verdict.Message;
-
-            if (!verdict.IsAccepted)
-            {
-                await ShowMissedStrokeAsync(points);
-            }
-
-            if (verdict.HintStrokeIndex is int hintStrokeIndex)
-            {
-                _ = ShowHintAsync(hintStrokeIndex);
-            }
-
-            RedrawModel();
-
-            if (verdict.FinishedDrawing is JsonElement finishedDrawing)
-            {
-                await FinishGuidedDrawingAsync(finishedDrawing);
-            }
-        }
-        finally
-        {
-            isBusy = false;
-        }
-    }
-
-    private async Task ShowMissedStrokeAsync(List<StrokePoint> points)
-    {
-        var missedInk = canvas.AddInk(points, theme.Missed);
-        await Task.Delay(MissedInkMilliseconds);
-        canvas.Layer.Children.Remove(missedInk);
-    }
-
-    private async Task FinishGuidedDrawingAsync(JsonElement finishedDrawing)
-    {
-        isFinished = true;
-        BuildTools();
-        RedrawDirectionMark();
-        await Task.Delay(DelayBeforeFinishing);
-
-        if (onFinished is not null)
-        {
-            await onFinished(finishedDrawing);
-        }
-
-        if (drawing.ClearsAutomatically)
-        {
-            await Task.Delay(DelayBeforeClearing);
-            await StartOverAsync();
-        }
-    }
-
-    // Freehand drawing: judged when the learner is done
-
-    private void KeepFreehandStroke(List<StrokePoint> points, Polyline ink)
-    {
-        ink.Stroke = new SolidColorBrush(theme.Ink);
-        freehandStrokes.Add(points);
-        freehandInk.Add(ink);
-        BuildTools();
-        RedrawDirectionMark();
-    }
-
-    private void UndoFreehandStroke()
-    {
-        if (freehandStrokes.Count == 0)
-        {
-            return;
-        }
-
-        var lastInk = freehandInk[^1];
-        canvas.Layer.Children.Remove(lastInk);
-        freehandInk.RemoveAt(freehandInk.Count - 1);
-        freehandStrokes.RemoveAt(freehandStrokes.Count - 1);
-        BuildTools();
-        RedrawDirectionMark();
-    }
-
-    private async Task CheckFreehandDrawingAsync()
-    {
-        var result = await app.Engine.SendAsync<FreehandResult>("drawing.check", new { strokes = freehandStrokes });
-
-        for (var index = 0; index < freehandInk.Count; index++)
-        {
-            var isAccepted = index < result.AcceptedStrokes.Count && result.AcceptedStrokes[index];
-            freehandInk[index].Stroke = new SolidColorBrush(isAccepted ? theme.Good : theme.Missed);
-        }
-
-        isFinished = true;
-        messageText.Text = "";
-        BuildTools();
-        RedrawModel();
-
-        if (onFinished is not null)
-        {
-            await onFinished(result.Drawing);
         }
     }
 
