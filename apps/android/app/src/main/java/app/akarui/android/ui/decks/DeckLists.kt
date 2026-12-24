@@ -38,6 +38,7 @@ import app.akarui.android.ui.components.DeckPeekCard
 import app.akarui.android.ui.components.JapaneseText
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.readableListPadding
+import app.akarui.android.ui.components.sideSlide
 import app.akarui.android.ui.components.tapOrPeek
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.Radius

@@ -1,14 +1,6 @@
 package app.akarui.android.ui.cards
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,6 +47,7 @@ import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.CharacterPeekCard
 import app.akarui.android.ui.components.JapaneseText
+import app.akarui.android.ui.components.sideSlide
 import app.akarui.android.ui.components.tapOrPeek
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.SegmentedChoice
@@ -171,15 +164,7 @@ fun CardsScreen(state: AppState, navigator: Navigator) {
         AnimatedContent(
             targetState = shownBrowse,
             contentKey = { Triple(it.script, it.level, it.filter) },
-            transitionSpec = {
-                if (!usesAnimations) {
-                    EnterTransition.None togetherWith ExitTransition.None
-                } else {
-                    val entering = slideInHorizontally(tween(240)) { width -> slideDirection * width / 6 } + fadeIn(tween(240))
-                    val leaving = slideOutHorizontally(tween(240)) { width -> -slideDirection * width / 6 } + fadeOut(tween(160))
-                    entering togetherWith leaving
-                }
-            },
+            transitionSpec = { sideSlide(slideDirection > 0, usesAnimations, shareOfWidth = 6, slideMillis = 240, fadeInMillis = 240) },
             label = "cards $groupKey",
         ) { shown ->
             TileGrid(state, shown.tiles, onOpen = navigator::openCharacter)

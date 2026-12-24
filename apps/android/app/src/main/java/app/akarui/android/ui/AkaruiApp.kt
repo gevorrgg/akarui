@@ -34,14 +34,6 @@ import app.akarui.android.R
 import app.akarui.android.protocol.SessionFocus
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,6 +73,7 @@ import app.akarui.android.StartupState
 import app.akarui.android.ui.cards.CardsScreen
 import app.akarui.android.ui.character.CharacterSheet
 import app.akarui.android.ui.components.CenteredMessage
+import app.akarui.android.ui.components.sideSlide
 import app.akarui.android.ui.components.LocalCloseToLearn
 import app.akarui.android.ui.components.LocalPeek
 import app.akarui.android.ui.components.PeekOverlay
@@ -394,18 +387,9 @@ private fun SystemBarsFollowTheApp(isDark: Boolean) {
 
 /** Pages slide by their order in the bar; a session comes from the right and leaves to it. */
 private fun slideBetween(from: Screen, to: Screen, usesAnimations: Boolean): ContentTransform {
-    if (!usesAnimations) {
-        return EnterTransition.None togetherWith ExitTransition.None
-    }
-
     val movesForward = position(to) >= position(from)
-    val direction = if (movesForward) 1 else -1
-    val duration = tween<androidx.compose.ui.unit.IntOffset>(240)
 
-    val entering = slideInHorizontally(duration) { width -> direction * width / 5 } + fadeIn(tween(240))
-    val leaving = slideOutHorizontally(duration) { width -> -direction * width / 5 } + fadeOut(tween(180))
-
-    return entering togetherWith leaving
+    return sideSlide(movesForward, usesAnimations, shareOfWidth = 5, slideMillis = 240, fadeInMillis = 240, fadeOutMillis = 180)
 }
 
 private fun position(screen: Screen): Int = when (screen) {

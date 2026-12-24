@@ -2,15 +2,6 @@ package app.akarui.android.ui.decks
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import app.akarui.android.AppState
 import app.akarui.android.ui.Navigator
+import app.akarui.android.ui.components.sideSlide
 import app.akarui.android.ui.theme.Akarui
 
 /**
@@ -68,23 +60,4 @@ fun DecksScreen(state: AppState, navigator: Navigator) {
             )
         }
     }
-}
-
-/**
- * The new content slides in from one side by a part of the width while it fades in, and the old one
- * slides out to the other side; forward comes from the right, back from the left.
- *
- * - Parameter shareOfWidth: the slide covers the width divided by this.
- * - Parameter usesAnimations: off when the learner asked for less motion; the content then changes at once.
- */
-internal fun sideSlide(movesForward: Boolean, usesAnimations: Boolean, shareOfWidth: Int, slideMillis: Int, fadeInMillis: Int): ContentTransform {
-    if (!usesAnimations) {
-        return EnterTransition.None togetherWith ExitTransition.None
-    }
-
-    val direction = if (movesForward) 1 else -1
-    val enter = slideInHorizontally(tween(slideMillis)) { width -> direction * width / shareOfWidth } + fadeIn(tween(fadeInMillis))
-    val exit = slideOutHorizontally(tween(slideMillis)) { width -> -direction * width / shareOfWidth } + fadeOut(tween(160))
-
-    return enter togetherWith exit
 }
