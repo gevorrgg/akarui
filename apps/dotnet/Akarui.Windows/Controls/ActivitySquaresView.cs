@@ -37,6 +37,14 @@ public static class ActivitySquaresView
 
         foreach (var day in week)
         {
+            // Days before the first or after the last stay empty, keeping the rows in line.
+            if (day.IsOutside)
+            {
+                column.Children.Add(new Border { Width = SquareSize, Height = SquareSize });
+
+                continue;
+            }
+
             var shadeIndex = Math.Clamp(day.Shade, 0, theme.ActivityShades.Count - 1);
             var square = new Rectangle
             {

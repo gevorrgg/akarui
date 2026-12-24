@@ -241,4 +241,17 @@ public static class Glyphs
     public const string Back = "\uE72B";
     public const string Check = "\uE73E";
     public const string Sync = "\uE895";
+    public const string Decks = "\uE8F1";
+    public const string Reading = "\uE736";
+    public const string Exercises = "\uE9D5";
+    public const string Add = "\uE710";
+    public const string Next = "\uE76C";
+    public const string Previous = "\uE76B";
+    public const string More = "\uE712";
+    public const string Calendar = "\uE787";
+    public const string TextSize = "\uE8E9";
+    public const string Edit = "\uE70F";
+    public const string Delete = "\uE74D";
+    public const string Copy = "\uE8C8";
+    public const string Options = "\uE713";
 }

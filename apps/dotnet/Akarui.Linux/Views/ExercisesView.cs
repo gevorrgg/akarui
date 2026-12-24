@@ -274,10 +274,8 @@ public sealed class ExercisesView(AppState app, INavigator navigator) : AppView(
         try
         {
             var detailJson = await App.Engine.SendAsync("profile.get", new { id });
-            editing = new SessionTypeEditing(App, Navigator, detailJson, () =>
-            {
-                // My list, the mix and the exercises show on Learn: it builds itself again when shown.
-            });
+            // My list, the mix and the exercises show on Learn: it builds itself again when shown.
+            editing = new SessionTypeEditing(App.Engine, detailJson, saved: () => { }, failed: Navigator.ShowErrorAsync);
 
             return editing;
         }
@@ -846,136 +844,5 @@ public sealed class ExercisesView(AppState app, INavigator navigator) : AppView(
         row.SetChild(column);
 
         return row;
-    }
-}
-
-/// <summary>A labelled engine choice: a category of exercises with what it trains, a skill, a difficulty…</summary>
-public sealed record NamedChoice(string Value, string Label, string Description = "");
-
-/// <summary>
-/// One session type as the pages edit it, kept as the JSON the engine sent so that fields a newer engine
-/// adds survive an edit here. Every change is saved at once; the engine refuses anything a session
-/// could not follow, and the pages then show what is really saved.
-/// </summary>
-public sealed class SessionTypeEditing
-{
-    private readonly AppState app;
-    private readonly INavigator navigator;
-    private readonly Action saved;
-    private readonly JsonElement choices;
-    private JsonObject profile;
-
-    public SessionTypeEditing(AppState app, INavigator navigator, JsonElement detail, Action saved)
-    {
-        this.app = app;
-        this.navigator = navigator;
-        this.saved = saved;
-        profile = JsonNode.Parse(detail.GetProperty("profile").GetRawText())!.AsObject();
-        IsBuiltIn = detail.TryGetProperty("isBuiltIn", out var builtIn) && builtIn.GetBoolean();
-        Categories = Read(detail.GetProperty("categories"));
-        Skills = Read(detail.GetProperty("skills"));
-        choices = detail.GetProperty("choices").Clone();
-    }
-
-    public bool IsBuiltIn { get; }
-    public IReadOnlyList<NamedChoice> Categories { get; }
-    public IReadOnlyList<NamedChoice> Skills { get; }
-    public string Id => Text("id", "");
-
-    private static List<NamedChoice> Read(JsonElement list) =>
-        list.Deserialize<List<NamedChoice>>(AkaruiJson.Options) ?? [];
-
-    public IReadOnlyList<NamedChoice> Choices(string name) =>
-        choices.TryGetProperty(name, out var list) ? Read(list) : [];
-
-    public string Text(string key, string fallback) => profile[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : fallback;
-
-    public int Number(string key, int fallback) => profile[key] is JsonValue value && value.TryGetValue<double>(out var number) ? (int)number : fallback;
-
-    public bool Flag(string key) => profile[key] is JsonValue value && value.TryGetValue<bool>(out var flag) && flag;
-
-    public IReadOnlyList<string> Texts(string key) =>
-        profile[key] is JsonArray array ? array.Select(item => item?.GetValue<string>() ?? "").Where(item => item.Length > 0).ToList() : [];
-
-    private JsonNode? Entry(string objectKey, string key) => profile[objectKey] is JsonObject entries ? entries[key] : null;
-
-    public int Share(string category) => Entry("categoryShares", category) is JsonValue value && value.TryGetValue<double>(out var share) ? (int)share : 0;
-
-    public int TotalShare => profile["categoryShares"] is JsonObject shares
-        ? shares.Sum(entry => entry.Value is JsonValue value && value.TryGetValue<double>(out var share) ? (int)share : 0)
-        : 0;
-
-    public bool IsEnabled(string exerciseId) => !Texts("disabledExerciseIds").Contains(exerciseId);
-
-    public string Frequency(string exerciseId) => Entry("exerciseFrequencies", exerciseId) is JsonValue value && value.TryGetValue<string>(out var frequency) ? frequency : "normal";
-
-    public int ExactCount(string exerciseId) => Entry("exactQuestionCounts", exerciseId) is JsonValue value && value.TryGetValue<double>(out var count) ? (int)count : 0;
-
-    /// <summary>The largest shares, as a mix is read at a glance: "Writing 40% · Reading 30% · …".</summary>
-    public string MixSummary()
-    {
-        var total = Math.Max(1, TotalShare);
-        var largest = Categories.Select(category => (category.Label, Share: Share(category.Value)))
-            .Where(entry => entry.Share > 0)
-            .OrderByDescending(entry => entry.Share)
-            .ToList();
-        var shown = largest.Take(2).Select(entry => $"{entry.Label} {Math.Round(entry.Share * 100.0 / total, MidpointRounding.AwayFromZero)}%").ToList();
-
-        if (largest.Count > 2)
-        {
-            shown.Add("…");
-        }
-
-        return string.Join(" · ", shown);
-    }
-
-    /// <summary>How much of a session a category takes, if its share were this.</summary>
-    public string DescribeShare(string category, int share)
-    {
-        var total = TotalShare - Share(category) + share;
-
-        return total > 0 ? $"{Math.Round(share * 100.0 / total, MidpointRounding.AwayFromZero)}%" : "0%";
-    }
-
-    public static void SetEntry(JsonObject profile, string objectKey, string key, JsonNode? value)
-    {
-        if (profile[objectKey] is not JsonObject entries)
-        {
-            entries = [];
-            profile[objectKey] = entries;
-        }
-
-        entries[key] = value;
-    }
-
-    public static void SetEnabled(JsonObject profile, string exerciseId, bool isEnabled)
-    {
-        var disabled = profile["disabledExerciseIds"] is JsonArray array
-            ? array.Select(item => item?.GetValue<string>() ?? "").Where(item => item.Length > 0 && item != exerciseId).ToList()
-            : [];
-
-        if (!isEnabled)
-        {
-            disabled.Add(exerciseId);
-        }
-
-        profile["disabledExerciseIds"] = new JsonArray(disabled.Select(item => JsonValue.Create(item)).ToArray<JsonNode?>());
-    }
-
-    public async Task SaveAsync(Action<JsonObject> change, string failure)
-    {
-        var changed = profile.DeepClone().AsObject();
-        change(changed);
-
-        try
-        {
-            var answer = await app.Engine.SendAsync("profile.save", new { profile = changed });
-            profile = JsonNode.Parse(answer.GetProperty("profile").GetRawText())!.AsObject();
-            saved();
-        }
-        catch (Exception error)
-        {
-            await navigator.ShowErrorAsync(failure, error);
-        }
     }
 }

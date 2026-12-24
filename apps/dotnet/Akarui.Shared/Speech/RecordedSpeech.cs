@@ -370,9 +370,12 @@ public static class SpeechAudio
     }
 
     /// <summary>A 16-bit mono WAV file.</summary>
-    public static void WriteWav(string path, short[] samples, int sampleRate)
+    public static void WriteWav(string path, short[] samples, int sampleRate) => File.WriteAllBytes(path, ToWav(samples, sampleRate));
+
+    /// <summary>The bytes of a 16-bit mono WAV file, for players that take a stream.</summary>
+    public static byte[] ToWav(short[] samples, int sampleRate)
     {
-        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write);
+        using var stream = new MemoryStream(44 + samples.Length * 2);
         using var writer = new BinaryWriter(stream);
         var dataSize = samples.Length * 2;
         writer.Write("RIFF"u8);
@@ -393,5 +396,9 @@ public static class SpeechAudio
         {
             writer.Write(sample);
         }
+
+        writer.Flush();
+
+        return stream.ToArray();
     }
 }

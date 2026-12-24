@@ -20,9 +20,12 @@ public interface INavigator
     nint WindowHandle { get; }
     XamlRoot XamlRoot { get; }
     void ShowLearn();
+    void ShowPageNamed(string page);
     void StartSession(IReadOnlyList<string>? onlySymbols = null);
     Task OpenCharacterAsync(string symbol);
     Task ShowErrorAsync(string title, Exception error);
+    Task<bool> ConfirmAsync(string heading, string body, string confirmLabel, bool isDestructive);
+    void ShowToast(string text);
 }
 
 /// <summary>
@@ -40,6 +43,8 @@ public sealed class MainWindow : Window, INavigator
     private readonly NavigationView navigation = new();
     private readonly Border contentArea = new();
     private readonly Grid pageHost = new();
+    private readonly InfoBar toast = new() { IsClosable = false, Severity = InfoBarSeverity.Informational };
+    private CancellationTokenSource? toastTimer;
     private readonly UISettings systemSettings = new();
     private AppState? app;
     private AppView? currentView;
@@ -47,7 +52,7 @@ public sealed class MainWindow : Window, INavigator
     private int currentPagePosition;
 
     /// <summary>The order of the pages in the menu; a later page slides in from the right.</summary>
-    private static readonly string[] PageOrder = ["learn", "cards", "progress", "settings"];
+    private static readonly string[] PageOrder = ["learn", "cards", "decks", "reading", "exercises", "progress", "settings"];
     private const int SessionPosition = -1;
 
     public MainWindow()
@@ -95,6 +100,9 @@ public sealed class MainWindow : Window, INavigator
         navigation.ExpandedModeThresholdWidth = 1100;
         navigation.MenuItems.Add(CreateNavigationItem("Learn", Glyphs.Learn, "learn"));
         navigation.MenuItems.Add(CreateCharacterNavigationItem("Cards", "字", "cards"));
+        navigation.MenuItems.Add(CreateNavigationItem("Decks", Glyphs.Decks, "decks"));
+        navigation.MenuItems.Add(CreateNavigationItem("Reading", Glyphs.Reading, "reading"));
+        navigation.MenuItems.Add(CreateNavigationItem("Exercises", Glyphs.Exercises, "exercises"));
         navigation.MenuItems.Add(CreateNavigationItem("Progress", Glyphs.Progress, "progress"));
         navigation.SelectionChanged += OnNavigationChanged;
         navigation.Content = contentArea;
@@ -104,7 +112,14 @@ public sealed class MainWindow : Window, INavigator
         root.Children.Add(navigation);
 
         contentArea.CornerRadius = new CornerRadius(8, 0, 0, 0);
-        contentArea.Child = pageHost;
+        var contentLayers = new Grid();
+        contentLayers.Children.Add(pageHost);
+        toast.VerticalAlignment = VerticalAlignment.Bottom;
+        toast.HorizontalAlignment = HorizontalAlignment.Center;
+        toast.Margin = new Thickness(16, 0, 16, 24);
+        toast.IsOpen = false;
+        contentLayers.Children.Add(toast);
+        contentArea.Child = contentLayers;
         pageHost.Children.Add(CreateLoadingMessage("Getting ready…"));
         // Before the focused control, so that Enter and Esc mean the same on every page.
         root.PreviewKeyDown += OnKeyDown;
@@ -287,6 +302,9 @@ public sealed class MainWindow : Window, INavigator
         return page switch
         {
             "cards" => new CardsView(app!, this),
+            "decks" => new DecksView(app!, this),
+            "reading" => new ReadingView(app!, this),
+            "exercises" => new ExercisesView(app!, this),
             "progress" => new ProgressView(app!, this),
             "settings" => new SettingsView(app!, this),
             _ => new LearnView(app!, this),
@@ -358,11 +376,33 @@ public sealed class MainWindow : Window, INavigator
         return isFurtherDown ? SlideDirection.FromRight : SlideDirection.FromLeft;
     }
 
-    public void ShowLearn()
+    public void ShowLearn() => ShowPageNamed("learn");
+
+    /// <summary>Shows a page by name, choosing it in the menu (which shows it).</summary>
+    public void ShowPageNamed(string page)
     {
-        currentPage = "learn";
-        navigation.SelectedItem = navigation.MenuItems[0];
-        ShowPage("learn");
+        if (page == "settings")
+        {
+            navigation.SelectedItem = navigation.SettingsItem;
+
+            return;
+        }
+
+        var item = navigation.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(item => (string)item.Tag == page);
+
+        if (item is null)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(navigation.SelectedItem, item))
+        {
+            ShowPage(page);
+        }
+        else
+        {
+            navigation.SelectedItem = item;
+        }
     }
 
     public void StartSession(IReadOnlyList<string>? onlySymbols = null)
@@ -380,7 +420,7 @@ public sealed class MainWindow : Window, INavigator
 
             // Its progress may have changed; unless the dialog started a session, show it.
             var isStillOnSamePage = currentView == viewBefore;
-            var isOnBrowsingPage = currentView is CardsView or LearnView or ProgressView;
+            var isOnBrowsingPage = currentView is CardsView or LearnView or ProgressView or DecksView;
 
             if (isStillOnSamePage && isOnBrowsingPage)
             {
@@ -407,10 +447,62 @@ public sealed class MainWindow : Window, INavigator
         await dialog.ShowAsync();
     }
 
+    public async Task<bool> ConfirmAsync(string heading, string body, string confirmLabel, bool isDestructive)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = heading,
+            Content = new TextBlock { Text = body, TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = confirmLabel,
+            CloseButtonText = "Cancel",
+            DefaultButton = isDestructive ? ContentDialogButton.Close : ContentDialogButton.Primary,
+            XamlRoot = root.XamlRoot,
+            RequestedTheme = root.RequestedTheme,
+        };
+
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    /// <summary>A short message at the bottom of the page that goes away by itself.</summary>
+    public void ShowToast(string text)
+    {
+        toastTimer?.Cancel();
+        var timer = new CancellationTokenSource();
+        toastTimer = timer;
+        toast.Message = text;
+        toast.IsOpen = true;
+        _ = HideToastLaterAsync(timer.Token);
+    }
+
+    private async Task HideToastLaterAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), cancellation);
+            toast.IsOpen = false;
+        }
+        catch (TaskCanceledException)
+        {
+            // A newer message took its place.
+        }
+    }
+
     // Keyboard
 
     private void OnKeyDown(object sender, KeyRoutedEventArgs args)
     {
+        // Ctrl+1…7 go to the pages in the menu's order, as on the Mac.
+        var isControlDown = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down);
+        var pageNumber = args.Key - VirtualKey.Number1;
+
+        if (isControlDown && pageNumber >= 0 && pageNumber < PageOrder.Length && currentView is not SessionView)
+        {
+            ShowPageNamed(PageOrder[pageNumber]);
+            args.Handled = true;
+
+            return;
+        }
+
         currentView?.HandleKey(args);
     }
 

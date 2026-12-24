@@ -25,6 +25,9 @@ public sealed class AppState : IDisposable
     public ProgressDatabase Database { get; }
     public DevicePreferences Preferences { get; private set; }
     public JapaneseSpeech Speech { get; } = new();
+
+    /// <summary>The reading library and history, opened the first time Reading is shown.</summary>
+    public Akarui.Shared.Reading.ReadingState Reading { get; } = new(Path.Combine(DataFolder, "reading-history.sqlite"));
     public SoundEffects Effects { get; } = new();
     public Settings Settings { get; private set; } = null!;
     public Theme Theme { get; private set; } = null!;
@@ -71,7 +74,8 @@ public sealed class AppState : IDisposable
 
         var database = ProgressDatabase.Open(databasePath);
         var preferences = DevicePreferences.Load(preferencesPath);
-        var hasJapaneseVoice = new JapaneseSpeech().IsAvailable;
+        using var speechCheck = new JapaneseSpeech();
+        var hasJapaneseVoice = speechCheck.IsAvailable;
         var (engine, _) = await EngineConnection.StartAsync(EngineFiles.NextToApp(), database, hasJapaneseVoice);
 
         var state = new AppState(engine, database, preferencesPath, preferences)
@@ -196,6 +200,7 @@ public sealed class AppState : IDisposable
     {
         Speech.Dispose();
         Effects.Dispose();
+        Reading.Dispose();
         Engine.Dispose();
         Database.Dispose();
     }
