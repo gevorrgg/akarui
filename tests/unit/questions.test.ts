@@ -1,14 +1,14 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import type { ContentLibrary } from '../../src/content/ContentLibrary.ts';
-import type { Character, Script } from '../../src/content/types.ts';
-import { toHiragana } from '../../src/core/kana.ts';
-import { RandomSource } from '../../src/core/random.ts';
-import { ALL_EXERCISES, listExercises } from '../../src/exercises/index.ts';
-import { getAllReadings } from '../../src/exercises/readings.ts';
-import type { Exercise, ExerciseContext } from '../../src/exercises/types.ts';
-import { evaluateAnswer, getPerfectAnswer } from '../../src/questions/evaluateAnswer.ts';
-import { meaningsOverlap } from '../../src/questions/meanings.ts';
-import type { Question } from '../../src/questions/types.ts';
+import type { ContentLibrary } from '../../engine/content/ContentLibrary.ts';
+import type { Character, Script } from '../../engine/content/types.ts';
+import { toHiragana } from '../../engine/core/kana.ts';
+import { RandomSource } from '../../engine/core/random.ts';
+import { ALL_EXERCISES, listExercises } from '../../engine/exercises/index.ts';
+import { getAllReadings } from '../../engine/exercises/readings.ts';
+import type { Exercise, ExerciseContext } from '../../engine/exercises/types.ts';
+import { evaluateAnswer, getPerfectAnswer } from '../../engine/questions/evaluateAnswer.ts';
+import { meaningsOverlap } from '../../engine/questions/meanings.ts';
+import type { Question } from '../../engine/questions/types.ts';
 import { loadLibrary } from './helpers.ts';
 
 let library: ContentLibrary;

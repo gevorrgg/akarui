@@ -1,6 +1,6 @@
 /**
  * Writes public/content/decks.json: the built-in decks of the deck library, by topic within each JLPT
- * level, made from the kanji content itself (see src/content/deckTopics.ts). A topic with many kanji
+ * level, made from the kanji content itself (see engine/content/deckTopics.ts). A topic with many kanji
  * in a level is split into parts of about the same size, none larger than LARGEST_DECK, so that a
  * deck stays small enough to take in at a glance; a whole level is practised from Exercises instead.
  * A deck holds only symbols, so a kanji in many decks is still one character with one progress.
@@ -9,8 +9,8 @@
  *   npm run decks     (after npm run data, or after changing the topics)
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { DECK_TOPICS, LARGEST_DECK, SMALLEST_DECK } from '../src/content/deckTopics.ts';
-import type { Character, IndexFile, KanjiLevel, KanjiLevelFile } from '../src/content/types.ts';
+import { DECK_TOPICS, LARGEST_DECK, SMALLEST_DECK } from '../engine/content/deckTopics.ts';
+import type { Character, IndexFile, KanjiLevel, KanjiLevelFile } from '../engine/content/types.ts';
 
 const CONTENT = 'public/content';
 const LEVELS: KanjiLevel[] = [5, 4, 3, 2, 1, 0];

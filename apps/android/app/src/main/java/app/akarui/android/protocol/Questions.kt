@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
-// Questions and prompts, as the exercises generate them. See src/questions/types.ts.
+// Questions and prompts, as the exercises generate them. See engine/questions/types.ts.
 
 /** What a question shows: a card, a word, a sentence, a sound… */
 @Serializable
@@ -278,7 +278,7 @@ sealed class Question {
     ) : Question()
 }
 
-// Session steps and feedback. See src/engine/Engine.ts.
+// Session steps and feedback. See engine/interface/Engine.ts.
 
 @Serializable
 data class StepProgress(val answeredCount: Int, val totalCount: Int, val share: Double, val label: String)

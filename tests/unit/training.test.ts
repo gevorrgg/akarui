@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import type { ContentLibrary } from '../../src/content/ContentLibrary.ts';
-import { ALL_CATEGORIES, type Category } from '../../src/core/categories.ts';
-import { DAY } from '../../src/core/dates.ts';
-import { createProfile } from '../../src/core/profiles.ts';
-import { RandomSource } from '../../src/core/random.ts';
-import { listExercises } from '../../src/exercises/index.ts';
-import { evaluateAnswer, evaluateGivingUp, getPerfectAnswer } from '../../src/questions/evaluateAnswer.ts';
-import { Session, type QuestionStep } from '../../src/training/Session.ts';
+import type { ContentLibrary } from '../../engine/content/ContentLibrary.ts';
+import { ALL_CATEGORIES, type Category } from '../../engine/core/categories.ts';
+import { DAY } from '../../engine/core/dates.ts';
+import { createProfile } from '../../engine/core/profiles.ts';
+import { RandomSource } from '../../engine/core/random.ts';
+import { listExercises } from '../../engine/exercises/index.ts';
+import { evaluateAnswer, evaluateGivingUp, getPerfectAnswer } from '../../engine/questions/evaluateAnswer.ts';
+import { Session, type QuestionStep } from '../../engine/training/Session.ts';
 import { createLearner, loadLibrary, simulateLearner, START } from './helpers.ts';
 
 let library: ContentLibrary;

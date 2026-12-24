@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { readTags, splitElements } from '../../data/sources.ts';
-import { toHiragana } from '../../../src/core/kana.ts';
+import { toHiragana } from '../../../engine/core/kana.ts';
 
 export interface DictionaryEntry {
   /** Readings in hiragana (katakana words keep their katakana). */

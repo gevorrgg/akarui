@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Akarui.Shared.Protocol;
 
-// What the engine sends to draw cards, readings, words and strokes. See src/engine/presentation.ts.
+// What the engine sends to draw cards, readings, words and strokes. See engine/interface/presentation.ts.
 
 public sealed record ReadingPresentation(
     string Kind,

@@ -3,7 +3,7 @@ package app.akarui.android.protocol
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
-// The learner's settings as the engine keeps them. See src/core/settings.ts.
+// The learner's settings as the engine keeps them. See engine/core/settings.ts.
 
 @Serializable
 data class StudySettings(

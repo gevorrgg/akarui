@@ -2,7 +2,7 @@ package app.akarui.android.protocol
 
 import kotlinx.serialization.Serializable
 
-// The deck library (see src/engine/commands/decks.ts and the deck commands in spec/ENGINE-PROTOCOL.md).
+// The deck library (see engine/interface/commands/decks.ts and the deck commands in spec/ENGINE-PROTOCOL.md).
 // A deck is only a list of characters: their progress is the same wherever they appear.
 
 /** A deck in the library or among search results. */

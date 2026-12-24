@@ -1,7 +1,7 @@
 # Building Akarui
 
 Every native app loads the same engine bundle, `engine-dist/akarui-engine.js`, and the same content,
-`public/content/`. Build the bundle first, after cloning and after any change in `src/`:
+`public/content/`. Build the bundle first, after cloning and after any change in `engine/`:
 
     npm ci
     npm run engine

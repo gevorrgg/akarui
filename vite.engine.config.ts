@@ -14,7 +14,7 @@ export default defineConfig({
     minify: false,
     sourcemap: false,
     lib: {
-      entry: 'src/engine/main.ts',
+      entry: 'engine/interface/main.ts',
       formats: ['iife'],
       name: 'AkaruiEngineBundle',
       fileName: () => 'akarui-engine.js',

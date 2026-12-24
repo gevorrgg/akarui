@@ -1,6 +1,6 @@
 namespace Akarui.Shared.Protocol;
 
-// The learner's settings as the engine keeps them. See src/core/settings.ts.
+// The learner's settings as the engine keeps them. See engine/core/settings.ts.
 
 public sealed record StudySettings(
     string Script,

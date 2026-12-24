@@ -1,14 +1,14 @@
 import { readFile } from 'node:fs/promises';
-import { ALL_LEVELS, ContentLibrary } from '../../src/content/ContentLibrary.ts';
-import type { Script } from '../../src/content/types.ts';
-import { DAY } from '../../src/core/dates.ts';
-import { Learner, type LearnerStorage } from '../../src/core/Learner.ts';
-import { createGeneralData, type ExportFile, type LearnerData, type ReviewRecord } from '../../src/core/learnerData.ts';
-import { createProfile, type TrainingProfile } from '../../src/core/profiles.ts';
-import { RandomSource } from '../../src/core/random.ts';
-import type { Settings } from '../../src/core/settings.ts';
-import { evaluateAnswer, evaluateGivingUp, getPerfectAnswer } from '../../src/questions/evaluateAnswer.ts';
-import { Session, type QuestionStep } from '../../src/training/Session.ts';
+import { ALL_LEVELS, ContentLibrary } from '../../engine/content/ContentLibrary.ts';
+import type { Script } from '../../engine/content/types.ts';
+import { DAY } from '../../engine/core/dates.ts';
+import { Learner, type LearnerStorage } from '../../engine/core/Learner.ts';
+import { createGeneralData, type ExportFile, type LearnerData, type ReviewRecord } from '../../engine/core/learnerData.ts';
+import { createProfile, type TrainingProfile } from '../../engine/core/profiles.ts';
+import { RandomSource } from '../../engine/core/random.ts';
+import type { Settings } from '../../engine/core/settings.ts';
+import { evaluateAnswer, evaluateGivingUp, getPerfectAnswer } from '../../engine/questions/evaluateAnswer.ts';
+import { Session, type QuestionStep } from '../../engine/training/Session.ts';
 
 export async function loadLibrary(levels = ALL_LEVELS): Promise<ContentLibrary> {
   const library = new ContentLibrary(async fileName => {

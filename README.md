@@ -23,7 +23,7 @@ furigana and Quick Reading; see [docs/READING.md](docs/READING.md).
     npm run engine       builds engine-dist/akarui-engine.js, which every app loads
 
 The engine bundle is a build output and is not kept in the repository: run `npm run engine` once after
-cloning, and again after changing anything in `src/`. The native builds copy it from `engine-dist/`.
+cloning, and again after changing anything in `engine/`. The native builds copy it from `engine-dist/`.
 
 | To build | See |
 | --- | --- |
@@ -38,10 +38,10 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 | Folder | Holds |
 | --- | --- |
-| `src/core/` | Memory model (FSRS-5), settings, statistics, stroke comparison. No interface, no browser. |
-| `src/content/` | Types and lookup for the study material |
-| `src/exercises/`, `src/questions/`, `src/training/` | Exercises, judging answers, choosing the next question, sessions |
-| `src/engine/` | The engine the native apps load: one JSON command interface over the code above |
+| `engine/core/` | Memory model (FSRS-5), settings, statistics, stroke comparison. No interface, no browser. |
+| `engine/content/` | Types and lookup for the study material |
+| `engine/exercises/`, `engine/questions/`, `engine/training/` | Exercises, judging answers, choosing the next question, sessions |
+| `engine/interface/` | What the native apps talk to: one JSON command interface over the code above |
 | `public/content/` | Generated study material, loaded level by level. Separate from progress. |
 | `content-sources/reading/` | AKARUI's own reading texts and the reading library's exclusions and corrections |
 | `content-packs/reading/` | The reading pack the Mac app bundles (built, not kept in git), its manifest and build report |

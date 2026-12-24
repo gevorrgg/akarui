@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Akarui.Shared.Protocol;
 
-// Questions and prompts, as the exercises generate them. See src/questions/types.ts.
+// Questions and prompts, as the exercises generate them. See engine/questions/types.ts.
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind", IgnoreUnrecognizedTypeDiscriminators = false)]
 [JsonDerivedType(typeof(CardPrompt), "card")]
@@ -144,7 +144,7 @@ public sealed record SprintWord(string Text, string Reading, string Meaning);
 
 public sealed record WordSprintQuestion(int GoalCount, int TimeLimitSeconds, IReadOnlyList<SprintWord> AcceptedWords) : Question;
 
-// Session steps and feedback. See src/engine/Engine.ts.
+// Session steps and feedback. See engine/interface/Engine.ts.
 
 public sealed record StepProgress(int AnsweredCount, int TotalCount, double Share, string Label);
 

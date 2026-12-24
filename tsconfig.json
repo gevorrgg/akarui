@@ -15,5 +15,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "tools", "tests", "*.ts"]
+  "include": ["engine", "tools", "tests", "*.ts"]
 }

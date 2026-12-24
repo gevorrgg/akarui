@@ -5,8 +5,8 @@
  * every word. Sentences and the reading library's texts are left to the device's voice.
  */
 import { readFileSync } from 'node:fs';
-import { toKatakana, withoutOkuriganaDot } from '../../src/core/kana.ts';
-import type { KanjiLevelFile } from '../../src/content/types.ts';
+import { toKatakana, withoutOkuriganaDot } from '../../engine/core/kana.ts';
+import type { KanjiLevelFile } from '../../engine/content/types.ts';
 
 const CONTENT = 'public/content';
 const CONTENT_FILES = ['kana.json', ...[0, 1, 2, 3, 4, 5].map(level => `kanji-level-${level}.json`)];

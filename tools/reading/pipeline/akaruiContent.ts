@@ -5,7 +5,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { IndexFile, KanjiLevel, KanjiLevelFile } from '../../../src/content/types.ts';
+import type { IndexFile, KanjiLevel, KanjiLevelFile } from '../../../engine/content/types.ts';
 import { AKARUI_CONTENT_DIRECTORY } from '../paths.ts';
 
 export interface AkaruiContent {
