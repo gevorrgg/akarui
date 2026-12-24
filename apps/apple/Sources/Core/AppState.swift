@@ -94,12 +94,16 @@ final class AppState {
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { self.appearance = newAppearance }
+                MacWindowsAppearance.apply(newAppearance.colorScheme)
             }
             return
         }
         #endif
 
         appearance = newAppearance
+        #if os(macOS)
+        MacWindowsAppearance.apply(newAppearance.colorScheme)
+        #endif
     }
 
     private func createAppearance(_ settings: Settings) -> AkaruiAppearance {
