@@ -371,11 +371,13 @@ actor ReadingLibrary {
             translation = row.optionalText(3)
         }
 
-        let units = Array((String(data: body, encoding: .utf8) ?? "").utf16)
-        let readingList = (String(data: readings, encoding: .utf8) ?? "").split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
-        let decoded = Self.decodeStructure(structure)
-        let forms = try loadForms(Set(decoded.tokens.map(\.form).filter { $0 >= 0 }))
-        let paragraphs = Self.buildParagraphs(units: units, decoded: decoded, explicitReadings: readingList, forms: forms)
+        let bodyUnits = Array((String(data: body, encoding: .utf8) ?? "").utf16)
+        // The source's readings are separated by the unit separator character.
+        let sourceReadings = (String(data: readings, encoding: .utf8) ?? "").split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
+        let decoded = PackedTextStructure.decode(structure)
+        let forms = try loadForms(Set(decoded.words.filter(\.hasForm).map(\.formID)))
+        var builder = ReadingParagraphBuilder(body: bodyUnits, structure: decoded, sourceReadings: sourceReadings, forms: forms)
+        let paragraphs = builder.build()
 
         return ReadingDocument(
             summary: summary,
@@ -441,142 +443,10 @@ actor ReadingLibrary {
 
         return forms
     }
-
-    // The structure blob (see tools/reading/pipeline/pack.ts)
-
-    struct DecodedStructure: Sendable {
-        var paragraphs: [(length: Int, isHeading: Bool)] = []
-        var sentenceCount = 0
-        var tokens: [(start: Int, length: Int, form: Int)] = []
-        var explicitRuby: [(start: Int, length: Int, confidence: Int)] = []
-    }
-
-    static func decodeStructure(_ data: Data) -> DecodedStructure {
-        var reader = VarintReader(data)
-        var decoded = DecodedStructure()
-        _ = reader.next()
-
-        for _ in 0..<reader.next() {
-            let value = reader.next()
-            decoded.paragraphs.append((value / 2, value % 2 == 1))
-        }
-
-        decoded.sentenceCount = reader.next()
-
-        for _ in 0..<decoded.sentenceCount {
-            _ = reader.next()
-            _ = reader.next()
-        }
-
-        var end = 0
-
-        for _ in 0..<reader.next() {
-            let start = end + reader.next()
-            let length = reader.next()
-            decoded.tokens.append((start, length, reader.next() - 1))
-            end = start + length
-        }
-
-        end = 0
-
-        for _ in 0..<reader.next() {
-            let start = end + reader.next()
-            let length = reader.next()
-            decoded.explicitRuby.append((start, length, reader.next()))
-            end = start + length
-        }
-
-        return decoded
-    }
-
-    /// Splits the body into paragraphs of pieces. A piece is a word, except that words under one
-    /// furigana of their own (a number compound, or a reading the source gives over two words) are
-    /// joined, so that the reading sits over all of them.
-    static func buildParagraphs(units: [UInt16], decoded: DecodedStructure, explicitReadings: [String], forms: [Int: ReadingForm]) -> [ReadingParagraph] {
-        func text(_ start: Int, _ length: Int) -> String {
-            let end = min(units.count, start + length)
-            return start < end ? String(decoding: units[start..<end], as: UTF16.self) : ""
-        }
-
-        func kanji(in text: String) -> [String] {
-            var seen = Set<String>()
-            return text.unicodeScalars.filter(ReaderProfile.isKanji).map { String($0) }.filter { seen.insert($0).inserted }
-        }
-
-        var paragraphs: [ReadingParagraph] = []
-        var tokenIndex = 0
-        var rubyIndex = 0
-        var paragraphStart = 0
-        var pieceNumber = 0
-
-        for (paragraphNumber, paragraph) in decoded.paragraphs.enumerated() {
-            let paragraphEnd = paragraphStart + paragraph.length
-            var pieces: [ReadingPiece] = []
-            var position = paragraphStart
-
-            func addPiece(start: Int, end: Int, vocabularyId: Int?, ruby: [(offset: Int, length: Int, reading: String, isFromSource: Bool)]) {
-                guard end > start else { return }
-                let pieceText = text(start, end - start)
-                pieces.append(ReadingPiece(id: pieceNumber, text: pieceText, ruby: ruby, vocabularyId: vocabularyId, kanji: kanji(in: pieceText)))
-                pieceNumber += 1
-            }
-
-            while tokenIndex < decoded.tokens.count, decoded.tokens[tokenIndex].start < paragraphEnd {
-                let token = decoded.tokens[tokenIndex]
-
-                if token.start > position {
-                    addPiece(start: position, end: token.start, vocabularyId: nil, ruby: [])
-                }
-
-                while rubyIndex < decoded.explicitRuby.count, decoded.explicitRuby[rubyIndex].start + decoded.explicitRuby[rubyIndex].length <= token.start {
-                    rubyIndex += 1
-                }
-
-                var pieceEnd = token.start + token.length
-                var pieceVocabulary = token.form >= 0 ? forms[token.form]?.vocabularyId : nil
-                var ruby: [(offset: Int, length: Int, reading: String, isFromSource: Bool)] = []
-                var lastToken = tokenIndex
-                var explicit = rubyIndex
-
-                // Furigana of its own over this word: take in every word it covers.
-                while explicit < decoded.explicitRuby.count, decoded.explicitRuby[explicit].start < pieceEnd {
-                    let annotation = decoded.explicitRuby[explicit]
-                    pieceEnd = max(pieceEnd, annotation.start + annotation.length)
-
-                    while lastToken + 1 < decoded.tokens.count, decoded.tokens[lastToken + 1].start < pieceEnd {
-                        lastToken += 1
-                        pieceEnd = max(pieceEnd, decoded.tokens[lastToken].start + decoded.tokens[lastToken].length)
-                        if pieceVocabulary == nil, decoded.tokens[lastToken].form >= 0 { pieceVocabulary = forms[decoded.tokens[lastToken].form]?.vocabularyId }
-                    }
-
-                    let reading = explicit < explicitReadings.count ? explicitReadings[explicit] : ""
-                    ruby.append((annotation.start - token.start, annotation.length, reading, annotation.confidence == 0))
-                    explicit += 1
-                }
-
-                if ruby.isEmpty, token.form >= 0, let form = forms[token.form] {
-                    ruby = form.ruby.map { ($0.offset, $0.length, $0.reading, false) }
-                }
-
-                addPiece(start: token.start, end: min(pieceEnd, paragraphEnd), vocabularyId: pieceVocabulary, ruby: ruby)
-                position = min(pieceEnd, paragraphEnd)
-                tokenIndex = lastToken + 1
-                rubyIndex = explicit
-            }
-
-            if position < paragraphEnd {
-                addPiece(start: position, end: paragraphEnd, vocabularyId: nil, ruby: [])
-            }
-
-            paragraphs.append(ReadingParagraph(id: paragraphNumber, isHeading: paragraph.isHeading, pieces: pieces))
-            paragraphStart = paragraphEnd + 1
-        }
-
-        return paragraphs
-    }
 }
 
 extension Array {
+    /// The array cut into consecutive pieces of at most `size` elements.
     func chunked(into size: Int) -> [[Element]] {
         stride(from: 0, to: count, by: size).map { start in Array(self[start..<Swift.min(count, start + size)]) }
     }
