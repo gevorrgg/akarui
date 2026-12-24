@@ -89,7 +89,13 @@ final class AppState {
         #if os(macOS)
         if let appearance, appearance.colors != newAppearance.colors || appearance.colorScheme != newAppearance.colorScheme,
            appearance.usesAnimations && newAppearance.usesAnimations {
-            ThemeCrossfade.coverWindows()
+            // The colours change at once under the cover, which fades instead of them.
+            ThemeCrossfade.change(wasDark: appearance.colorScheme == .dark, isDark: newAppearance.colorScheme == .dark) {
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { self.appearance = newAppearance }
+            }
+            return
         }
         #endif
 

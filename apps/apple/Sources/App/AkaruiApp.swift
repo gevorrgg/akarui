@@ -11,10 +11,10 @@ struct AkaruiApp: App {
         // show the same session twice. Closing it keeps the app open; the Dock icon brings it back.
         Window("Akarui", id: "main") {
             RootView()
+                .modifier(OpensSettingsForChecks())
                 .environment(state)
                 .environment(navigator)
                 .frame(minWidth: 720, minHeight: 560)
-                .modifier(OpensSettingsForChecks())
         }
         .defaultSize(width: 1100, height: 780)
         .windowResizability(.contentMinSize)
@@ -73,12 +73,25 @@ struct StudyCommands: Commands {
 /// be looked at without pressing ⌘,.
 private struct OpensSettingsForChecks: ViewModifier {
     @Environment(\.openSettings) private var openSettings
+    @Environment(AppState.self) private var state
 
     func body(content: Content) -> some View {
         #if DEBUG
         content.task {
             if ProcessInfo.processInfo.arguments.contains("-AkaruiOpenSettings") {
                 openSettings()
+            }
+            // Changes between light and dark every few seconds, to look at the change.
+            if ProcessInfo.processInfo.arguments.contains("-AkaruiToggleTheme") {
+                while state.startup != .ready {
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+                var isDark = state.appearance?.colorScheme == .dark
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(4))
+                    isDark.toggle()
+                    _ = try? await state.changeSetting(group: "appearance", key: "colorMode", value: .string(isDark ? "dark" : "light"))
+                }
             }
         }
         #else
