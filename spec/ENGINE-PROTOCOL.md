@@ -37,7 +37,7 @@ Apply `changes` in order, in one transaction, before showing the result:
 
 ## Commands
 
-The types of every result are in `src/engine/presentation.ts`, `src/engine/commands/` and the native
+The types of every result are in `engine/interface/presentation.ts`, `engine/interface/commands/` and the native
 protocol models (`Akarui.Shared/Protocol`, `protocol/*.kt`, `Sources/Protocol`).
 
 ### Opening and home

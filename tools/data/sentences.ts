@@ -1,5 +1,5 @@
-import type { ExampleSentence, Character } from '../../src/content/types.ts';
-import { isKanji, toHiragana } from '../../src/core/kana.ts';
+import type { ExampleSentence, Character } from '../../engine/content/types.ts';
+import { isKanji, toHiragana } from '../../engine/core/kana.ts';
 import { alignInflectedForm, toMarkup } from './furigana.ts';
 import type { SourceFiles } from './sources.ts';
 import { UNSUITABLE_TOPIC, type DictionaryWord } from './words.ts';

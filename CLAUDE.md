@@ -1,6 +1,6 @@
 # Akarui — engineering rules
 
-Akarui teaches kanji, hiragana and katakana. One learning engine, written in TypeScript (`src/`), runs
+Akarui teaches kanji, hiragana and katakana. One learning engine, written in TypeScript (`engine/`), runs
 inside every native app: SwiftUI for iPhone, iPad and Mac (`apps/apple`), Jetpack Compose for Android
 (`apps/android`), GTK for Linux and WinUI for Windows (`apps/dotnet`). How the pieces fit is in
 `docs/ARCHITECTURE.md`; how to build each app is in `docs/BUILDING.md`.

@@ -5,8 +5,8 @@
  */
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { Character, KanjiLevel, IndexFile, KanjiLevelFile, ReadingKind, Word } from '../src/content/types.ts';
-import { withoutOkuriganaDot } from '../src/core/kana.ts';
+import type { Character, KanjiLevel, IndexFile, KanjiLevelFile, ReadingKind, Word } from '../engine/content/types.ts';
+import { withoutOkuriganaDot } from '../engine/core/kana.ts';
 import { COMPONENT_NAMES, LEADING_ON_READINGS, PRIMARY_KUN_READINGS } from './data/curated.ts';
 import { buildReadingTable, toMarkup, voiceFirstKana } from './data/furigana.ts';
 import { buildKanaContent } from './data/kanaContent.ts';

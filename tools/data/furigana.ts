@@ -1,5 +1,5 @@
-import type { Character, ReadingKind } from '../../src/content/types.ts';
-import { isKanji, readingStem, toHiragana, withoutOkuriganaDot } from '../../src/core/kana.ts';
+import type { Character, ReadingKind } from '../../engine/content/types.ts';
+import { isKanji, readingStem, toHiragana, withoutOkuriganaDot } from '../../engine/core/kana.ts';
 
 /** A stretch of a word with the kana that read it. Plain kana have no reading of their own. */
 export interface Segment {

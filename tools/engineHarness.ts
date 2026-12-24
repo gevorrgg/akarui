@@ -6,8 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import type { CharacterProgress, GeneralData, ReviewRecord } from '../src/core/learnerData.ts';
-import type { EngineResponse, StorageChange } from '../src/engine/protocol.ts';
+import type { CharacterProgress, GeneralData, ReviewRecord } from '../engine/core/learnerData.ts';
+import type { EngineResponse, StorageChange } from '../engine/interface/protocol.ts';
 
 export const ENGINE_BUNDLE_PATH = 'engine-dist/akarui-engine.js';
 export const CONTENT_DIRECTORY = 'public/content';

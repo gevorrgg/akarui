@@ -15,7 +15,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 // Session types ("profiles" in the engine): what a session asks, how hard, and which exercises.
-// See src/core/profiles.ts and the profile commands in spec/ENGINE-PROTOCOL.md.
+// See engine/core/profiles.ts and the profile commands in spec/ENGINE-PROTOCOL.md.
 
 /**
  * One session type, kept as the JSON the engine sent so that fields a newer engine adds survive an

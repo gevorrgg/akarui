@@ -3,10 +3,10 @@
 ## One engine, native interfaces
 
 ```
-                ┌──────────────────────── src/ (TypeScript) ────────────────────────┐
+                ┌─────────────────────── engine/ (TypeScript) ──────────────────────┐
                 │ core/       memory model (FSRS-5), settings, statistics, strokes  │
                 │ exercises/  questions/  training/   exercises, judging, sessions   │
-                │ engine/     one JSON command interface over all of it             │
+                │ interface/  one JSON command interface over all of it             │
                 └───────────────┬───────────────────────────────────────────────────┘
                                 │ npm run engine
                     engine-dist/akarui-engine.js
@@ -32,8 +32,8 @@ JavaScript engines would show up as a failing test.
 
 ### Inside the engine
 
-`src/engine/Engine.ts` only parses requests and dispatches them. The commands live in
-`src/engine/commands/`, one file per group: `home`, `session` (with `sessionPresentation`),
+`engine/interface/Engine.ts` only parses requests and dispatches them. The commands live in
+`engine/interface/commands/`, one file per group: `home`, `session` (with `sessionPresentation`),
 `drawing`, `characters`, `statistics`, `settings`, `data` (backups, erase, sync) and `text`. What
 they share (the content library, the learner, the running session and drawing) is the
 `EngineContext`.
@@ -51,7 +51,7 @@ tables:
 | `reviews` | every answer ever given, for statistics, backups and sync |
 
 Data versions are migrated by the engine
-(`DATA_VERSION` in `src/core/learnerData.ts`); each platform's database has its own schema version.
+(`DATA_VERSION` in `engine/core/learnerData.ts`); each platform's database has its own schema version.
 
 The reading library is content too, but too large to pass through the engine: `tools/reading/`
 builds it into one SQLite pack that the Mac app opens read-only, and the engine only says what the

@@ -3,7 +3,7 @@ package app.akarui.android.protocol
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
-// What the engine sends to draw cards, readings, words and strokes. See src/engine/presentation.ts.
+// What the engine sends to draw cards, readings, words and strokes. See engine/interface/presentation.ts.
 
 @Serializable
 data class Choice(val value: JsonElement, val label: String) {

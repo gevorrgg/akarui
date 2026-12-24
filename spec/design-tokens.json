@@ -1,5 +1,5 @@
 {
-  "description": "The visual language of Akarui on every platform. Values match the web app (src/styles/theme.css). Each native app copies them into its own theme resources; change them here first.",
+  "description": "The visual language of Akarui on every platform. Each native app copies them into its own theme resources; change them here first.",
   "palettes": {
     "blue": {
       "light": { "page": "#fafcff", "surface": "#ffffff", "ink": "#17233a", "muted": "#55637a", "ghost": "#d2dbe9", "accent": "#125fe0", "accentSoft": "#e4eeff", "onAccent": "#ffffff" },

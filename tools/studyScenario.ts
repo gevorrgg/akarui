@@ -3,8 +3,8 @@
  * up on some, and draws with the model strokes. The same script records the shared test vectors and
  * drives the engine tests.
  */
-import { getPerfectAnswer } from '../src/questions/evaluateAnswer.ts';
-import type { Question } from '../src/questions/types.ts';
+import { getPerfectAnswer } from '../engine/questions/evaluateAnswer.ts';
+import type { Question } from '../engine/questions/types.ts';
 import type { HarnessApp } from './engineHarness.ts';
 
 export interface ScenarioOptions {
