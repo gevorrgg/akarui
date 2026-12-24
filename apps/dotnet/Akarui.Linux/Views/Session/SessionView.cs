@@ -11,7 +11,8 @@ namespace Akarui.Linux.Views;
 /// done. The engine chooses every step; this view shows it and passes the learner's answers back.
 /// Keyboard: Enter continues, Esc ends the session, 1–9 choose options, 1–4 choose a rating.
 /// </summary>
-public sealed class SessionView : AppView
+/// <remarks>The summary at the end of a session is built in SessionView.Summary.</remarks>
+public sealed partial class SessionView : AppView
 {
     private const int ContentWidth = 680;
 
@@ -94,6 +95,7 @@ public sealed class SessionView : AppView
 
     // Steps
 
+    /// <summary>Shows the step the engine chose: a new character, a question or the summary. With none of them, the session is over and Learn is shown.</summary>
     private void ShowStep(SessionStep step)
     {
         questionView?.Stop();
@@ -197,6 +199,7 @@ public sealed class SessionView : AppView
         return revealer;
     }
 
+    /// <summary>A new character to look at before it is asked: "Got it" goes on, "I know this already" skips it to the reviews.</summary>
     private void ShowIntroduction(SessionStep step)
     {
         var card = CharacterCardView.Create(step.Card!, App);
@@ -223,6 +226,7 @@ public sealed class SessionView : AppView
         ShowStep(await session.MarkAsKnownAsync());
     }
 
+    /// <summary>A question with "I don’t know" below it; the question view reports the answer.</summary>
     private void ShowQuestion(SessionStep step)
     {
         var context = new QuestionContext(App, Navigator, step);
@@ -244,6 +248,7 @@ public sealed class SessionView : AppView
         ShowFeedback(feedback);
     }
 
+    /// <summary>Counts the question as not known and shows the right answer.</summary>
     private async Task GiveUpAsync()
     {
         if (questionView is null || questionView.IsAnswered)
@@ -256,6 +261,7 @@ public sealed class SessionView : AppView
         ShowFeedback(feedback);
     }
 
+    /// <summary>Marks the answer right or wrong, then shows the result panel with its ratings and Continue.</summary>
     private void ShowFeedback(Feedback feedback)
     {
         giveUpButton?.SetVisible(false);
@@ -281,108 +287,12 @@ public sealed class SessionView : AppView
         ShowStep(await session.RateAsync(rating));
     }
 
+    /// <summary>Says the Japanese text the engine asked to be heard at this step, if any.</summary>
     private void SayIfAsked(string? speech)
     {
         if (speech is not null)
         {
             App.Say(speech);
-        }
-    }
-
-    // The end
-
-    private void ShowSummary(SessionSummary summary)
-    {
-        progressBar.SetFraction(1);
-        var column = Ui.Column(Theme.Gap);
-
-        if (!string.IsNullOrEmpty(summary.Text))
-        {
-            column.Append(Ui.Centered(Ui.Muted(summary.Text, "body-large")));
-        }
-
-        AddSymbolGroup(column, "New", summary.NewSymbols);
-        AddSymbolGroup(column, "To look at again", summary.MissedSymbols);
-
-        if (summary.Categories.Count > 0)
-        {
-            column.Append(CreateCategoryResults(summary.Categories));
-        }
-
-        var doneButton = Ui.QuietButton("Done", Navigator.ShowLearn);
-        var continueLabel = summary.IsEmpty ? "Back" : "Study more";
-        continueButton = Ui.PrimaryButton(continueLabel, () => StudyMoreOrLeave(summary));
-        var buttons = Ui.Row(10, doneButton, continueButton);
-        buttons.SetHalign(Gtk.Align.Center);
-
-        ShowStepContent(null, summary.Title, column, buttons);
-        continueButton.GrabFocus();
-        _ = SyncAfterSessionAsync();
-    }
-
-    private void StudyMoreOrLeave(SessionSummary summary)
-    {
-        if (summary.IsEmpty)
-        {
-            Navigator.ShowLearn();
-
-            return;
-        }
-
-        // Again, about the same: the same characters, session type, kind or exercise.
-        Navigator.StartSession(onlySymbols, focus);
-    }
-
-    private void AddSymbolGroup(Gtk.Box column, string title, IReadOnlyList<string> symbols)
-    {
-        if (symbols.Count == 0)
-        {
-            return;
-        }
-
-        var heading = Ui.Centered(Ui.Muted(title, "caption-text"));
-        var group = Ui.WrappingRow(6, centersLines: true);
-
-        foreach (var symbol in symbols)
-        {
-            var button = Gtk.Button.New();
-            button.SetChild(Ui.Japanese(symbol, Theme, 32));
-            button.AddCssClass("tile");
-            button.SetTooltipText($"Open the card for {symbol}");
-            button.OnClicked += async (_, _) => await Navigator.OpenCharacterAsync(symbol);
-            group.Append(button);
-        }
-
-        column.Append(Ui.Column(6, heading, group));
-    }
-
-    private static Gtk.Grid CreateCategoryResults(IReadOnlyList<CategoryResult> categories)
-    {
-        var grid = Gtk.Grid.New();
-        grid.SetColumnSpacing(16);
-        grid.SetRowSpacing(6);
-        grid.SetHalign(Gtk.Align.Center);
-        grid.SetMarginTop(8);
-
-        for (var index = 0; index < categories.Count; index++)
-        {
-            var category = categories[index];
-            grid.Attach(Ui.Text(category.Name), 0, index, 1, 1);
-            grid.Attach(Ui.Muted($"{category.RightCount} of {category.AnswerCount}"), 1, index, 1, 1);
-        }
-
-        return grid;
-    }
-
-    private async Task SyncAfterSessionAsync()
-    {
-        try
-        {
-            await App.SyncIfConfiguredAsync();
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or EngineException)
-        {
-            // The sync folder is not reachable now; the next sync tries again.
         }
     }
 
@@ -432,6 +342,7 @@ public sealed class SessionView : AppView
 
     // Keyboard
 
+    /// <summary>Esc ends the session; Enter continues; while the result is shown, 1–4 rate it; other keys go to the question.</summary>
     public override bool HandleKey(uint key, Gdk.ModifierType modifiers)
     {
         if (key == Gdk.Constants.KEY_Escape)
@@ -458,6 +369,7 @@ public sealed class SessionView : AppView
         return questionView?.HandleKey(key) ?? false;
     }
 
+    /// <summary>Keys while the result is shown: Enter continues, 1–4 choose a rating.</summary>
     private bool HandleFeedbackKey(uint key)
     {
         var isEnter = key is Gdk.Constants.KEY_Return or Gdk.Constants.KEY_KP_Enter;

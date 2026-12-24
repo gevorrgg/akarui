@@ -19,7 +19,8 @@ namespace Akarui.Windows.Views;
 /// done. The engine chooses every step; this view shows it and passes the learner's answers back.
 /// Keyboard: Enter continues, Esc ends the session, 1–9 choose options, 1–4 choose a rating.
 /// </summary>
-public sealed class SessionView : AppView
+/// <remarks>The summary at the end of a session is built in SessionView.Summary.</remarks>
+public sealed partial class SessionView : AppView
 {
     private const double ContentWidth = 680;
 
@@ -100,6 +101,7 @@ public sealed class SessionView : AppView
 
     // Steps
 
+    /// <summary>Shows the step the engine chose: a new character, a question or the summary. With none of them, the session is over and Learn is shown.</summary>
     private void ShowStep(SessionStep step)
     {
         questionView?.Stop();
@@ -193,6 +195,7 @@ public sealed class SessionView : AppView
         storyboard.Begin();
     }
 
+    /// <summary>A new character to look at before it is asked: "Got it" goes on, "I know this already" skips it to the reviews.</summary>
     private void ShowIntroduction(SessionStep step)
     {
         var card = CharacterCardView.Create(step.Card!, App);
@@ -219,6 +222,7 @@ public sealed class SessionView : AppView
         ShowStep(await session.MarkAsKnownAsync());
     }
 
+    /// <summary>A question with "I don’t know" below it; the question view reports the answer.</summary>
     private void ShowQuestion(SessionStep step)
     {
         var context = new QuestionContext(App, Navigator, step);
@@ -239,6 +243,7 @@ public sealed class SessionView : AppView
         ShowFeedback(feedback);
     }
 
+    /// <summary>Counts the question as not known and shows the right answer.</summary>
     private async Task GiveUpAsync()
     {
         if (questionView is null || questionView.IsAnswered)
@@ -251,6 +256,7 @@ public sealed class SessionView : AppView
         ShowFeedback(feedback);
     }
 
+    /// <summary>Marks the answer right or wrong, then shows the result panel with its ratings and Continue.</summary>
     private void ShowFeedback(Feedback feedback)
     {
         if (giveUpButton is not null)
@@ -281,122 +287,12 @@ public sealed class SessionView : AppView
         ShowStep(await session.RateAsync(rating));
     }
 
+    /// <summary>Says the Japanese text the engine asked to be heard at this step, if any.</summary>
     private void SayIfAsked(string? speech)
     {
         if (speech is not null)
         {
             App.Say(speech);
-        }
-    }
-
-    // The end
-
-    private void ShowSummary(SessionSummary summary)
-    {
-        progressBar.Value = 1;
-        var column = Ui.Column(Theme.Gap);
-
-        if (!string.IsNullOrEmpty(summary.Text))
-        {
-            var text = Ui.Muted(summary.Text, Theme, Ui.BodyLargeSize);
-            text.HorizontalAlignment = HorizontalAlignment.Center;
-            text.TextAlignment = TextAlignment.Center;
-            column.Children.Add(text);
-        }
-
-        AddSymbolGroup(column, "New", summary.NewSymbols);
-        AddSymbolGroup(column, "To look at again", summary.MissedSymbols);
-
-        if (summary.Categories.Count > 0)
-        {
-            column.Children.Add(CreateCategoryResults(summary.Categories));
-        }
-
-        var doneButton = Ui.QuietButton("Done", (_, _) => Navigator.ShowLearn());
-        continueButton = Ui.PrimaryButton(summary.IsEmpty ? "Back" : "Study more", (_, _) => StudyMoreOrLeave(summary));
-        var buttons = Ui.Row(10, doneButton, continueButton);
-        buttons.HorizontalAlignment = HorizontalAlignment.Center;
-        buttons.Margin = new Thickness(0, 12, 0, 0);
-
-        ShowStepContent(null, summary.Title, column, buttons);
-        continueButton.Loaded += (_, _) => continueButton?.Focus(FocusState.Programmatic);
-        _ = SyncAfterSessionAsync();
-    }
-
-    private void StudyMoreOrLeave(SessionSummary summary)
-    {
-        if (summary.IsEmpty)
-        {
-            Navigator.ShowLearn();
-
-            return;
-        }
-
-        // Again, about the same: the same characters, session type, kind or exercise.
-        Navigator.StartSession(onlySymbols, focus);
-    }
-
-    private void AddSymbolGroup(StackPanel column, string title, IReadOnlyList<string> symbols)
-    {
-        if (symbols.Count == 0)
-        {
-            return;
-        }
-
-        var heading = Ui.Muted(title, Theme, Ui.CaptionSize);
-        heading.HorizontalAlignment = HorizontalAlignment.Center;
-        var group = new WrapPanel { Spacing = 6, CentersLines = true };
-
-        foreach (var symbol in symbols)
-        {
-            var button = new Button
-            {
-                Content = Ui.Japanese(symbol, Theme, 32),
-                Background = new SolidColorBrush(Theme.Surface),
-                CornerRadius = new CornerRadius(Theme.ControlRadius),
-                Padding = new Thickness(10, 2, 10, 4),
-            };
-
-            AutomationProperties.SetName(button, $"Open the card for {symbol}");
-            button.Click += async (_, _) => await Navigator.OpenCharacterAsync(symbol);
-            group.Children.Add(button);
-        }
-
-        column.Children.Add(Ui.Column(6, heading, group));
-    }
-
-    private Grid CreateCategoryResults(IReadOnlyList<CategoryResult> categories)
-    {
-        var grid = new Grid { ColumnSpacing = 16, RowSpacing = 6, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        for (var index = 0; index < categories.Count; index++)
-        {
-            var category = categories[index];
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            var name = Ui.Text(category.Name, Theme);
-            var result = Ui.Muted($"{category.RightCount} of {category.AnswerCount}", Theme);
-            Grid.SetRow(name, index);
-            Grid.SetRow(result, index);
-            Grid.SetColumn(result, 1);
-            grid.Children.Add(name);
-            grid.Children.Add(result);
-        }
-
-        return grid;
-    }
-
-    private async Task SyncAfterSessionAsync()
-    {
-        try
-        {
-            await App.SyncIfConfiguredAsync();
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or EngineException)
-        {
-            // The sync folder is not reachable now; the next sync tries again.
         }
     }
 
@@ -446,6 +342,7 @@ public sealed class SessionView : AppView
 
     // Keyboard
 
+    /// <summary>Esc ends the session; Enter continues; while the result is shown, 1–4 rate it; other keys go to the question.</summary>
     public override void HandleKey(KeyRoutedEventArgs args)
     {
         if (args.Key == VirtualKey.Escape)
@@ -476,6 +373,7 @@ public sealed class SessionView : AppView
         questionView?.HandleKey(args);
     }
 
+    /// <summary>Keys while the result is shown: Enter continues, 1–4 choose a rating.</summary>
     private void HandleFeedbackKey(KeyRoutedEventArgs args)
     {
         // The answer box is read-only by now, so Enter in it continues too.
@@ -500,6 +398,10 @@ public sealed class SessionView : AppView
         }
     }
 
+    /// <summary>
+    /// Presses a button from code, as a click would. WinUI buttons have no method for that, so the
+    /// button's accessibility interface, which screen readers use to press it, does it.
+    /// </summary>
     private static void InvokeButton(Button button)
     {
         var peer = new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(button);
