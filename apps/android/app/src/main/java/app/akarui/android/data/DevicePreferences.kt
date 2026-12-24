@@ -47,7 +47,13 @@ class DevicePreferences(context: Context) {
     val hasSyncFolder: Boolean
         get() = !syncFolder.isNullOrEmpty()
 
+    /** The JLPT level Decks shows (5 for N5 … 1 for N1, 0 for Advanced). */
+    var decksLevel: Int
+        get() = preferences.getInt(KEY_DECKS_LEVEL, 5)
+        set(value) = preferences.edit().putInt(KEY_DECKS_LEVEL, value).apply()
+
     private companion object {
+        const val KEY_DECKS_LEVEL = "decksLevel"
         const val KEY_DEVICE_ID = "deviceId"
         const val KEY_SYNC_FOLDER = "syncFolder"
         const val KEY_LAST_SYNCED = "lastSyncedAt"

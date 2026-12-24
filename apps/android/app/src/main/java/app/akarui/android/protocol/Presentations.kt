@@ -88,7 +88,14 @@ data class ProfileSummary(val id: String, val name: String, val description: Str
 data class TodaySummary(val answerCount: Int, val learnedCount: Int, val activeMilliseconds: Double, val text: String)
 
 @Serializable
-data class DaySquare(val key: String, val shade: Int, val answerCount: Int, val description: String)
+data class DaySquare(
+    val key: String,
+    val shade: Int,
+    val answerCount: Int,
+    val description: String,
+    /** A day of the first or last week of a calendar year that falls outside it: left as a gap. */
+    val isOutside: Boolean = false,
+)
 
 @Serializable
 data class ActivitySquares(
@@ -175,6 +182,9 @@ data class ChartBar(val key: String, val title: String, val axisLabel: String, v
 data class ActivityChart(
     val metric: String,
     val range: String,
+    /** The last day the bars reach ("2026-12-23"), and whether that is today. */
+    val endKey: String? = null,
+    val isLatest: Boolean? = null,
     val bars: List<ChartBar>,
     val scaleTop: Double,
     val scaleTopText: String,
@@ -198,9 +208,20 @@ data class DifficultCharacter(val symbol: String, val missCount: Int, val weakes
 data class TrapCount(val trap: String, val name: String, val advice: String, val count: Int)
 
 @Serializable
+data class StatisticsCoverage(
+    val learnedCharacterCount: Int,
+    val characterCount: Int,
+    val readableWordCount: Int,
+    val wordCount: Int,
+)
+
+@Serializable
 data class StatisticsState(
+    val coverage: StatisticsCoverage? = null,
     val totals: StatisticsTotals,
     val activity: ActivitySquares,
+    /** The years with any study in them and this year, newest first: what the squares can show. */
+    val activityYears: List<Int> = emptyList(),
     val chart: ActivityChart,
     val levels: List<LevelProgress> = emptyList(),
     val forecast: List<ForecastDay> = emptyList(),

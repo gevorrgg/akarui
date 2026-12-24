@@ -26,6 +26,16 @@ abstract class CopySharedAssets : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val font: ConfigurableFileCollection
 
+    /** The reading library (npm run reading), opened from a copy in the app's files. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val reading: ConfigurableFileCollection
+
+    /** The speech pack (npm run speech): the natural voice, read by RecordedSpeech. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val speech: ConfigurableFileCollection
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
@@ -42,6 +52,8 @@ abstract class CopySharedAssets : DefaultTask() {
             from(content) { into("content") }
             from(tokens) { into("tokens") }
             from(font) { into("fonts") }
+            from(reading) { into("reading") }
+            from(speech) { into("speech") }
             into(outputDirectory)
         }
     }
@@ -52,6 +64,8 @@ val copySharedAssets = tasks.register<CopySharedAssets>("copySharedAssets") {
     content.from(fileTree(repositoryRoot.resolve("public/content")) { include("*.json") })
     tokens.from(repositoryRoot.resolve("spec/design-tokens.json"))
     font.from(repositoryRoot.resolve("apps/shared/fonts/klee-one.ttf"))
+    reading.from(repositoryRoot.resolve("content-packs/reading/akarui-reading.sqlite"))
+    speech.from(repositoryRoot.resolve("content-packs/speech/akarui-speech.caf"), repositoryRoot.resolve("content-packs/speech/akarui-speech-index.json"))
 }
 
 androidComponents {
@@ -103,7 +117,7 @@ android {
 
     // The content files are already compact JSON; compressing them again only slows reading.
     androidResources {
-        noCompress += listOf("json")
+        noCompress += listOf("json", "sqlite", "caf")
     }
 }
 

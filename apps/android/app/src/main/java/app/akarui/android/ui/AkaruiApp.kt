@@ -14,6 +14,8 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.painterResource
 import app.akarui.android.R
@@ -30,6 +32,19 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.window.core.layout.WindowSizeClass
+import app.akarui.android.ui.decks.DecksScreen
+import app.akarui.android.ui.reading.ReadingScreen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Insights
@@ -63,9 +78,20 @@ import app.akarui.android.ui.theme.AkaruiTheme
 enum class Page(val title: String) {
     Learn("Learn"),
     Cards("Cards"),
+    Decks("Decks"),
+    Reading("Reading"),
     Exercises("Exercises"),
     Progress("Progress"),
     Settings("Settings"),
+    ;
+
+    companion object {
+        /**
+         * The navigation bar of a phone holds five, as Material asks: Progress and Settings open
+         * from Learn's top bar there. The rail of a wide window has every page.
+         */
+        val compactPages = listOf(Learn, Cards, Decks, Reading, Exercises)
+    }
 }
 
 /** What fills the window: one of the pages, or a study session over everything. */
@@ -115,7 +141,7 @@ private fun OpeningScreen(startup: StartupState) {
 
 @Composable
 private fun AppShell(state: AppState) {
-    var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.OnPage(Page.Learn)) }
+    var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.OnPage(Page.entries.firstOrNull { it.name == state.launchPage } ?: Page.Learn)) }
     var openCharacter by rememberSaveable { mutableStateOf<String?>(null) }
 
     val navigator = object : Navigator {
@@ -164,6 +190,10 @@ private fun AppShell(state: AppState) {
 @Composable
 private fun PagesWithNavigation(state: AppState, navigator: Navigator, page: Page, choosePage: (Page) -> Unit) {
     val colors = Akarui.colors
+    val isCompact = !currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val shownPages = if (isCompact) Page.compactPages else Page.entries
+    // On a phone Progress and Settings are opened from Learn, which stays chosen in the bar.
+    val barPage = if (page in shownPages) page else Page.Learn
     val itemColors = NavigationSuiteDefaults.itemColors(
         navigationBarItemColors = NavigationBarItemDefaults.colors(
             selectedIconColor = colors.accent,
@@ -181,11 +211,14 @@ private fun PagesWithNavigation(state: AppState, navigator: Navigator, page: Pag
         ),
     )
 
+    // Back from a page opened from Learn returns to Learn.
+    BackHandler(enabled = isCompact && page !in shownPages) { choosePage(Page.Learn) }
+
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            for (candidate in Page.entries) {
+            for (candidate in shownPages) {
                 item(
-                    selected = candidate == page,
+                    selected = candidate == barPage,
                     onClick = { choosePage(candidate) },
                     icon = { PageIcon(candidate) },
                     label = { Text(candidate.title) },
@@ -199,6 +232,8 @@ private fun PagesWithNavigation(state: AppState, navigator: Navigator, page: Pag
             navigationDrawerContainerColor = colors.page,
         ),
         containerColor = colors.page,
+        // The reader has the whole screen, as in a reading app.
+        layoutType = if (state.hidesNavigation) NavigationSuiteType.None else NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo()),
     ) {
         val usesAnimations = Akarui.appearance.usesAnimations
 
@@ -211,13 +246,61 @@ private fun PagesWithNavigation(state: AppState, navigator: Navigator, page: Pag
             label = "page",
         ) { shownPage ->
             when (shownPage) {
-                Page.Learn -> LearnScreen(state, navigator)
+                Page.Learn -> Column(Modifier.fillMaxSize()) {
+                    if (isCompact) {
+                        LearnTopBar(openProgress = { choosePage(Page.Progress) }, openSettings = { choosePage(Page.Settings) })
+                    }
+                    Box(Modifier.weight(1f)) { LearnScreen(state, navigator) }
+                }
                 Page.Cards -> CardsScreen(state, navigator)
+                Page.Decks -> DecksScreen(state, navigator)
+                Page.Reading -> ReadingScreen(state, navigator)
                 Page.Exercises -> ExercisesScreen(state)
-                Page.Progress -> ProgressScreen(state, navigator)
-                Page.Settings -> SettingsScreen(state)
+                Page.Progress -> OpenedFromLearn(isCompact, "Progress", back = { choosePage(Page.Learn) }) { ProgressScreen(state, navigator) }
+                Page.Settings -> OpenedFromLearn(isCompact, "Settings", back = { choosePage(Page.Learn) }) { SettingsScreen(state) }
             }
         }
+    }
+}
+
+/** Learn's bar on a phone: what is not a tab there, as actions at its end. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LearnTopBar(openProgress: () -> Unit, openSettings: () -> Unit) {
+    TopAppBar(
+        title = {},
+        actions = {
+            IconButton(onClick = openProgress) { Icon(Icons.Outlined.Insights, contentDescription = "Progress") }
+            IconButton(onClick = openSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Akarui.colors.page, actionIconContentColor = Akarui.colors.ink),
+        windowInsets = WindowInsets(0),
+    )
+}
+
+/** A page opened from Learn on a phone: a bar with its name and the way back. Elsewhere, the page. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OpenedFromLearn(isCompact: Boolean, title: String, back: () -> Unit, content: @Composable () -> Unit) {
+    if (!isCompact) {
+        content()
+        return
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(title) },
+            navigationIcon = {
+                IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Learn") }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Akarui.colors.page,
+                titleContentColor = Akarui.colors.ink,
+                navigationIconContentColor = Akarui.colors.ink,
+            ),
+            windowInsets = WindowInsets(0),
+        )
+        Box(Modifier.weight(1f)) { content() }
     }
 }
 
@@ -227,6 +310,8 @@ private fun PageIcon(page: Page) {
     when (page) {
         Page.Learn -> Icon(Icons.Outlined.School, contentDescription = null)
         Page.Cards -> Icon(painterResource(R.drawable.ic_cards), contentDescription = null)
+        Page.Decks -> Icon(Icons.Outlined.Layers, contentDescription = null)
+        Page.Reading -> Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null)
         Page.Exercises -> Icon(Icons.Outlined.Checklist, contentDescription = null)
         Page.Progress -> Icon(Icons.Outlined.Insights, contentDescription = null)
         Page.Settings -> Icon(Icons.Outlined.Settings, contentDescription = null)

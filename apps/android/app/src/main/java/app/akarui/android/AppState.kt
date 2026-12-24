@@ -1,6 +1,9 @@
 package app.akarui.android
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import app.akarui.android.audio.EffectSounds
@@ -45,6 +48,14 @@ class AppState(context: Context) {
     val preferences = DevicePreferences(appContext)
     val speech = JapaneseSpeech(appContext)
     val effects = EffectSounds()
+    /** Whether a page has the whole screen, without the navigation bar or rail (the reader). */
+    var hidesNavigation by mutableStateOf(false)
+
+    /** The page to open at launch, in debug checks (MainActivity). */
+    var launchPage: String? = null
+
+    /** The reading library and history, opened the first time Reading is shown. */
+    val reading by lazy { app.akarui.android.reading.ReadingState(appContext) }
     val tokens: DesignTokens by lazy { DesignTokens.load(appContext.assets) }
     private val folderSync = FolderSync(appContext)
 

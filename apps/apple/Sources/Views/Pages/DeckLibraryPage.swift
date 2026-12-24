@@ -774,43 +774,69 @@ private struct DeckEditor: View {
     }
 
     var body: some View {
+        #if os(macOS)
         VStack(alignment: .leading, spacing: 0) {
-            Form {
-                Section {
-                    TextField("Name", text: $name)
-                    TextField("Description", text: $description, prompt: Text("Optional"))
-                }
-
-                Section {
-                    TextField("Kanji", text: $symbols, prompt: Text("Type or paste kanji"), axis: .vertical)
-                        .lineLimit(3...8)
-                        .font(.title3)
-                } footer: {
-                    Text("Only kanji are kept, each once. Progress with them is shared with every other deck.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .formStyle(.grouped)
+            fields
 
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("Save") {
-                    isSaving = true
-                    Task {
-                        if await save(name.trimmingCharacters(in: .whitespaces), description.trimmingCharacters(in: .whitespaces), symbols) {
-                            dismiss()
-                        }
-                        isSaving = false
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
+                saveButton
+                    .keyboardShortcut(.defaultAction)
             }
             .padding([.horizontal, .bottom], 20)
         }
         .frame(width: 460)
         .navigationTitle(title)
+        #else
+        // A sheet as iOS makes them: Cancel and Save in its bar.
+        NavigationStack {
+            fields
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", role: .cancel) { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        saveButton
+                    }
+                }
+        }
+        .interactiveDismissDisabled(isSaving)
+        #endif
+    }
+
+    private var fields: some View {
+        Form {
+            Section {
+                TextField("Name", text: $name)
+                TextField("Description", text: $description, prompt: Text("Optional"))
+            }
+
+            Section {
+                TextField("Kanji", text: $symbols, prompt: Text("Type or paste kanji"), axis: .vertical)
+                    .lineLimit(3...8)
+                    .font(.title3)
+            } footer: {
+                Text("Only kanji are kept, each once. Progress with them is shared with every other deck.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var saveButton: some View {
+        Button("Save") {
+            isSaving = true
+            Task {
+                if await save(name.trimmingCharacters(in: .whitespaces), description.trimmingCharacters(in: .whitespaces), symbols) {
+                    dismiss()
+                }
+                isSaving = false
+            }
+        }
+        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
     }
 }

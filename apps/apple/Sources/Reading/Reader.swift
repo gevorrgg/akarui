@@ -563,7 +563,7 @@ private struct WordDetails: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let detail = kanji[symbol] {
                     Text(detail.card.meaning).foregroundStyle(akarui.colors.ink).lineLimit(2)
-                    Text(detail.card.readings.map(\.label).joined(separator: "、")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    Text(detail.card.readings.map { $0.stem + $0.okurigana }.joined(separator: "、")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                     Text(knowledge(symbol)).font(.caption).foregroundStyle(.secondary)
                 } else if notTaught.contains(symbol) {
                     Text("Not among AKARUI's kanji").foregroundStyle(.secondary)
