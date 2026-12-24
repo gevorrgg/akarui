@@ -20,7 +20,11 @@ namespace Akarui.Windows.Views.Reading;
 /// word shows it and its kanji, which can be added to My list; the header holds the text options (size
 /// and furigana) and Mark as Read. The reader remembers where the learner was.
 /// </summary>
-public sealed class ReaderPage
+/// <remarks>
+/// This file builds the page and its text; ReaderPage.HeaderButtons holds the header bar's buttons
+/// and ReaderPage.Position keeps the reading position.
+/// </remarks>
+public sealed partial class ReaderPage
 {
     private const double SmallestSize = 14;
     private const double LargestSize = 36;
@@ -139,104 +143,6 @@ public sealed class ReaderPage
         RestorePosition();
     }
 
-    // Header
-
-    private UIElement CreateFinishedButton()
-    {
-        finishedButton.Content = Ui.Icon(Glyphs.Check, 14);
-        finishedButton.Width = 36;
-        finishedButton.Height = 36;
-        finishedButton.Padding = new Thickness(0);
-        finishedButton.CornerRadius = new CornerRadius(18);
-        finishedButton.IsEnabled = document is not null;
-        finishedButton.Click += (_, _) =>
-        {
-            if (!isUpdatingFinished)
-            {
-                _ = SetFinishedAsync(finishedButton.IsChecked == true);
-            }
-        };
-        ShowFinished();
-
-        return finishedButton;
-    }
-
-    private void ShowFinished()
-    {
-        isUpdatingFinished = true;
-        finishedButton.IsEnabled = document is not null;
-        finishedButton.IsChecked = IsFinished;
-        var name = IsFinished ? "Read. Click to Mark It Unread" : "Mark as Read";
-        ToolTipService.SetToolTip(finishedButton, name);
-        AutomationProperties.SetName(finishedButton, name);
-        isUpdatingFinished = false;
-    }
-
-    private async Task SetFinishedAsync(bool isFinished)
-    {
-        await Reading.SetFinishedAsync(uid, isFinished);
-        ShowFinished();
-        BuildFooterButton();
-    }
-
-    /// <summary>As in a reading app: the look of the text in one menu, size and furigana.</summary>
-    private UIElement CreateOptionsButton()
-    {
-        var flyout = new Flyout { Content = Ui.Column(12, TextSizeStepper(), Ui.Divider(Theme), FuriganaChoices()) };
-        var button = Ui.IconButton(Glyphs.TextSize, "Text Options", (sender, _) => flyout.ShowAt((FrameworkElement)sender), 36);
-
-        return button;
-    }
-
-    /// <summary>Smaller, the size in points, Larger.</summary>
-    private StackPanel TextSizeStepper()
-    {
-        var smaller = Ui.IconButton(ZoomOutGlyph, "Smaller Text (Ctrl+−)", (_, _) => ChangeSize(-2), 32);
-        var larger = Ui.IconButton(ZoomInGlyph, "Larger Text (Ctrl++)", (_, _) => ChangeSize(2), 32);
-        ShowSize();
-
-        return Ui.Centered(Ui.Row(4, smaller, sizeText, larger));
-    }
-
-    /// <summary>A radio button per furigana mode; choosing one saves it and lays the text out again.</summary>
-    private RadioButtons FuriganaChoices()
-    {
-        var furigana = new RadioButtons { Header = "Furigana" };
-
-        foreach (var mode in Enum.GetValues<FuriganaMode>())
-        {
-            furigana.Items.Add(new RadioButton { Content = mode.Label(), Tag = mode.Raw() });
-        }
-
-        furigana.SelectedIndex = Array.IndexOf(Enum.GetValues<FuriganaMode>(), Mode);
-        furigana.SelectionChanged += (_, _) =>
-        {
-            if (furigana.SelectedItem is RadioButton { Tag: string raw } && raw != Mode.Raw())
-            {
-                app.SavePreferences(app.Preferences with { Reading = Choices with { Furigana = raw } });
-                RebuildKeepingPosition();
-            }
-        };
-
-        return furigana;
-    }
-
-    private void ShowSize() => sizeText.Text = ((int)TextSize).ToString(CultureInfo.CurrentCulture);
-
-    private void ChangeSize(double change)
-    {
-        var size = Math.Clamp(TextSize + change, SmallestSize, LargestSize);
-
-        if (size == TextSize)
-        {
-            return;
-        }
-
-        app.SavePreferences(app.Preferences with { Reading = Choices with { TextSize = size } });
-        ShowSize();
-        RebuildKeepingPosition();
-    }
-
     // The text
 
     private void BuildText()
@@ -290,85 +196,6 @@ public sealed class ReaderPage
         BuildFooterButton();
 
         return ReaderTextFrame.Footer(opened, footerButtonHost, Theme);
-    }
-
-    // Position
-
-    private int FirstVisibleParagraph()
-    {
-        var top = scroller.VerticalOffset;
-
-        for (var index = 0; index < paragraphs.Count; index++)
-        {
-            if (paragraphs[index]?.Element is not FrameworkElement element)
-            {
-                continue;
-            }
-
-            var position = element.TransformToVisual(column).TransformPoint(new global::Windows.Foundation.Point(0, 0));
-
-            if (position.Y + element.ActualHeight > top)
-            {
-                return index;
-            }
-        }
-
-        return Math.Max(0, paragraphs.Count - 1);
-    }
-
-    private void RecordPositionNow()
-    {
-        if (document is null || paragraphs.Count == 0)
-        {
-            return;
-        }
-
-        var paragraph = FirstVisibleParagraph();
-
-        if (paragraph != lastRecordedParagraph)
-        {
-            lastRecordedParagraph = paragraph;
-            _ = Reading.RecordPositionAsync(uid, paragraph);
-        }
-    }
-
-    /// <summary>Back where the learner left off, once the paragraphs have their sizes.</summary>
-    private void RestorePosition()
-    {
-        var paragraph = Reading.Entry(uid)?.Paragraph ?? 0;
-
-        if (paragraph > 0)
-        {
-            _ = ScrollToParagraphWhenLaidOutAsync(paragraph);
-        }
-    }
-
-    private async Task ScrollToParagraphWhenLaidOutAsync(int paragraph)
-    {
-        for (var attempt = 0; attempt < 20; attempt++)
-        {
-            await Task.Delay(60);
-
-            if (paragraphs.ElementAtOrDefault(paragraph)?.Element is FrameworkElement target && target.ActualHeight > 0)
-            {
-                var position = target.TransformToVisual(column).TransformPoint(new global::Windows.Foundation.Point(0, 0));
-                scroller.ChangeView(null, position.Y, null, disableAnimation: true);
-                lastRecordedParagraph = paragraph;
-
-                return;
-            }
-        }
-    }
-
-    private void RebuildKeepingPosition()
-    {
-        var paragraph = FirstVisibleParagraph();
-        BuildText();
-
-        if (paragraph > 0)
-        {
-            _ = ScrollToParagraphWhenLaidOutAsync(paragraph);
-        }
     }
 
     // Words

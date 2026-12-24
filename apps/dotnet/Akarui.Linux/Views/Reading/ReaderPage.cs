@@ -12,7 +12,11 @@ namespace Akarui.Linux.Views.Reading;
 /// word shows it and its kanji, which can be added to My list; the header bar holds the text options
 /// (size and furigana) and Mark as Read. The reader remembers where the learner was.
 /// </summary>
-public sealed class ReaderPage
+/// <remarks>
+/// This file builds the page and its text; ReaderPage.HeaderButtons holds the header bar's buttons
+/// and ReaderPage.Position keeps the reading position.
+/// </remarks>
+public sealed partial class ReaderPage
 {
     private const double SmallestSize = 14;
     private const double LargestSize = 36;
@@ -135,124 +139,6 @@ public sealed class ReaderPage
         RestorePosition();
     }
 
-    // Header bar
-
-    private Gtk.Widget CreateFinishedButton()
-    {
-        finishedButton.SetIconName("object-select-symbolic");
-        finishedButton.SetSensitive(false);
-        finishedButton.OnToggled += (_, _) =>
-        {
-            if (!isUpdatingFinished)
-            {
-                _ = SetFinishedAsync(finishedButton.GetActive());
-            }
-        };
-
-        return finishedButton;
-    }
-
-    private void ShowFinished()
-    {
-        isUpdatingFinished = true;
-        finishedButton.SetSensitive(document is not null);
-        finishedButton.SetActive(IsFinished);
-        finishedButton.SetTooltipText(IsFinished ? "Read. Click to Mark It Unread" : "Mark as Read");
-        isUpdatingFinished = false;
-    }
-
-    private async Task SetFinishedAsync(bool isFinished)
-    {
-        await Reading.SetFinishedAsync(uid, isFinished);
-        ShowFinished();
-
-        if (document is not null)
-        {
-            BuildFooterButton();
-        }
-    }
-
-    /// <summary>As in a reading app: the look of the text in one menu, size and furigana.</summary>
-    private Gtk.Widget CreateOptionsButton()
-    {
-        var furiganaTitle = Ui.Muted("Furigana", "caption-text");
-        furiganaTitle.SetMarginTop(6);
-        var content = Ui.Column(6, TextSizeStepper(), Gtk.Separator.New(Gtk.Orientation.Horizontal), furiganaTitle, FuriganaChoices());
-        content.SetMarginTop(8);
-        content.SetMarginBottom(8);
-        content.SetMarginStart(8);
-        content.SetMarginEnd(8);
-
-        var popover = Gtk.Popover.New();
-        popover.SetChild(content);
-
-        var button = Gtk.MenuButton.New();
-        button.SetIconName(Ui.Icons.TextOptions);
-        button.SetTooltipText("Text Options");
-        button.SetPopover(popover);
-
-        return button;
-    }
-
-    /// <summary>Smaller, the size in points, Larger.</summary>
-    private Gtk.Box TextSizeStepper()
-    {
-        var smaller = Ui.IconButton("zoom-out-symbolic", "Smaller Text (Ctrl+−)", () => ChangeSize(-2));
-        var larger = Ui.IconButton("zoom-in-symbolic", "Larger Text (Ctrl++)", () => ChangeSize(2));
-        sizeLabel.SetSizeRequest(48, -1);
-        sizeLabel.AddCssClass("numeric");
-        ShowSize();
-
-        var stepper = Ui.Row(4, smaller, sizeLabel, larger);
-        stepper.SetHalign(Gtk.Align.Center);
-
-        return stepper;
-    }
-
-    /// <summary>A radio button per furigana mode; choosing one saves it and lays the text out again.</summary>
-    private Gtk.Box FuriganaChoices()
-    {
-        var choices = Ui.Column(2);
-        Gtk.CheckButton? radioGroup = null;
-
-        foreach (var mode in Enum.GetValues<FuriganaMode>())
-        {
-            var radio = Gtk.CheckButton.NewWithLabel(mode.Label());
-            radio.SetGroup(radioGroup);
-            radioGroup ??= radio;
-            radio.SetActive(mode == Mode);
-            radio.OnToggled += (_, _) =>
-            {
-                var isNewlyChosen = radio.GetActive() && mode != Mode;
-
-                if (isNewlyChosen)
-                {
-                    app.SavePreferences(app.Preferences with { Reading = Choices with { Furigana = mode.Raw() } });
-                    RebuildKeepingPosition();
-                }
-            };
-            choices.Append(radio);
-        }
-
-        return choices;
-    }
-
-    private void ShowSize() => sizeLabel.SetText(((int)TextSize).ToString(CultureInfo.InvariantCulture));
-
-    private void ChangeSize(double change)
-    {
-        var size = Math.Clamp(TextSize + change, SmallestSize, LargestSize);
-
-        if (size == TextSize)
-        {
-            return;
-        }
-
-        app.SavePreferences(app.Preferences with { Reading = Choices with { TextSize = size } });
-        ShowSize();
-        RebuildKeepingPosition();
-    }
-
     // The text
 
     private Gtk.Box? footerButtonHost;
@@ -319,104 +205,6 @@ public sealed class ReaderPage
         BuildFooterButton();
 
         return ReaderTextFrame.Footer(opened, footerButtonHost);
-    }
-
-    // Position
-
-    private int FirstVisibleParagraph()
-    {
-        var top = scroller.GetVadjustment()!.GetValue();
-
-        for (var index = 0; index < paragraphs.Count; index++)
-        {
-            var widget = (Gtk.Widget?)paragraphs[index]?.Area;
-
-            if (widget is null)
-            {
-                continue;
-            }
-
-            if (widget.ComputePoint(column, new Graphene.Point(), out var point) && point.Y + widget.GetHeight() > top)
-            {
-                return index;
-            }
-        }
-
-        return Math.Max(0, paragraphs.Count - 1);
-    }
-
-    private void RecordPositionSoon()
-    {
-        if (positionTimer != 0)
-        {
-            GLib.Functions.SourceRemove(positionTimer);
-        }
-
-        positionTimer = GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT, 600, () =>
-        {
-            positionTimer = 0;
-            RecordPositionNow();
-
-            return false;
-        });
-    }
-
-    private void RecordPositionNow()
-    {
-        if (document is null || paragraphs.Count == 0)
-        {
-            return;
-        }
-
-        var paragraph = FirstVisibleParagraph();
-
-        if (paragraph != lastRecordedParagraph)
-        {
-            lastRecordedParagraph = paragraph;
-            _ = Reading.RecordPositionAsync(uid, paragraph);
-        }
-    }
-
-    /// <summary>Back where the learner left off, once the paragraphs have their sizes.</summary>
-    private void RestorePosition()
-    {
-        var paragraph = Reading.Entry(uid)?.Paragraph ?? 0;
-
-        if (paragraph > 0)
-        {
-            ScrollToParagraphWhenLaidOut(paragraph);
-        }
-    }
-
-    private void ScrollToParagraphWhenLaidOut(int paragraph, int attempts = 0)
-    {
-        GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, 60, () =>
-        {
-            var target = (Gtk.Widget?)paragraphs.ElementAtOrDefault(paragraph)?.Area;
-
-            if (target is not null && target.ComputePoint(column, new Graphene.Point(), out var point) && point.Y > 0)
-            {
-                scroller.GetVadjustment()!.SetValue(point.Y);
-                lastRecordedParagraph = paragraph;
-            }
-            else if (attempts < 20)
-            {
-                ScrollToParagraphWhenLaidOut(paragraph, attempts + 1);
-            }
-
-            return false;
-        });
-    }
-
-    private void RebuildKeepingPosition()
-    {
-        var paragraph = FirstVisibleParagraph();
-        BuildText();
-
-        if (paragraph > 0)
-        {
-            ScrollToParagraphWhenLaidOut(paragraph);
-        }
     }
 
     // Words
