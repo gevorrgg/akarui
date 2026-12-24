@@ -24,6 +24,25 @@ public abstract class AppView : UserControl
     /// <summary>Asks the engine for what to show and shows it.</summary>
     public abstract Task LoadAsync();
 
+    /// <summary>Brings the page up to date where it is: without an animation, and scrolled to the same place.</summary>
+    public virtual async Task RefreshAsync()
+    {
+        var placeInPage = (Content as ScrollViewer)?.VerticalOffset ?? 0;
+        await LoadAsync();
+
+        if (Content is ScrollViewer page)
+        {
+            ScrollTo(page, placeInPage);
+        }
+    }
+
+    /// <summary>Scrolls a page that was only just put on screen, before it is drawn for the first time.</summary>
+    public static void ScrollTo(ScrollViewer page, double place)
+    {
+        page.UpdateLayout();
+        page.ChangeView(null, place, null, disableAnimation: true);
+    }
+
     /// <summary>Called before another page takes this one's place.</summary>
     public virtual void Leave()
     {

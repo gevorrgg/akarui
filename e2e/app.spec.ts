@@ -112,7 +112,7 @@ test('time in the app is counted and shown', async ({ page }) => {
 test('settings take effect and are remembered', async ({ page }) => {
   await openPage(page, 'settings');
   await page.getByRole('button', { name: 'Matcha' }).click();
-  await page.getByLabel('Light or dark').selectOption('dark');
+  await page.getByLabel('Theme').selectOption('dark');
   await page.getByRole('switch', { name: 'Show the meaning' }).click();
   await page.getByRole('switch', { name: 'Show romaji' }).click();
   await page.waitForTimeout(200);

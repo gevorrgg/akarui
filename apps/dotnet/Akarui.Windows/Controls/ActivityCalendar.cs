@@ -32,6 +32,9 @@ public sealed class ActivityCalendar : UserControl
     private readonly ScrollViewer scroller;
     private readonly TextBlock caption;
     private readonly Dictionary<string, Rectangle> squareOfDay = [];
+    private readonly List<(Rectangle Square, int Week, int Day)> placedSquares = [];
+    private readonly List<(TextBlock Name, int Week)> monthNames = [];
+    private readonly List<(TextBlock Name, int Day)> weekdayNames = [];
     private DaySquare? chosenDay;
     private double step = LargestStep;
     private double laidOutWidth = -1;
@@ -133,10 +136,17 @@ public sealed class ActivityCalendar : UserControl
         // Starting at the latest weeks, once the new width is laid out.
         showsLatest = scrolls;
 
-        if (newStep != step || squares.Children.Count == 0)
+        var isFirstLayout = squares.Children.Count == 0;
+
+        if (isFirstLayout)
+        {
+            Build();
+        }
+
+        if (isFirstLayout || newStep != step)
         {
             step = newStep;
-            Build();
+            Place();
         }
 
         ScrollToLatest();
@@ -150,26 +160,17 @@ public sealed class ActivityCalendar : UserControl
         }
     }
 
+    /// <summary>Makes the squares and names once; their places follow the width, in Place.</summary>
     private void Build()
     {
-        squares.Children.Clear();
-        weekdays.Children.Clear();
-        squareOfDay.Clear();
-
-        var square = step - Gap;
-        var height = Math.Ceiling(MonthRow + step * 7);
-        squares.Width = Math.Ceiling(step * WeekCount);
-        squares.Height = height;
-        weekdays.Height = height;
-
         // The weekdays' names, in a column of their own that stays while the weeks scroll.
         for (var day = 0; day < WeekdayNames.Length; day++)
         {
             if (WeekdayNames[day].Length > 0)
             {
                 var name = NoWrap(Ui.Muted(WeekdayNames[day], theme, 10));
-                Canvas.SetTop(name, MonthRow + day * step + square / 2 - 7);
                 weekdays.Children.Add(name);
+                weekdayNames.Add((name, day));
             }
         }
 
@@ -181,9 +182,8 @@ public sealed class ActivityCalendar : UserControl
             if (label.Length > 0)
             {
                 var month = NoWrap(Ui.Muted(label, theme, 10));
-                Canvas.SetLeft(month, week * step);
-                Canvas.SetTop(month, 0);
                 squares.Children.Add(month);
+                monthNames.Add((month, week));
             }
         }
 
@@ -201,26 +201,46 @@ public sealed class ActivityCalendar : UserControl
                 }
 
                 var shade = Math.Clamp(day.Shade, 0, theme.ActivityShades.Count - 1);
-                var rectangle = new Rectangle
-                {
-                    Width = square,
-                    Height = square,
-                    RadiusX = square * 0.25,
-                    RadiusY = square * 0.25,
-                    Fill = new SolidColorBrush(theme.ActivityShades[shade]),
-                };
-
+                var rectangle = new Rectangle { Fill = new SolidColorBrush(theme.ActivityShades[shade]) };
                 ToolTipService.SetToolTip(rectangle, day.Description);
                 AutomationProperties.SetName(rectangle, day.Description);
                 rectangle.Tapped += (_, _) => Choose(day);
-                Canvas.SetLeft(rectangle, weekIndex * step);
-                Canvas.SetTop(rectangle, MonthRow + dayIndex * step);
                 squares.Children.Add(rectangle);
+                placedSquares.Add((rectangle, weekIndex, dayIndex));
                 squareOfDay[day.Key] = rectangle;
             }
         }
 
         ShowChosen();
+    }
+
+    private void Place()
+    {
+        var square = step - Gap;
+        var height = Math.Ceiling(MonthRow + step * 7);
+        squares.Width = Math.Ceiling(step * WeekCount);
+        squares.Height = height;
+        weekdays.Height = height;
+
+        foreach (var (name, day) in weekdayNames)
+        {
+            Canvas.SetTop(name, MonthRow + day * step + square / 2 - 7);
+        }
+
+        foreach (var (name, week) in monthNames)
+        {
+            Canvas.SetLeft(name, week * step);
+        }
+
+        foreach (var (rectangle, week, day) in placedSquares)
+        {
+            rectangle.Width = square;
+            rectangle.Height = square;
+            rectangle.RadiusX = square * 0.25;
+            rectangle.RadiusY = square * 0.25;
+            Canvas.SetLeft(rectangle, week * step);
+            Canvas.SetTop(rectangle, MonthRow + day * step);
+        }
     }
 
     /// <summary>A click shows the day; a second click on it hides it again.</summary>

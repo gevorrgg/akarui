@@ -18,6 +18,23 @@ dictionaries; see [Data and licences](#data-and-licences). The Mac app also has 
 3,201 Japanese texts (public-domain literature from Aozora Bunko and AKARUI's own graded texts) with
 furigana and Quick Reading; see [docs/READING.md](docs/READING.md).
 
+## Build and run
+
+One command builds an app and starts it:
+
+| App | On Windows | On a Mac | On Linux |
+| --- | --- | --- | --- |
+| Windows | `.\scripts\run windows` | | |
+| Linux | `.\scripts\run linux` (in WSL) | | `scripts/run.sh linux` |
+| Mac | | `scripts/run.sh macos` | |
+| iPhone (simulator) | | `scripts/run.sh ios` | |
+| Android | `.\scripts\run android` | `scripts/run.sh android` | `scripts/run.sh android` |
+| Web | `.\scripts\run web` | `scripts/run.sh web` | `scripts/run.sh web` |
+
+Without a name it runs the app for this computer. It builds the engine first and says what to install
+when a tool is missing. Android uses a connected phone, or else an emulator, which it creates the first
+time. The steps are in `scripts/`.
+
 ## Start here
 
     npm ci
@@ -51,6 +68,7 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 | `apps/` | The native apps, and the font they share |
 | `spec/` | The engine protocol, the shared design tokens, and test vectors every platform checks |
 | `packaging/` | Flatpak, AppImage and MSIX packaging |
+| `scripts/` | Builds and starts each app: `run.cmd`, `run.sh` and their steps |
 | `tools/` | Builds the content, the font, the engine test vectors; `tools/reading/` the reading library |
 | `tests/`, `e2e/` | Unit tests of the logic and the engine; browser tests of the web app |
 
@@ -71,7 +89,7 @@ Hand-made corrections, such as which reading to teach first, are in `tools/data/
 
     npm run reading:acquire   downloads the Aozora Bunko texts once, about 100 MB
     npm run reading           builds content-packs/reading/akarui-reading.sqlite, about 3 minutes
-    npm run speech            records content-packs/speech (the Mac app's voice); needs uv and macOS
+    npm run speech            records content-packs/speech (the apps' voice), about an hour; needs VOICEVOX running
 
 ## Data and licences
 
@@ -84,8 +102,8 @@ Hand-made corrections, such as which reading to teach first, are in `tools/data/
 | Klee One | Character font | SIL OFL, `apps/shared/fonts/OFL.txt` |
 | Aozora Bunko (青空文庫) | 3,111 reading texts | Public domain: every author and translator died by 1945. Credits kept per text |
 | kuromoji with IPADIC | Word analysis and readings while building the reading library (not shipped) | Apache-2.0; IPADIC licence |
-| Kokoro-82M (hexgrad), voice jf_alpha | The Mac app's recorded voice for kana, readings and words (`npm run speech`) | Apache-2.0 |
-| misaki, unidic-lite | Pronunciation of each phrase while building the speech pack (not shipped) | Apache-2.0; MIT (UniDic: GPL, LGPL or BSD) |
+| VOICEVOX, voice 四国めたん | The apps' recorded voice for kana, readings and words (`npm run speech`) | [Terms of the voice](https://zunko.jp/con_ongen_kiyaku.html): free, also commercially, with the credit "VOICEVOX:四国めたん" where users find it easily; some uses are forbidden |
+| Kanjium | Pitch accents of the recorded words | CC BY-SA 4.0 |
 
 JLPT levels are community estimates; there is no official list. Keep the credits shown in Settings when
 you distribute the app, and share the derived data under the same terms.

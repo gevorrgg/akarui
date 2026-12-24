@@ -1,126 +1,146 @@
 /**
  * Builds the speech pack, content-packs/speech: one recording of every phrase the app says that is
- * known in advance (tools/speech/phrases.ts), spoken by the neural voice Kokoro-82M, so that the app
- * speaks with a natural voice from the moment it is installed, with nothing to download.
+ * known in advance (tools/speech/phrases.ts), spoken by the VOICEVOX voice 四国めたん, so that the app
+ * speaks with the same natural voice everywhere, with nothing to download.
  *
- *   akarui-speech.caf          every clip one after another, Opus at 24 kbit/s
+ *   akarui-speech.caf          every clip one after another, in Opus
  *   akarui-speech-index.json   where each phrase's clip starts and how long it is, in samples
- *   manifest.json              the voice, its licence, and what the pack holds (kept in git)
+ *   manifest.json              the voice, its terms, and what the pack holds (kept in git)
  *
- *   npm run speech     needs uv (https://docs.astral.sh/uv/) and macOS (afconvert)
+ *   npm run speech     needs VOICEVOX running (https://voicevox.hiroshiba.jp/) and the .NET SDK
  *
- * The Python environment and the clips already spoken are kept in tools/.cache/speech, so a second
- * build only speaks phrases that are new. The pack is used by the Mac app; other phrases (sentences,
+ * The clips already spoken are kept in tools/.cache/speech, so a build that stops goes on where it was,
+ * and a second build only speaks phrases that are new or said differently. Other phrases (sentences,
  * the reading library's texts) are spoken by the device's own voice.
  */
-import { execFileSync, spawn } from 'node:child_process';
-import { availableParallelism } from 'node:os';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { listSpokenPhrases } from './phrases.ts';
+import type { SpokenPhrase } from './phrases.ts';
+import { findListedAccent, loadAccents, pronounce } from './pronunciation.ts';
+import type { AccentList } from './pronunciation.ts';
+import { readEngineVersion, speak } from './voicevox.ts';
 
 const CACHE = 'tools/.cache/speech';
-const ENVIRONMENT = join(CACHE, 'env');
-const PYTHON = join(ENVIRONMENT, 'bin/python');
+const CLIPS = join(CACHE, 'voicevox-clips');
 const PACK = 'content-packs/speech';
-const VOICE = 'jf_alpha';
-const BITRATE = 24000;
-// The versions the pack was made and listened to with: another version may read kana differently.
-const PYTHON_PACKAGES = ['kokoro==0.9.4', 'misaki[ja]==0.9.4', 'unidic-lite==1.0.8', 'soundfile==0.14.0', 'jaconv==0.5.0'];
+const VOICE = { id: 2, character: '四国めたん', style: 'ノーマル' };
+const SAMPLE_RATE = 24000;
+const BITRATE = 32000;
 
-function run(command: string, args: string[]): void {
-  execFileSync(command, args, { stdio: 'inherit' });
-}
+/** Quiet left at each end of a clip, so that it starts softly and never takes in its neighbour. */
+const EDGE_SAMPLES = SAMPLE_RATE * 0.05;
+const SILENCE_LEVEL = 0.01 * 32768;
+const PEAK = 0.89 * 32767;
 
-function prepareEnvironment(): void {
-  if (existsSync(PYTHON)) {
-    return;
+/** The clip without the silence around it, as loud as every other clip. */
+function trimAndLevel(samples: Int16Array): Int16Array | null {
+  const isLoud = (sample: number): boolean => Math.abs(sample) > SILENCE_LEVEL;
+  const firstLoud = samples.findIndex(isLoud);
+  const lastLoud = samples.findLastIndex(isLoud);
+
+  if (firstLoud === -1) {
+    return null;
   }
 
-  run('uv', ['venv', '--quiet', '--python', '3.11', ENVIRONMENT]);
-  run('uv', ['pip', 'install', '--quiet', '--python', PYTHON, ...PYTHON_PACKAGES]);
-  // misaki brings the full unidic, whose dictionary (about 800 MB) is a separate download, and the
-  // tagger prefers it to unidic-lite when it is installed; unidic-lite reads kana words as well.
-  run('uv', ['pip', 'uninstall', '--quiet', '--python', PYTHON, 'unidic']);
+  const clip = samples.slice(Math.max(0, firstLoud - EDGE_SAMPLES), lastLoud + EDGE_SAMPLES);
+  const loudest = clip.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+
+  return clip.map(sample => Math.round(sample * PEAK / loudest));
 }
 
-const WORKER_ATTEMPTS = 4;
+function readClip(file: string): Int16Array {
+  const bytes = readFileSync(file);
 
-/** One process's share of the phrases. A process that stops early is started again on the CPU (the
- * clips it spoke are kept), and what it wrote to stderr is in tools/.cache/speech/worker-N.log. */
-async function speakShare(args: string[], worker: number, workers: number): Promise<void> {
-  for (let attempt = 1; ; attempt += 1) {
-    const log = openSync(join(CACHE, `worker-${worker}.log`), 'a');
-    const code = await new Promise<number | null>(resolve => {
-      const child = spawn(PYTHON, ['-I', 'tools/speech/synthesize.py', ...args, String(worker), String(workers)], {
-        stdio: ['ignore', 'inherit', log],
-        env: { ...process.env, PYTORCH_ENABLE_MPS_FALLBACK: '1', ...(attempt > 1 ? { AKARUI_SPEECH_CPU: '1' } : {}) },
-      });
-      child.on('exit', (exitCode, signal) => resolve(signal ? null : exitCode));
-    });
-    closeSync(log);
+  return new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+}
 
-    if (code === 0) {
-      return;
-    }
-    if (attempt === WORKER_ATTEMPTS) {
-      throw new Error(`worker ${worker} stopped (${code ?? 'killed'}) ${attempt} times; see ${CACHE}/worker-${worker}.log`);
-    }
-    console.log(`worker ${worker} stopped (${code ?? 'killed'}); starting it again on the CPU`);
+/** The phrase's clip, from the cache when it was spoken before; null when the voice cannot say it. */
+async function recordPhrase(phrase: SpokenPhrase, accents: AccentList): Promise<Int16Array | null> {
+  const listedAccent = findListedAccent(phrase, accents) ?? null;
+  const identity = JSON.stringify([VOICE.id, SAMPLE_RATE, phrase, listedAccent]);
+  const clipFile = join(CLIPS, `${createHash('sha1').update(identity).digest('hex')}.pcm`);
+
+  if (existsSync(clipFile)) {
+    return readClip(clipFile);
   }
-}
 
-/** Speaks the phrases into the cache with several processes at once: one on the GPU, two on the CPU. */
-async function speakInParallel(args: string[]): Promise<void> {
-  const workers = Math.min(3, Math.max(1, Math.floor(availableParallelism() / 2)));
-  console.log(`speaking with ${workers} processes`);
-  await Promise.all(Array.from({ length: workers }, (_, worker) => speakShare(args, worker, workers)));
+  const pronunciation = await pronounce(phrase, accents, VOICE.id);
+  const clip = trimAndLevel(await speak(pronunciation, VOICE.id, SAMPLE_RATE));
+
+  if (clip !== null) {
+    // Written under another name first, so that a build stopped here leaves no half clip.
+    writeFileSync(`${clipFile}.partial`, new Uint8Array(clip.buffer));
+    renameSync(`${clipFile}.partial`, clipFile);
+  }
+
+  return clip;
 }
 
 async function main(): Promise<void> {
-  mkdirSync(CACHE, { recursive: true });
+  const engineVersion = await readEngineVersion();
+  mkdirSync(CLIPS, { recursive: true });
   mkdirSync(PACK, { recursive: true });
 
   const phrases = listSpokenPhrases();
-  const phrasesFile = join(CACHE, 'phrases.json');
-  writeFileSync(phrasesFile, JSON.stringify(phrases));
+  const accents = await loadAccents(join(CACHE, 'kanjium-accents.txt'));
   console.log(`${phrases.length} phrases`);
 
-  prepareEnvironment();
+  const recording: Uint8Array[] = [];
+  const clips: Record<string, [start: number, length: number]> = {};
+  const skipped: string[] = [];
+  let position = 0;
 
-  const joinedRecording = join(CACHE, 'all.wav');
-  const indexFile = join(PACK, 'akarui-speech-index.json');
-  const synthesis = [phrasesFile, join(CACHE, 'clips'), joinedRecording, indexFile, VOICE];
-  await speakInParallel(synthesis);
-  run(PYTHON, ['-I', 'tools/speech/synthesize.py', ...synthesis]);
+  for (const [index, phrase] of phrases.entries()) {
+    const clip = await recordPhrase(phrase, accents);
 
+    if (clip === null) {
+      skipped.push(phrase.text);
+      continue;
+    }
+
+    clips[phrase.text] = [position, clip.length];
+    recording.push(new Uint8Array(clip.buffer));
+    position += clip.length;
+
+    if ((index + 1) % 500 === 0) {
+      console.log(`${index + 1} / ${phrases.length}`);
+    }
+  }
+
+  const recordingFile = join(CACHE, 'all.pcm');
   const packFile = join(PACK, 'akarui-speech.caf');
-  run('afconvert', ['-f', 'caff', '-d', 'opus', '-b', String(BITRATE), '-c', '1', joinedRecording, packFile]);
-
-  const index = JSON.parse(readFileSync(indexFile, 'utf8')) as { sampleRate: number; clips: Record<string, [number, number]>; skipped: string[] };
-  const clips = Object.values(index.clips);
-  const seconds = clips.reduce((total, [, length]) => total + length, 0) / index.sampleRate;
+  const indexFile = join(PACK, 'akarui-speech-index.json');
+  writeFileSync(recordingFile, Buffer.concat(recording));
+  execFileSync(
+    'dotnet',
+    ['run', '--project', 'tools/speech/encoder', '-c', 'Release', '--', recordingFile, packFile, String(SAMPLE_RATE), String(BITRATE)],
+    { stdio: 'inherit' },
+  );
+  writeFileSync(indexFile, JSON.stringify({ sampleRate: SAMPLE_RATE, clips, skipped }));
 
   const manifest = {
     builtAt: new Date().toISOString(),
     voice: {
-      model: 'Kokoro-82M',
-      source: 'https://huggingface.co/hexgrad/Kokoro-82M',
-      name: VOICE,
-      licence: 'Apache-2.0',
-      attribution: 'Speech generated with Kokoro-82M by hexgrad (Apache License 2.0).',
+      engine: `VOICEVOX ${engineVersion}`,
+      source: 'https://voicevox.hiroshiba.jp/',
+      name: `${VOICE.character} (${VOICE.style})`,
+      terms: 'https://zunko.jp/con_ongen_kiyaku.html',
+      attribution: `VOICEVOX:${VOICE.character}`,
     },
-    pronunciation: 'Phonemes from misaki (lang ja) with unidic-lite, made from each phrase in kana; see tools/speech/synthesize.py.',
-    encoding: `Opus, ${BITRATE / 1000} kbit/s, mono, ${index.sampleRate} Hz`,
+    pronunciation: 'Pitch accents from Kanjium (CC BY-SA 4.0), otherwise from the engine; see tools/speech/pronunciation.ts.',
+    encoding: `Opus, ${BITRATE / 1000} kbit/s, mono, ${SAMPLE_RATE} Hz`,
     phrases: phrases.length,
-    clips: clips.length,
-    skipped: index.skipped,
-    minutes: Math.round(seconds / 6) / 10,
+    clips: Object.keys(clips).length,
+    skipped,
+    minutes: Math.round(position / SAMPLE_RATE / 6) / 10,
     packBytes: statSync(packFile).size,
     indexBytes: statSync(indexFile).size,
   };
   writeFileSync(join(PACK, 'manifest.json'), `${JSON.stringify(manifest, null, 1)}\n`);
-  console.log(`${clips.length} clips, ${manifest.minutes} minutes, ${(manifest.packBytes / 1e6).toFixed(1)} MB`);
+  console.log(`${manifest.clips} clips, ${manifest.minutes} minutes, ${(manifest.packBytes / 1e6).toFixed(1)} MB`);
 }
 
 await main();

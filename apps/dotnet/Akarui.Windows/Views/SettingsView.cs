@@ -507,7 +507,7 @@ public sealed class SettingsView(AppState app, INavigator navigator) : AppView(a
     private StackPanel CreateAboutSection()
     {
         var column = Ui.Column(6, Ui.Heading("About", Theme));
-        column.Children.Add(Ui.Muted("Akarui 3.0 for Windows. Kanji data: KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0), stroke order: KanjiVG (Ulrich Apel, CC BY-SA 3.0), components: KRADFILE (CC BY-SA 4.0), example sentences: Tatoeba and the Tanaka Corpus (CC BY), font: Klee One (Fontworks, SIL OFL 1.1). Reading texts: each with its source and licence, shown under the text. Natural voice: speech generated with Kokoro-82M by hexgrad (Apache License 2.0), decoded with Concentus (BSD); other speech: the voices of Windows.", Theme, Ui.CaptionSize));
+        column.Children.Add(Ui.Muted("Akarui 3.0 for Windows. Kanji data: KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0), stroke order: KanjiVG (Ulrich Apel, CC BY-SA 3.0), components: KRADFILE (CC BY-SA 4.0), example sentences: Tatoeba and the Tanaka Corpus (CC BY), font: Klee One (Fontworks, SIL OFL 1.1). Reading texts: each with its source and licence, shown under the text. Natural voice: VOICEVOX:四国めたん, with pitch accents from Kanjium (CC BY-SA 4.0), decoded with Concentus (BSD); other speech: the voices of Windows.", Theme, Ui.CaptionSize));
         column.Children.Add(Ui.Muted("Keys while studying: Enter continues · Esc ends the session · 1–9 choose an answer · 1–4 choose a rating · Space turns a card.", Theme, Ui.CaptionSize));
 
         return column;
@@ -524,7 +524,7 @@ public sealed class SettingsView(AppState app, INavigator navigator) : AppView(a
             CloseButtonText = "OK",
             XamlRoot = Navigator.XamlRoot,
             RequestedTheme = Theme.ElementTheme,
-        };
+        }.ClosedByClickOutside().OpeningSmoothly(Theme.UsesAnimations);
 
         await dialog.ShowAsync();
     }
@@ -540,7 +540,7 @@ public sealed class SettingsView(AppState app, INavigator navigator) : AppView(a
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = Navigator.XamlRoot,
             RequestedTheme = Theme.ElementTheme,
-        };
+        }.ClosedByClickOutside().OpeningSmoothly(Theme.UsesAnimations);
 
         var result = await dialog.ShowAsync();
 

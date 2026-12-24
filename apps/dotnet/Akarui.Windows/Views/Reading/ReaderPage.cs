@@ -512,7 +512,7 @@ public static class WordDialog
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = navigator.XamlRoot,
             RequestedTheme = theme.ElementTheme,
-        };
+        }.ClosedByClickOutside().OpeningSmoothly(theme.UsesAnimations);
 
         var details = new Dictionary<string, CharacterDetail>();
         var notTaught = new HashSet<string>();

@@ -58,7 +58,7 @@ function AppearanceSection() {
           </button>
         ))}
       </div>
-      <SelectRow<ColorMode> title="Light or dark" value={appearance.colorMode} onChange={colorMode => change({ colorMode })} choices={[{ value: 'device', label: 'Like my device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+      <SelectRow<ColorMode> title="Theme" value={appearance.colorMode} onChange={colorMode => change({ colorMode })} choices={[{ value: 'device', label: 'Like my device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
       <SelectRow<AppearanceSettings['characterFont']> title="Japanese typeface" value={appearance.characterFont} onChange={characterFont => change({ characterFont })} choices={[{ value: 'textbook', label: 'Textbook, as written' }, { value: 'gothic', label: 'Gothic, as printed' }]} />
       <SelectRow title="Character size" value={appearance.characterSize} onChange={characterSize => change({ characterSize })} choices={[...SIZES]} />
       <SelectRow<AppearanceSettings['layout']> title="Spacing" value={appearance.layout} onChange={layout => change({ layout })} choices={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]} />

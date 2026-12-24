@@ -41,7 +41,7 @@ public sealed class CharacterDialog
             PrimaryButtonText = "Study it now",
             DefaultButton = ContentDialogButton.None,
             Background = new SolidColorBrush(app.Theme.Page),
-        };
+        }.ClosedByClickOutside().OpeningSmoothly(app.Theme.UsesAnimations);
 
         dialog.Resources["ContentDialogMaxWidth"] = 720.0;
         dialog.Resources["ContentDialogMaxHeight"] = 900.0;
@@ -51,6 +51,9 @@ public sealed class CharacterDialog
     }
 
     private Theme Theme => app.Theme;
+
+    /// <summary>Whether something was changed that the page behind shows: how well it is known, its list, its readings.</summary>
+    public bool HasChangedCharacter { get; private set; }
 
     public async Task ShowAsync()
     {
@@ -179,6 +182,7 @@ public sealed class CharacterDialog
     private async Task PreferReadingAsync(string kind, ReadingChoice choice)
     {
         detail = await app.Engine.SendAsync<CharacterDetail>("character.prefer-reading", new { symbol, kind, reading = choice.StoredForm });
+        HasChangedCharacter = true;
         ShowDetail();
     }
 
@@ -340,6 +344,7 @@ public sealed class CharacterDialog
     private async Task ChangeAsync(string command)
     {
         detail = await app.Engine.SendAsync<CharacterDetail>(command, new { symbol });
+        HasChangedCharacter = true;
         ShowDetail();
     }
 

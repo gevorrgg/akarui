@@ -86,7 +86,7 @@ class StudyFlowTest {
             "Reading" to "Quick Reading",
             "Exercises" to "Sessions",
             "Progress" to "Study Days",
-            "Settings" to "Light or dark",
+            "Settings" to "Theme",
             "Learn" to "Start Learning",
         )
 
@@ -124,13 +124,13 @@ class StudyFlowTest {
     @Test
     fun settingsAndExercisesEachHoldTheirOwnSettings() {
         openPage("Settings")
-        waitFor(hasText("Light or dark"), STEP_TIMEOUT)
+        waitFor(hasText("Theme"), STEP_TIMEOUT)
         assertFalse(exists(hasText("New characters a day")))
 
         openPage("Exercises")
         openExerciseSettings()
         waitFor(hasText("New characters a day"), STEP_TIMEOUT)
-        assertFalse(exists(hasText("Light or dark")))
+        assertFalse(exists(hasText("Theme")))
     }
 
     /** A change to the session type is saved by the engine, not only shown. */

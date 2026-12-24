@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Akarui.Shared.Protocol;
 using Akarui.Windows.Controls;
 using Akarui.Windows.Services;
@@ -33,6 +34,7 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     private string filter = "all";
     private string search = "";
     private BrowseState? state;
+    private ObservableCollection<CharacterTile> shownTiles = [];
     private readonly Grid layout = new() { RowSpacing = 14, Padding = new Thickness(24, 20, 24, 0) };
     private readonly GridView tiles = new() { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
     private readonly TextBlock countText = new();
@@ -123,24 +125,17 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         var scriptChoice = new SegmentedChoice("Script", scripts, browse.Script, Theme);
         scriptChoice.Changed += async value => await ChangeAsync(() => script = value, scripts, value);
 
-        var searchBox = new AutoSuggestBox
-        {
-            PlaceholderText = "Search: meaning, reading or character",
-            QueryIcon = new SymbolIcon(Symbol.Find),
-            Text = search,
-            MinWidth = 260,
-        };
-
-        AutomationProperties.SetName(searchBox, "Search characters");
-        searchBox.TextChanged += async (sender, _) => await SearchSoonAsync(sender.Text);
+        var searchField = new SearchField("Search characters", "Meaning, reading or character", Theme);
+        searchField.Changed += async text => await SearchSoonAsync(text);
 
         var topRow = new Grid { ColumnSpacing = 12 };
         topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        searchBox.HorizontalAlignment = HorizontalAlignment.Right;
-        Grid.SetColumn(searchBox, 1);
+        // At the right edge, and narrower only when the window leaves no room.
+        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100, GridUnitType.Star), MaxWidth = 320 });
+        Grid.SetColumn(searchField, 2);
         topRow.Children.Add(scriptChoice);
-        topRow.Children.Add(searchBox);
+        topRow.Children.Add(searchField);
 
         var filterChoice = new SegmentedChoice("Show", browse.Filters, browse.Filter, Theme);
         filterChoice.Changed += async value => await ChangeAsync(() => filter = value, browse.Filters, value);
@@ -254,11 +249,56 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     {
         state = browse;
         ShowCount(browse);
-        tiles.ItemsSource = browse.Tiles;
+        shownTiles = new ObservableCollection<CharacterTile>(browse.Tiles);
+        tiles.ItemsSource = shownTiles;
 
         if (slide is SlideDirection direction)
         {
             Motion.SlideIn(tiles, direction, Theme.UsesAnimations);
+        }
+    }
+
+    /// <summary>
+    /// Changes only the tiles that are different now, so the level, the filter, the search and the place
+    /// in the list all stay.
+    /// </summary>
+    public override async Task RefreshAsync()
+    {
+        var newState = await RequestBrowseAsync();
+
+        if (newState is null)
+        {
+            return;
+        }
+
+        state = newState;
+        ShowCount(newState);
+
+        var newSymbols = newState.Tiles.Select(tile => tile.Symbol).ToHashSet();
+        var tilesThatLeft = shownTiles.Where(tile => !newSymbols.Contains(tile.Symbol)).ToList();
+
+        foreach (var tile in tilesThatLeft)
+        {
+            shownTiles.Remove(tile);
+        }
+
+        for (var index = 0; index < newState.Tiles.Count; index++)
+        {
+            PlaceTile(newState.Tiles[index], index);
+        }
+    }
+
+    private void PlaceTile(CharacterTile tile, int index)
+    {
+        var isSameCharacter = index < shownTiles.Count && shownTiles[index].Symbol == tile.Symbol;
+
+        if (!isSameCharacter)
+        {
+            shownTiles.Insert(index, tile);
+        }
+        else if (shownTiles[index] != tile)
+        {
+            shownTiles[index] = tile;
         }
     }
 

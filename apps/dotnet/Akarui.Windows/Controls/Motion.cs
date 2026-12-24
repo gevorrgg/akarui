@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -31,6 +32,10 @@ public static class Motion
     /// </summary>
     public static void SlideTo(Grid host, UIElement next, SlideDirection direction, bool animates)
     {
+        // A page being returned to may still be sliding away; and it stopped taking clicks when it left.
+        host.Children.Remove(next);
+        next.IsHitTestVisible = true;
+
         var previousChildren = host.Children.ToList();
         host.Children.Add(next);
 
@@ -53,7 +58,12 @@ public static class Motion
             AddSlide(storyboard, previous, from: 0, to: leavingOffset, fromOpacity: 1, toOpacity: 0);
         }
 
-        storyboard.Completed += (_, _) => RemoveAll(host, previousChildren);
+        storyboard.Completed += (_, _) =>
+        {
+            // One that was returned to in the meantime takes clicks again, and stays.
+            var pagesThatLeft = previousChildren.Where(page => !page.IsHitTestVisible).ToList();
+            RemoveAll(host, pagesThatLeft);
+        };
         storyboard.Begin();
     }
 
@@ -73,9 +83,10 @@ public static class Motion
 
     /// <summary>
     /// Changes the colours of everything without a jump: a picture of the window as it was lies
-    /// over it while the change happens underneath, then fades away.
+    /// over it while the change happens underneath, then fades away. What the picture cannot hold (the
+    /// window's own buttons) follows through the share of the fade that is done, from 0 to 1.
     /// </summary>
-    public static async Task CrossfadeAsync(Grid root, Func<Task> change, bool animates)
+    public static async Task CrossfadeAsync(Grid root, Func<Task> change, Action<double> follow, bool animates)
     {
         var canTakePicture = animates && root.ActualWidth > 0 && root.ActualHeight > 0;
 
@@ -95,6 +106,9 @@ public static class Motion
             Stretch = Stretch.Fill,
             Width = root.ActualWidth,
             Height = root.ActualHeight,
+            // Exactly over what it shows: centred, it would lie higher than the window's content.
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
             IsHitTestVisible = false,
         };
 
@@ -108,7 +122,7 @@ public static class Motion
         }
         finally
         {
-            await FadeOutAsync(overlay, ThemeFadeDuration);
+            await FadeOutAsync(overlay, ThemeFadeDuration, follow);
             root.Children.Remove(overlay);
         }
     }
@@ -129,6 +143,28 @@ public static class Motion
 
         storyboard.Children.Add(movement);
         storyboard.Children.Add(fade);
+    }
+
+    private static async Task FadeOutAsync(UIElement element, TimeSpan duration, Action<double> follow)
+    {
+        var clock = Stopwatch.StartNew();
+
+        void FollowFade(object? sender, object args)
+        {
+            var elapsedShare = Math.Min(1, clock.Elapsed / duration);
+            follow(GentleEasing.Ease(elapsedShare));
+        }
+
+        CompositionTarget.Rendering += FollowFade;
+
+        try
+        {
+            await FadeOutAsync(element, duration);
+        }
+        finally
+        {
+            CompositionTarget.Rendering -= FollowFade;
+        }
     }
 
     private static Task FadeOutAsync(UIElement element, TimeSpan duration)

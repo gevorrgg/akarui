@@ -33,8 +33,8 @@ public interface INavigator
 }
 
 /// <summary>
-/// The one window of Akarui. Mica is used only on the title bar and the navigation pane; the area
-/// where learning happens is flat, in the palette's own page colour.
+/// The one window of Akarui: a flat title bar and navigation pane in the palette's frame colour,
+/// around the page in its page colour.
 /// </summary>
 public sealed class MainWindow : Window, INavigator
 {
@@ -64,6 +64,7 @@ public sealed class MainWindow : Window, INavigator
     public MainWindow()
     {
         Title = "Akarui";
+        // Only seen for a moment at an edge being dragged, before the page has filled it.
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Akarui.ico"));
@@ -103,7 +104,7 @@ public sealed class MainWindow : Window, INavigator
         navigation.IsSettingsVisible = true;
         navigation.OpenPaneLength = 220;
         navigation.CompactModeThresholdWidth = 640;
-        navigation.ExpandedModeThresholdWidth = 1100;
+        _ = new PaneOpensAfterResizing(navigation, widthForOpenPane: 1100);
         navigation.MenuItems.Add(CreateNavigationItem("Learn", Glyphs.Learn, "learn"));
         navigation.MenuItems.Add(CreateCharacterNavigationItem("Cards", "字", "cards"));
         navigation.MenuItems.Add(CreateNavigationItem("Decks", Glyphs.Decks, "decks"));
@@ -208,12 +209,27 @@ public sealed class MainWindow : Window, INavigator
         {
             hasAppliedTheme = true;
             UseThemeColors(app!.Theme);
+            UpdateTitleBarButtons(app.Theme);
             ShowPage(currentPage);
 
             return;
         }
 
-        _ = Motion.CrossfadeAsync(root, ChangeThemeAsync, app!.Theme.UsesAnimations);
+        _ = FadeToThemeAsync();
+    }
+
+    /// <summary>The window's own buttons are drawn by Windows, so they are faded along by hand.</summary>
+    private async Task FadeToThemeAsync()
+    {
+        var inkBefore = titleBarInk;
+
+        void FadeTitleBarButtons(double share)
+        {
+            AppWindow.TitleBar.ButtonForegroundColor = Theme.Mix(inkBefore, app!.Theme.Ink, share);
+        }
+
+        await Motion.CrossfadeAsync(root, ChangeThemeAsync, FadeTitleBarButtons, app!.Theme.UsesAnimations);
+        UpdateTitleBarButtons(app.Theme);
     }
 
     private async Task ChangeThemeAsync()
@@ -227,8 +243,9 @@ public sealed class MainWindow : Window, INavigator
         root.RequestedTheme = theme.ElementTheme;
         theme.ApplyToStandardControls(Application.Current.Resources);
         theme.ApplyToStandardControls(root.Resources);
+        // Opaque, so that the picture that fades out in a theme change holds the whole window.
+        root.Background = new SolidColorBrush(theme.Frame);
         contentArea.Background = new SolidColorBrush(theme.Page);
-        UpdateTitleBarButtons(theme);
     }
 
     /// <summary>
@@ -264,8 +281,11 @@ public sealed class MainWindow : Window, INavigator
         pageHost.Children.Add(replacement);
     }
 
+    private global::Windows.UI.Color titleBarInk;
+
     private void UpdateTitleBarButtons(Theme theme)
     {
+        titleBarInk = theme.Ink;
         var titleBarColors = AppWindow.TitleBar;
         titleBarColors.ButtonBackgroundColor = Colors.Transparent;
         titleBarColors.ButtonInactiveBackgroundColor = Colors.Transparent;
@@ -425,13 +445,14 @@ public sealed class MainWindow : Window, INavigator
             var dialog = new CharacterDialog(app!, this, symbol);
             await dialog.ShowAsync();
 
-            // Its progress may have changed; unless the dialog started a session, show it.
+            // The page stays as it was, unless what it shows was changed; then it is brought up to date in place.
             var isStillOnSamePage = currentView == viewBefore;
             var isOnBrowsingPage = currentView is CardsView or LearnView or ProgressView or DecksView;
+            var showsOldState = dialog.HasChangedCharacter && isStillOnSamePage && isOnBrowsingPage;
 
-            if (isStillOnSamePage && isOnBrowsingPage)
+            if (showsOldState)
             {
-                ShowPage(currentPage);
+                await currentView!.RefreshAsync();
             }
         }
         catch (Exception error)
@@ -449,7 +470,7 @@ public sealed class MainWindow : Window, INavigator
             CloseButtonText = "OK",
             XamlRoot = root.XamlRoot,
             RequestedTheme = root.RequestedTheme,
-        };
+        }.ClosedByClickOutside().OpeningSmoothly(app?.Theme.UsesAnimations ?? false);
 
         await dialog.ShowAsync();
     }
@@ -465,7 +486,7 @@ public sealed class MainWindow : Window, INavigator
             DefaultButton = isDestructive ? ContentDialogButton.Close : ContentDialogButton.Primary,
             XamlRoot = root.XamlRoot,
             RequestedTheme = root.RequestedTheme,
-        };
+        }.ClosedByClickOutside().OpeningSmoothly(app?.Theme.UsesAnimations ?? false);
 
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }

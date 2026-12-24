@@ -164,6 +164,13 @@ struct MacSettingsWindow: View {
                     change: change
                 )
             }
+
+            if pane.id == "sound" {
+                Section {
+                } footer: {
+                    Text(naturalVoiceCredit)
+                }
+            }
         }
         .formStyle(.grouped)
         .buttonBorderShape(.capsule)

@@ -25,7 +25,7 @@ public sealed class ReadingView(AppState app, INavigator navigator) : AppView(ap
     private const int PageSize = 60;
 
     private readonly Grid libraryHost = new();
-    private readonly TextBox searchBox = new() { PlaceholderText = "Search: titles, authors, words, kanji", MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly SearchField searchField = new("Search Texts", "Titles, authors, words or kanji", app.Theme) { MaxWidth = 560 };
     private readonly StackPanel quickPanelHost = Ui.Column(0);
     private readonly StackPanel continueHost = Ui.Column(0);
     private readonly StackPanel textRows = new();
@@ -112,7 +112,7 @@ public sealed class ReadingView(AppState app, INavigator navigator) : AppView(ap
 
         if (isControlDown && args.Key == VirtualKey.F && Reading.Library is not null)
         {
-            searchBox.Focus(FocusState.Keyboard);
+            searchField.FocusText();
             args.Handled = true;
         }
     }
@@ -167,9 +167,8 @@ public sealed class ReadingView(AppState app, INavigator navigator) : AppView(ap
         scroller = CreatePage(column, 820);
         scroller.ViewChanged += (_, _) => LoadMoreIfNearEnd();
 
-        AutomationProperties.SetName(searchBox, "Search Texts");
-        searchBox.TextChanged += (_, _) => SearchSoon(searchBox.Text.Trim());
-        var searchRow = CreateCenteredColumns(Ui.WithMargin(new Border { Child = searchBox }, 24, 4, 24, 0), 820);
+        searchField.Changed += text => SearchSoon(text.Trim());
+        var searchRow = CreateCenteredColumns(Ui.WithMargin(new Border { Child = searchField }, 24, 4, 24, 0), 820);
 
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

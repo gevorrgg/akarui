@@ -9,10 +9,34 @@ import { toKatakana, withoutOkuriganaDot } from '../../src/core/kana.ts';
 import type { KanjiLevelFile } from '../../src/content/types.ts';
 
 const CONTENT = 'public/content';
-const CONTENT_FILES = ['kana.json', ...[0, 1, 2, 3, 4, 5].map(level => `kanji-level-${level}.json`)];
+/** The most common words come first: where words share a reading, the first one's accent is used. */
+const CONTENT_FILES = ['kana.json', ...[5, 4, 3, 2, 1, 0].map(level => `kanji-level-${level}.json`)];
 
-export function listSpokenPhrases(): string[] {
+export interface SpokenPhrase {
+  /** The kana the app asks for. */
+  text: string;
+  /** How the words with this reading are written (橋, 箸), which tells their accent. */
+  writtenForms: string[];
+}
+
+/** "た.べる" of 食 → "食べる" */
+function writeWithOkurigana(kanji: string, reading: string): string {
+  const okurigana = reading.replaceAll('-', '').split('.')[1] ?? '';
+
+  return kanji + okurigana;
+}
+
+export function listSpokenPhrases(): SpokenPhrase[] {
+  const wordForms = new Map<string, Set<string>>();
+  const characterForms = new Map<string, Set<string>>();
   const phrases = new Set<string>();
+
+  function addPhrase(text: string, writtenForm: string, forms: Map<string, Set<string>>): void {
+    phrases.add(text);
+    const formsOfPhrase = forms.get(text) ?? new Set();
+    formsOfPhrase.add(writtenForm);
+    forms.set(text, formsOfPhrase);
+  }
 
   for (const fileName of CONTENT_FILES) {
     const file = JSON.parse(readFileSync(`${CONTENT}/${fileName}`, 'utf8')) as KanjiLevelFile;
@@ -26,14 +50,22 @@ export function listSpokenPhrases(): string[] {
       const readings = [...character.onReadings, ...character.kunReadings, ...character.rareOnReadings, ...character.rareKunReadings];
 
       for (const reading of readings) {
-        phrases.add(withoutOkuriganaDot(reading));
+        const writtenForm = writeWithOkurigana(character.symbol, reading);
+        addPhrase(withoutOkuriganaDot(reading), writtenForm, characterForms);
       }
     }
 
     for (const word of file.words) {
-      phrases.add(word.reading);
+      addPhrase(word.reading, word.text, wordForms);
     }
   }
 
-  return [...phrases].filter(phrase => phrase.trim() !== '').sort();
+  const spokenTexts = [...phrases].filter(text => text.trim() !== '').sort();
+
+  return spokenTexts.map(text => {
+    const formsOfWords = wordForms.get(text) ?? [];
+    const formsOfCharacters = characterForms.get(text) ?? [];
+
+    return { text, writtenForms: [...new Set([...formsOfWords, ...formsOfCharacters])] };
+  });
 }

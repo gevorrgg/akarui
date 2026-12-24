@@ -797,7 +797,7 @@ public sealed class ExercisesView(AppState app, INavigator navigator) : AppView(
             CloseButtonText = "Done",
             XamlRoot = Navigator.XamlRoot,
             RequestedTheme = Theme.ElementTheme,
-        };
+        }.ClosedByClickOutside().OpeningSmoothly(Theme.UsesAnimations);
 
         await dialog.ShowAsync();
         refresh();

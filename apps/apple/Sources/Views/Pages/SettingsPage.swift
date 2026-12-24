@@ -77,10 +77,14 @@ private struct ApplicationSettings: View {
     }
 }
 
-/// The version, as support and bug reports need it. On the Mac this is the About window instead.
+/// Whose voice the app speaks with, as the voice's terms ask to be told.
+let naturalVoiceCredit = "Natural voice: VOICEVOX:四国めたん, with pitch accents from Kanjium (CC BY-SA 4.0)."
+
+/// The version, as support and bug reports need it. On the Mac this is the About window instead, and
+/// the voice is credited in the Sound pane.
 private struct AboutSection: View {
     var body: some View {
-        FormSection(title: "About") {
+        FormSection(title: "About", footer: naturalVoiceCredit) {
             LabeledContent("Version", value: Self.version)
         }
     }

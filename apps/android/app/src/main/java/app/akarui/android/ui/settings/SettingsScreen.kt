@@ -435,7 +435,7 @@ private fun DataSection(state: AppState) {
     }
 }
 
-/** Which version this is, for a report of a problem. */
+/** Which version this is, for a report of a problem, and whose voice the app speaks with, as its terms ask. */
 @Composable
 private fun AboutSection() {
     val version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
@@ -447,6 +447,8 @@ private fun AboutSection() {
             Text("Version", Modifier.weight(1f), color = Akarui.colors.ink)
             MutedText(version)
         }
+
+        MutedText("Natural voice: VOICEVOX:四国めたん, with pitch accents from Kanjium (CC BY-SA 4.0).", fontSize = 13.sp)
     }
 }
 

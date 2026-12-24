@@ -113,7 +113,7 @@ final class StudyFlowUITests: XCTestCase {
         keepScreenshot("progress")
 
         openPage("Settings")
-        XCTAssertTrue(app.staticTexts["Light or dark"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Theme"].waitForExistence(timeout: 10))
         keepScreenshot("settings")
     }
 
@@ -121,7 +121,7 @@ final class StudyFlowUITests: XCTestCase {
     /// is with the exercises, and nothing is in both places.
     func testSettingsAndExercisesEachHoldTheirOwnSettings() {
         openPage("Settings")
-        XCTAssertTrue(app.staticTexts["Light or dark"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Theme"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Kanji levels"].exists, "Learning settings belong to Exercises.")
         XCTAssertFalse(app.staticTexts["Strictness"].exists)
 
@@ -129,7 +129,7 @@ final class StudyFlowUITests: XCTestCase {
         openExerciseSettings()
         XCTAssertTrue(scrollTo(app.staticTexts["Kanji levels"]), "Exercise Settings should show the settings for all sessions.")
         keepScreenshot("exercises-all-sessions")
-        XCTAssertFalse(app.staticTexts["Light or dark"].exists, "Application settings belong to Settings.")
+        XCTAssertFalse(app.staticTexts["Theme"].exists, "Application settings belong to Settings.")
     }
 
     /// A change to the session type is saved by the engine and still there after leaving the page.

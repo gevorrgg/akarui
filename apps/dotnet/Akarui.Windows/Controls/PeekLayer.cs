@@ -12,14 +12,14 @@ using Microsoft.UI.Xaml.Media.Animation;
 namespace Akarui.Windows.Controls;
 
 /// <summary>
-/// A short look at a character or a deck while its tile is held down, as on the Mac: after a fifth of
-/// a second the page dims and the card grows in its middle; it folds away as soon as the mouse button,
+/// A short look at a character or a deck while its tile is held down, as on the Mac: after a moment
+/// (long enough that a slow click is still a click) the page dims and the card grows in its middle; it folds away as soon as the mouse button,
 /// pen or finger is let go. Holding never opens the tile, and the card has nothing to click, since it
 /// is gone once the press ends.
 /// </summary>
 public sealed class PeekLayer
 {
-    private static readonly TimeSpan HoldTime = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan HoldTime = TimeSpan.FromMilliseconds(400);
 
     private readonly Border dim = new() { Background = new SolidColorBrush(global::Windows.UI.Color.FromArgb(31, 0, 0, 0)), Opacity = 0 };
     private readonly Border cardHost = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -156,24 +156,29 @@ public sealed class PeekLayer
 
     private void Animate(bool isOpen)
     {
+        // Stopping an animation puts back the values from before it, so what is on screen is read first:
+        // the card then folds away from how it looks now, also when it had not fully opened.
+        var dimNow = dim.Opacity;
+        var cardNow = cardHost.Opacity;
+        var scaleNow = cardScale.ScaleX;
         running?.Stop();
 
         var storyboard = new Storyboard();
         var duration = new Duration(TimeSpan.FromMilliseconds(isOpen ? 240 : 180));
         EasingFunctionBase easing = isOpen ? new BackEase { Amplitude = 0.25, EasingMode = EasingMode.EaseOut } : new CubicEase { EasingMode = EasingMode.EaseIn };
 
-        void Add(DependencyObject target, string property, double to, EasingFunctionBase? curve)
+        void Add(DependencyObject target, string property, double from, double to, EasingFunctionBase? curve)
         {
-            var animation = new DoubleAnimation { To = to, Duration = duration, EasingFunction = curve };
+            var animation = new DoubleAnimation { From = from, To = to, Duration = duration, EasingFunction = curve };
             Storyboard.SetTarget(animation, target);
             Storyboard.SetTargetProperty(animation, property);
             storyboard.Children.Add(animation);
         }
 
-        Add(dim, "Opacity", isOpen ? 1 : 0, null);
-        Add(cardHost, "Opacity", isOpen ? 1 : 0, null);
-        Add(cardScale, "ScaleX", isOpen ? 1 : 0.82, easing);
-        Add(cardScale, "ScaleY", isOpen ? 1 : 0.82, easing);
+        Add(dim, "Opacity", dimNow, isOpen ? 1 : 0, null);
+        Add(cardHost, "Opacity", cardNow, isOpen ? 1 : 0, null);
+        Add(cardScale, "ScaleX", scaleNow, isOpen ? 1 : 0.82, easing);
+        Add(cardScale, "ScaleY", scaleNow, isOpen ? 1 : 0.82, easing);
 
         if (!isOpen)
         {

@@ -1334,7 +1334,7 @@
         {
          "group": "appearance",
          "key": "colorMode",
-         "title": "Light or dark",
+         "title": "Theme",
          "description": "",
          "control": {
           "type": "choice",

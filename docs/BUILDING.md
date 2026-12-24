@@ -1,5 +1,8 @@
 # Building Akarui
 
+To build an app and start it in one step, use `scripts/run.cmd` or `scripts/run.sh`: see the
+[README](../README.md#build-and-run). This page has the separate steps, the packages and the tests.
+
 Every native app loads the same engine bundle, `engine-dist/akarui-engine.js`, and the same content,
 `public/content/`. Build the bundle first, after cloning and after any change in `src/`:
 

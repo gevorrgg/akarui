@@ -1,18 +1,18 @@
 {
- "builtAt": "2026-12-24T00:15:03.255Z",
+ "builtAt": "2026-12-24T21:11:28.591Z",
  "voice": {
-  "model": "Kokoro-82M",
-  "source": "https://huggingface.co/hexgrad/Kokoro-82M",
-  "name": "jf_alpha",
-  "licence": "Apache-2.0",
-  "attribution": "Speech generated with Kokoro-82M by hexgrad (Apache License 2.0)."
+  "engine": "VOICEVOX 0.26.2",
+  "source": "https://voicevox.hiroshiba.jp/",
+  "name": "四国めたん (ノーマル)",
+  "terms": "https://zunko.jp/con_ongen_kiyaku.html",
+  "attribution": "VOICEVOX:四国めたん"
  },
- "pronunciation": "Phonemes from misaki (lang ja) with unidic-lite, made from each phrase in kana; see tools/speech/synthesize.py.",
- "encoding": "Opus, 24 kbit/s, mono, 24000 Hz",
+ "pronunciation": "Pitch accents from Kanjium (CC BY-SA 4.0), otherwise from the engine; see tools/speech/pronunciation.ts.",
+ "encoding": "Opus, 32 kbit/s, mono, 24000 Hz",
  "phrases": 11579,
  "clips": 11579,
  "skipped": [],
- "minutes": 125.1,
- "packBytes": 22960923,
- "indexBytes": 401021
+ "minutes": 110,
+ "packBytes": 26980348,
+ "indexBytes": 364610
 }

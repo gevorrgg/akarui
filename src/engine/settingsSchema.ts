@@ -95,7 +95,7 @@ export function describeSettings(): SettingsSection[] {
             { value: 'matcha', label: 'Matcha' }, { value: 'indigo', label: 'Indigo' },
           ],
         }),
-        setting('appearance', 'colorMode', 'Light or dark', {
+        setting('appearance', 'colorMode', 'Theme', {
           type: 'choice',
           choices: [{ value: 'device', label: 'Like my device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }],
         }),

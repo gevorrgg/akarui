@@ -38,6 +38,9 @@ public sealed class Theme
     public required bool IsCompact { get; init; }
     public required bool UsesAnimations { get; init; }
 
+    /// <summary>The title bar and the navigation pane: the page's colour, a shade towards the ink.</summary>
+    public Color Frame => Mix(Page, Ink, 0.05);
+
     public double Gap => IsCompact ? 10 : 16;
     public double RowHeight => IsCompact ? 42 : 52;
 

@@ -23,7 +23,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
     private readonly Grid levelHost = new();
     private readonly StackPanel searchResults = Ui.Column(12);
     private readonly StackPanel levelControls = Ui.Column(10);
-    private readonly TextBox searchBox = new() { PlaceholderText = "Search: names, topics, meanings or kanji" };
+    private readonly SearchField searchField = new("Search Decks", "Names, topics, meanings or kanji", app.Theme);
     private readonly Grid contentHost = new();
     private PageStack? stack;
     private ScrollViewer? libraryPage;
@@ -51,6 +51,9 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         Content = stack.Host;
     }
 
+    /// <summary>The open deck stays open; the library behind it is read again when it is left.</summary>
+    public override Task RefreshAsync() => openDeck is null ? ReloadLibraryAsync() : openDeck.ReloadAsync();
+
     public override void HandleKey(KeyRoutedEventArgs args)
     {
         if (stack?.HandleKey(args) == true)
@@ -62,7 +65,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
         if (isControlDown && args.Key == VirtualKey.F && openDeck is null)
         {
-            searchBox.Focus(FocusState.Keyboard);
+            searchField.FocusText();
             args.Handled = true;
         }
     }
@@ -71,18 +74,16 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
     private FrameworkElement CreateLibraryPage()
     {
-        searchBox.MaxWidth = 560;
-        searchBox.HorizontalAlignment = HorizontalAlignment.Stretch;
-        AutomationProperties.SetName(searchBox, "Search Decks");
-        searchBox.TextChanged += (_, _) => SearchSoon(searchBox.Text.Trim());
+        searchField.MaxWidth = 560;
+        searchField.Changed += text => SearchSoon(text.Trim());
 
         var libraryColumn = Ui.Column(14, levelControls, levelHost);
         libraryPage = CreatePage(libraryColumn, 820);
         searchPage = CreatePage(searchResults, 820);
         contentHost.Children.Add(libraryPage);
 
-        // The search box stays above the library or the results, whichever is shown.
-        var searchRow = CreateCenteredColumns(Ui.WithMargin(new Border { Child = searchBox }, 24, 4, 24, 0), 820);
+        // The search field stays above the library or the results, whichever is shown.
+        var searchRow = CreateCenteredColumns(Ui.WithMargin(new Border { Child = searchField }, 24, 4, 24, 0), 820);
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -231,9 +232,11 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
             library = await App.Engine.SendAsync<DeckLibrary>("decks");
             ShowLibrary(slide: null);
 
-            if (searchBox.Text.Trim().Length > 0)
+            var query = searchField.Text.Trim();
+
+            if (query.Length > 0)
             {
-                await SearchAsync(searchBox.Text.Trim());
+                await SearchAsync(query);
             }
         }
         catch (Exception error)
@@ -288,7 +291,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
             return;
         }
 
-        // The search box stays on top, with the results below it.
+        // The search field stays on top, with the results below it.
         searchResults.Children.Clear();
         var results = found.Results ?? [];
 
@@ -391,7 +394,7 @@ public sealed class DeckPage
     private readonly INavigator navigator;
     private readonly PageStack stack;
     private readonly Action deleted;
-    private readonly StackPanel column = Ui.Column(18);
+    private ScrollViewer? shownPage;
     private readonly Grid pageHost = new();
     private DeckDetail detail;
 
@@ -427,7 +430,7 @@ public sealed class DeckPage
 
     private void Show()
     {
-        column.Children.Clear();
+        var column = Ui.Column(18);
         var about = Ui.Column(4);
 
         if (detail.Description.Length > 0)
@@ -471,9 +474,11 @@ public sealed class DeckPage
         }
 
         var actions = detail.IsCustom ? new[] { CreateMenuButton() } : [];
-        var page = stack.CreatePage(detail.Name, AppView.CreateScrollingPage(column, 820), actions);
+        var placeInPage = shownPage?.VerticalOffset ?? 0;
+        shownPage = AppView.CreateScrollingPage(column, 820);
         pageHost.Children.Clear();
-        pageHost.Children.Add(page);
+        pageHost.Children.Add(stack.CreatePage(detail.Name, shownPage, actions));
+        AppView.ScrollTo(shownPage, placeInPage);
     }
 
     private StackPanel LegendItem(string state, string label)
@@ -527,7 +532,7 @@ public sealed class DeckPage
         {
             if (navigator.Peek.ShouldOpen(button))
             {
-                _ = OpenCharacterAsync(kanji.Symbol);
+                _ = navigator.OpenCharacterAsync(kanji.Symbol);
             }
         };
         navigator.Peek.AttachCharacter(button, () => kanji.Symbol, app.Engine, Theme);
@@ -548,13 +553,7 @@ public sealed class DeckPage
         return button;
     }
 
-    private async Task OpenCharacterAsync(string symbol)
-    {
-        await navigator.OpenCharacterAsync(symbol);
-        await ReloadAsync();
-    }
-
-    private async Task ReloadAsync()
+    public async Task ReloadAsync()
     {
         try
         {
@@ -668,7 +667,7 @@ public static class DeckEditor
             IsPrimaryButtonEnabled = name.Trim().Length > 0,
             XamlRoot = navigator.XamlRoot,
             RequestedTheme = theme.ElementTheme,
-        };
+        }.OpeningSmoothly(theme.UsesAnimations);
 
         nameBox.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = nameBox.Text.Trim().Length > 0;
         DeckDetail? saved = null;
