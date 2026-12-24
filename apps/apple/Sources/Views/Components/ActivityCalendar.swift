@@ -8,10 +8,14 @@ struct ActivityCalendar: View {
     let activity: ActivitySquares
     /// What the squares cover ("2026", "the last 6 months"), for the summary under them.
     var periodName: String?
+    /// On a phone a year of weeks does not fit: the weeks scroll sideways at a fixed size, starting
+    /// at the latest, with the weekdays and the line under them staying in place.
+    var scrolls = false
 
     @State private var width: CGFloat = 0
     @State private var hoveredDay: DaySquare?
 
+    private static let scrollingStep: CGFloat = 13
     private let largestStep: CGFloat = 18
     private let smallestStep: CGFloat = 9
     private let weekdayColumn: CGFloat = 30
@@ -27,14 +31,19 @@ struct ActivityCalendar: View {
             VStack(alignment: .leading, spacing: footerSpacing) {
                 HStack(alignment: .top, spacing: 0) {
                     weekdays
-                    VStack(alignment: .leading, spacing: 0) {
-                        months
-                        squares
+                    if scrolls {
+                        ScrollView(.horizontal) {
+                            weeks
+                        }
+                        .scrollIndicators(.hidden)
+                        .defaultScrollAnchor(.trailing)
+                    } else {
+                        weeks
                     }
                 }
 
                 footer
-                    .frame(width: gridWidth, height: footerHeight)
+                    .frame(width: scrolls ? geometry.size.width : gridWidth, height: footerHeight)
             }
             .onAppear { width = geometry.size.width }
             .onChange(of: geometry.size.width) { _, newWidth in width = newWidth }
@@ -44,12 +53,20 @@ struct ActivityCalendar: View {
 
     private var gridWidth: CGFloat { weekdayColumn + CGFloat(weekCount) * step - gap }
 
+    private var weeks: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            months
+            squares
+        }
+    }
+
     // Layout
 
     private var weekCount: Int { max(1, activity.weeks.count) }
 
     /// The distance from one square to the next: as large as fits, and never larger than usual.
     private var step: CGFloat {
+        if scrolls { return Self.scrollingStep }
         guard width > 0 else { return largestStep }
         let fitting = (width - weekdayColumn) / CGFloat(weekCount)
 
@@ -101,6 +118,13 @@ struct ActivityCalendar: View {
             case .ended: hoveredDay = nil
             }
         }
+        #if os(iOS)
+        // No pointer on a phone: a tap shows the day, a second tap on it hides it again.
+        .onTapGesture { location in
+            let tapped = day(at: location)
+            hoveredDay = tapped?.key == hoveredDay?.key ? nil : tapped
+        }
+        #endif
         .accessibilityElement()
         .accessibilityLabel(summary)
     }

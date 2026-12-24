@@ -435,7 +435,9 @@ private struct CompactLearnStack: View {
                     }
                 }
                 .navigationDestination(isPresented: $navigator.isShowingProgressInLearn) {
-                    ProgressPage().navigationTitle("Progress")
+                    ProgressPage()
+                        .navigationTitle("Progress")
+                        .toolbarTitleDisplayMode(.inline)
                 }
         }
     }

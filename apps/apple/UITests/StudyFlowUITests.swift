@@ -76,10 +76,33 @@ final class StudyFlowUITests: XCTestCase {
         openPage("Decks")
         XCTAssertTrue(app.staticTexts["Nature"].waitForExistence(timeout: 10), "Decks should list the decks of N5.")
         keepScreenshot("decks")
+        app.staticTexts["Nature"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Nature"].waitForExistence(timeout: 10), "A deck should open as a page.")
+        keepScreenshot("deck")
+        app.navigationBars.buttons.firstMatch.tap()
 
         openPage("Reading")
         XCTAssertTrue(app.staticTexts["Quick Reading"].waitForExistence(timeout: 20), "Reading should open the library.")
         keepScreenshot("reading")
+        app.buttons["Find a Text"].tap()
+        let read = app.buttons["Read"].firstMatch
+        XCTAssertTrue(read.waitForExistence(timeout: 20), "Find a Text should choose a text.")
+        keepScreenshot("quick-reading")
+        read.tap()
+        XCTAssertTrue(app.buttons["Text Options"].waitForExistence(timeout: 20), "The text should open in the reader.")
+        keepScreenshot("reader")
+        let word = app.buttons.matching(NSPredicate(format: "label CONTAINS ','")).element(boundBy: 2)
+        if word.exists {
+            word.tap()
+            sleep(2)
+            keepScreenshot("reader-word")
+            app.swipeDown(velocity: .fast)
+        }
+        app.buttons["Text Options"].tap()
+        sleep(1)
+        keepScreenshot("reader-options")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        app.navigationBars.buttons.firstMatch.tap()
 
         openPage("Exercises")
         XCTAssertTrue(app.staticTexts["Smart session"].waitForExistence(timeout: 10), "Exercises should list the session types.")
@@ -103,7 +126,7 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Strictness"].exists)
 
         openPage("Exercises")
-        let study = app.staticTexts["Study"].firstMatch
+        let study = app.collectionViews.staticTexts["Study"].firstMatch
         XCTAssertTrue(study.waitForExistence(timeout: 10))
         // On a phone it may sit under the tab bar until the list is scrolled.
         if !study.isHittable || study.frame.maxY > app.tabBars.firstMatch.frame.minY - 8 {
@@ -203,11 +226,15 @@ final class StudyFlowUITests: XCTestCase {
 
     /// The session type Start Learning uses: shown beside the list on iPad, opened from it on iPhone.
     private func openSmartSession() {
-        XCTAssertTrue(app.staticTexts["Smart session"].firstMatch.waitForExistence(timeout: 10))
-
-        if !app.buttons["sessionType.mix"].exists {
-            app.staticTexts["Smart session"].firstMatch.tap()
+        // Still open from before: a page keeps where the learner was.
+        if app.buttons["sessionType.mix"].waitForExistence(timeout: 3) {
+            return
         }
+
+        // The row in the list, not Learn's session type menu, which has the same name.
+        let row = app.collectionViews.staticTexts["Smart session"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
 
         XCTAssertTrue(app.buttons["sessionType.mix"].waitForExistence(timeout: 10), "The session type should open.")
     }

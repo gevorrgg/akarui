@@ -33,14 +33,12 @@ struct ProgressPage: View {
                 request["chartStart"] = .string(DayKey.make(chartDays.first))
                 request["chartEnd"] = .string(DayKey.make(chartDays.last))
             }
-            #if os(macOS)
-            // The Mac shows a whole year of squares: a calendar year, or the last 53 weeks.
+            // A whole year of squares: a calendar year, or the last 53 weeks.
             if let squaresYear {
                 request["squaresYear"] = .number(Double(squaresYear))
             } else {
                 request["squaresWeeks"] = .number(53)
             }
-            #endif
             let loaded = await Loaded.run { try await state.engine.send("statistics", request, as: StatisticsState.self) }
 
             if case .failed = loaded, statistics.value != nil {
@@ -70,6 +68,9 @@ enum DayKey {
 
 private struct StatisticsContent: View {
     @Environment(Navigator.self) private var navigator
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     @Environment(\.akarui) private var akarui
     let statistics: StatisticsState
     @Binding var metric: String
@@ -119,21 +120,29 @@ private struct StatisticsContent: View {
                 Total(value: totals.timeText, label: "study time", detail: "")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let coverage = statistics.coverage {
+                // Side by side where there is room, one under the other on a phone.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 24) { coverageRings(coverage) }
+                    VStack(alignment: .leading, spacing: 16) { coverageRings(coverage) }
+                }
+                .padding(.top, 4)
+            }
             #endif
 
-            #if os(macOS)
             HStack(alignment: .firstTextBaseline) {
                 Heading("Study Days")
                 Spacer()
                 SquaresYearMenu(years: statistics.activityYears, year: $squaresYear)
             }
             .padding(.top, 8)
+            #if os(macOS)
             ActivityCalendar(activity: statistics.activity, periodName: squaresYear.map(String.init) ?? "the past year")
                 .padding(.bottom, 8)
             #else
-            ActivitySquaresView(activity: statistics.activity)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+            ActivityCalendar(activity: statistics.activity, periodName: squaresYear.map(String.init) ?? "the past year", scrolls: sizeClass == .compact)
+                .padding(.bottom, 8)
             #endif
 
             Heading("Activity")
@@ -148,13 +157,9 @@ private struct StatisticsContent: View {
                 .fixedSize()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            #if os(macOS)
             BarChart(chart: statistics.chart) {
                 ChartDaysControl(range: range, days: $chartDays)
             }
-            #else
-            BarChart(chart: statistics.chart)
-            #endif
 
             if !statistics.levels.isEmpty {
                 Heading("By JLPT level")
@@ -205,6 +210,12 @@ private struct StatisticsContent: View {
         }
     }
 
+    @ViewBuilder
+    private func coverageRings(_ coverage: StatisticsCoverage) -> some View {
+        CoverageRing(title: "Characters", count: coverage.learnedCharacterCount, total: coverage.characterCount, detail: "learned, of every kanji and kana")
+        CoverageRing(title: "Words You Can Read", count: coverage.readableWordCount, total: coverage.wordCount, detail: "with every character learned")
+    }
+
     private func difficultCharacter(_ character: DifficultCharacter) -> some View {
         Button {
             navigator.open(character: character.symbol)
@@ -222,8 +233,7 @@ private struct StatisticsContent: View {
     }
 }
 
-#if os(macOS)
-/// A share of the library on the Mac: a ring with the percentage in it, and how many of how many.
+/// A share of the library: a ring with the percentage in it, and how many of how many.
 private struct CoverageRing: View {
     @Environment(\.akarui) private var akarui
     let title: String
@@ -324,7 +334,6 @@ private struct TotalCard: View {
         .accessibilityElement(children: .combine)
     }
 }
-#endif
 
 private struct Total: View {
     @Environment(\.akarui) private var akarui
@@ -507,7 +516,6 @@ enum ChartCalendarMath {
     static var today: Date { calendar.startOfDay(for: Date()) }
 }
 
-#if os(macOS)
 /// The year the squares show, or the last months, as a pull-down button like the app's other filters.
 private struct SquaresYearMenu: View {
     let years: [Int]
@@ -596,7 +604,9 @@ private struct ChartDaysControl: View {
             .task {
                 if UserDefaults.standard.bool(forKey: "AkaruiOpenChartCalendar") {
                     try? await Task.sleep(for: .seconds(2.5))
+                    #if os(macOS)
                     NSApp.activate()
+                    #endif
                     isPicking = true
                 }
             }
@@ -893,4 +903,3 @@ private struct PresetRow: View {
         .onHover { isHovered = $0 }
     }
 }
-#endif

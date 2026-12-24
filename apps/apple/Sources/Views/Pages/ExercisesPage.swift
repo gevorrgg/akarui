@@ -173,19 +173,37 @@ private struct ExercisesContent: View {
 
     // The list
 
-    private var list: some View {
-        List(selection: showsSideBySide ? Binding<ExercisesItem?>(get: { selection }, set: { item in
-            if let item {
-                selectionText = item.text
+    /// Beside the chosen item the list keeps a selection; over it, a list with a selection (even a
+    /// constant one) would take the links' taps for itself and never open them, so it has none.
+    @ViewBuilder
+    private var choices: some View {
+        if showsSideBySide {
+            List(selection: Binding<ExercisesItem?>(get: { selection }, set: { item in
+                if let item {
+                    selectionText = item.text
+                }
+            })) {
+                listContent
             }
-        }) : .constant(nil)) {
-            if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                sessionTypes
-                everySession
-            } else {
-                searchResults
+        } else {
+            List {
+                listContent
             }
         }
+    }
+
+    @ViewBuilder
+    private var listContent: some View {
+        if query.trimmingCharacters(in: .whitespaces).isEmpty {
+            sessionTypes
+            everySession
+        } else {
+            searchResults
+        }
+    }
+
+    private var list: some View {
+        choices
         #if os(macOS)
         // A column of the page, raised a little from it, in the palette like the rest of the window.
         .listStyle(.sidebar)
