@@ -7,6 +7,8 @@ struct PagesTabView: View {
     @Environment(\.akarui) private var akarui
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
+    #else
+    @Environment(\.isCoveredBySession) private var isCoveredBySession
     #endif
 
     private var shownPages: [AppPage] {
@@ -40,6 +42,7 @@ struct PagesTabView: View {
         #if os(macOS)
         .background(MacSidebarWidth(width: 200))
         .background(MacFullScreenToolbarFix())
+        .background(MacSidebarButtonHider(isHidden: isCoveredBySession))
         #else
         .onChange(of: shownPages) { _, pages in navigator.fitPages(pages) }
         .onAppear { navigator.fitPages(shownPages) }

@@ -256,6 +256,7 @@ extension View {
 
 private struct WindowPageTitle: ViewModifier {
     let title: String
+    @Environment(\.isCoveredBySession) private var isCoveredBySession
 
     func body(content: Content) -> some View {
         #if os(macOS)
@@ -264,15 +265,18 @@ private struct WindowPageTitle: ViewModifier {
             .navigationTitle(title)
             .toolbar(removing: .title)
             .toolbar {
-                // Plain text, as a window title: no glass capsule behind it on macOS 26.
-                if #available(macOS 26, *) {
-                    ToolbarItem(placement: .principal) {
-                        titleText
-                    }
-                    .sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItem(placement: .principal) {
-                        titleText
+                // While a session covers the page the title would float above it, so it goes.
+                if !isCoveredBySession {
+                    // Plain text, as a window title: no glass capsule behind it on macOS 26.
+                    if #available(macOS 26, *) {
+                        ToolbarItem(placement: .principal) {
+                            titleText
+                        }
+                        .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .principal) {
+                            titleText
+                        }
                     }
                 }
             }

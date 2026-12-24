@@ -65,6 +65,7 @@ private struct AppShell: View {
             PagesTabView()
                 .accessibilityHidden(isStudying)
                 .disabled(isStudying)
+                .environment(\.isCoveredBySession, isStudying)
 
             if let study = navigator.study {
                 SessionScreen(request: study)
