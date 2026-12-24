@@ -43,8 +43,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: apps/dotnet/global.json
-      - run: dotnet test apps/dotnet/Akarui.Shared.Tests
-      - run: dotnet build apps/dotnet/Akarui.Linux
+      # Run from apps/dotnet, where global.json chooses the SDK and the test runner.
+      - name: Shared tests and Linux build
+        working-directory: apps/dotnet
+        run: dotnet test --project Akarui.Shared.Tests && dotnet build Akarui.Linux
 
   windows:
     name: Windows app (build)
@@ -60,7 +62,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: apps/dotnet/global.json
-      - run: dotnet build apps/dotnet/Akarui.Windows
+      - name: Build
+        working-directory: apps/dotnet
+        run: dotnet build Akarui.Windows
 
   android:
     name: Android app (unit tests and build)

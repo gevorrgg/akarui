@@ -72,7 +72,7 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
     npm run typecheck
     npm test                     logic, content and the built engine
-    dotnet test apps/dotnet/Akarui.Shared.Tests
+    (cd apps/dotnet && dotnet test --project Akarui.Shared.Tests)
 
 ## Rebuild the content
 
