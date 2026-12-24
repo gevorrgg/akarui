@@ -63,18 +63,17 @@ struct CardsPage: View {
                         }
                 }
             }
-            .cornerSearch(title: "Cards", text: $typedSearch, prompt: "Meaning, reading or kanji", onPhoneToo: true)
         }
         #endif
     }
 
-    /// The cards scroll away under the controls and the toolbar into a haze of the page's colour,
-    /// as the decks do under their levels.
+    /// The cards scroll away under the page's header (title, search and controls) into a haze of
+    /// the page's colour, as the decks do under theirs.
     private var cardsWithControls: some View {
         cardGrid
             .contentMargins(.horizontal, 16, for: .scrollContent)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .softTopBar {
+            .pageHeader(title: "Cards", search: $typedSearch, prompt: "Meaning, reading or kanji", titleLineOnPhone: true) {
                 CardsControls(
                     pageChoices: pageChoices,
                     cards: cards,
@@ -84,14 +83,10 @@ struct CardsPage: View {
                 .padding(.horizontal, 16)
                 .padding(.top, controlsTopPadding)
                 .padding(.bottom, 10)
-                .background(PageHaze(color: akarui.colors.page))
             }
             .softWindowTop()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(akarui.colors.page)
-            #if os(macOS)
-            .cornerSearch(text: $typedSearch, prompt: "Meaning, reading or kanji")
-            #endif
             .onAppear(perform: startQueryIfNeeded)
             .task(id: reloadKey) {
                 await loadCards()

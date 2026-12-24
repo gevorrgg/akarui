@@ -1,19 +1,5 @@
 import SwiftUI
 
-extension View {
-    /// Places controls above a scrolling list that the list passes under. On iOS 26 and macOS 26
-    /// the list fades out beneath them, as it does beneath the toolbar, instead of being cut off at
-    /// a hard edge.
-    @ViewBuilder
-    func softTopBar(@ViewBuilder _ bar: () -> some View) -> some View {
-        if #available(iOS 26, macOS 26, *) {
-            safeAreaBar(edge: .top, content: bar)
-        } else {
-            safeAreaInset(edge: .top, content: bar)
-        }
-    }
-}
-
 extension AnyTransition {
     /// Content that slides in like the next slide of a presentation: from the right when moving
     /// forward through the choices, from the left when moving back, fading as it moves.

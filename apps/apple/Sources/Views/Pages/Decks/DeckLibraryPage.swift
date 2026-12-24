@@ -30,8 +30,13 @@ struct DeckLibraryPage: View {
         PageNavigationStack(path: $openedPages) {
             listWithControls
                 .navigationTitle("Decks")
-                .cornerSearch(title: "Decks", text: $typedSearch, prompt: "Search decks", onPhoneToo: true) {
+                .pageHeader(title: "Decks", search: $typedSearch, prompt: "Search decks", titleLineOnPhone: true) {
                     NewDeckButton { isMakingNewDeck = true }
+                } controls: {
+                    levelControls
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 8)
+                        .padding(.bottom, 4)
                 }
                 .navigationDestination(for: DeckRoute.self, destination: page(for:))
         }
@@ -65,18 +70,9 @@ struct DeckLibraryPage: View {
         }
     }
 
-    /// The levels, centred under the centred title, with the decks scrolling softly away under them.
+    /// The decks, scrolling softly away under the page's header.
     private var listWithControls: some View {
         deckList
-            .softTopBar {
-                levelControls
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 8)
-                    .padding(.bottom, 4)
-                    #if os(iOS)
-                    .background(PageHaze(color: akarui.colors.page))
-                    #endif
-            }
             .softWindowTop()
             .characterPeekHost()
     }
