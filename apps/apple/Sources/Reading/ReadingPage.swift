@@ -22,7 +22,8 @@ struct ReadingPage: View {
             ReadingLibraryContent(query: query, path: $path)
                 .environment(reading)
                 .pageTitle("Reading")
-                .cornerSearch(text: $query, prompt: "Titles, authors, words, kanji")
+                .closesOverLearn()
+                .cornerSearch(title: "Reading", text: $query, prompt: "Titles, authors, words, kanji")
                 .navigationDestination(for: ReadingRoute.self) { route in
                     // On the Mac, the stack's destinations do not inherit the environment set on the
                     // stack, so the reading state is handed to them here.

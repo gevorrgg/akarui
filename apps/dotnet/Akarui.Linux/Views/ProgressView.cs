@@ -63,7 +63,11 @@ public sealed class ProgressView(AppState app, INavigator navigator) : AppView(a
         column.Append(CreateStudyDays(statistics));
         column.Append(CreateChartSection(statistics.Chart));
         column.Append(CreateLevels(statistics.Levels));
-        column.Append(CreateForecast(statistics.Forecast));
+        if (CreateTomorrow(statistics.Forecast) is { } tomorrow)
+        {
+            column.Append(tomorrow);
+        }
+
         column.Append(CreateSkills(statistics.Skills));
         column.Append(CreateDifficultCharacters(statistics.DifficultCharacters));
         column.Append(CreateTraps(statistics.Traps));
@@ -526,18 +530,12 @@ public sealed class ProgressView(AppState app, INavigator navigator) : AppView(a
         return Ui.Column(6, Ui.Row(14, nameText, detailText), bar);
     }
 
-    private static Gtk.Box CreateForecast(IReadOnlyList<ForecastDay> forecast)
+    /// <summary>What tomorrow brings, only when it brings something: the sessions choose the reviews
+    /// themselves, so a week of counts would be more than anyone needs.</summary>
+    private static Gtk.Label? CreateTomorrow(IReadOnlyList<ForecastDay> forecast)
     {
-        var days = Ui.WrappingRow(20);
-
-        foreach (var day in forecast)
-        {
-            var count = Ui.Centered(Ui.Text(Format(day.Count), "title-text"));
-            var label = Ui.Centered(Ui.Muted(day.Label, "caption-text"));
-            days.Append(Ui.Column(0, count, label));
-        }
-
-        return CreateSection("Reviews coming up", days);
+        var count = forecast.Count > 1 ? forecast[1].Count : 0;
+        return count > 0 ? Ui.Text($"Tomorrow: {Format(count)} {(count == 1 ? "character" : "characters")} to review") : null;
     }
 
     private static Gtk.Box CreateSkills(IReadOnlyList<SkillStrength> skills)

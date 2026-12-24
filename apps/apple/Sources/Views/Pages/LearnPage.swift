@@ -33,26 +33,79 @@ private struct HomeContent: View {
             if let fold {
                 // On a folding display the main action keeps one side; the day's practice the other.
                 FoldSplit(fold: fold) {
-                    Page { mainAction.frame(maxWidth: .infinity).padding(.top, 24) }
+                    Page { mainAction(isCompact: false).frame(maxWidth: .infinity).padding(.top, 24) }
                 } secondary: {
-                    Page { practice.frame(maxWidth: .infinity).padding(.top, 48) }
+                    Page { practice(isCompact: false).frame(maxWidth: .infinity).padding(.top, 48) }
                 }
             } else {
-                Page {
-                    VStack(spacing: 24) {
-                        mainAction
-                        practice
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 24)
-                }
+                fitted
             }
         }
     }
 
+    /// The page without scrolling wherever it can be: as it is on a tall screen; on a short, wide one
+    /// (a phone on its side, the closed iPhone Duo held sideways) the main action and the practice
+    /// side by side; on a short, narrow one, tighter. Only text made very large still scrolls.
+    private var fitted: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let isTall = size.height >= Self.heightForFullLayout
+            // Only a phone on its side is this short; an iPad on its side keeps one centred column.
+            let isWide = size.width > size.height && size.height < Self.heightForOneColumn
+
+            ScrollView {
+                Group {
+                    if isTall {
+                        stacked(isCompact: false)
+                    } else if isWide {
+                        sideBySide
+                    } else {
+                        stacked(isCompact: true)
+                    }
+                }
+                .frame(minHeight: size.height, alignment: isTall ? .top : .center)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+        }
+        .background(akarui.colors.page)
+        .toolbarHaze()
+    }
+
+    /// The height the page takes as it is, with the usual text size: less, and it is laid out tighter.
+    private static let heightForFullLayout: CGFloat = 660
+    /// Below this the tighter column does not fit either, and the parts go side by side.
+    private static let heightForOneColumn: CGFloat = 480
+
+    private func stacked(isCompact: Bool) -> some View {
+        VStack(spacing: isCompact ? 8 : 24) {
+            mainAction(isCompact: isCompact)
+            practice(isCompact: isCompact)
+        }
+        .frame(maxWidth: 680)
+        .padding(.horizontal, 20)
+        .padding(.top, isCompact ? 8 : 44)
+        .padding(.bottom, isCompact ? 8 : 20)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var sideBySide: some View {
+        HStack(alignment: .center, spacing: 32) {
+            // No large next character here: the row is too short for it beside Start Learning.
+            mainAction(isCompact: true, showsNextSymbol: false)
+                .frame(maxWidth: .infinity)
+            practice(isCompact: true)
+                .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: 760)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+    }
+
     /// The script, the next character and Start Learning.
-    private var mainAction: some View {
-        VStack(spacing: 24) {
+    private func mainAction(isCompact: Bool, showsNextSymbol: Bool = true) -> some View {
+        VStack(spacing: isCompact ? 12 : 24) {
             if home.scripts.count > 1 {
                 SegmentedChoice(choices: home.scripts, chosenValue: home.script) { script in
                     Task { await state.attempt("Changing the script") { try await state.changeSetting(group: "study", key: "script", value: .string(script)) } }
@@ -61,8 +114,8 @@ private struct HomeContent: View {
             }
 
             VStack(spacing: 12) {
-                if !home.nextSymbol.isEmpty {
-                    JapaneseText(home.nextSymbol, size: 88, color: akarui.colors.ink.opacity(0.85))
+                if showsNextSymbol, !home.nextSymbol.isEmpty {
+                    JapaneseText(home.nextSymbol, size: isCompact ? 60 : 88, color: akarui.colors.ink.opacity(0.85))
                         .contentTransition(.opacity)
                 }
 
@@ -79,18 +132,18 @@ private struct HomeContent: View {
 
                 ProfileChooser(home: home)
             }
-            .padding(.vertical, 24)
+            .padding(.vertical, isCompact ? 4 : 24)
         }
     }
 
     /// What was done today and in the last months.
-    private var practice: some View {
-        VStack(spacing: 24) {
+    private func practice(isCompact: Bool) -> some View {
+        VStack(spacing: isCompact ? 12 : 24) {
             if !home.today.text.isEmpty {
                 MutedText(home.today.text).multilineTextAlignment(.center)
             }
 
-            ActivitySquaresView(activity: home.activity)
+            ActivitySquaresView(activity: home.activity, square: isCompact ? 9 : 11, gap: isCompact ? 2 : 3)
         }
     }
 }

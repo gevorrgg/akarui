@@ -78,6 +78,15 @@ private struct StatisticsContent: View {
     @Binding var chartDays: ChartDays?
     @Binding var squaresYear: Int?
 
+
+    @ViewBuilder
+    private func totalCards(_ totals: StatisticsTotals) -> some View {
+        TotalCard(value: String(totals.learnedCount), label: "Learned", detail: "\(totals.startedCount) started")
+        TotalCard(value: totals.reviewCount.formatted(), label: "Answers", detail: "all time")
+        TotalCard(value: totals.retentionText, label: "Retention", detail: "remembered when due")
+        TotalCard(value: totals.accuracyText, label: "Accuracy", detail: "of all answers")
+        TotalCard(value: totals.timeText, label: "Study Time", detail: "all time")
+    }
     var body: some View {
         let totals = statistics.totals
 
@@ -85,11 +94,7 @@ private struct StatisticsContent: View {
             #if os(macOS)
             // Five even columns on the page itself; every figure on one line.
             HStack(alignment: .top, spacing: 16) {
-                TotalCard(value: String(totals.learnedCount), label: "Learned", detail: "\(totals.startedCount) started")
-                TotalCard(value: totals.reviewCount.formatted(), label: "Answers", detail: "all time")
-                TotalCard(value: totals.retentionText, label: "Retention", detail: "remembered when due")
-                TotalCard(value: totals.accuracyText, label: "Accuracy", detail: "of all answers")
-                TotalCard(value: totals.timeText, label: "Study Time", detail: "all time")
+                totalCards(totals)
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 4)
@@ -112,14 +117,36 @@ private struct StatisticsContent: View {
                 .padding(.top, 8)
             }
             #else
-            WrappingRow(spacing: 28, lineSpacing: 12) {
-                Total(value: String(totals.learnedCount), label: "learned", detail: "\(totals.startedCount) started")
-                Total(value: String(totals.reviewCount), label: "answers", detail: "")
-                Total(value: totals.retentionText, label: "retention", detail: "remembered when due")
-                Total(value: totals.accuracyText, label: "accuracy", detail: "of all answers")
-                Total(value: totals.timeText, label: "study time", detail: "")
+            // As on the Mac: five even columns where there is room; on a phone three and two, each
+            // figure under its name, the rows lined up at the top.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 16) {
+                    totalCards(totals)
+                }
+                .frame(minWidth: 560)
+
+                // Six narrow columns: three figures two wide above, the other two in the middle below.
+                Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 16) {
+                    GridRow {
+                        TotalCard(value: String(totals.learnedCount), label: "Learned", detail: "\(totals.startedCount) started")
+                            .gridCellColumns(2)
+                        TotalCard(value: totals.reviewCount.formatted(), label: "Answers", detail: "all time")
+                            .gridCellColumns(2)
+                        TotalCard(value: totals.retentionText, label: "Retention", detail: "remembered when due")
+                            .gridCellColumns(2)
+                    }
+                    GridRow {
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                        TotalCard(value: totals.accuracyText, label: "Accuracy", detail: "of all answers")
+                            .gridCellColumns(2)
+                        TotalCard(value: totals.timeText, label: "Study Time", detail: "all time")
+                            .gridCellColumns(2)
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                    }
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 4)
 
             if let coverage = statistics.coverage {
                 // Side by side where there is room, one under the other on a phone.
@@ -168,16 +195,13 @@ private struct StatisticsContent: View {
                 }
             }
 
-            if !statistics.forecast.isEmpty {
-                Heading("Coming up")
-                HStack(spacing: 16) {
-                    ForEach(statistics.forecast, id: \.label) { day in
-                        VStack {
-                            Text(String(day.count)).fontWeight(.semibold).foregroundStyle(akarui.colors.ink)
-                            MutedText(day.label, size: 12)
-                        }
-                    }
-                }
+            // What tomorrow brings, only when it brings something: the sessions choose the reviews
+            // themselves, so a week of counts would be more than anyone needs.
+            if statistics.forecast.count > 1, statistics.forecast[1].count > 0 {
+                let count = statistics.forecast[1].count
+                Text("Tomorrow: **\(count) \(count == 1 ? "character" : "characters")** to review")
+                    .foregroundStyle(akarui.colors.ink)
+                    .padding(.top, 8)
             }
 
             if !statistics.skills.isEmpty {
@@ -332,24 +356,6 @@ private struct TotalCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct Total: View {
-    @Environment(\.akarui) private var akarui
-    let value: String
-    let label: String
-    let detail: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value).scaledFont(26, weight: .bold).foregroundStyle(akarui.colors.ink)
-            MutedText(label, size: 13)
-
-            if !detail.isEmpty {
-                MutedText(detail, size: 13)
-            }
-        }
     }
 }
 

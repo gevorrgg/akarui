@@ -2,6 +2,7 @@ using Akarui.Linux.Controls;
 using Akarui.Linux.Services;
 using Akarui.Linux.Views;
 using Akarui.Shared;
+using Akarui.Shared.Protocol;
 
 namespace Akarui.Linux;
 
@@ -65,11 +66,14 @@ public sealed class MainWindow : INavigator
 
     public Gtk.Window Window => window;
 
+    public PeekLayer Peek { get; private set; } = null!;
+
     /// <summary>Icons that come with Akarui, such as 字 for the cards page.</summary>
     private static void AddOwnIcons()
     {
-        // The folder itself, not a theme: GTK reads icons straight from it, without an index.theme.
-        var iconFolder = Path.Combine(AppContext.BaseDirectory, "Assets", "icons", "hicolor", "scalable", "actions");
+        // As part of the hicolor theme, whose folders GTK knows without an index.theme here: icons read
+        // straight from a folder are drawn as they are, while themed symbolic ones take the text colour.
+        var iconFolder = Path.Combine(AppContext.BaseDirectory, "Assets", "icons");
         var iconTheme = Gtk.IconTheme.GetForDisplay(Gdk.Display.GetDefault()!);
         iconTheme.AddSearchPath(iconFolder);
     }
@@ -122,7 +126,8 @@ public sealed class MainWindow : INavigator
         pageSlides.SetHexpand(true);
 
         split.SetSidebar(sidebar);
-        split.SetContent(pageSlides);
+        Peek = new PeekLayer(pageSlides);
+        split.SetContent(Peek.Widget);
         split.SetMinSidebarWidth(200);
         split.SetMaxSidebarWidth(260);
         split.SetSidebarWidthFraction(0.22);
@@ -487,9 +492,9 @@ public sealed class MainWindow : INavigator
         ShowPage(page);
     }
 
-    public void StartSession(IReadOnlyList<string>? onlySymbols = null)
+    public void StartSession(IReadOnlyList<string>? onlySymbols = null, SessionFocus? focus = null)
     {
-        var session = new SessionView(app!, this, onlySymbols);
+        var session = new SessionView(app!, this, onlySymbols, focus);
         currentView?.Leave();
         currentView = session;
 

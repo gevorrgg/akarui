@@ -7,8 +7,8 @@ enum PeekItem: Hashable {
 }
 
 /// A short look at a character (or a deck) while its tile is held down: the card grows out of the
-/// tile, and folds back into it when the mouse button is let go. A click without holding opens it as
-/// usual; holding never opens it.
+/// tile, and folds back into it when the mouse button or the finger is let go. A click or tap without
+/// holding opens it as usual; holding never opens it. The same on the Mac, iPhone and iPad.
 @MainActor @Observable
 final class CharacterPeek {
     nonisolated static let space = "character-peek"
@@ -81,11 +81,27 @@ final class CharacterPeek {
     }
 }
 
-#if os(macOS)
 extension View {
     /// The page the held tiles are in: the card is drawn over it, growing from the tile it was held on.
+    /// On iOS the whole window is the host (see characterPeekWindow), so that the card dims the bars
+    /// as well; there this changes nothing.
+    @ViewBuilder
     func characterPeekHost() -> some View {
+        #if os(macOS)
         modifier(CharacterPeekHost())
+        #else
+        self
+        #endif
+    }
+
+    /// The window's pages, tab bar and navigation bars, all dimmed under a held card (iOS).
+    @ViewBuilder
+    func characterPeekWindow() -> some View {
+        #if os(iOS)
+        modifier(CharacterPeekHost())
+        #else
+        self
+        #endif
     }
 }
 
@@ -136,6 +152,10 @@ private struct CharacterPeekHost: ViewModifier {
                     PeekOverlay(peek: peek, item: item)
                 }
             }
+            #if os(iOS)
+            // The tap the finger feels when the card comes up, as with any preview in iOS.
+            .sensoryFeedback(.impact(weight: .light), trigger: peek.item) { old, new in old == nil && new != nil }
+            #endif
             #if DEBUG
             .task {
                 if let id = UserDefaults.standard.string(forKey: "AkaruiPeekDeck") {
@@ -147,43 +167,6 @@ private struct CharacterPeekHost: ViewModifier {
     }
 }
 
-#else
-/// On iPhone and iPad a tile is touched and held as anywhere in iOS: the card comes up as the
-/// preview of the tile's context menu, with Open in the menu. A tap opens it as a plain button does.
-struct PeekButtonStyle: PrimitiveButtonStyle {
-    let item: PeekItem
-
-    init(symbol: String) {
-        item = .character(symbol)
-    }
-
-    init(deck id: String) {
-        item = .deck(id)
-    }
-
-    func makeBody(configuration: Configuration) -> some View {
-        Button(action: configuration.trigger) {
-            configuration.label
-        }
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button("Open", systemImage: "arrow.up.forward.square", action: configuration.trigger)
-        } preview: {
-            switch item {
-            case .character(let symbol): PeekCard(symbol: symbol)
-            case .deck(let id): DeckPeekCard(id: id)
-            }
-        }
-    }
-}
-
-extension View {
-    /// The context menu shows the card itself on iPhone and iPad: there is nothing to draw over the page.
-    func characterPeekHost() -> some View { self }
-}
-#endif
-
-#if os(macOS)
 /// The dimmed page and the card. The card's place is the middle of the page; while it opens and
 /// closes it is moved and shrunk onto the tile it came from.
 private struct PeekOverlay: View {
@@ -217,6 +200,10 @@ private struct PeekOverlay: View {
             }
             .frame(width: size.width, height: size.height)
         }
+        #if os(iOS)
+        // Over the whole screen, the bars included, with the card in its middle.
+        .ignoresSafeArea()
+        #endif
         .allowsHitTesting(false)
         .onAppear {
             withAnimation(Self.opening) { isOpen = true }
@@ -242,8 +229,6 @@ private struct PeekOverlay: View {
         }
     }
 }
-
-#endif
 
 /// The short description: the character, its meaning, its readings and how well it is known.
 private struct PeekCard: View {

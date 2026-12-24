@@ -242,20 +242,8 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         row.AddSuffix(Gtk.Image.NewFromIconName(Ui.Icons.Next));
         row.OnActivated += (_, _) => _ = OpenDeckAsync(deck.Id);
 
-        // A long press, or a right click, shows the deck at a glance.
-        var press = Gtk.GestureLongPress.New();
-        press.SetDelayFactor(0.6);
-        press.OnPressed += (_, _) =>
-        {
-            press.SetState(Gtk.EventSequenceState.Claimed);
-            _ = PeekAsync(row, deck.Id);
-        };
-        row.AddController(press);
-
-        var rightClick = Gtk.GestureClick.New();
-        rightClick.SetButton(Gdk.Constants.BUTTON_SECONDARY);
-        rightClick.OnPressed += (_, _) => _ = PeekAsync(row, deck.Id);
-        row.AddController(rightClick);
+        // Held down, it shows the deck at a glance until it is let go.
+        Navigator.Peek.AttachDeck(row, deck.Id, App.Engine, Theme);
 
         return row;
     }
@@ -332,89 +320,6 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         contentStack.SetVisibleChildName("search");
     }
 
-    // A deck at a glance
-
-    private async Task PeekAsync(Gtk.Widget row, string id)
-    {
-        DeckDetail detail;
-
-        try
-        {
-            detail = await App.Engine.SendAsync<DeckDetail>("deck", new { id });
-        }
-        catch (Exception error)
-        {
-            await Navigator.ShowErrorAsync("The deck could not be opened", error);
-
-            return;
-        }
-
-        var popover = Gtk.Popover.New();
-        var column = Ui.Column(12);
-        column.SetMarginTop(12);
-        column.SetMarginBottom(12);
-        column.SetMarginStart(12);
-        column.SetMarginEnd(12);
-        column.SetSizeRequest(320, -1);
-
-        var title = Ui.Centered(Ui.Text(detail.Name, "title-4"));
-        column.Append(title);
-
-        if (detail.Description.Length > 0)
-        {
-            column.Append(Ui.Centered(Ui.Muted(detail.Description)));
-        }
-
-        var tiles = Ui.WrappingRow(6, centersLines: true);
-        tiles.SetMaxChildrenPerLine(8);
-
-        foreach (var kanji in detail.Kanji.Take(24))
-        {
-            var tile = Ui.Japanese(kanji.Symbol, Theme, 22);
-            tile.SetSizeRequest(40, 40);
-            tile.AddCssClass("peek-tile");
-            tile.AddCssClass(kanji.State);
-            tiles.Append(tile);
-        }
-
-        column.Append(tiles);
-        column.Append(Ui.Centered(Ui.Muted(PeekSummary(detail), "caption-text")));
-
-        var open = Ui.PrimaryButton("Open", () =>
-        {
-            popover.Popdown();
-            _ = OpenDeckAsync(id);
-        });
-        open.SetHalign(Gtk.Align.Center);
-        column.Append(open);
-
-        popover.SetChild(column);
-        popover.SetParent(row);
-        popover.OnClosed += (_, _) => GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
-        {
-            popover.Unparent();
-
-            return false;
-        });
-        popover.Popup();
-    }
-
-    private static string PeekSummary(DeckDetail detail)
-    {
-        var parts = new List<string> { detail.Count == 1 ? "1 kanji" : $"{detail.Count} kanji", $"{detail.LearnedCount} learned" };
-
-        if (detail.LearningCount > 0)
-        {
-            parts.Add($"{detail.LearningCount} learning");
-        }
-
-        if (detail.IsInStudy)
-        {
-            parts.Add("in My list");
-        }
-
-        return string.Join(" · ", parts);
-    }
 
     // A deck's own page
 
@@ -610,6 +515,7 @@ public sealed class DeckPageView
         var stateName = kanji.State switch { "learned" => "learned", "learning" => "learning", _ => "not started" };
         button.SetTooltipText($"{kanji.Symbol}, {kanji.Meaning}, {reading}, {stateName}");
         button.OnClicked += (_, _) => _ = OpenCharacterAsync(kanji.Symbol);
+        navigator.Peek.AttachCharacter(button, () => kanji.Symbol, app.Engine, Theme);
 
         if (detail.IsCustom)
         {

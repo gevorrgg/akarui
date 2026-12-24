@@ -79,7 +79,7 @@ final class StudyFlowUITests: XCTestCase {
         app.staticTexts["Nature"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Nature"].waitForExistence(timeout: 10), "A deck should open as a page.")
         keepScreenshot("deck")
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
 
         openPage("Reading")
         XCTAssertTrue(app.staticTexts["Quick Reading"].waitForExistence(timeout: 20), "Reading should open the library.")
@@ -102,11 +102,11 @@ final class StudyFlowUITests: XCTestCase {
         sleep(1)
         keepScreenshot("reader-options")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
 
         openPage("Exercises")
-        XCTAssertTrue(app.staticTexts["Smart session"].waitForExistence(timeout: 10), "Exercises should list the session types.")
-        XCTAssertTrue(app.staticTexts["Study"].exists, "Exercises should list the settings of every session.")
+        XCTAssertTrue(app.buttons["Start Smart session"].waitForExistence(timeout: 10), "Exercises should list the sessions to start.")
+        XCTAssertTrue(app.buttons["Exercise Settings"].exists, "Exercises should have its gear.")
         keepScreenshot("exercises")
 
         openPage("Progress")
@@ -126,14 +126,8 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Strictness"].exists)
 
         openPage("Exercises")
-        let study = app.collectionViews.staticTexts["Study"].firstMatch
-        XCTAssertTrue(study.waitForExistence(timeout: 10))
-        // On a phone it may sit under the tab bar until the list is scrolled.
-        if !study.isHittable || study.frame.maxY > app.tabBars.firstMatch.frame.minY - 8 {
-            app.swipeUp()
-        }
-        study.tap()
-        XCTAssertTrue(app.staticTexts["Kanji levels"].waitForExistence(timeout: 10), "Exercises should show the settings for all sessions.")
+        openExerciseSettings()
+        XCTAssertTrue(scrollTo(app.staticTexts["Kanji levels"]), "Exercise Settings should show the settings for all sessions.")
         keepScreenshot("exercises-all-sessions")
         XCTAssertFalse(app.staticTexts["Light or dark"].exists, "Application settings belong to Settings.")
     }
@@ -141,7 +135,7 @@ final class StudyFlowUITests: XCTestCase {
     /// A change to the session type is saved by the engine and still there after leaving the page.
     func testAChangedSessionTypeStaysChanged() {
         openPage("Exercises")
-        openSmartSession()
+        openExerciseSettings()
         let difficulty = button(startingWith: "Difficulty")
         XCTAssertTrue(difficulty.waitForExistence(timeout: 10))
         XCTAssertEqual(difficulty.label, "Difficulty, Adapts to you")
@@ -153,31 +147,27 @@ final class StudyFlowUITests: XCTestCase {
         openPage("Learn")
         XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 10))
         openPage("Exercises")
-        openSmartSession()
+        openExerciseSettings()
 
         XCTAssertTrue(app.buttons["Difficulty, Hard"].waitForExistence(timeout: 10), "The difficulty should still be Hard after leaving the page.")
         keepScreenshot("exercises-changed")
     }
 
-    /// A session type is one short page; its mix, characters and exercises each open their own page.
-    /// An exercise's options are behind a button beside it, and a change there shows under its name.
-    func testEachPartOfASessionTypeOpensItsOwnPage() {
+    /// Exercise Settings is one page; its characters and its exercises each open their own page. An
+    /// exercise's options are behind a button beside it, and a change there shows under its name.
+    func testEachPartOfExerciseSettingsOpensItsOwnPage() {
         openPage("Exercises")
-        openSmartSession()
-        XCTAssertTrue(app.buttons["sessionType.mix"].waitForExistence(timeout: 10))
-        keepScreenshot("session-type")
+        openExerciseSettings()
+        keepScreenshot("exercise-settings")
 
-        app.buttons["sessionType.mix"].tap()
-        XCTAssertTrue(app.navigationBars["Mix"].waitForExistence(timeout: 5))
-        keepScreenshot("mix")
-        app.navigationBars.buttons.firstMatch.tap()
-
-        app.buttons["sessionType.characters"].tap()
+        button(startingWith: "Characters").tap()
         XCTAssertTrue(app.navigationBars["Characters"].waitForExistence(timeout: 5))
         keepScreenshot("characters")
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
 
-        app.buttons["sessionType.exercises"].tap()
+        let exercises = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Exercises' AND label CONTAINS ' on'")).firstMatch
+        XCTAssertTrue(scrollTo(exercises), "Exercise Settings should open the list of exercises.")
+        exercises.tap()
         let options = button(startingWith: "Options: ")
         XCTAssertTrue(options.waitForExistence(timeout: 5), "Each exercise in use should have its options.")
         keepScreenshot("exercises")
@@ -197,14 +187,54 @@ final class StudyFlowUITests: XCTestCase {
         keepScreenshot("exercise-changed")
     }
 
+    /// As on the Mac: a kind of exercise lists its exercises, a tap starts one, and a liked one is in
+    /// Favorites on the first page.
+    func testALikedExerciseAppearsInFavorites() {
+        openPage("Exercises")
+        let writing = button(startingWith: "Writing")
+        XCTAssertTrue(scrollTo(writing), "The library should list Writing.")
+        writing.tap()
+
+        let like = app.buttons["Like Guided strokes"].firstMatch
+        XCTAssertTrue(like.waitForExistence(timeout: 10))
+        like.tap()
+        keepScreenshot("exercise-category")
+        goBack()
+
+        XCTAssertTrue(scrollTo(app.staticTexts["Favorites"]), "A liked exercise should bring Favorites.")
+        keepScreenshot("exercises-favorites")
+
+        // Back to as it was, for the other tests.
+        app.buttons["Like Guided strokes"].firstMatch.tap()
+    }
+
+    /// Holding a card shows it and letting go hides it, as on the Mac: nothing opens, and the app goes
+    /// on running (the system's context menu preview, used before, could stop it).
+    func testHoldingACardPeeksWithoutOpeningIt() {
+        openPage("Cards")
+        let tile = app.buttons["日, not studied yet"].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+
+        tile.press(forDuration: 1.2)
+        sleep(1)
+
+        XCTAssertEqual(app.state, .runningForeground, "Holding a card should not stop the app.")
+        XCTAssertFalse(app.buttons["Study it now"].exists, "Holding a card should not open it.")
+        XCTAssertTrue(tile.isHittable, "The card should be gone once the finger is lifted.")
+
+        tile.tap()
+        XCTAssertTrue(app.buttons["Study it now"].waitForExistence(timeout: 10), "A tap should still open it.")
+        closeCharacter()
+    }
+
     // Helpers
 
     private var isShowingSummary: Bool {
         app.staticTexts["New"].exists && app.buttons["Done"].exists
     }
 
-    /// A tab, or a page in the sidebar. On a narrow screen Progress and Settings are not tabs: they
-    /// are buttons in Learn's bar (Settings opens as a sheet, closed before the next page).
+    /// A tab, or a page in the sidebar. On a narrow screen Reading and Exercises are not tabs: they
+    /// are buttons in Learn's bar and open over it (closed before the next page).
     private func openPage(_ title: String) {
         let close = app.buttons["Close"].firstMatch
         if close.exists && close.isHittable {
@@ -218,25 +248,76 @@ final class StudyFlowUITests: XCTestCase {
             return
         }
 
+        // A sidebar left open shows every page.
+        if let item = visibleItem(title) {
+            item.tap()
+            return
+        }
+
+        // On iPad (and the open iPhone Duo) a page the floating tab bar has no room for is in the sidebar.
+        let sidebar = app.buttons["ToggleSideBar"].firstMatch
+        if sidebar.exists && sidebar.isHittable {
+            sidebar.tap()
+            if let item = visibleItem(title) {
+                item.tap()
+                return
+            }
+            sidebar.tap()
+        }
+
         app.tabBars.buttons["Learn"].firstMatch.tap()
         let barButton = app.navigationBars.buttons[title].firstMatch
         XCTAssertTrue(barButton.waitForExistence(timeout: 5), "\(title) should be in Learn's bar on a narrow screen.")
         barButton.tap()
     }
 
-    /// The session type Start Learning uses: shown beside the list on iPad, opened from it on iPhone.
-    private func openSmartSession() {
+    /// A button or a sidebar row with this name that can be tapped now, if there is one.
+    private func visibleItem(_ title: String) -> XCUIElement? {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", title))
+            .allElementsBoundByIndex
+            .first { [.button, .cell].contains($0.elementType) && $0.isHittable }
+    }
+
+    /// Back to the page before. iOS 27 keeps the back button out of the navigation bar's elements.
+    private func goBack() {
+        let back = app.buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5) || app.navigationBars.buttons.firstMatch.exists, "There should be a way back.")
+        (back.exists ? back : app.navigationBars.buttons.firstMatch).tap()
+    }
+
+    /// Exercise Settings, opened with the gear beside the title of Exercises.
+    private func openExerciseSettings() {
         // Still open from before: a page keeps where the learner was.
-        if app.buttons["sessionType.mix"].waitForExistence(timeout: 3) {
+        if app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Start Learning uses'")).firstMatch.waitForExistence(timeout: 3) {
             return
         }
 
-        // The row in the list, not Learn's session type menu, which has the same name.
-        let row = app.collectionViews.staticTexts["Smart session"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        row.tap()
+        let gear = app.buttons["Exercise Settings"].firstMatch
+        XCTAssertTrue(gear.waitForExistence(timeout: 10))
+        gear.tap()
+        XCTAssertTrue(button(startingWith: "Start Learning uses").waitForExistence(timeout: 10), "Exercise Settings should open.")
+    }
 
-        XCTAssertTrue(app.buttons["sessionType.mix"].waitForExistence(timeout: 10), "The session type should open.")
+    /// Scrolls the page until the element is on the screen (the rows of a long list are made as they
+    /// come into view), and says whether it is.
+    @discardableResult
+    private func scrollTo(_ element: XCUIElement) -> Bool {
+        for _ in 0..<12 {
+            // A tab bar along the bottom covers the last rows; one at the side (iPad, the open Duo) does not.
+            let bar = app.tabBars.firstMatch
+            let isAlongTheBottom = bar.exists && bar.frame.width > bar.frame.height
+            let bottom = isAlongTheBottom ? bar.frame.minY - 4 : app.frame.maxY
+
+            if element.exists && element.isHittable && element.frame.maxY < bottom {
+                return true
+            }
+            // A drag rather than swipeUp(), which the iPhone Duo simulator does not scroll with.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+        }
+
+        return element.exists && element.isHittable
     }
 
     private func closeCharacter() {

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
 import app.akarui.android.protocol.SessionStep
+import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.protocol.SessionSummary
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.CenteredMessage
@@ -67,11 +68,11 @@ private val ContentWidth = 680.dp
  * question scrolls; the answer buttons and the feedback stay in reach at the bottom.
  */
 @Composable
-fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<String>?) {
+fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<String>?, focus: SessionFocus? = null) {
     val session = remember { SessionController(state) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) { session.start(onlySymbols) }
+    LaunchedEffect(Unit) { session.start(onlySymbols, focus) }
     DisposableEffect(Unit) { onDispose { session.stop() } }
 
     fun close() {

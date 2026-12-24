@@ -1,3 +1,5 @@
+using Akarui.Shared.Protocol;
+using Akarui.Linux.Controls;
 using Akarui.Linux.Services;
 
 namespace Akarui.Linux.Views;
@@ -9,7 +11,10 @@ public interface INavigator
     void ShowLearn();
     void ShowPageNamed(string page);
     Adw.HeaderBar CreateHeaderBar(string title, Gtk.Widget? titleWidget = null);
-    void StartSession(IReadOnlyList<string>? onlySymbols = null);
+
+    /// <summary>The layer over the pages where a held tile shows its card.</summary>
+    PeekLayer Peek { get; }
+    void StartSession(IReadOnlyList<string>? onlySymbols = null, SessionFocus? focus = null);
     Task OpenCharacterAsync(string symbol);
     Task ShowErrorAsync(string title, Exception error);
     Task<bool> ConfirmAsync(string heading, string body, string confirmLabel, bool isDestructive);

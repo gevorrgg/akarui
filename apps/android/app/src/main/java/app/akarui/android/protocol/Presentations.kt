@@ -159,6 +159,9 @@ data class BrowseState(
     val filters: List<Choice>,
     val countText: String,
     val tiles: List<CharacterTile>,
+    /** "0 of 79 learned", as on the other platforms; absent from older engines. */
+    val learnedCount: Int? = null,
+    val totalCount: Int? = null,
 )
 
 // Statistics
@@ -278,6 +281,8 @@ data class ExerciseInfo(
     val suitsScript: Boolean = true,
     /** False when it needs a voice the device does not have. */
     val canBeHeard: Boolean = true,
+    /** "like", "dislike" or "neutral": liked ones come more often in mixed sessions. */
+    val preference: String = "neutral",
 )
 
 @Serializable

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.akarui.android.AppState
 import app.akarui.android.protocol.Feedback
+import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.protocol.SessionStep
 import app.akarui.android.protocol.arguments
 import kotlinx.coroutines.CancellationException
@@ -31,7 +32,9 @@ class SessionController(private val state: AppState) {
 
     private var questionShownAt = 0L
 
-    suspend fun start(onlySymbols: List<String>?) = show { state.engine.send("session.start", arguments("symbols" to onlySymbols), SessionStep.serializer()) }
+    suspend fun start(onlySymbols: List<String>?, focus: SessionFocus? = null) = show {
+        state.engine.send("session.start", (focus ?: SessionFocus()).request(onlySymbols), SessionStep.serializer())
+    }
 
     suspend fun goOn() = show { state.engine.send("session.continue", arguments(), SessionStep.serializer()) }
 

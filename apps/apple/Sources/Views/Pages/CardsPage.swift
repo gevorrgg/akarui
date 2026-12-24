@@ -56,6 +56,7 @@ struct CardsPage: View {
                 if sizeClass == .compact {
                     // A narrow screen: the character as a sheet, with its close button.
                     page
+                        .characterPeekHost()
                         .navigationTitle("Cards")
                         .sheet(isPresented: isInspecting) {
                             if let inspectedSymbol {
@@ -64,6 +65,7 @@ struct CardsPage: View {
                         }
                 } else {
                     page
+                        .characterPeekHost()
                         .navigationTitle("Cards")
                         .inspector(isPresented: isInspecting) {
                             if let inspectedSymbol {
@@ -73,7 +75,7 @@ struct CardsPage: View {
                         }
                 }
             }
-            .searchable(text: $typedSearch, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Meaning, reading or kanji"))
+            .cornerSearch(title: "Cards", text: $typedSearch, prompt: "Meaning, reading or kanji", onPhoneToo: true)
         }
         #endif
     }
@@ -94,30 +96,54 @@ struct CardsPage: View {
         }
     }
 
-    /// On the Mac the cards scroll away under the controls and the toolbar into a haze of the
-    /// page's colour, as the decks do under their levels.
+    /// On the Mac and iPad the cards scroll away under the controls and the toolbar into a haze of the
+    /// page's colour, as the decks do under their levels. On iPhone the controls stack above them.
     @ViewBuilder private var layout: some View {
-        #if os(macOS)
-        tiles
-            .contentMargins(.horizontal, 16, for: .scrollContent)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .softTopBar {
-                VStack(alignment: .leading, spacing: 12) {
-                    controls
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 16)
-                .padding(.bottom, 10)
-                .background(PageHaze(color: akarui.colors.page))
-            }
-            .softWindowTop()
-        #else
-        VStack(alignment: .leading, spacing: 12) {
-            controls
+        if isWide {
             tiles
+                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .softTopBar {
+                    VStack(alignment: .leading, spacing: 12) {
+                        wideControls
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, isMac ? 16 : 4)
+                    .padding(.bottom, 10)
+                    .background(PageHaze(color: akarui.colors.page))
+                }
+                .softWindowTop()
+        } else {
+            tiles
+                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .softTopBar {
+                    VStack(alignment: .leading, spacing: 12) {
+                        stackedControls
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 10)
+                    .background(PageHaze(color: akarui.colors.page))
+                }
+                .softWindowTop()
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
+    }
+
+    private var isMac: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// The Mac, and iPad at full or half width: room for the choices side by side.
+    private var isWide: Bool {
+        #if os(macOS)
+        true
+        #else
+        sizeClass == .regular
         #endif
     }
 
@@ -135,18 +161,9 @@ struct CardsPage: View {
 
     // Controls
 
-    @ViewBuilder private var controls: some View {
-        #if os(macOS)
-        macControls
-        #else
-        stackedControls
-        #endif
-    }
-
-    #if os(macOS)
-    /// On the Mac the choices are glass controls in centred rows that wrap when the window is narrow,
-    /// as on Decks; the search is the magnifying glass in the window's top right corner.
-    @ViewBuilder private var macControls: some View {
+    /// On the Mac and iPad the choices are glass controls in centred rows that wrap when the window is
+    /// narrow, as on Decks; the search is the magnifying glass beside the title or in the corner.
+    @ViewBuilder private var wideControls: some View {
         let currentQuery = query ?? CardQuery(script: "kanji")
 
         CenteredFlowLayout(spacing: 16, lineSpacing: 12) {
@@ -179,32 +196,43 @@ struct CardsPage: View {
         }
         .frame(maxWidth: .infinity)
     }
-    #endif
 
+    /// On iPhone the three choices are small menus in one row, with the count after them: three rows
+    /// of segments left no room for the cards, the phone on its side least of all.
     @ViewBuilder private var stackedControls: some View {
         let currentQuery = query ?? CardQuery(script: "kanji")
 
-        SegmentedChoice(choices: scripts, chosenValue: currentQuery.script) { script in
-            change(within: scripts, from: currentQuery.script, to: script) { $0.script = script }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-
-        if let browse {
-            if browse.script == "kanji" {
-                SegmentedChoice(choices: browse.levels, chosenValue: String(browse.level)) { level in
-                    change(within: browse.levels, from: String(browse.level), to: level) { $0.level = Int(level) ?? 5 }
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ChoiceMenu(choices: scripts, chosenValue: currentQuery.script, label: "Script") { script in
+                    change(within: scripts, from: currentQuery.script, to: script) { $0.script = script }
                 }
-            }
 
-            SegmentedChoice(choices: browse.filters, chosenValue: browse.filter) { filter in
-                change(within: browse.filters, from: browse.filter, to: filter) { $0.filter = filter }
-            }
+                if currentQuery.script == "kanji", !kanjiLevels.isEmpty {
+                    ChoiceMenu(choices: kanjiLevels, chosenValue: String(currentQuery.level), label: "Level") { level in
+                        change(within: kanjiLevels, from: String(currentQuery.level), to: level) { $0.level = Int(level) ?? 5 }
+                    }
+                }
 
-            LearnedLine(browse: browse)
-                .id(groupKey(of: browse))
-                .transition(slideTransition)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                if !filters.isEmpty {
+                    ChoiceMenu(choices: filters, chosenValue: currentQuery.filter, label: "Show") { filter in
+                        change(within: filters, from: currentQuery.filter, to: filter) { $0.filter = filter }
+                    }
+                }
+
+                ZStack(alignment: .leading) {
+                    if let browse {
+                        LearnedLine(browse: browse)
+                            .id(groupKey(of: browse))
+                            .transition(slideTransition)
+                    }
+                }
+                .padding(.leading, 6)
+            }
+            .padding(.vertical, 2)
         }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 
     private func change(within choices: [Choice], from before: String, to after: String, update: (inout CardQuery) -> Void) {
@@ -223,6 +251,9 @@ struct CardsPage: View {
     @ViewBuilder private var tiles: some View {
         if let browse {
             TileGrid(tiles: browse.tiles, group: groupKey(of: browse), transition: slideTransition, chosenSymbol: inspectedSymbol, open: open)
+        } else {
+            // A view even before the first cards: the controls above it, and the loading, hang on it.
+            Color.clear
         }
     }
 
@@ -385,27 +416,38 @@ struct GlassChoice: View {
     }
 }
 
-#if os(macOS)
 extension View {
-    /// Search in the top right corner of the window: a round glass magnifying glass that grows into
-    /// a field when clicked (or with ⌘F). The toolbar item keeps the open width all the time and has
-    /// no background of its own, so the toolbar never resizes it; the glass inside grows smoothly.
-    func cornerSearch(text: Binding<String>, prompt: String) -> some View {
-        modifier(CornerSearch(text: text, prompt: prompt, trailing: EmptyView()))
+    /// Search as on the Mac: a round glass magnifying glass that grows into a field when tapped or
+    /// clicked (or with ⌘F), and shrinks back when the learner taps or clicks anywhere else. On the Mac
+    /// it is in the top right corner of the window; on iPad on the line of the page's title, which it
+    /// then draws itself. On iPhone it is the system's search (`keepsFieldShown`: always under the title).
+    func cornerSearch(title: String = "", text: Binding<String>, prompt: String, onPhoneToo: Bool = false) -> some View {
+        modifier(CornerSearch(title: title, text: text, prompt: prompt, onPhoneToo: onPhoneToo, trailing: EmptyView()))
     }
 
     /// The same, with something after the search, such as a button that belongs beside it.
-    func cornerSearch<Trailing: View>(text: Binding<String>, prompt: String, @ViewBuilder trailing: () -> Trailing) -> some View {
-        modifier(CornerSearch(text: text, prompt: prompt, trailing: trailing()))
+    func cornerSearch<Trailing: View>(title: String = "", text: Binding<String>, prompt: String, onPhoneToo: Bool = false, @ViewBuilder trailing: () -> Trailing) -> some View {
+        modifier(CornerSearch(title: title, text: text, prompt: prompt, onPhoneToo: onPhoneToo, trailing: trailing()))
     }
 }
 
 private struct CornerSearch<Trailing: View>: ViewModifier {
+    let title: String
     @Binding var text: String
     let prompt: String
+    /// The title line with the magnifying glass on iPhone as well, where the page's controls need the
+    /// room a search field under the title would take. Otherwise iPhone has the system's search.
+    let onPhoneToo: Bool
     let trailing: Trailing
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.akarui) private var akarui
+    /// Counts the taps on the page, each of which closes the search.
+    @State private var closeRequests = 0
+    #endif
 
     func body(content: Content) -> some View {
+        #if os(macOS)
         if #available(macOS 26, *) {
             content.toolbar {
                 ToolbarItem(placement: .primaryAction) { search }
@@ -416,8 +458,23 @@ private struct CornerSearch<Trailing: View>: ViewModifier {
                 ToolbarItem(placement: .primaryAction) { search }
             }
         }
+        #else
+        if sizeClass == .regular || onPhoneToo {
+            content
+                .simultaneousGesture(TapGesture().onEnded { closeRequests += 1 })
+                // Scrolling puts the keyboard away, and with it the open search, as a tap elsewhere does.
+                .scrollDismissesKeyboard(.immediately)
+                .toolbarVisibility(.hidden, for: .navigationBar)
+                .safeAreaInset(edge: .top, spacing: 0) { titleLine }
+        } else {
+            content
+                .searchable(text: $text, prompt: Text(prompt))
+                .toolbar { ToolbarItem(placement: .primaryAction) { trailing } }
+        }
+        #endif
     }
 
+    #if os(macOS)
     private var search: some View {
         HStack(spacing: 12) {
             ExpandingSearch(text: $text, prompt: prompt)
@@ -426,18 +483,47 @@ private struct CornerSearch<Trailing: View>: ViewModifier {
             trailing
         }
     }
+    #else
+    /// The page's large title, and the search and its button at the end of the same line.
+    private var titleLine: some View {
+        HStack(spacing: 12) {
+            Text(title)
+                .font(.largeTitle.bold())
+                .foregroundStyle(akarui.colors.ink)
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityAddTraits(.isHeader)
+
+            Spacer(minLength: 16)
+
+            // As wide as the line leaves it, up to its usual width: narrower on a phone.
+            ExpandingSearch(text: $text, prompt: prompt, closeRequests: closeRequests)
+                .frame(maxWidth: ExpandingSearch.openWidth, alignment: .trailing)
+
+            trailing
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+        .background(akarui.colors.page)
+    }
+    #endif
 }
 
-/// A magnifying glass that grows into a search field when clicked (or with ⌘F), and shrinks back when
-/// the learner clicks anywhere else or presses Esc. A search that is still typed in keeps filtering
+/// A magnifying glass that grows into a search field when clicked or tapped (or with ⌘F), and shrinks
+/// back when the learner clicks or taps anywhere else or presses Esc. A search that is still typed in keeps filtering
 /// while closed, and the glass is then tinted so that this shows.
 private struct ExpandingSearch: View {
     @Environment(\.akarui) private var akarui
     @Binding var text: String
     let prompt: String
+    /// Grows by one with each tap elsewhere on the page (iPad), which closes the search.
+    var closeRequests = 0
     @State private var isOpen = false
+    #if os(macOS)
     @State private var area = AreaView()
     @State private var clickMonitor: Any?
+    #endif
     @FocusState private var isFocused: Bool
 
     static let openWidth: CGFloat = 240
@@ -457,7 +543,11 @@ private struct ExpandingSearch: View {
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
                 .focused($isFocused)
+                #if os(macOS)
                 .onExitCommand(perform: clear)
+                #else
+                .submitLabel(.search)
+                #endif
                 .opacity(isOpen ? 1 : 0)
                 .disabled(!isOpen)
                 .accessibilityHidden(!isOpen)
@@ -473,10 +563,12 @@ private struct ExpandingSearch: View {
             .accessibilityLabel("Clear the search")
             .accessibilityHidden(!isOpen || text.isEmpty)
         }
-        .frame(width: isOpen ? Self.openWidth : Self.closedWidth, height: Self.closedWidth, alignment: .leading)
+        .frame(maxWidth: isOpen ? Self.openWidth : Self.closedWidth, minHeight: Self.closedWidth, maxHeight: Self.closedWidth, alignment: .leading)
         .clipShape(Capsule())
         .glassControl(in: Capsule())
+        #if os(macOS)
         .background(AreaReader(area: area))
+        #endif
         .onTapGesture {
             if !isOpen {
                 open()
@@ -494,6 +586,15 @@ private struct ExpandingSearch: View {
                 .hidden()
         }
         .onDisappear(perform: stopWatchingClicks)
+        #if os(iOS)
+        .onChange(of: closeRequests) {
+            if isOpen { close() }
+        }
+        // The keyboard put away (Search, or the key that hides it) closes the field as a tap elsewhere does.
+        .onChange(of: isFocused) { _, isFocused in
+            if !isFocused && isOpen { close() }
+        }
+        #endif
     }
 
     private var iconStyle: AnyShapeStyle {
@@ -531,8 +632,9 @@ private struct ExpandingSearch: View {
         withAnimation(Self.motion) { isOpen = false }
     }
 
-    /// A click anywhere in the window outside the field closes it.
+    /// A click anywhere in the window outside the field closes it. On iPad the page's own tap does.
     private func watchClicks() {
+        #if os(macOS)
         guard clickMonitor == nil else {
             return
         }
@@ -547,16 +649,21 @@ private struct ExpandingSearch: View {
             }
             return event
         }
+        #endif
     }
 
     private func stopWatchingClicks() {
+        #if os(macOS)
         if let clickMonitor {
             NSEvent.removeMonitor(clickMonitor)
         }
 
         clickMonitor = nil
+        #endif
     }
 }
+
+#if os(macOS)
 
 /// Where the search sits in its window, so that a click can be told to be inside or outside it.
 @MainActor
@@ -583,23 +690,6 @@ private struct AreaReader: NSViewRepresentable {
 
     func updateNSView(_ view: NSView, context: Context) {
         area.view = view
-    }
-}
-#else
-extension View {
-    /// The system's search on iPhone and iPad: in the navigation bar, or at the bottom of the screen
-    /// beside the tab bar where iOS puts it.
-    func cornerSearch(text: Binding<String>, prompt: String) -> some View {
-        searchable(text: text, prompt: Text(prompt))
-    }
-
-    /// The same, with something after the search in the navigation bar.
-    func cornerSearch<Trailing: View>(text: Binding<String>, prompt: String, @ViewBuilder trailing: () -> Trailing) -> some View {
-        let trailing = trailing()
-        return searchable(text: text, prompt: Text(prompt))
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) { trailing }
-            }
     }
 }
 #endif
@@ -663,20 +753,18 @@ private struct TileGrid: View {
 
 private struct CharacterTileView: View {
     @Environment(\.akarui) private var akarui
-    #if os(macOS)
     @Environment(CharacterPeek.self) private var peek: CharacterPeek?
-    #endif
     let tile: CharacterTile
     let isChosen: Bool
     let open: (String) -> Void
 
     var body: some View {
         Button {
-            #if os(macOS)
+            // Holding the tile showed its card: letting go opens nothing.
             guard peek?.shouldOpen(tile.symbol) ?? true else {
                 return
             }
-            #endif
+
             open(tile.symbol)
         } label: {
             ZStack(alignment: .bottomLeading) {
@@ -758,24 +846,45 @@ struct LearnedCountLine: View {
     }
 }
 
-/// A light veil of the page's colour behind the controls, from the top of the window to below
-/// them. The system's soft scroll edge blurs what passes under the controls; over a grid of bright
-/// cards that alone is faint, so this dims them as well, as a list of decks is dimmed under its
-/// levels.
-private struct PageHaze: View {
-    let color: Color
+
+/// One of the choices of a page as a small glass button with a menu: its name is the choice made.
+struct ChoiceMenu: View {
+    @Environment(\.akarui) private var akarui
+    let choices: [Choice]
+    let chosenValue: String
+    let label: String
+    let choose: (String) -> Void
 
     var body: some View {
-        LinearGradient(
-            stops: [
-                .init(color: color.opacity(0.9), location: 0),
-                .init(color: color.opacity(0.65), location: 0.55),
-                .init(color: color.opacity(0), location: 1),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea(edges: .top)
-        .allowsHitTesting(false)
+        Menu {
+            Picker(label, selection: Binding(get: { chosenValue }, set: choose)) {
+                ForEach(choices, id: \.valueText) { choice in
+                    Text(choice.label).tag(choice.valueText)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 4) {
+                Text(chosenLabel)
+                    .font(.subheadline.weight(.semibold))
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(akarui.colors.muted)
+            }
+            .foregroundStyle(akarui.colors.accent)
+            .padding(.horizontal, 14)
+            .frame(height: 34)
+            .glassControl(in: Capsule())
+            .contentShape(Capsule())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel(label)
+        .accessibilityValue(chosenLabel)
+    }
+
+    private var chosenLabel: String {
+        choices.first { $0.valueText == chosenValue }?.label ?? chosenValue
     }
 }

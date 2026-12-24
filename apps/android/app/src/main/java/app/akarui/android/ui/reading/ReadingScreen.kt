@@ -91,6 +91,7 @@ import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.MenuChip
 import app.akarui.android.ui.components.MutedText
+import app.akarui.android.ui.components.fadingTopEdge
 import app.akarui.android.ui.components.PageTopBar
 import app.akarui.android.ui.components.readableListPadding
 import app.akarui.android.ui.theme.Akarui
@@ -252,8 +253,9 @@ private fun ReadingLibraryContent(state: AppState, reading: ReadingState, open: 
             }
             else -> LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = readableListPadding(top = 4.dp),
+                // The texts fade out under the bar instead of being cut off at it.
+                modifier = Modifier.fillMaxSize().fadingTopEdge(12.dp),
+                contentPadding = readableListPadding(top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (search.isEmpty()) {

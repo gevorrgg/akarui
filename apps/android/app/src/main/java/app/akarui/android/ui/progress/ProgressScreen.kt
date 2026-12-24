@@ -1,5 +1,7 @@
 package app.akarui.android.ui.progress
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -141,12 +143,32 @@ private fun Statistics(
     val totals = statistics.totals
 
     Page {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Total(totals.learnedCount.toString(), "learned", "${totals.startedCount} started")
-            Total(totals.reviewCount.toString(), "answers", "")
-            Total(totals.retentionText, "retention", "remembered when due")
-            Total(totals.accuracyText, "accuracy", "of all answers")
-            Total(totals.timeText, "study time", "")
+        // As on the Mac: five even columns where there is room; on a phone three above and two in the
+        // middle below, each figure under its name, the rows lined up at the top.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val learned: @Composable (Modifier) -> Unit = { Total(totals.learnedCount.toString(), "Learned", "${totals.startedCount} started", it) }
+            val answers: @Composable (Modifier) -> Unit = { Total("%,d".format(totals.reviewCount), "Answers", "all time", it) }
+            val retention: @Composable (Modifier) -> Unit = { Total(totals.retentionText, "Retention", "remembered when due", it) }
+            val accuracy: @Composable (Modifier) -> Unit = { Total(totals.accuracyText, "Accuracy", "of all answers", it) }
+            val time: @Composable (Modifier) -> Unit = { Total(totals.timeText, "Study Time", "all time", it) }
+
+            if (maxWidth >= 560.dp) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    for (total in listOf(learned, answers, retention, accuracy, time)) total(Modifier.weight(1f))
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        for (total in listOf(learned, answers, retention)) total(Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Spacer(Modifier.weight(0.5f))
+                        accuracy(Modifier.weight(1f))
+                        time(Modifier.weight(1f))
+                        Spacer(Modifier.weight(0.5f))
+                    }
+                }
+            }
         }
 
         statistics.coverage?.let { coverage ->
@@ -182,16 +204,15 @@ private fun Statistics(
             statistics.levels.forEach { LevelRow(it) }
         }
 
-        if (statistics.forecast.isNotEmpty()) {
-            Heading("Coming up")
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                for (day in statistics.forecast) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(day.count.toString(), fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
-                        MutedText(day.label, fontSize = 12.sp)
-                    }
-                }
-            }
+        // What tomorrow brings, only when it brings something: the sessions choose the reviews
+        // themselves, so a week of counts would be more than anyone needs.
+        val tomorrow = statistics.forecast.getOrNull(1)?.count ?: 0
+        if (tomorrow > 0) {
+            Text(
+                "Tomorrow: $tomorrow ${if (tomorrow == 1) "character" else "characters"} to review",
+                color = Akarui.colors.ink,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
 
         if (statistics.skills.isNotEmpty()) {
@@ -374,14 +395,15 @@ private fun ChartDaysControl(range: String, days: ChartDays?, choose: (ChartDays
 }
 
 @Composable
-private fun Total(value: String, label: String, detail: String) {
-    Column {
-        Text(value, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Akarui.colors.ink)
-        MutedText(label, fontSize = 13.sp)
+private fun Total(value: String, label: String, detail: String, modifier: Modifier = Modifier) {
+    val colors = Akarui.colors
+    // A figure not known yet shows as a quiet dash.
+    val isUnknown = value == "–" || value == "—"
 
-        if (detail.isNotEmpty()) {
-            MutedText(detail, fontSize = 13.sp)
-        }
+    Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.muted)
+        Text(if (isUnknown) "—" else value, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = if (isUnknown) colors.muted else colors.ink, maxLines = 1)
+        MutedText(detail, fontSize = 12.sp)
     }
 }
 

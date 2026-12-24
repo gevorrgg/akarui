@@ -5,29 +5,40 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Hearing
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -42,7 +53,6 @@ import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,29 +62,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
-import app.akarui.android.protocol.Choice
 import app.akarui.android.protocol.ExerciseInfo
 import app.akarui.android.protocol.NamedChoice
 import app.akarui.android.protocol.ProfilesState
 import app.akarui.android.protocol.SavedSessionType
+import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.protocol.SessionType
 import app.akarui.android.protocol.SessionTypeDetail
 import app.akarui.android.protocol.SettingDescription
 import app.akarui.android.protocol.SettingsSection
 import app.akarui.android.protocol.SettingsState
+import app.akarui.android.protocol.SettingsValues
 import app.akarui.android.protocol.arguments
+import app.akarui.android.ui.Navigator
+import app.akarui.android.ui.components.BackToLearnButton
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.Page
@@ -86,42 +101,44 @@ import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlin.math.roundToInt
 
-/** Everything the list shows, read from the engine in one go. */
+/** Everything the page shows, read from the engine in one go. */
 private data class ExercisesState(
     val profiles: ProfilesState,
     val exercises: List<ExerciseInfo>,
     val settings: SettingsState,
+    /** The kinds of exercise, in the engine's order, with what each trains. */
+    val categories: List<NamedChoice>,
 ) {
     val learningSections: List<SettingsSection>
         get() = settings.sections.filter { it.isForLearning }
 
+    val activeName: String
+        get() = profiles.profiles.firstOrNull { it.id == profiles.activeProfileId }?.name ?: "the session type in use"
+
+    /** The exercises that can be asked with the chosen script. */
+    val available: List<ExerciseInfo>
+        get() = exercises.filter { it.suitsScript }
+
     /** The exercises that can be asked with the chosen script, in the engine's order. */
     fun exercises(category: String): List<ExerciseInfo> = exercises.filter { it.category == category && it.suitsScript }
+
+    /** As [exercises], liked ones first and disliked ones last. */
+    fun exercisesIn(category: String): List<ExerciseInfo> =
+        exercises(category).sortedBy { when (it.preference) { "like" -> 0; "dislike" -> 2; else -> 1 } }
 }
 
 /**
- * Where the page is: the item chosen in the list, then the pages opened from it. Kept as text, so
- * that it survives rotation: "type:smart", then "mix:smart"; or "settings:study".
- */
-private data class Place(val kind: String, val id: String) {
-    val text: String get() = "$kind:$id"
-
-    companion object {
-        fun of(text: String): Place = Place(text.substringBefore(':'), text.substringAfter(':'))
-    }
-}
-
-/**
- * What sessions ask and how: the session types and the settings of every session, in one list in two
- * groups that say what they apply to. A session type is a short page; its mix, its characters and its
- * exercises each open a page of their own. Where the window is wide the chosen item shows beside the
- * list, as Material's list and detail layout does; on a phone it opens over it.
+ * What can be practised, as on the Mac: a list of sessions and exercises, each started with a tap,
+ * and beside the title a gear that opens every setting of automatic sessions.
  */
 @Composable
-fun ExercisesScreen(state: AppState) {
+fun ExercisesScreen(state: AppState, navigator: Navigator) {
     val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
     val sessionTypesVersion by state.sessionTypesVersion.collectAsStateWithLifecycle()
     // The script decides which exercises exist.
@@ -132,153 +149,173 @@ fun ExercisesScreen(state: AppState) {
         val profiles = state.engine.send("profiles", arguments(), ProfilesState.serializer())
         val exercises = state.engine.send("exercises", arguments(), ListSerializer(ExerciseInfo.serializer()))
         val settingsState = state.engine.send("settings", arguments(), SettingsState.serializer())
+        val active = state.engine.send("profile.get", arguments("id" to profiles.activeProfileId), SessionTypeDetail.serializer())
 
-        ExercisesState(profiles, exercises, settingsState)
+        ExercisesState(profiles, exercises, settingsState, active.categories)
     }
 
     ShowLoaded(loaded.value) { shown ->
-        ExercisesContent(state, shown)
+        ExercisesContent(state, navigator, shown)
     }
 }
 
 @Composable
-private fun ExercisesContent(state: AppState, loaded: ExercisesState) {
+private fun ExercisesContent(state: AppState, navigator: Navigator, loaded: ExercisesState) {
     var placeTexts by rememberSaveable { mutableStateOf(listOf<String>()) }
-    val places = placeTexts.map(Place::of).filter { place -> exists(loaded, place) }
+    // Likes change here at once, then as the engine says.
+    var exercises by remember(loaded) { mutableStateOf(loaded.exercises) }
+    val shown = loaded.copy(exercises = exercises)
+    val scope = rememberCoroutineScope()
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 840.dp
+    fun open(place: String) {
+        placeTexts = placeTexts + place
+    }
 
-        fun open(place: Place, fromList: Boolean) {
-            placeTexts = if (fromList) listOf(place.text) else placeTexts + place.text
-        }
+    fun back() {
+        placeTexts = placeTexts.dropLast(1)
+    }
 
-        fun back() {
-            placeTexts = placeTexts.dropLast(1)
-        }
+    fun prefer(exercise: ExerciseInfo, preference: String) {
+        val previous = exercises
+        exercises = exercises.map { if (it.id == exercise.id) it.copy(preference = preference) else it }
 
-        if (isWide) {
-            // The list keeps a choice: the session type in use until another is chosen.
-            val shown = places.ifEmpty { listOf(Place("type", loaded.profiles.activeProfileId)) }
-
-            BackHandler(enabled = shown.size > 1) { back() }
-
-            Row(Modifier.fillMaxSize()) {
-                Box(Modifier.width(340.dp).fillMaxHeight()) {
-                    ExercisesList(loaded, chosen = shown.first(), open = { place -> open(place, fromList = true) })
-                }
-                VerticalDivider(color = Akarui.colors.ghost)
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    PlacePage(state, loaded, shown, canGoBack = shown.size > 1, back = ::back, open = { place -> open(place, fromList = false) }, show = { id ->
-                        placeTexts = listOf(Place("type", id).text)
-                    })
-                }
+        scope.launch {
+            val updated = state.attempt("Saving how you like “${exercise.name}”") {
+                state.engine.send("exercise.prefer", arguments("id" to exercise.id, "preference" to preference), ListSerializer(ExerciseInfo.serializer()))
             }
-        } else {
-            BackHandler(enabled = places.isNotEmpty()) { back() }
 
-            if (places.isEmpty()) {
-                ExercisesList(loaded, chosen = null, open = { place -> open(place, fromList = true) })
-            } else {
-                PlacePage(state, loaded, places, canGoBack = true, back = ::back, open = { place -> open(place, fromList = false) }, show = { id ->
-                    placeTexts = listOf(Place("type", id).text)
-                })
-            }
+            exercises = updated ?: previous
         }
     }
-}
 
-private fun exists(loaded: ExercisesState, place: Place): Boolean = when (place.kind) {
-    "settings" -> loaded.learningSections.any { it.id == place.id }
-    else -> loaded.profiles.profiles.any { it.id == place.id }
+    BackHandler(enabled = placeTexts.isNotEmpty()) { back() }
+
+    val place = placeTexts.lastOrNull()
+
+    when {
+        place == null -> ExercisesHome(shown, navigator, open = ::open, prefer = ::prefer)
+        place.startsWith("category:") -> {
+            val value = place.substringAfter(':')
+            val category = shown.categories.firstOrNull { it.value == value } ?: NamedChoice(value, value)
+            SubPage(category.label, ::back) { CategoryPage(shown, category, navigator, ::prefer) }
+        }
+        place == "settings" -> SubPage("Exercise Settings", ::back) { ExerciseSettings(state, shown, open = ::open) }
+        place == "characters" -> SubPage("Characters", ::back) {
+            WithSessionType(state, shown.profiles.activeProfileId) { editing -> CharactersPage(editing) }
+        }
+        else -> SubPage("Exercises", ::back) {
+            WithSessionType(state, shown.profiles.activeProfileId) { editing -> ExerciseListPage(shown, editing) }
+        }
+    }
 }
 
 // The list
 
+/**
+ * What can be started, as on the Mac: the session types, the JLPT levels, liked exercises, then the
+ * library of exercises by kind; every row starts its session at once. The gear opens Exercise Settings.
+ */
 @Composable
-private fun ExercisesList(loaded: ExercisesState, chosen: Place?, open: (Place) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    val activeId = loaded.profiles.activeProfileId
+private fun ExercisesHome(loaded: ExercisesState, navigator: Navigator, open: (String) -> Unit, prefer: (ExerciseInfo, String) -> Unit) {
+    val activeName = loaded.activeName
 
     Page {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = { Text("Search exercises and settings") },
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-            singleLine = true,
-            shape = RoundedCornerShape(28.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BackToLearnButton()
+            Text("Exercises", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
 
-        if (query.isBlank()) {
-            Section("Session types", "Start Learning uses the checked one. Each keeps its own length, mix and exercises.") {
-                for (profile in loaded.profiles.profiles) {
-                    val place = Place("type", profile.id)
+            IconButton(onClick = { open("settings") }) {
+                Icon(Icons.Outlined.Settings, contentDescription = "Exercise Settings", tint = Akarui.colors.ink)
+            }
+        }
 
-                    ListRow(profile.name, profile.description, isChosen = chosen?.text == place.text, isChecked = profile.id == activeId) { open(place) }
+        Section("Sessions", "Start Learning uses $activeName. Change it in Exercise Settings.") {
+            for (profile in loaded.profiles.profiles) {
+                val badge = if (profile.id == loaded.profiles.activeProfileId) "Start Learning" else null
+
+                LaunchRow(sessionTypeIcon(profile.id), profile.name, profile.description, badge) {
+                    navigator.startSession(focus = SessionFocus(profileId = profile.id))
                 }
             }
+        }
 
-            Section("Every session", "These apply to every session, whichever its type.") {
-                for (section in loaded.learningSections) {
-                    val place = Place("settings", section.id)
-
-                    ListRow(section.title, "", isChosen = chosen?.text == place.text) { open(place) }
+        Section("JLPT", "Only the kanji of that level, new and known, in the mix of $activeName.") {
+            for (level in listOf(5, 4, 3, 2, 1)) {
+                LaunchRow(ExerciseIcon(text = "$level", color = levelColors.getValue(level)), "JLPT N$level", levelDetails.getValue(level), null) {
+                    navigator.startSession(focus = SessionFocus(level = level))
                 }
             }
-        } else {
-            val activeName = loaded.profiles.profiles.firstOrNull { it.id == activeId }?.name.orEmpty()
-            val exercises = loaded.exercises.filter { exercise ->
-                exercise.suitsScript && listOf(exercise.name, exercise.trains, exercise.categoryName).any { it.contains(query.trim(), ignoreCase = true) }
-            }
-            val settings = loaded.learningSections.flatMap { section -> section.settings.filter { it.matches(query) }.map { section to it } }
+        }
 
-            if (exercises.isNotEmpty()) {
-                Section("Exercises in $activeName") {
-                    for (exercise in exercises) {
-                        ListRow(exercise.name, exercise.categoryName) { open(Place("exercises", activeId)) }
-                    }
+        val favorites = loaded.available.filter { it.preference == "like" }
+
+        if (favorites.isNotEmpty()) {
+            Section("Favorites", "Liked exercises come up more often in mixed sessions.") {
+                for (exercise in favorites) {
+                    ExerciseLaunchRow(exercise, navigator, prefer)
                 }
             }
+        }
 
-            if (settings.isNotEmpty()) {
-                Section("Every session") {
-                    for ((section, setting) in settings) {
-                        ListRow(setting.title, section.title) { open(Place("settings", section.id)) }
-                    }
+        Section("Library") {
+            for (category in loaded.categories) {
+                val count = loaded.exercisesIn(category.value).size
+
+                if (count > 0) {
+                    LinkRow(category.label, category.description, value = "$count", icon = categoryIcon(category.value)) { open("category:${category.value}") }
                 }
-            }
-
-            if (exercises.isEmpty() && settings.isEmpty()) {
-                MutedText("Nothing found for “${query.trim()}”.", Modifier.padding(top = 24.dp))
             }
         }
     }
 }
 
-/** Whether a search finds a setting: by its name, what it does, or one of its choices. */
-private fun SettingDescription.matches(query: String): Boolean {
-    val trimmed = query.trim()
+/** One kind of exercise: a row that starts a session of all of them, then each exercise, liked ones first. */
+@Composable
+private fun CategoryPage(loaded: ExercisesState, category: NamedChoice, navigator: Navigator, prefer: (ExerciseInfo, String) -> Unit) {
+    Section("") {
+        LaunchRow(categoryIcon(category.value), "Practice ${category.label}", category.description, null) {
+            navigator.startSession(focus = SessionFocus(category = category.value))
+        }
+    }
 
-    return trimmed.isEmpty() || (listOf(title, description) + control.choices.orEmpty().map { it.label }).any { it.contains(trimmed, ignoreCase = true) }
+    Section("Exercises", "Tap an exercise to practise only it. A heart brings it up more often in mixed sessions, a thumbs-down less often.") {
+        for (exercise in loaded.exercisesIn(category.value)) {
+            ExerciseLaunchRow(exercise, navigator, prefer)
+        }
+    }
 }
 
-/** A row of the list: what it opens and what that is for, checked where Start Learning uses it. */
+/** A page opened from the list, with a back arrow and its name above it. */
 @Composable
-private fun ListRow(title: String, detail: String, isChosen: Boolean = false, isChecked: Boolean = false, open: () -> Unit) {
-    val background = if (isChosen) Akarui.colors.accentSoft else androidx.compose.ui.graphics.Color.Transparent
+private fun SubPage(title: String, back: () -> Unit, content: @Composable () -> Unit) {
+    Page {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = back) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+            }
 
+            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
+        }
+
+        content()
+    }
+}
+
+/** A row that starts something when tapped: its icon, what it is, a badge, and a play sign. */
+@Composable
+private fun LaunchRow(icon: ExerciseIcon, title: String, detail: String, badge: String?, start: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = Akarui.appearance.rowHeight)
-            .background(background, RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = open)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .semantics { if (isChecked) stateDescription = "Used by Start Learning" },
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClickLabel = "Start", onClick = start)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        icon.Tile()
+
         Column(Modifier.weight(1f)) {
             Text(title, color = Akarui.colors.ink)
 
@@ -287,76 +324,328 @@ private fun ListRow(title: String, detail: String, isChosen: Boolean = false, is
             }
         }
 
-        if (isChecked) {
-            Icon(Icons.Outlined.Check, contentDescription = null, tint = Akarui.colors.accent, modifier = Modifier.padding(start = 8.dp))
+        if (badge != null) {
+            Text(
+                badge,
+                fontSize = 12.sp,
+                color = Akarui.colors.muted,
+                modifier = Modifier.background(Akarui.colors.ghost.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
         }
 
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Akarui.colors.muted, modifier = Modifier.padding(start = 4.dp))
+        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Akarui.colors.muted.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
     }
 }
 
-// The pages
-
-/** The deepest place opened, with a back arrow and its name above it. */
+/** A row that opens a page: what it is, and its current value beside the arrow. */
 @Composable
-private fun PlacePage(
-    state: AppState,
-    loaded: ExercisesState,
-    places: List<Place>,
-    canGoBack: Boolean,
-    back: () -> Unit,
-    open: (Place) -> Unit,
-    show: (String) -> Unit,
-) {
-    val place = places.last()
-    val typeName = loaded.profiles.profiles.firstOrNull { it.id == place.id }?.name.orEmpty()
-    val title = when (place.kind) {
-        "mix" -> "Mix"
-        "characters" -> "Characters"
-        "exercises" -> "Exercises"
-        "settings" -> loaded.learningSections.firstOrNull { it.id == place.id }?.title.orEmpty()
-        else -> typeName
-    }
+private fun LinkRow(title: String, detail: String, value: String = "", icon: ExerciseIcon? = null, open: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = Akarui.appearance.rowHeight)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = open)
+            // With an icon it lines up with the rows that start sessions; without, with the settings.
+            .padding(horizontal = if (icon != null) 8.dp else 0.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        icon?.Tile()
 
-    Page {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (canGoBack) {
-                IconButton(onClick = back) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Akarui.colors.ink)
+
+            if (detail.isNotEmpty()) {
+                MutedText(detail, fontSize = 13.sp)
+            }
+        }
+
+        if (value.isNotEmpty()) {
+            MutedText(value)
+        }
+
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = Akarui.colors.muted)
+    }
+}
+
+/** One exercise: tapped, it starts a session of only it; beside it, the heart and the thumbs-down. */
+@Composable
+private fun ExerciseLaunchRow(exercise: ExerciseInfo, navigator: Navigator, prefer: (ExerciseInfo, String) -> Unit) {
+    val detail = if (exercise.canBeHeard) exercise.description.ifEmpty { exercise.trains } else "Needs a Japanese voice on this device"
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = Akarui.appearance.rowHeight)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = exercise.canBeHeard, role = Role.Button, onClickLabel = "Start") {
+                navigator.startSession(focus = SessionFocus(exerciseId = exercise.id))
+            }
+            .padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(exercise.name, color = if (exercise.canBeHeard) Akarui.colors.ink else Akarui.colors.muted)
+
+            if (detail.isNotEmpty()) {
+                MutedText(detail, fontSize = 13.sp)
+            }
+        }
+
+        val isLiked = exercise.preference == "like"
+        val isDisliked = exercise.preference == "dislike"
+
+        IconButton(onClick = { prefer(exercise, if (isLiked) "neutral" else "like") }) {
+            Icon(
+                if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                contentDescription = if (isLiked) "Liked ${exercise.name}. Tap to undo." else "Like ${exercise.name}",
+                tint = if (isLiked) Color(0xFFEC3C6C) else Akarui.colors.muted.copy(alpha = 0.7f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+
+        IconButton(onClick = { prefer(exercise, if (isDisliked) "neutral" else "dislike") }) {
+            Icon(
+                if (isDisliked) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
+                contentDescription = if (isDisliked) "Disliked ${exercise.name}. Tap to undo." else "Dislike ${exercise.name}",
+                tint = if (isDisliked) Akarui.colors.ink else Akarui.colors.muted.copy(alpha = 0.7f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+// Icons: the small coloured squares before a row, as in the Mac's System Settings.
+
+private class ExerciseIcon(val vector: ImageVector? = null, val text: String = "", val color: Color) {
+    @Composable
+    fun Tile() {
+        Box(
+            Modifier.size(28.dp).background(color, RoundedCornerShape(7.dp)).semantics { },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (vector != null) {
+                Icon(vector, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+            } else {
+                Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+private val levelColors = mapOf(5 to Color(0xFF2FB452), 4 to Color(0xFF1FA8B0), 3 to Color(0xFF1F74F0), 2 to Color(0xFF5856D6), 1 to Color(0xFF9A4FD8))
+
+private val levelDetails = mapOf(
+    5 to "The first kanji, for everyday basics",
+    4 to "Kanji of daily life and simple texts",
+    3 to "Kanji for everyday reading and conversation",
+    2 to "Kanji of newspapers, work and general writing",
+    1 to "The full set for advanced reading",
+)
+
+private fun sessionTypeIcon(id: String): ExerciseIcon = when (id) {
+    "smart" -> ExerciseIcon(Icons.Filled.AutoAwesome, color = Color(0xFF1F74F0))
+    "writer" -> ExerciseIcon(Icons.Filled.Draw, color = Color(0xFFF28A00))
+    "reader" -> ExerciseIcon(Icons.AutoMirrored.Filled.MenuBook, color = Color(0xFF1FA8B0))
+    "listener" -> ExerciseIcon(Icons.Filled.Hearing, color = Color(0xFFEC3C6C))
+    "five-way" -> ExerciseIcon(Icons.Filled.Shuffle, color = Color(0xFF9A4FD8))
+    "rescue" -> ExerciseIcon(Icons.Filled.GpsFixed, color = Color(0xFFE9372A))
+    else -> ExerciseIcon(Icons.Filled.Tune, color = Color(0xFF82828A))
+}
+
+private fun categoryIcon(category: String): ExerciseIcon = when (category) {
+    "recognition" -> ExerciseIcon(Icons.Filled.Visibility, color = Color(0xFF5856D6))
+    "reading" -> ExerciseIcon(Icons.AutoMirrored.Filled.MenuBook, color = Color(0xFF1FA8B0))
+    "writing" -> ExerciseIcon(Icons.Filled.Draw, color = Color(0xFFF28A00))
+    "listening" -> ExerciseIcon(Icons.Filled.Hearing, color = Color(0xFFEC3C6C))
+    "vocabulary" -> ExerciseIcon(Icons.AutoMirrored.Filled.Chat, color = Color(0xFF2FB452))
+    "structure" -> ExerciseIcon(Icons.Filled.GridView, color = Color(0xFF9C7A56))
+    "recall" -> ExerciseIcon(Icons.Filled.Psychology, color = Color(0xFF9A4FD8))
+    else -> ExerciseIcon(Icons.Filled.Tune, color = Color(0xFF82828A))
+}
+
+// Exercise Settings
+
+/**
+ * Everything that shapes automatic sessions, on one page: which session type Start Learning uses, its
+ * length, its kinds and their weights, its exercises, how likes and dislikes count, and the settings of
+ * every session.
+ */
+@Composable
+private fun ExerciseSettings(state: AppState, loaded: ExercisesState, open: (String) -> Unit) {
+    val activeId = loaded.profiles.activeProfileId
+
+    WithSessionType(state, activeId) { editing ->
+        val sessionType = editing.sessionType
+        val choices = editing.detail.choices
+        val scope = rememberCoroutineScope()
+        var isConfirmingDelete by remember { mutableStateOf(false) }
+        var values by remember(loaded.settings) { mutableStateOf(loaded.settings.values) }
+
+        fun changeSetting(setting: SettingDescription, value: JsonElement) {
+            scope.launch {
+                state.attempt("Changing “${setting.title}”") { state.changeSetting(setting.group, setting.key, value) }?.let { values = it }
+            }
+        }
+
+        fun changePreferences(vararg changes: Pair<String, Any?>) {
+            scope.launch {
+                state.attempt("Changing how likes and dislikes count") {
+                    state.engine.send("exercises.preferences", arguments(*changes), SettingsValues.serializer())
+                }?.let { values = it.values }
+            }
+        }
+
+        Section("Session type", "Start Learning uses this session type, and the settings below belong to it. Each session type keeps its own.") {
+            OptionRow("Start Learning uses") {
+                Menu("Start Learning uses", loaded.profiles.profiles.map { NamedChoice(it.id, it.name) }, activeId) { id ->
+                    scope.launch {
+                        state.attempt("Choosing the session type") {
+                            state.engine.send("profile.activate", arguments("id" to id))
+                            state.sessionTypesChanged()
+                        }
+                    }
                 }
             }
 
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
+            if (!editing.detail.isBuiltIn) {
+                CommittedField("Name", sessionType.name) { name -> editing.save(sessionType.with("name", name), "Renaming the session type") }
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                QuietButton("Make a copy", onClick = {
+                    scope.launch {
+                        state.attempt("Copying the session type") {
+                            val copied = state.engine.send("profile.copy", arguments("id" to activeId), SavedSessionType.serializer())
+                            state.engine.send("profile.activate", arguments("id" to SessionType(copied.profile).id))
+                            state.sessionTypesChanged()
+                        }
+                    }
+                })
+
+                if (!editing.detail.isBuiltIn) {
+                    QuietButton("Delete", onClick = { isConfirmingDelete = true })
+                }
+            }
         }
 
-        when (place.kind) {
-            "settings" -> LearningSection(state, loaded, place.id)
-            "type" -> WithSessionType(state, place.id) { editing -> SessionTypeOverview(state, loaded, editing, open, show) }
-            "mix" -> WithSessionType(state, place.id) { editing -> MixPage(editing) }
-            "characters" -> WithSessionType(state, place.id) { editing -> CharactersPage(editing) }
-            "exercises" -> WithSessionType(state, place.id) { editing -> ExerciseListPage(loaded, editing) }
+        Section("Session") {
+            OptionRow("Questions") {
+                NumberStepper("Questions", sessionType.questionCount, 5..100, step = 5, format = { it.toString() }) { count ->
+                    editing.save(sessionType.with("questionCount", count), "Changing the length")
+                }
+            }
+
+            OptionRow("Difficulty") {
+                Menu("Difficulty", choices.difficulty, sessionType.difficulty) { difficulty ->
+                    editing.save(sessionType.with("difficulty", difficulty), "Changing the difficulty")
+                }
+            }
+
+            ShareSlider(
+                title = "Recall from memory",
+                detail = "Low: mostly choosing from options. High: mostly answering with nothing to choose from.",
+                value = sessionType.recallShare,
+                minimum = 0,
+                step = 10,
+                format = { "$it%" },
+            ) { share -> editing.save(sessionType.with("recallShare", share), "Changing recall from memory") }
+
+            SwitchRow("Lean toward weak skills", "Moves the mix toward what you forget", sessionType.adaptsToWeakSkills) { leans ->
+                editing.save(sessionType.with("adaptsToWeakSkills", leans), "Changing the mix")
+            }
+
+            LinkRow("Characters", "Which ones, in which order, and which skills", value = choices.source.firstOrNull { it.value == sessionType.source }?.label.orEmpty()) {
+                open("characters")
+            }
+        }
+
+        Section("Categories", "A category that is off never comes up in this session type. You can still practise it from the library.") {
+            for (category in editing.detail.categories) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    categoryIcon(category.value).Tile()
+
+                    Box(Modifier.weight(1f)) {
+                        SwitchRow(category.label, category.description, sessionType.share(category.value) > 0) { isOn ->
+                            val action = if (isOn) "Turning on ${category.label}" else "Turning off ${category.label}"
+                            editing.save(sessionType.withShare(category.value, if (isOn) SHARE_WHEN_TURNED_ON else 0), action)
+                        }
+                    }
+                }
+            }
+        }
+
+        val weighted = editing.detail.categories.filter { sessionType.share(it.value) > 0 }
+
+        if (weighted.isNotEmpty()) {
+            Section("Selection weights", "How much of a session each category takes. The weights are relative; the percentage is the part of a session.") {
+                for (category in weighted) {
+                    ShareSlider(
+                        title = category.label,
+                        detail = "",
+                        value = sessionType.share(category.value),
+                        minimum = 5,
+                        step = 5,
+                        format = { share -> describeShare(sessionType, category.value, share) },
+                    ) { share -> editing.save(sessionType.withShare(category.value, share), "Changing the weights") }
+                }
+            }
+        }
+
+        Section("Individual exercises", "An exercise that is off is left out of automatic sessions, but stays in the library, where you can still start it yourself.") {
+            LinkRow("Exercises", "Each one on or off, how often it comes, and how many times at least", value = exercisesSummary(loaded, sessionType)) { open("exercises") }
+        }
+
+        val exerciseValues = values["exercises"] as? JsonObject
+        val favorsLiked = (exerciseValues?.get("favorsLiked") as? JsonPrimitive)?.booleanOrNull ?: true
+        val dislikedHandling = (exerciseValues?.get("dislikedHandling") as? JsonPrimitive)?.contentOrNull ?: "less"
+
+        Section("Likes and dislikes", "These shape the automatic choice only. Exercises that are off stay off, and exercises a session type always includes stay in.") {
+            SwitchRow("Liked exercises come more often", "Exercises with a heart get a higher priority", favorsLiked) { isOn ->
+                changePreferences("favorsLiked" to isOn)
+            }
+
+            OptionRow("Disliked exercises", "Exercises with a thumbs-down") {
+                Menu("Disliked exercises", listOf(NamedChoice("less", "Come less often"), NamedChoice("exclude", "Never come automatically")), dislikedHandling) { handling ->
+                    changePreferences("dislikedHandling" to handling)
+                }
+            }
+        }
+
+        for ((index, section) in loaded.learningSections.withIndex()) {
+            SettingsSectionView(section, values, state, ::changeSetting)
+
+            if (index == 0) {
+                MutedText("This applies to every session, whichever its type.", fontSize = 13.sp)
+            }
+        }
+
+        if (isConfirmingDelete) {
+            AlertDialog(
+                onDismissRequest = { isConfirmingDelete = false },
+                title = { Text("Delete “${sessionType.name}”?") },
+                text = { Text("Start Learning then uses another session type. Your progress is not affected.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        isConfirmingDelete = false
+                        scope.launch {
+                            state.attempt("Deleting the session type") {
+                                state.engine.send("profile.delete", arguments("id" to activeId), ProfilesState.serializer())
+                                state.sessionTypesChanged()
+                            }
+                        }
+                    }) { Text("Delete", color = Akarui.colors.missed) }
+                },
+                dismissButton = { TextButton(onClick = { isConfirmingDelete = false }) { Text("Cancel") } },
+            )
         }
     }
 }
 
-/** One group of the settings every session uses: study, cards, writing or reviews. */
-@Composable
-private fun LearningSection(state: AppState, loaded: ExercisesState, id: String) {
-    var values by remember(loaded.settings) { mutableStateOf(loaded.settings.values) }
-    val scope = rememberCoroutineScope()
+/** A kind turned back on starts with a modest weight, which the learner can then move. */
+private const val SHARE_WHEN_TURNED_ON = 15
 
-    fun change(setting: SettingDescription, value: JsonElement) {
-        scope.launch {
-            state.attempt("Changing “${setting.title}”") { state.changeSetting(setting.group, setting.key, value) }?.let { values = it }
-        }
-    }
-
-    MutedText("This applies to every session, whichever its type.", fontSize = 13.sp)
-
-    for (section in loaded.learningSections.filter { it.id == id }) {
-        SettingsSectionView(section.copy(title = ""), values, state, ::change)
-    }
-}
 
 // Loading and saving a session type
 
@@ -399,142 +688,11 @@ private fun WithSessionType(state: AppState, id: String, content: @Composable (S
     }
 }
 
-/** A session type on one short page: whether Start Learning uses it, its name, length and difficulty, and a row each for what it asks. */
-@Composable
-private fun SessionTypeOverview(state: AppState, loaded: ExercisesState, editing: SessionTypeEditing, open: (Place) -> Unit, show: (String) -> Unit) {
-    val sessionType = editing.sessionType
-    val choices = editing.detail.choices
-    val id = sessionType.id
-    val isUsed = loaded.profiles.activeProfileId == id
-    val scope = rememberCoroutineScope()
-    var isConfirmingDelete by remember { mutableStateOf(false) }
-
-    Section("", sessionType.description) {
-        if (isUsed) {
-            Row(Modifier.heightIn(min = Akarui.appearance.rowHeight), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Check, contentDescription = null, tint = Akarui.colors.accent)
-                Text("Start Learning uses this type", Modifier.padding(start = 8.dp), color = Akarui.colors.muted)
-            }
-        } else {
-            QuietButton("Use for Start Learning", onClick = {
-                scope.launch {
-                    state.attempt("Choosing the session type") {
-                        state.engine.send("profile.activate", arguments("id" to id))
-                        state.sessionTypesChanged()
-                    }
-                }
-            })
-        }
-
-        CommittedField("Name", sessionType.name) { name -> editing.save(sessionType.with("name", name), "Renaming the session type") }
-    }
-
-    Section("Length and difficulty") {
-        OptionRow("Questions") {
-            NumberStepper("Questions", sessionType.questionCount, 5..100, step = 5, format = { it.toString() }) { count ->
-                editing.save(sessionType.with("questionCount", count), "Changing the length")
-            }
-        }
-
-        OptionRow("Difficulty") {
-            Menu("Difficulty", choices.difficulty, sessionType.difficulty) { difficulty ->
-                editing.save(sessionType.with("difficulty", difficulty), "Changing the difficulty")
-            }
-        }
-
-        ShareSlider(
-            title = "Recall from memory",
-            detail = "Low: mostly choosing from options. High: mostly answering with nothing to choose from.",
-            value = sessionType.recallShare,
-            step = 10,
-            format = { "$it%" },
-        ) { share -> editing.save(sessionType.with("recallShare", share), "Changing recall from memory") }
-    }
-
-    Section("What it asks") {
-        ListRow("Mix", mixSummary(editing)) { open(Place("mix", id)) }
-        ListRow("Characters", choices.source.firstOrNull { it.value == sessionType.source }?.label.orEmpty()) { open(Place("characters", id)) }
-        ListRow("Exercises", exercisesSummary(loaded, sessionType)) { open(Place("exercises", id)) }
-    }
-
-    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        QuietButton("Make a copy", onClick = {
-            scope.launch {
-                state.attempt("Copying the session type") {
-                    val copied = state.engine.send("profile.copy", arguments("id" to id), SavedSessionType.serializer())
-                    state.sessionTypesChanged()
-                    show(SessionType(copied.profile).id)
-                }
-            }
-        })
-
-        if (!editing.detail.isBuiltIn) {
-            QuietButton("Delete", onClick = { isConfirmingDelete = true })
-        }
-    }
-
-    if (isConfirmingDelete) {
-        AlertDialog(
-            onDismissRequest = { isConfirmingDelete = false },
-            title = { Text("Delete “${sessionType.name}”?") },
-            text = { Text("Start Learning then uses Smart session. Your progress is not affected.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    isConfirmingDelete = false
-                    scope.launch {
-                        state.attempt("Deleting the session type") {
-                            val profiles = state.engine.send("profile.delete", arguments("id" to id), ProfilesState.serializer())
-                            state.sessionTypesChanged()
-                            show(profiles.activeProfileId)
-                        }
-                    }
-                }) { Text("Delete", color = Akarui.colors.missed) }
-            },
-            dismissButton = { TextButton(onClick = { isConfirmingDelete = false }) { Text("Cancel") } },
-        )
-    }
-}
-
-/** The largest shares, as a mix is read at a glance: "Writing 40% · Reading 30% · …". */
-private fun mixSummary(editing: SessionTypeEditing): String {
-    val sessionType = editing.sessionType
-    val total = sessionType.totalShare.coerceAtLeast(1)
-    val largest = editing.detail.categories
-        .map { it.label to sessionType.share(it.value) }
-        .filter { it.second > 0 }
-        .sortedByDescending { it.second }
-    val shown = largest.take(2).map { (label, share) -> "$label ${(share * 100.0 / total).roundToInt()}%" }
-
-    return (shown + if (largest.size > 2) listOf("…") else emptyList()).joinToString(" · ")
-}
-
 private fun exercisesSummary(loaded: ExercisesState, sessionType: SessionType): String {
     val available = loaded.exercises.filter { it.suitsScript && it.canBeHeard }
     val used = available.count { sessionType.isEnabled(it.id) }
 
     return "$used of ${available.size} on"
-}
-
-/** How much of a session each kind of exercise takes. */
-@Composable
-private fun MixPage(editing: SessionTypeEditing) {
-    val sessionType = editing.sessionType
-
-    Section("", "The shares are relative: the percentage beside each is how much of a session it takes. A kind at 0 is left out.") {
-        for (category in editing.detail.categories) {
-            ShareSlider(
-                title = category.label,
-                detail = category.description,
-                value = sessionType.share(category.value),
-                step = 5,
-                format = { share -> describeShare(sessionType, category.value, share) },
-            ) { share -> editing.save(sessionType.withShare(category.value, share), "Changing the mix") }
-        }
-    }
-
-    SwitchRow("Lean toward weak skills", "Moves the mix toward what you forget", sessionType.adaptsToWeakSkills) { leans ->
-        editing.save(sessionType.with("adaptsToWeakSkills", leans), "Changing the mix")
-    }
 }
 
 /** How much of a session a category takes, if its share were [share]. */
@@ -760,10 +918,10 @@ private fun NumberStepper(title: String, value: Int, range: IntRange, step: Int,
     }
 }
 
-/** A slider from 0 to 100 that saves when it is let go, with its value beside the title. */
+/** A slider from its minimum to 100 that saves when it is let go, with its value beside the title. */
 @Composable
-private fun ShareSlider(title: String, detail: String, value: Int, step: Int, format: (Int) -> String, commit: (Int) -> Unit) {
-    val sliderState = remember(value, step) { SliderState(value.toFloat(), 100 / step - 1, 0f..100f) }
+private fun ShareSlider(title: String, detail: String, value: Int, minimum: Int = 0, step: Int, format: (Int) -> String, commit: (Int) -> Unit) {
+    val sliderState = remember(value, minimum, step) { SliderState(value.toFloat(), (100 - minimum) / step - 1, minimum.toFloat()..100f) }
     val current = sliderState.value.roundToInt()
 
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {

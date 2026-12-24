@@ -188,7 +188,7 @@ public static class ListGroup
 
 /// <summary>
 /// A row that opens something: what it starts with (a few kanji), a title with a line below it, things
-/// at the end and a chevron. It answers a click, Enter, and a right click or long press for a peek.
+/// at the end and a chevron. It answers a click and Enter; a page may let it be held for a look (see PeekLayer).
 /// </summary>
 public static class ListRow
 {
@@ -199,7 +199,7 @@ public static class ListRow
         UIElement? prefix,
         IEnumerable<UIElement> suffixes,
         Action open,
-        Action<FrameworkElement>? peek = null,
+        Func<Button, bool>? shouldOpen = null,
         bool showsChevron = true)
     {
         var grid = new Grid { ColumnSpacing = 14, MinHeight = 56 };
@@ -260,24 +260,14 @@ public static class ListRow
         };
 
         AutomationProperties.SetName(button, subtitle.Length > 0 ? $"{title}, {subtitle}" : title);
-        button.Click += (_, _) => open();
-
-        if (peek is not null)
+        // A row held for a look at it opens nothing when it is let go.
+        button.Click += (_, _) =>
         {
-            button.RightTapped += (_, args) =>
+            if (shouldOpen?.Invoke(button) ?? true)
             {
-                args.Handled = true;
-                peek(button);
-            };
-            button.Holding += (_, args) =>
-            {
-                if (args.HoldingState == Microsoft.UI.Input.HoldingState.Started)
-                {
-                    args.Handled = true;
-                    peek(button);
-                }
-            };
-        }
+                open();
+            }
+        };
 
         return button;
     }

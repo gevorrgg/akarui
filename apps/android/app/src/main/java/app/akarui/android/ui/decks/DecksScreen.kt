@@ -1,5 +1,15 @@
 package app.akarui.android.ui.decks
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.window.core.layout.WindowSizeClass
+import app.akarui.android.ui.components.ChoiceMenu
+import app.akarui.android.ui.components.SearchTitleLine
+import app.akarui.android.ui.components.fadingTopEdge
+import app.akarui.android.ui.components.rememberClearsFocusOnScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -71,6 +81,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -89,7 +100,10 @@ import app.akarui.android.protocol.DeckSummary
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.CenteredMessage
+import app.akarui.android.ui.components.CharacterPeekCard
+import app.akarui.android.ui.components.DeckPeekCard
 import app.akarui.android.ui.components.JapaneseText
+import app.akarui.android.ui.components.tapOrPeek
 import app.akarui.android.ui.components.LearnedCountLine
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.PageTopBar
@@ -155,7 +169,6 @@ private fun DeckLibraryContent(state: AppState, decksVersion: Int, open: (String
     val sessionTypesVersion by state.sessionTypesVersion.collectAsStateWithLifecycle()
     var library by remember { mutableStateOf<DeckLibrary?>(null) }
     var results by remember { mutableStateOf<DeckLibrary?>(null) }
-    var isSearching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var isCreating by remember { mutableStateOf(false) }
     val preferences = remember { state.preferences }
@@ -179,57 +192,64 @@ private fun DeckLibraryContent(state: AppState, decksVersion: Int, open: (String
         }?.let { results = it }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        PageTopBar(title = "Decks") {
-            IconButton(onClick = {
-                isSearching = !isSearching
-                if (!isSearching) query = ""
-            }) {
-                Icon(if (isSearching) Icons.Outlined.Close else Icons.Outlined.Search, contentDescription = if (isSearching) "Close the search" else "Search decks")
-            }
+    val isCompact = !currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val focusManager = LocalFocusManager.current
+    val clearsFocusOnScroll = rememberClearsFocusOnScroll()
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            // A tap anywhere else on the page closes the search, as on the iPhone.
+            .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
+            .nestedScroll(clearsFocusOnScroll),
+    ) {
+        SearchTitleLine("Decks", query, { query = it }, prompt = "Search decks") {
             IconButton(onClick = { isCreating = true }) {
-                Icon(Icons.Outlined.Add, contentDescription = "New deck")
+                Icon(Icons.Outlined.Add, contentDescription = "New deck", tint = Akarui.colors.ink)
             }
         }
 
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (isSearching) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Names, topics, meanings or kanji") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(Radius.control),
-                )
+        val levels = library?.levels.orEmpty()
+        if (levels.isNotEmpty()) {
+            val choices = levels.map { Choice(JsonPrimitive(it.level), it.name.removePrefix("JLPT ")) }
+            val choose: (String) -> Unit = { value ->
+                val order = levels.map { it.level }
+                val chosen = value.toIntOrNull() ?: 5
+                slideDirection = if (order.indexOf(chosen) >= order.indexOf(chosenLevel)) 1 else -1
+                chosenLevel = chosen
+                preferences.decksLevel = chosen
+            }
+            val count: @Composable (Modifier) -> Unit = { modifier ->
+                if (trimmedQuery.isEmpty()) {
+                    levels.firstOrNull { it.level == chosenLevel }?.let { level -> LearnedCountLine(level.learnedCount, level.totalCount, modifier) }
+                }
             }
 
-            val levels = library?.levels.orEmpty()
-            if (trimmedQuery.isEmpty() && levels.isNotEmpty()) {
-                val choices = levels.map { Choice(JsonPrimitive(it.level), it.name.removePrefix("JLPT ")) }
-                SegmentedChoice(choices, chosenLevel.toString(), onChoose = { value ->
-                    val order = levels.map { it.level }
-                    val chosen = value.toIntOrNull() ?: 5
-                    slideDirection = if (order.indexOf(chosen) >= order.indexOf(chosenLevel)) 1 else -1
-                    chosenLevel = chosen
-                    preferences.decksLevel = chosen
-                }, modifier = Modifier.align(Alignment.CenterHorizontally))
-
-                levels.firstOrNull { it.level == chosenLevel }?.let { level ->
-                    LearnedCountLine(level.learnedCount, level.totalCount, Modifier.align(Alignment.CenterHorizontally))
+            if (isCompact) {
+                // On a phone the level is a small menu, with the count beside it: one short line.
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ChoiceMenu(choices, chosenLevel.toString(), "JLPT level", choose, isEnabled = trimmedQuery.isEmpty())
+                    count(Modifier.padding(start = 12.dp))
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (trimmedQuery.isEmpty()) SegmentedChoice(choices, chosenLevel.toString(), onChoose = choose)
+                    count(Modifier)
                 }
             }
         }
 
         val shownLibrary = library
-        when {
-            trimmedQuery.isNotEmpty() -> SearchResults(state, results?.takeIf { it.search == trimmedQuery }?.results, open)
-            shownLibrary == null -> CenteredMessage("Getting ready…")
-            else -> {
-                val levels = shownLibrary.levels.orEmpty()
-                val level = levels.firstOrNull { it.level == chosenLevel } ?: levels.firstOrNull()
-                LevelList(state, shownLibrary.custom.orEmpty(), level, slideDirection, open)
+        // The decks fade out under the level above them instead of being cut off.
+        Box(Modifier.weight(1f).fadingTopEdge(12.dp)) {
+            when {
+                trimmedQuery.isNotEmpty() -> SearchResults(state, results?.takeIf { it.search == trimmedQuery }?.results, open)
+                shownLibrary == null -> CenteredMessage("Getting ready…")
+                else -> {
+                    val shownLevels = shownLibrary.levels.orEmpty()
+                    val level = shownLevels.firstOrNull { it.level == chosenLevel } ?: shownLevels.firstOrNull()
+                    LevelList(state, shownLibrary.custom.orEmpty(), level, slideDirection, open)
+                }
             }
         }
     }
@@ -322,7 +342,6 @@ private fun SectionHeading(text: String) {
 @Composable
 private fun DeckRow(state: AppState, deck: DeckSummary, showsLevel: Boolean, open: (String) -> Unit) {
     val colors = Akarui.colors
-    var isPeeking by remember { mutableStateOf(false) }
     val detail = buildList {
         if (showsLevel && deck.levelName.isNotEmpty()) add(deck.levelName)
         add(if (deck.count == 1) "1 kanji" else "${deck.count} kanji")
@@ -336,8 +355,8 @@ private fun DeckRow(state: AppState, deck: DeckSummary, showsLevel: Boolean, ope
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.surface, RoundedCornerShape(Radius.control))
-            // A tap opens the deck; a long press shows it at a glance, as a preview.
-            .combinedClickable(onClick = { open(deck.id) }, onLongClick = { isPeeking = true })
+            // A tap opens the deck; holding it shows it at a glance until the finger lifts, as on the Mac.
+            .tapOrPeek("Open ${deck.name}", onTap = { open(deck.id) }) { DeckPeekCard(state, deck.id, deck.name) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -363,66 +382,7 @@ private fun DeckRow(state: AppState, deck: DeckSummary, showsLevel: Boolean, ope
         }
     }
 
-    if (isPeeking) {
-        DeckPeek(state, deck.id, dismiss = { isPeeking = false }, open = {
-            isPeeking = false
-            open(deck.id)
-        })
-    }
 }
-
-/** A deck at a glance, from a long press: its kanji and how many are learned, with Open. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-private fun DeckPeek(state: AppState, id: String, dismiss: () -> Unit, open: () -> Unit) {
-    var detail by remember(id) { mutableStateOf<DeckDetail?>(null) }
-    val colors = Akarui.colors
-
-    LaunchedEffect(id) {
-        detail = state.attempt("Opening the deck") { state.engine.send("deck", arguments("id" to id), DeckDetail.serializer()) }
-    }
-
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(), containerColor = colors.surface) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val shown = detail
-            if (shown == null) {
-                MutedText("Getting ready…")
-            } else {
-                Text(shown.name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.ink)
-                if (shown.description.isNotEmpty()) MutedText(shown.description)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (kanji in shown.kanji.take(24)) {
-                        val outline = outlineColor(kanji.state)
-                        Box(
-                            Modifier
-                                .size(40.dp)
-                                .background(colors.page.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                                .then(if (outline != null) Modifier.border(1.5.dp, outline, RoundedCornerShape(10.dp)) else Modifier),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            JapaneseText(kanji.symbol, fontSize = 22.sp)
-                        }
-                    }
-                }
-                MutedText(peekSummary(shown), fontSize = 13.sp)
-                Button(onClick = open, colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) {
-                    Text("Open")
-                }
-            }
-        }
-    }
-}
-
-private fun peekSummary(detail: DeckDetail): String = buildList {
-    add(if (detail.count == 1) "1 kanji" else "${detail.count} kanji")
-    add("${detail.learnedCount} learned")
-    if (detail.learningCount > 0) add("${detail.learningCount} learning")
-    if (detail.isInStudy) add("in My list")
-}.joinToString(" · ")
 
 @Composable
 private fun outlineColor(state: String): Color? = when (state) {
@@ -567,18 +527,7 @@ private fun DeckPage(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     for (kanji in shown.kanji) {
-                        KanjiItem(
-                            kanji = kanji,
-                            open = { navigator.openCharacter(kanji.symbol) },
-                            remove = if (shown.isCustom) {
-                                {
-                                    val symbols = shown.kanji.map { it.symbol }.filter { it != kanji.symbol }.joinToString("")
-                                    scope.launch { save(mapOf("symbols" to symbols), "Removing ${kanji.symbol} from the deck") }
-                                }
-                            } else {
-                                null
-                            },
-                        )
+                        KanjiItem(state, kanji, open = { navigator.openCharacter(kanji.symbol) })
                     }
                 }
 
@@ -635,49 +584,33 @@ private fun LegendItem(color: Color, label: String) {
     }
 }
 
-/** One kanji, without a box: the character, its meaning and its kun reading (or on reading). */
-@OptIn(ExperimentalFoundationApi::class)
+/** One kanji, without a box: the character, its meaning and its kun reading (or on reading). Held, it shows its card. */
 @Composable
-private fun KanjiItem(kanji: DeckKanji, open: () -> Unit, remove: (() -> Unit)?) {
+private fun KanjiItem(state: AppState, kanji: DeckKanji, open: () -> Unit) {
     val colors = Akarui.colors
     val outline = outlineColor(kanji.state)
     val reading = kanji.kunReading.ifEmpty { kanji.onReading }
     val shape = RoundedCornerShape(12.dp)
-    var isShowingMenu by remember { mutableStateOf(false) }
     val stateName = when (kanji.state) {
         "learned" -> "learned"
         "learning" -> "learning"
         else -> "not started"
     }
 
-    Box {
-        Column(
-            modifier = Modifier
-                .width(84.dp)
-                .then(if (outline != null) Modifier.border(1.5.dp, outline, shape) else Modifier)
-                .combinedClickable(onClick = open, onLongClick = if (remove != null) ({ isShowingMenu = true }) else null)
-                .padding(vertical = 8.dp, horizontal = 4.dp)
-                .semantics { contentDescription = "${kanji.symbol}, ${kanji.meaning}, $reading, $stateName" },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            JapaneseText(kanji.symbol, fontSize = 36.sp)
-            Text(kanji.meaning, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            JapaneseText(reading, fontSize = 11.sp, color = colors.muted)
-        }
-
-        DropdownMenu(expanded = isShowingMenu, onDismissRequest = { isShowingMenu = false }) {
-            DropdownMenuItem(text = { Text("Open ${kanji.symbol}") }, onClick = {
-                isShowingMenu = false
-                open()
-            })
-            if (remove != null) {
-                DropdownMenuItem(text = { Text("Remove from deck", color = colors.missed) }, onClick = {
-                    isShowingMenu = false
-                    remove()
-                })
-            }
-        }
+    Column(
+        modifier = Modifier
+            .width(84.dp)
+            .clip(shape)
+            .then(if (outline != null) Modifier.border(1.5.dp, outline, shape) else Modifier)
+            .tapOrPeek("Open ${kanji.symbol}", onTap = open) { CharacterPeekCard(state, kanji.symbol) }
+            .padding(vertical = 8.dp, horizontal = 4.dp)
+            .semantics { contentDescription = "${kanji.symbol}, ${kanji.meaning}, $reading, $stateName" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        JapaneseText(kanji.symbol, fontSize = 36.sp)
+        Text(kanji.meaning, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        JapaneseText(reading, fontSize = 11.sp, color = colors.muted)
     }
 }
 

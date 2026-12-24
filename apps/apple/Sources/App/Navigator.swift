@@ -24,9 +24,12 @@ enum AppPage: Int, CaseIterable, Identifiable, Hashable {
         #endif
     }
 
-    /// The tabs of a narrow screen (iPhone, iPhone Duo folded), which has room for five: Progress
-    /// opens from Learn there, and Settings as a sheet. The sidebar of a wide screen has every page.
-    static let compactPages: [AppPage] = [.learn, .cards, .decks, .reading, .exercises]
+    /// The tabs of a narrow screen (iPhone, iPhone Duo folded), which has room for five. Reading and
+    /// Exercises open from Learn there; the sidebar of a wide screen has every page.
+    static let compactPages: [AppPage] = [.learn, .cards, .decks, .progress, .settings]
+
+    /// The pages that a narrow screen opens from Learn, over it, instead of as tabs.
+    static let pagesOpenedFromLearn: [AppPage] = [.reading, .exercises]
 
     var title: String {
         switch self {
@@ -101,22 +104,25 @@ final class Navigator {
     var study: StudyRequest?
     var openCharacter: String?
 
-    /// Progress opened from Learn, on a screen too narrow for it to be a tab.
-    var isShowingProgressInLearn = false
-    /// Settings as a sheet, on a screen too narrow for it to be a tab.
-    var isShowingSettingsSheet = false
+    /// Reading or Exercises opened from Learn, on a screen too narrow for them to be tabs.
+    var pageOverLearn: AppPage?
 
-    /// When the screen becomes narrow (iPhone Duo folded) on a page that is not a tab there, Learn
-    /// is shown, with that page opened from it as it is opened on a narrow screen.
+    /// Fits the page shown to the pages there are. When the screen becomes narrow (iPhone Duo folded)
+    /// on a page that is not a tab there, Learn is shown with that page over it, as it is opened on a
+    /// narrow screen; when it becomes wide again, the page over Learn becomes the page shown.
     func fitPages(_ pages: [AppPage]) {
+        if let pageOverLearn, pages.contains(pageOverLearn) {
+            page = pageOverLearn
+            self.pageOverLearn = nil
+            return
+        }
+
         guard !pages.contains(page) else { return }
 
         let hiddenPage = page
         page = .learn
-        if hiddenPage == .progress {
-            isShowingProgressInLearn = true
-        } else if hiddenPage == .settings {
-            isShowingSettingsSheet = true
+        if AppPage.pagesOpenedFromLearn.contains(hiddenPage) {
+            pageOverLearn = hiddenPage
         }
     }
 
@@ -133,6 +139,8 @@ final class Navigator {
 
     func startSession(onlySymbols: [String]? = nil, focus: SessionFocus? = nil) {
         openCharacter = nil
+        // The session covers the whole screen; a page over Learn would stay above it.
+        pageOverLearn = nil
         study = StudyRequest(onlySymbols: onlySymbols, focus: focus)
     }
 
@@ -264,6 +272,34 @@ extension View {
 extension EnvironmentValues {
     /// Whether the page is the one shown, rather than one kept in the sidebar's other tabs.
     @Entry var isShownPage = true
+    /// Whether the page is shown over Learn (on a narrow screen), and so has a close button.
+    @Entry var isOverLearn = false
+}
+
+extension View {
+    /// A close button at the top of a page shown over Learn; elsewhere nothing.
+    func closesOverLearn() -> some View {
+        modifier(ClosesOverLearn())
+    }
+}
+
+private struct ClosesOverLearn: ViewModifier {
+    @Environment(\.isOverLearn) private var isOverLearn
+    @Environment(Navigator.self) private var navigator
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.toolbar {
+            if isOverLearn {
+                ToolbarItem(placement: .topBarLeading) {
+                    CloseButton { navigator.pageOverLearn = nil }
+                }
+            }
+        }
+        #else
+        content
+        #endif
+    }
 }
 
 /// A page's navigation stack, there only while the page is shown. The Mac's sidebar keeps every page

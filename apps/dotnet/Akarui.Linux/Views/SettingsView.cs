@@ -244,6 +244,7 @@ public sealed class SettingsView(AppState app, INavigator navigator) : AppView(a
         valueText.SetSizeRequest(56, -1);
 
         var slider = Gtk.Scale.NewWithRange(Gtk.Orientation.Horizontal, control.Minimum ?? 0, control.Maximum ?? 1, control.Step ?? 1);
+        Ui.PassScrollingOn(slider);
         slider.SetValue(value);
         slider.SetSizeRequest(220, -1);
         slider.SetDrawValue(false);

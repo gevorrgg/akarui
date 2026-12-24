@@ -214,7 +214,9 @@ public sealed record ExerciseInfo(
     /// <summary>Whether it can be asked with the chosen script (kana or kanji).</summary>
     bool SuitsScript = true,
     /// <summary>False when it needs a voice the device does not have.</summary>
-    bool CanBeHeard = true);
+    bool CanBeHeard = true,
+    /// <summary>"like", "dislike" or "neutral": liked ones come more often in mixed sessions.</summary>
+    string Preference = "neutral");
 
 public sealed record BackupExport(string FileName, string Text, int CharacterCount);
 

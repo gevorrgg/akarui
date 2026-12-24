@@ -8,43 +8,51 @@ using Akarui.Shared.Protocol;
 namespace Akarui.Linux.Views;
 
 /// <summary>
-/// What sessions ask and how, as on the Mac: the session types and the settings of every session, in
-/// one list in two groups that say what they apply to. A session type is a short page; its mix, its
-/// characters and its exercises each open a page of their own. The chosen item shows beside the list
-/// where the window is wide, and over it where it is narrow.
+/// Exercises as on the Mac: one column that lists what can be started (the session types, the JLPT
+/// levels, liked exercises, then the library of exercises by kind); every row starts its session at
+/// once. The gear opens Exercise Settings as a page of its own, and Back returns here.
 /// </summary>
 public sealed class ExercisesView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
-    private readonly Adw.NavigationSplitView split = Adw.NavigationSplitView.New();
-    private readonly Gtk.ListBox typesList = Gtk.ListBox.New();
-    private readonly Gtk.ListBox sessionList = Gtk.ListBox.New();
-    private readonly Gtk.Box searchResults = Ui.Column(18);
-    private readonly Gtk.Box listGroups = Ui.Column(18);
-    private readonly Gtk.SearchEntry searchEntry = Gtk.SearchEntry.New();
+    private const int PageWidth = 680;
+
+    /// <summary>A kind turned back on starts with a modest weight, which the learner can then move.</summary>
+    private const int ShareWhenTurnedOn = 15;
+
+    private static readonly Dictionary<int, string> LevelDetails = new()
+    {
+        [5] = "The first kanji, for everyday basics",
+        [4] = "Kanji of daily life and simple texts",
+        [3] = "Kanji for everyday reading and conversation",
+        [2] = "Kanji of newspapers, work and general writing",
+        [1] = "The full set for advanced reading",
+    };
+
+    private static readonly Dictionary<int, string> LevelColors = new() { [5] = "green", [4] = "teal", [3] = "blue", [2] = "indigo", [1] = "purple" };
+
+    private readonly Adw.NavigationView navigation = Adw.NavigationView.New();
+    private readonly Gtk.Box homeColumn = Ui.Column(24);
     private ProfilesState profiles = null!;
-    private IReadOnlyList<ExerciseInfo> exercises = [];
+    private List<ExerciseInfo> exercises = [];
     private IReadOnlyList<SettingsSection> learningSections = [];
-    private string chosen = "";
-    private Adw.NavigationView? detail;
+    private IReadOnlyList<NamedChoice> categories = [];
+    private bool homeIsStale;
 
     public override string Title => "Exercises";
 
     public override async Task LoadAsync()
     {
         await ReloadStateAsync();
-
-        var breakpoints = Adw.BreakpointBin.New();
-        breakpoints.SetSizeRequest(360, 300);
-        var narrow = Adw.Breakpoint.New(Adw.BreakpointCondition.Parse("max-width: 720sp"));
-        narrow.AddSetter(split, "collapsed", new GObject.Value(true));
-        breakpoints.AddBreakpoint(narrow);
-        breakpoints.SetChild(split);
-
-        split.SetMinSidebarWidth(280);
-        split.SetMaxSidebarWidth(340);
-        split.SetSidebar(CreateListPage());
-        ShowType(profiles.ActiveProfileId, showContent: false);
-        SetContentWithoutHeader(breakpoints);
+        navigation.Add(CreateHomePage());
+        // Back on the list: likes, the session type in use and its kinds may have changed meanwhile.
+        navigation.OnPopped += (_, _) =>
+        {
+            if (navigation.GetVisiblePage()?.GetTag() == "home")
+            {
+                _ = RefreshHomeAsync();
+            }
+        };
+        SetContentWithoutHeader(navigation);
     }
 
     private async Task ReloadStateAsync()
@@ -53,336 +61,538 @@ public sealed class ExercisesView(AppState app, INavigator navigator) : AppView(
         exercises = await App.Engine.SendAsync<List<ExerciseInfo>>("exercises");
         var settings = await App.Engine.SendAsync<SettingsState>("settings");
         learningSections = settings.Sections.Where(section => section.IsForLearning).ToList();
+        var active = await App.Engine.SendAsync("profile.get", new { id = profiles.ActiveProfileId });
+        categories = active.GetProperty("categories").Deserialize<List<NamedChoice>>(AkaruiJson.Options) ?? [];
     }
 
-    // The list
-
-    private Adw.NavigationPage CreateListPage()
+    private async Task RefreshHomeAsync()
     {
-        var header = Navigator.CreateHeaderBar("Exercises");
-
-        searchEntry.SetPlaceholderText("Search exercises and settings");
-        searchEntry.OnSearchChanged += (_, _) => ShowSearch(searchEntry.GetText().Trim());
-
-        foreach (var list in new[] { typesList, sessionList })
-        {
-            list.AddCssClass("boxed-list");
-            list.SetSelectionMode(Gtk.SelectionMode.None);
-        }
-
-        FillLists();
-
-        var typesTitle = Ui.Text("Session Types", "heading");
-        var typesNote = Ui.Muted("Start Learning uses the checked one. Each keeps its own length, mix and exercises.", "caption-text");
-        var sessionTitle = Ui.Text("Every Session", "heading");
-        var sessionNote = Ui.Muted("These apply to every session, whichever its type.", "caption-text");
-
-        listGroups.Append(Ui.Column(8, typesTitle, typesList, typesNote));
-        listGroups.Append(Ui.Column(8, sessionTitle, sessionList, sessionNote));
-        searchResults.SetVisible(false);
-
-        var column = Ui.Column(18, searchEntry, listGroups, searchResults);
-        column.SetMarginTop(6);
-        column.SetMarginBottom(24);
-        column.SetMarginStart(12);
-        column.SetMarginEnd(12);
-
-        var scroller = Gtk.ScrolledWindow.New();
-        scroller.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
-        scroller.SetChild(column);
-        scroller.SetVexpand(true);
-
-        var toolbar = Adw.ToolbarView.New();
-        toolbar.AddTopBar(header);
-        toolbar.SetContent(scroller);
-
-        return Adw.NavigationPage.New(toolbar, "Exercises");
-    }
-
-    private void FillLists()
-    {
-        typesList.RemoveAll();
-        sessionList.RemoveAll();
-
-        foreach (var profile in profiles.Profiles)
-        {
-            var id = profile.Id;
-            var row = ListRow(profile.Name, profile.Description, isChecked: id == profiles.ActiveProfileId, isChosen: chosen == $"type:{id}");
-            row.OnActivated += (_, _) => ShowType(id, showContent: true);
-            typesList.Append(row);
-        }
-
-        foreach (var section in learningSections)
-        {
-            var id = section.Id;
-            var row = ListRow(section.Title, "", isChecked: false, isChosen: chosen == $"settings:{id}");
-            row.OnActivated += (_, _) => ShowSettings(id);
-            sessionList.Append(row);
-        }
-    }
-
-    private static Adw.ActionRow ListRow(string title, string detail, bool isChecked, bool isChosen)
-    {
-        var row = Adw.ActionRow.New();
-        row.SetTitle(Ui.Escape(title));
-        row.SetSubtitle(Ui.Escape(detail));
-        row.SetActivatable(true);
-
-        if (isChecked)
-        {
-            var check = Gtk.Image.NewFromIconName("object-select-symbolic");
-            check.AddCssClass("accent-text");
-            check.SetTooltipText("Used by Start Learning");
-            row.AddSuffix(check);
-        }
-
-        if (isChosen)
-        {
-            row.AddCssClass("chosen-row");
-        }
-
-        row.AddSuffix(Gtk.Image.NewFromIconName(Ui.Icons.Next));
-
-        return row;
-    }
-
-    private void ShowSearch(string query)
-    {
-        Ui.RemoveAllChildren(searchResults);
-        var isSearching = query.Length > 0;
-        listGroups.SetVisible(!isSearching);
-        searchResults.SetVisible(isSearching);
-
-        if (!isSearching)
+        if (!homeIsStale)
         {
             return;
         }
 
-        bool Matches(string text) => text.Contains(query, StringComparison.OrdinalIgnoreCase);
-
-        var activeId = profiles.ActiveProfileId;
-        var activeName = profiles.Profiles.FirstOrDefault(profile => profile.Id == activeId)?.Name ?? "";
-        var foundExercises = exercises.Where(exercise => exercise.SuitsScript && (Matches(exercise.Name) || Matches(exercise.Trains) || Matches(exercise.CategoryName))).ToList();
-        var foundSettings = learningSections.SelectMany(section => section.Settings
-            .Where(setting => Matches(setting.Title) || Matches(setting.Description) || (setting.Control.Choices ?? []).Any(choice => Matches(choice.Label)))
-            .Select(setting => (section, setting))).ToList();
-
-        if (foundExercises.Count > 0)
+        try
         {
-            var list = Gtk.ListBox.New();
-            list.AddCssClass("boxed-list");
-            list.SetSelectionMode(Gtk.SelectionMode.None);
+            await ReloadStateAsync();
+            homeIsStale = false;
+            FillHome();
+        }
+        catch (Exception error)
+        {
+            await Navigator.ShowErrorAsync("Exercises could not be shown again", error);
+        }
+    }
 
-            foreach (var exercise in foundExercises)
+    private string ActiveName => profiles.Profiles.FirstOrDefault(profile => profile.Id == profiles.ActiveProfileId)?.Name ?? "";
+
+    /// <summary>The exercises of the script studied now.</summary>
+    private IEnumerable<ExerciseInfo> Available => exercises.Where(exercise => exercise.SuitsScript);
+
+    /// <summary>Liked first, then neither, then disliked; otherwise in the engine's order.</summary>
+    private List<ExerciseInfo> ExercisesIn(string category) =>
+        Available.Where(exercise => exercise.Category == category)
+            .Select((exercise, index) => (exercise, index))
+            .OrderBy(entry => entry.exercise.Preference switch { "like" => 0, "dislike" => 2, _ => 1 })
+            .ThenBy(entry => entry.index)
+            .Select(entry => entry.exercise)
+            .ToList();
+
+    // The list
+
+    private Adw.NavigationPage CreateHomePage()
+    {
+        var header = Navigator.CreateHeaderBar("Exercises");
+        var settingsButton = Ui.IconButton("emblem-system-symbolic", "Exercise Settings", () => navigation.Push(CreateSettingsPage()));
+        header.PackEnd(settingsButton);
+
+        FillHome();
+
+        var toolbar = Adw.ToolbarView.New();
+        toolbar.AddTopBar(header);
+        toolbar.SetContent(Ui.Page(homeColumn, PageWidth));
+
+        var page = Adw.NavigationPage.New(toolbar, "Exercises");
+        page.SetTag("home");
+
+        return page;
+    }
+
+    private void FillHome()
+    {
+        Ui.RemoveAllChildren(homeColumn);
+
+        var sessions = Group("Sessions");
+
+        foreach (var profile in profiles.Profiles)
+        {
+            var badge = profile.Id == profiles.ActiveProfileId ? "Start Learning" : null;
+            var focus = new SessionFocus(ProfileId: profile.Id);
+            sessions.Add(LaunchRow(SessionTypeIcon(profile.Id), profile.Name, profile.Description, badge, () => Navigator.StartSession(focus: focus)));
+        }
+
+        homeColumn.Append(Section(sessions, $"Start Learning uses {ActiveName}. Change it in Exercise Settings."));
+
+        var levels = Group("JLPT");
+
+        foreach (var level in new[] { 5, 4, 3, 2, 1 })
+        {
+            var focus = new SessionFocus(Level: level);
+            levels.Add(LaunchRow(TextIcon(level.ToString(), LevelColors[level]), $"JLPT N{level}", LevelDetails[level], null, () => Navigator.StartSession(focus: focus)));
+        }
+
+        homeColumn.Append(Section(levels, $"Only the kanji of that level, new and known, in the mix of {ActiveName}."));
+
+        var favorites = Available.Where(exercise => exercise.Preference == "like").ToList();
+
+        if (favorites.Count > 0)
+        {
+            var group = Group("Favorites");
+
+            foreach (var exercise in favorites)
             {
-                var row = ListRow(exercise.Name, exercise.CategoryName, false, false);
-                row.OnActivated += (_, _) =>
-                {
-                    ShowType(activeId, showContent: true);
-                    _ = PushTypePageAsync(activeId, "exercises");
-                };
-                list.Append(row);
+                group.Add(ExerciseLaunchRow(exercise));
             }
 
-            searchResults.Append(Ui.Column(8, Ui.Text($"Exercises in {activeName}", "heading"), list));
+            homeColumn.Append(Section(group, "Liked exercises come up more often in mixed sessions."));
         }
 
-        if (foundSettings.Count > 0)
-        {
-            var list = Gtk.ListBox.New();
-            list.AddCssClass("boxed-list");
-            list.SetSelectionMode(Gtk.SelectionMode.None);
+        var library = Group("Library");
 
-            foreach (var (section, setting) in foundSettings)
+        foreach (var category in categories)
+        {
+            var inCategory = ExercisesIn(category.Value);
+
+            if (inCategory.Count == 0)
             {
-                var row = ListRow(setting.Title, section.Title, false, false);
-                var id = section.Id;
-                row.OnActivated += (_, _) => ShowSettings(id);
-                list.Append(row);
+                continue;
             }
 
-            searchResults.Append(Ui.Column(8, Ui.Text("Every Session", "heading"), list));
+            var row = Adw.ActionRow.New();
+            row.SetTitle(Ui.Escape(category.Label));
+            row.SetSubtitle(Ui.Escape(category.Description));
+            row.AddPrefix(CategoryIcon(category.Value));
+            var count = Ui.Muted(inCategory.Count.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            count.AddCssClass("numeric");
+            row.AddSuffix(count);
+            row.AddSuffix(Gtk.Image.NewFromIconName(Ui.Icons.Next));
+            row.SetActivatable(true);
+            var shown = category;
+            row.OnActivated += (_, _) => navigation.Push(CreateCategoryPage(shown));
+            library.Add(row);
         }
 
-        if (foundExercises.Count == 0 && foundSettings.Count == 0)
+        homeColumn.Append(library);
+    }
+
+    /// <summary>One kind of exercise: a row that starts a session of all of them, then each exercise, liked ones first.</summary>
+    private Adw.NavigationPage CreateCategoryPage(NamedChoice category)
+    {
+        var practice = Adw.PreferencesGroup.New();
+        var focus = new SessionFocus(Category: category.Value);
+        practice.Add(LaunchRow(CategoryIcon(category.Value), $"Practice {category.Label}", category.Description, null, () => Navigator.StartSession(focus: focus)));
+
+        var list = Group("Exercises");
+
+        foreach (var exercise in ExercisesIn(category.Value))
         {
-            searchResults.Append(Ui.Centered(Ui.Muted($"Nothing found for “{query}”.")));
+            list.Add(ExerciseLaunchRow(exercise));
         }
+
+        var column = Ui.Column(24, practice, Section(list, "Click an exercise to practise only it. A heart brings it up more often in mixed sessions, a thumbs-down less often."));
+
+        return SubPage(category.Label, column);
     }
 
-    // The detail
-
-    private void ShowContent(string place, Adw.NavigationPage root, bool showContent)
-    {
-        chosen = place;
-        FillLists();
-        detail = Adw.NavigationView.New();
-        detail.Add(root);
-        split.SetContent(Adw.NavigationPage.New(detail, root.GetTitle()));
-
-        if (showContent)
-        {
-            split.SetShowContent(true);
-        }
-    }
-
-    private void ShowSettings(string id)
-    {
-        var section = learningSections.First(section => section.Id == id);
-        var column = Ui.Column(12, Ui.Muted("This applies to every session, whichever its type.", "caption-text"));
-        ShowContent($"settings:{id}", DetailPage(section.Title, column), showContent: true);
-        _ = FillSettingsAsync(column, id);
-    }
-
-    private async Task FillSettingsAsync(Gtk.Box column, string id)
-    {
-        var settingsView = new SettingsView(App, Navigator);
-        column.Append(await settingsView.CreateLearningSectionAsync(id));
-    }
-
-    private Adw.NavigationPage DetailPage(string title, Gtk.Widget content)
+    private static Adw.NavigationPage SubPage(string title, Gtk.Widget content)
     {
         var header = Adw.HeaderBar.New();
         header.SetTitleWidget(Adw.WindowTitle.New(title, ""));
         var toolbar = Adw.ToolbarView.New();
         toolbar.AddTopBar(header);
-        toolbar.SetContent(Ui.Page(content, 680));
+        toolbar.SetContent(Ui.Page(content, PageWidth));
 
         return Adw.NavigationPage.New(toolbar, title);
     }
 
-    private void ShowType(string id, bool showContent)
+    private static Adw.PreferencesGroup Group(string title)
     {
-        var name = profiles.Profiles.FirstOrDefault(profile => profile.Id == id)?.Name ?? "";
-        var column = Ui.Column(18, Ui.Muted("Getting ready…"));
-        var page = DetailPage(name, column);
-        ShowContent($"type:{id}", page, showContent);
-        _ = FillTypeAsync(column, id);
-        page.OnShowing += (_, _) =>
+        var group = Adw.PreferencesGroup.New();
+        group.SetTitle(Ui.Escape(title));
+
+        return group;
+    }
+
+    /// <summary>A group with a note under it, as the Mac's sections have.</summary>
+    private static Gtk.Box Section(Gtk.Widget group, string footer)
+    {
+        var note = Ui.Muted(footer, "caption-text");
+        note.SetMarginStart(4);
+
+        return Ui.Column(8, group, note);
+    }
+
+    /// <summary>A row that starts something when clicked: its icon, what it is, a badge, and a play sign.</summary>
+    private static Adw.ActionRow LaunchRow(Gtk.Widget icon, string title, string detail, string? badge, Action start)
+    {
+        var row = Adw.ActionRow.New();
+        row.SetTitle(Ui.Escape(title));
+        row.SetSubtitle(Ui.Escape(detail));
+        row.AddPrefix(icon);
+
+        if (badge is not null)
         {
-            if (column.GetFirstChild() is not null && editing?.Id == id)
+            var badgeLabel = Gtk.Label.New(badge);
+            badgeLabel.AddCssClass("launch-badge");
+            badgeLabel.SetValign(Gtk.Align.Center);
+            row.AddSuffix(badgeLabel);
+        }
+
+        var play = Gtk.Image.NewFromIconName(Ui.Icons.Play);
+        play.AddCssClass("launch-play");
+        play.SetPixelSize(12);
+        row.AddSuffix(play);
+        row.SetActivatable(true);
+        row.SetTooltipText($"Start {title}");
+        row.OnActivated += (_, _) => start();
+
+        return row;
+    }
+
+    /// <summary>One exercise: clicked, it starts a session of only it; beside it, the heart and the thumbs-down.</summary>
+    private Adw.ActionRow ExerciseLaunchRow(ExerciseInfo exercise)
+    {
+        var row = Adw.ActionRow.New();
+        row.SetTitle(Ui.Escape(exercise.Name));
+
+        var detail = exercise.CanBeHeard
+            ? exercise.Description.Length > 0 ? exercise.Description : exercise.Trains
+            : "Needs a Japanese voice on this device";
+        row.SetSubtitle(Ui.Escape(detail));
+
+        if (exercise.CanBeHeard)
+        {
+            row.SetActivatable(true);
+            row.SetTooltipText($"Start {exercise.Name}");
+            var focus = new SessionFocus(ExerciseId: exercise.Id);
+            row.OnActivated += (_, _) => Navigator.StartSession(focus: focus);
+        }
+
+        var like = PreferenceButton("akarui-heart", "Like", "liked");
+        var dislike = PreferenceButton("akarui-dislike", "Dislike", "disliked");
+        var preference = exercise.Preference;
+
+        void Show()
+        {
+            ShowPreference(like, "akarui-heart", "Like", "liked", preference == "like", exercise.Name);
+            ShowPreference(dislike, "akarui-dislike", "Dislike", "disliked", preference == "dislike", exercise.Name);
+        }
+
+        async Task PreferAsync(string chosen)
+        {
+            var previous = preference;
+            preference = preference == chosen ? "neutral" : chosen;
+            Show();
+
+            try
             {
-                FillOverview(column);
+                exercises = await App.Engine.SendAsync<List<ExerciseInfo>>("exercise.prefer", new { id = exercise.Id, preference });
+                homeIsStale = true;
             }
-        };
+            catch (Exception error)
+            {
+                preference = previous;
+                Show();
+                await Navigator.ShowErrorAsync($"How you like “{exercise.Name}” could not be saved", error);
+            }
+        }
+
+        like.OnClicked += (_, _) => _ = PreferAsync("like");
+        dislike.OnClicked += (_, _) => _ = PreferAsync("dislike");
+        Show();
+        row.AddSuffix(Ui.Row(2, like, dislike));
+
+        return row;
     }
 
-    private SessionTypeEditing? editing;
-
-    private async Task<SessionTypeEditing?> LoadEditingAsync(string id)
+    private static Gtk.Button PreferenceButton(string icon, string label, string chosenClass)
     {
-        try
-        {
-            var detailJson = await App.Engine.SendAsync("profile.get", new { id });
-            // My list, the mix and the exercises show on Learn: it builds itself again when shown.
-            editing = new SessionTypeEditing(App.Engine, detailJson, saved: () => { }, failed: Navigator.ShowErrorAsync);
+        var button = Gtk.Button.NewFromIconName($"{icon}-symbolic");
+        button.AddCssClass("flat");
+        button.AddCssClass("circular");
+        button.AddCssClass("preference");
+        button.SetValign(Gtk.Align.Center);
 
-            return editing;
-        }
-        catch (Exception error)
-        {
-            await Navigator.ShowErrorAsync("The session type could not be opened", error);
-
-            return null;
-        }
+        return button;
     }
 
-    private async Task FillTypeAsync(Gtk.Box column, string id)
+    private static void ShowPreference(Gtk.Button button, string icon, string label, string chosenClass, bool isChosen, string exerciseName)
     {
-        if (await LoadEditingAsync(id) is not null)
+        button.SetIconName(isChosen ? $"{icon}-filled-symbolic" : $"{icon}-symbolic");
+        button.SetTooltipText(isChosen ? $"{label}d “{exerciseName}”. Click to undo." : $"{label} “{exerciseName}”");
+
+        if (isChosen)
         {
-            FillOverview(column);
-        }
-    }
-
-    /// <summary>A session type on one short page: whether Start Learning uses it, its name, length and difficulty, and a row each for what it asks.</summary>
-    private void FillOverview(Gtk.Box column)
-    {
-        var shown = editing!;
-        var id = shown.Id;
-        Ui.RemoveAllChildren(column);
-
-        var about = Adw.PreferencesGroup.New();
-        about.SetDescription(Ui.Escape(shown.Text("description", "")));
-
-        if (profiles.ActiveProfileId == id)
-        {
-            var used = Adw.ActionRow.New();
-            used.SetTitle("Start Learning uses this type");
-            var check = Gtk.Image.NewFromIconName("object-select-symbolic");
-            check.AddCssClass("accent-text");
-            used.AddPrefix(check);
-            about.Add(used);
+            button.AddCssClass(chosenClass);
         }
         else
         {
-            var use = Adw.ButtonRow.New();
-            use.SetTitle("Use for Start Learning");
-            use.OnActivated += async (_, _) =>
+            button.RemoveCssClass(chosenClass);
+        }
+    }
+
+    // Icons: the small coloured squares before a row, as in the Mac's System Settings.
+
+    private static Gtk.Widget IconTile(Gtk.Widget content, string color)
+    {
+        var tile = Gtk.CenterBox.New();
+        tile.SetCenterWidget(content);
+        tile.AddCssClass("exercise-icon");
+        tile.AddCssClass(color);
+        tile.SetValign(Gtk.Align.Center);
+
+        return tile;
+    }
+
+    private static Gtk.Widget SymbolIcon(string name, string color)
+    {
+        var image = Gtk.Image.NewFromIconName($"akarui-{name}-symbolic");
+        image.SetPixelSize(14);
+
+        return IconTile(image, color);
+    }
+
+    private static Gtk.Widget TextIcon(string text, string color) => IconTile(Gtk.Label.New(text), color);
+
+    private static Gtk.Widget SessionTypeIcon(string id) => id switch
+    {
+        "smart" => SymbolIcon("sparkles", "blue"),
+        "writer" => SymbolIcon("write", "orange"),
+        "reader" => SymbolIcon("book", "teal"),
+        "listener" => SymbolIcon("hearing", "pink"),
+        "five-way" => SymbolIcon("shuffle", "purple"),
+        "rescue" => SymbolIcon("target", "red"),
+        _ => SymbolIcon("tune", "gray"),
+    };
+
+    private static Gtk.Widget CategoryIcon(string category) => category switch
+    {
+        "recognition" => SymbolIcon("eye", "indigo"),
+        "reading" => SymbolIcon("book", "teal"),
+        "writing" => SymbolIcon("write", "orange"),
+        "listening" => SymbolIcon("hearing", "pink"),
+        "vocabulary" => SymbolIcon("chat", "green"),
+        "structure" => SymbolIcon("grid", "brown"),
+        "recall" => SymbolIcon("mind", "purple"),
+        _ => SymbolIcon("tune", "gray"),
+    };
+
+    // Exercise Settings
+
+    /// <summary>
+    /// Everything that shapes automatic sessions, on one page: which session type Start Learning uses,
+    /// its length, its kinds and their weights, its exercises, how likes and dislikes count, and the
+    /// settings of every session.
+    /// </summary>
+    private Adw.NavigationPage CreateSettingsPage()
+    {
+        var column = Ui.Column(24, Ui.Muted("Getting ready…"));
+        var page = SubPage("Exercise Settings", column);
+        _ = FillSettingsAsync(column);
+
+        return page;
+    }
+
+    private async Task FillSettingsAsync(Gtk.Box column)
+    {
+        SessionTypeEditing editing;
+        JsonElement values;
+        SettingsView settingsView;
+        var sections = new List<Gtk.Widget>();
+
+        try
+        {
+            profiles = await App.Engine.SendAsync<ProfilesState>("profiles");
+            var detailJson = await App.Engine.SendAsync("profile.get", new { id = profiles.ActiveProfileId });
+            editing = new SessionTypeEditing(App.Engine, detailJson, saved: () => homeIsStale = true, failed: Navigator.ShowErrorAsync);
+            values = (await App.Engine.SendAsync("settings")).GetProperty("values").Clone();
+            settingsView = new SettingsView(App, Navigator);
+
+            foreach (var section in learningSections)
             {
-                try
+                var group = await settingsView.CreateLearningSectionAsync(section.Id);
+
+                if (group is Adw.PreferencesGroup preferences)
                 {
-                    await App.Engine.SendAsync("profile.activate", new { id });
-                    profiles = await App.Engine.SendAsync<ProfilesState>("profiles");
-                    FillLists();
-                    FillOverview(column);
+                    preferences.SetTitle(Ui.Escape(section.Title));
                 }
-                catch (Exception error)
+
+                sections.Add(group);
+            }
+        }
+        catch (Exception error)
+        {
+            await Navigator.ShowErrorAsync("Exercise Settings could not be opened", error);
+
+            return;
+        }
+
+        Ui.RemoveAllChildren(column);
+        var activeId = profiles.ActiveProfileId;
+
+        // Session type
+        var typeGroup = Group("Session Type");
+        var activeIndex = profiles.Profiles.ToList().FindIndex(profile => profile.Id == activeId);
+        var typeChoices = profiles.Profiles.Select(profile => new NamedChoice(profile.Id, profile.Name)).ToList();
+        typeGroup.Add(ComboRow("Start Learning Uses", typeChoices, activeId, id => _ = ActivateAsync(id, column)));
+
+        if (!editing.IsBuiltIn)
+        {
+            var nameRow = Adw.EntryRow.New();
+            nameRow.SetTitle("Name");
+            nameRow.SetText(editing.Text("name", ""));
+            nameRow.SetShowApplyButton(true);
+            nameRow.OnApply += async (_, _) =>
+            {
+                var name = nameRow.GetText().Trim();
+
+                if (name.Length > 0)
                 {
-                    await Navigator.ShowErrorAsync("The session type could not be chosen", error);
+                    await editing.SaveAsync(profile => profile["name"] = name, "The session type could not be renamed");
+                    profiles = await App.Engine.SendAsync<ProfilesState>("profiles");
                 }
             };
-            about.Add(use);
+            typeGroup.Add(nameRow);
         }
 
-        var nameRow = Adw.EntryRow.New();
-        nameRow.SetTitle("Name");
-        nameRow.SetText(shown.Text("name", ""));
-        nameRow.SetShowApplyButton(true);
-        nameRow.OnApply += async (_, _) =>
+        var copy = Ui.QuietButton("Make a Copy", () => _ = CopyAsync(activeId, column));
+        copy.RemoveCssClass("pill");
+        var typeButtons = Ui.Row(8, copy);
+
+        if (!editing.IsBuiltIn)
         {
-            var name = nameRow.GetText().Trim();
-
-            if (name.Length > 0)
-            {
-                await shown.SaveAsync(profile => profile["name"] = name, "The session type could not be renamed");
-                profiles = await App.Engine.SendAsync<ProfilesState>("profiles");
-                FillLists();
-            }
-        };
-        about.Add(nameRow);
-        column.Append(about);
-
-        var length = Adw.PreferencesGroup.New();
-        length.SetTitle("Length and Difficulty");
-        length.Add(SpinRow("Questions", "", shown.Number("questionCount", 20), 5, 100, 5, value =>
-            _ = shown.SaveAsync(profile => profile["questionCount"] = value, "The length could not be changed")));
-        length.Add(ComboRow("Difficulty", shown.Choices("difficulty"), shown.Text("difficulty", "adaptive"), value =>
-            _ = shown.SaveAsync(profile => profile["difficulty"] = value, "The difficulty could not be changed")));
-        length.Add(SliderRow("Recall from Memory", "Low: mostly choosing from options. High: mostly answering with nothing to choose from.",
-            shown.Number("recallShare", 50), 10, value => $"{value}%", value =>
-                _ = shown.SaveAsync(profile => profile["recallShare"] = value, "Recall from memory could not be changed")));
-        column.Append(length);
-
-        var asks = Adw.PreferencesGroup.New();
-        asks.SetTitle("What It Asks");
-        asks.Add(LinkRow("Mix", shown.MixSummary(), () => _ = PushTypePageAsync(id, "mix")));
-        var sourceLabel = shown.Choices("source").FirstOrDefault(choice => choice.Value == shown.Text("source", "new-and-known"))?.Label ?? "";
-        asks.Add(LinkRow("Characters", sourceLabel, () => _ = PushTypePageAsync(id, "characters")));
-        asks.Add(LinkRow("Exercises", ExercisesSummary(shown), () => _ = PushTypePageAsync(id, "exercises")));
-        column.Append(asks);
-
-        var copy = Ui.QuietButton("Make a Copy", () => _ = CopyAsync(id));
-        var buttons = Ui.Row(8, copy);
-
-        if (!shown.IsBuiltIn)
-        {
-            var delete = Ui.QuietButton("Delete…", () => _ = DeleteAsync(id, shown.Text("name", "")));
+            var delete = Ui.QuietButton("Delete…", () => _ = DeleteAsync(activeId, editing.Text("name", ""), column));
+            delete.RemoveCssClass("pill");
             delete.AddCssClass("destructive-action");
-            buttons.Append(delete);
+            typeButtons.Append(delete);
         }
 
-        column.Append(buttons);
+        typeButtons.SetHalign(Gtk.Align.End);
+        column.Append(Section(Ui.Column(12, typeGroup, typeButtons), "Start Learning uses this session type, and the settings below belong to it. Each session type keeps its own."));
+
+        // Session
+        var session = Group("Session");
+        session.Add(SpinRow("Questions", "", editing.Number("questionCount", 20), 5, 100, 5, value =>
+            _ = editing.SaveAsync(profile => profile["questionCount"] = value, "The length could not be changed")));
+        session.Add(ComboRow("Difficulty", editing.Choices("difficulty"), editing.Text("difficulty", "adaptive"), value =>
+            _ = editing.SaveAsync(profile => profile["difficulty"] = value, "The difficulty could not be changed")));
+        session.Add(SliderRow("Recall from Memory", "Low: mostly choosing from options. High: mostly answering with nothing to choose from.",
+            editing.Number("recallShare", 50), 0, 10, value => $"{value}%", value =>
+                _ = editing.SaveAsync(profile => profile["recallShare"] = value, "Recall from memory could not be changed")));
+        session.Add(SwitchRow("Lean toward Weak Skills", "Moves the mix toward what you forget", editing.Flag("adaptsToWeakSkills"), isOn =>
+            _ = editing.SaveAsync(profile => profile["adaptsToWeakSkills"] = isOn, "The mix could not be changed")));
+        var sourceLabel = editing.Choices("source").FirstOrDefault(choice => choice.Value == editing.Text("source", "new-and-known"))?.Label ?? "";
+        session.Add(LinkRow("Characters", "Which ones, in which order, and which skills", sourceLabel, () =>
+        {
+            var characters = Ui.Column(18);
+            FillCharacters(characters, editing);
+            navigation.Push(SubPage("Characters", characters));
+        }));
+        column.Append(session);
+
+        // Categories and their weights
+        var weights = Group("Selection Weights");
+        var weightsSection = Section(weights, "How much of a session each category takes. The weights are relative; the percentage is the part of a session.");
+
+        void FillWeights()
+        {
+            foreach (var row in weightRows)
+            {
+                weights.Remove(row);
+            }
+
+            weightRows.Clear();
+
+            foreach (var category in editing.Categories.Where(category => editing.Share(category.Value) > 0))
+            {
+                var value = category.Value;
+                var row = SliderRow(category.Label, "", editing.Share(value), 5, 5, share => editing.DescribeShare(value, share), share =>
+                    _ = editing.SaveAsync(profile => SessionTypeEditing.SetEntry(profile, "categoryShares", value, share), "The weights could not be changed"));
+                weights.Add(row);
+                weightRows.Add(row);
+            }
+
+            weightsSection.SetVisible(weightRows.Count > 0);
+        }
+
+        var kinds = Group("Categories");
+
+        foreach (var category in editing.Categories)
+        {
+            var value = category.Value;
+            var label = category.Label;
+            var row = SwitchRow(label, category.Description, editing.Share(value) > 0, isOn => _ = ToggleCategoryAsync(isOn));
+            row.AddPrefix(CategoryIcon(value));
+            kinds.Add(row);
+
+            async Task ToggleCategoryAsync(bool isOn)
+            {
+                await editing.SaveAsync(profile => SessionTypeEditing.SetEntry(profile, "categoryShares", value, isOn ? ShareWhenTurnedOn : 0),
+                    isOn ? $"{label} could not be turned on" : $"{label} could not be turned off");
+                FillWeights();
+            }
+        }
+
+        column.Append(Section(kinds, "A category that is off never comes up in this session type. You can still practise it from the library."));
+        FillWeights();
+        column.Append(weightsSection);
+
+        // Individual exercises
+        var individual = Group("Individual Exercises");
+        Adw.ActionRow? exercisesRow = null;
+        exercisesRow = LinkRow("Exercises", "Each one on or off, how often it comes, and how many times at least", ExercisesSummary(editing), () =>
+        {
+            var list = Ui.Column(18);
+            FillExercises(list, editing);
+            var page = SubPage("Exercises", list);
+            page.OnHidden += (_, _) => SetLinkValue(exercisesRow!, ExercisesSummary(editing));
+            navigation.Push(page);
+        });
+        individual.Add(exercisesRow);
+        column.Append(Section(individual, "An exercise that is off is left out of automatic sessions, but stays in the library, where you can still start it yourself."));
+
+        // Likes and dislikes
+        var exerciseValues = values.TryGetProperty("exercises", out var stored) ? stored : default;
+        var favorsLiked = exerciseValues.ValueKind != JsonValueKind.Object || !exerciseValues.TryGetProperty("favorsLiked", out var favors) || favors.GetBoolean();
+        var dislikedHandling = exerciseValues.ValueKind == JsonValueKind.Object && exerciseValues.TryGetProperty("dislikedHandling", out var handling) ? handling.GetString() ?? "less" : "less";
+        var likes = Group("Likes and Dislikes");
+        likes.Add(SwitchRow("Liked Exercises Come More Often", "Exercises with a heart get a higher priority", favorsLiked, isOn =>
+            _ = ChangePreferencesAsync(new Dictionary<string, object?> { ["favorsLiked"] = isOn })));
+        NamedChoice[] dislikedChoices = [new("less", "Come less often", "Exercises with a thumbs-down"), new("exclude", "Never come automatically", "Exercises with a thumbs-down")];
+        var dislikedRow = ComboRow("Disliked Exercises", dislikedChoices, dislikedHandling, value =>
+            _ = ChangePreferencesAsync(new Dictionary<string, object?> { ["dislikedHandling"] = value }));
+        likes.Add(dislikedRow);
+        column.Append(Section(likes, "These shape the automatic choice only. Exercises that are off stay off, and exercises a session type always includes stay in."));
+
+        // Every session
+        for (var index = 0; index < sections.Count; index++)
+        {
+            column.Append(index == 0 ? Section(sections[index], "This applies to every session, whichever its type.") : sections[index]);
+        }
+    }
+
+    private readonly List<Gtk.Widget> weightRows = [];
+
+    private async Task ChangePreferencesAsync(Dictionary<string, object?> changes)
+    {
+        try
+        {
+            await App.Engine.SendAsync("exercises.preferences", changes);
+        }
+        catch (Exception error)
+        {
+            await Navigator.ShowErrorAsync("How likes and dislikes count could not be changed", error);
+        }
     }
 
     private string ExercisesSummary(SessionTypeEditing shown)
@@ -393,14 +603,28 @@ public sealed class ExercisesView(AppState app, INavigator navigator) : AppView(
         return $"{used} of {available.Count} on";
     }
 
-    private async Task CopyAsync(string id)
+    private async Task ActivateAsync(string id, Gtk.Box column)
+    {
+        try
+        {
+            await App.Engine.SendAsync("profile.activate", new { id });
+            homeIsStale = true;
+            weightRows.Clear();
+            await FillSettingsAsync(column);
+        }
+        catch (Exception error)
+        {
+            await Navigator.ShowErrorAsync("The session type could not be chosen", error);
+        }
+    }
+
+    private async Task CopyAsync(string id, Gtk.Box column)
     {
         try
         {
             var copied = await App.Engine.SendAsync("profile.copy", new { id });
             var copiedId = copied.GetProperty("profile").GetProperty("id").GetString()!;
-            profiles = await App.Engine.SendAsync<ProfilesState>("profiles");
-            ShowType(copiedId, showContent: true);
+            await ActivateAsync(copiedId, column);
         }
         catch (Exception error)
         {
@@ -408,9 +632,9 @@ public sealed class ExercisesView(AppState app, INavigator navigator) : AppView(
         }
     }
 
-    private async Task DeleteAsync(string id, string name)
+    private async Task DeleteAsync(string id, string name, Gtk.Box column)
     {
-        var isConfirmed = await Navigator.ConfirmAsync($"Delete “{name}”?", "Start Learning then uses Smart session. Your progress is not affected.", "Delete", isDestructive: true);
+        var isConfirmed = await Navigator.ConfirmAsync($"Delete “{name}”?", "Start Learning then uses another session type. Your progress is not affected.", "Delete", isDestructive: true);
 
         if (!isConfirmed)
         {
@@ -419,61 +643,15 @@ public sealed class ExercisesView(AppState app, INavigator navigator) : AppView(
 
         try
         {
-            profiles = await App.Engine.SendAsync<ProfilesState>("profile.delete", new { id });
-            ShowType(profiles.ActiveProfileId, showContent: true);
+            await App.Engine.SendAsync("profile.delete", new { id });
+            homeIsStale = true;
+            weightRows.Clear();
+            await FillSettingsAsync(column);
         }
         catch (Exception error)
         {
             await Navigator.ShowErrorAsync("The session type could not be deleted", error);
         }
-    }
-
-    private async Task PushTypePageAsync(string id, string kind)
-    {
-        if (editing?.Id != id && await LoadEditingAsync(id) is null)
-        {
-            return;
-        }
-
-        var shown = editing!;
-        var column = Ui.Column(18);
-
-        switch (kind)
-        {
-            case "mix":
-                FillMix(column, shown);
-                break;
-            case "characters":
-                FillCharacters(column, shown);
-                break;
-            default:
-                FillExercises(column, shown);
-                break;
-        }
-
-        var title = kind switch { "mix" => "Mix", "characters" => "Characters", _ => "Exercises" };
-        detail?.Push(DetailPage(title, column));
-    }
-
-    /// <summary>How much of a session each kind of exercise takes.</summary>
-    private static void FillMix(Gtk.Box column, SessionTypeEditing shown)
-    {
-        var group = Adw.PreferencesGroup.New();
-        group.SetDescription("The shares are relative: the percentage beside each is how much of a session it takes. A kind at 0 is left out.");
-
-        foreach (var category in shown.Categories)
-        {
-            var value = category.Value;
-            group.Add(SliderRow(category.Label, category.Description, shown.Share(value), 5, share => shown.DescribeShare(value, share), share =>
-                _ = shown.SaveAsync(profile => SessionTypeEditing.SetEntry(profile, "categoryShares", value, share), "The mix could not be changed")));
-        }
-
-        column.Append(group);
-
-        var lean = Adw.PreferencesGroup.New();
-        lean.Add(SwitchRow("Lean toward Weak Skills", "Moves the mix toward what you forget", shown.Flag("adaptsToWeakSkills"), isOn =>
-            _ = shown.SaveAsync(profile => profile["adaptsToWeakSkills"] = isOn, "The mix could not be changed")));
-        column.Append(lean);
     }
 
     /// <summary>Which characters a session takes, in which order, and what is practised about them.</summary>
@@ -688,16 +866,31 @@ public sealed class ExercisesView(AppState app, INavigator navigator) : AppView(
 
     // Rows
 
-    private static Adw.ActionRow LinkRow(string title, string detail, Action open)
+    /// <summary>A row that opens a page: what it is, and its current value beside the arrow.</summary>
+    private static Adw.ActionRow LinkRow(string title, string detail, string value, Action open)
     {
         var row = Adw.ActionRow.New();
         row.SetTitle(Ui.Escape(title));
         row.SetSubtitle(Ui.Escape(detail));
         row.SetActivatable(true);
+        var valueLabel = Ui.Muted(value);
+        valueLabel.SetWrap(false);
+        row.AddSuffix(valueLabel);
         row.AddSuffix(Gtk.Image.NewFromIconName(Ui.Icons.Next));
         row.OnActivated += (_, _) => open();
+        linkValues.AddOrUpdate(row, valueLabel);
 
         return row;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Adw.ActionRow, Gtk.Label> linkValues = [];
+
+    private static void SetLinkValue(Adw.ActionRow row, string value)
+    {
+        if (linkValues.TryGetValue(row, out var label))
+        {
+            label.SetText(value);
+        }
     }
 
     private static Adw.SwitchRow SwitchRow(string title, string detail, bool isOn, Action<bool> change)
@@ -785,8 +978,8 @@ public sealed class ExercisesView(AppState app, INavigator navigator) : AppView(
         return row;
     }
 
-    /// <summary>A slider from 0 to 100 that saves once it rests, with its value beside the title.</summary>
-    private static Adw.PreferencesRow SliderRow(string title, string detail, int value, int step, Func<int, string> format, Action<int> commit)
+    /// <summary>A slider up to 100 that saves once it rests, with its value beside the title.</summary>
+    private static Adw.PreferencesRow SliderRow(string title, string detail, int value, int minimum, int step, Func<int, string> format, Action<int> commit)
     {
         var valueLabel = Ui.Text(format(value));
         valueLabel.AddCssClass("numeric");
@@ -802,10 +995,11 @@ public sealed class ExercisesView(AppState app, INavigator navigator) : AppView(
             column.Append(Ui.Muted(detail, "caption-text"));
         }
 
-        var scale = Gtk.Scale.NewWithRange(Gtk.Orientation.Horizontal, 0, 100, step);
+        var scale = Gtk.Scale.NewWithRange(Gtk.Orientation.Horizontal, minimum, 100, step);
         scale.SetValue(value);
         scale.SetDrawValue(false);
         scale.SetTooltipText(title);
+        Ui.PassScrollingOn(scale);
         column.Append(scale);
         column.SetMarginTop(10);
         column.SetMarginBottom(6);

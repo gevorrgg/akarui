@@ -8,6 +8,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -82,7 +84,7 @@ class StudyFlowTest {
             "Cards" to null,
             "Decks" to "JLPT N5",
             "Reading" to "Quick Reading",
-            "Exercises" to "Session types",
+            "Exercises" to "Sessions",
             "Progress" to "Study Days",
             "Settings" to "Light or dark",
             "Learn" to "Start Learning",
@@ -126,7 +128,7 @@ class StudyFlowTest {
         assertFalse(exists(hasText("New characters a day")))
 
         openPage("Exercises")
-        tap(hasText("Study") and hasClickAction())
+        openExerciseSettings()
         waitFor(hasText("New characters a day"), STEP_TIMEOUT)
         assertFalse(exists(hasText("Light or dark")))
     }
@@ -134,27 +136,27 @@ class StudyFlowTest {
     /** A change to the session type is saved by the engine, not only shown. */
     @Test
     fun aChangedSessionTypeStaysChanged() {
-        tap(hasText("Exercises") and hasClickAction())
-        openSmartSession()
+        openPage("Exercises")
+        openExerciseSettings()
         tap(hasContentDescription("Difficulty, Adapts to you"))
         tap(hasText("Hard") and hasClickAction())
         waitFor(hasContentDescription("Difficulty, Hard"), STEP_TIMEOUT)
 
         tap(hasText("Learn") and hasClickAction())
         waitFor(hasText("Start Learning"), STEP_TIMEOUT)
-        tap(hasText("Exercises") and hasClickAction())
-        openSmartSession()
+        openPage("Exercises")
+        openExerciseSettings()
         waitFor(hasContentDescription("Difficulty, Hard"), STEP_TIMEOUT)
     }
 
-    /** A session type is a short page; its mix and its exercises open pages of their own, and back returns. */
+    /** Exercise Settings holds everything; its characters and its exercises open pages of their own, and back returns. */
     @Test
-    fun eachPartOfASessionTypeOpensItsOwnPage() {
-        tap(hasText("Exercises") and hasClickAction())
-        openSmartSession()
+    fun eachPartOfExerciseSettingsOpensItsOwnPage() {
+        openPage("Exercises")
+        openExerciseSettings()
 
-        tap(hasText("Mix") and hasClickAction())
-        waitFor(hasText("Lean toward weak skills"), STEP_TIMEOUT)
+        tap(hasText("Characters") and hasClickAction())
+        waitFor(hasText("Take them from"), STEP_TIMEOUT)
         tap(hasContentDescription("Back"))
 
         // The row of the page, not the navigation item: it also says how many are on.
@@ -164,16 +166,49 @@ class StudyFlowTest {
         tap(hasText("Done"))
 
         tap(hasContentDescription("Back"))
-        waitFor(hasText("What it asks"), STEP_TIMEOUT)
+        waitFor(hasText("Likes and dislikes"), STEP_TIMEOUT)
+    }
+
+    /** As on the Mac: a kind of exercise lists its exercises, and a liked one appears in Favorites. */
+    @Test
+    fun aLikedExerciseAppearsInFavorites() {
+        openPage("Exercises")
+        tap(hasText("Writing") and hasClickAction())
+        tap(hasContentDescription("Like Guided strokes"))
+        waitFor(hasContentDescription("Liked Guided strokes", substring = true), STEP_TIMEOUT)
+        tap(hasContentDescription("Back"))
+        waitFor(hasText("Favorites"), STEP_TIMEOUT)
+
+        // Back to as it was, for the other tests.
+        tap(hasContentDescription("Liked Guided strokes", substring = true))
+        compose.waitUntil(STEP_TIMEOUT) { !exists(hasText("Favorites")) }
+    }
+
+    /** Holding a card shows it over the page; letting go hides it, and nothing opens. */
+    @Test
+    fun holdingACardPeeksWithoutOpeningIt() {
+        openPage("Cards")
+        val tile = hasContentDescription("日, ", substring = true)
+        waitFor(tile, READING_TIMEOUT)
+
+        compose.onAllNodes(tile).onFirst().performTouchInput {
+            down(center)
+            advanceEventTime(600)
+        }
+        waitFor(hasText("strokes", substring = true), STEP_TIMEOUT)
+
+        compose.onAllNodes(tile).onFirst().performTouchInput { up() }
+        compose.waitUntil(STEP_TIMEOUT) { !exists(hasText("strokes", substring = true)) }
+        assertFalse(exists(hasText("Study it now")))
     }
 
     /**
-     * Opens a page from the navigation; on a phone Progress and Settings are not in the bar but in
+     * Opens a page from the navigation; on a phone Reading and Exercises are not in the bar but in
      * Learn's, so they are opened from there.
      */
     private fun openPage(page: String) {
         val item = hasText(page) and hasClickAction()
-        if (page in listOf("Progress", "Settings")) {
+        if (page in listOf("Reading", "Exercises")) {
             waitFor(hasText("Learn") and hasClickAction(), STEP_TIMEOUT)
             if (!exists(item)) {
                 tapIfShown(hasContentDescription("Back to Learn"))
@@ -185,15 +220,10 @@ class StudyFlowTest {
         tap(item)
     }
 
-    /** The session type Start Learning uses, opened from the list (on a phone, over it). */
-    private fun openSmartSession() {
-        waitFor(hasText("Smart session"), STEP_TIMEOUT)
-
-        if (!exists(hasText("What it asks"))) {
-            tap(hasText("Smart session") and hasClickAction())
-        }
-
-        waitFor(hasText("What it asks"), STEP_TIMEOUT)
+    /** Exercise Settings, opened with the gear beside the title of Exercises. */
+    private fun openExerciseSettings() {
+        tap(hasContentDescription("Exercise Settings"))
+        waitFor(hasText("Start Learning uses"), STEP_TIMEOUT)
     }
 
     private fun exists(matcher: SemanticsMatcher): Boolean =
@@ -201,7 +231,10 @@ class StudyFlowTest {
 
     private fun tap(matcher: SemanticsMatcher) {
         waitFor(matcher, STEP_TIMEOUT)
-        compose.onAllNodes(matcher).onFirst().performClick()
+        val node = compose.onAllNodes(matcher).onFirst()
+        // Rows further down a page are scrolled to first, as a finger would.
+        runCatching { node.performScrollTo() }
+        node.performClick()
     }
 
     /** Taps the first node that matches, if there is one when it is tapped. */

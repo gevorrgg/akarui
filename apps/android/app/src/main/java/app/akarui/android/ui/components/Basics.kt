@@ -42,7 +42,8 @@ import app.akarui.android.ui.theme.Radius
 /** A scrolling page whose content stays at a readable width on tablets. */
 @Composable
 fun Page(maximumWidth: Dp = 680.dp, content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+    // What scrolls up fades out under the page's bar (within the page's top margin, so nothing at rest).
+    Box(Modifier.fillMaxSize().fadingTopEdge(16.dp).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier.widthIn(max = maximumWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(Akarui.appearance.gap),
@@ -70,6 +71,8 @@ fun readableListPadding(maximumWidth: Dp = 820.dp, margin: Dp = 16.dp, top: Dp =
 fun PageTopBar(title: String, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
         title = { Text(title, fontWeight = FontWeight.SemiBold) },
+        // A page shown over Learn on a phone goes back to it from here.
+        navigationIcon = { BackToLearnButton() },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = Akarui.colors.page,

@@ -1,14 +1,14 @@
-#if os(macOS)
 import SwiftUI
 
-/// Exercises on the Mac: one column under the app's own sidebar, never a second one. The page lists
-/// what can be started (session types, then the library of exercises by kind); every row starts its
-/// session at once. The gear opens Exercise Settings as a page of its own, and Back returns here.
-struct MacExercises: View {
+/// Exercises, the same on the Mac, iPad and iPhone. The page lists what can be started (session types,
+/// the JLPT levels, liked exercises, then the library of exercises by kind); every row starts its
+/// session at once. The gear opens Exercise Settings as a page of its own, and Back returns here. On
+/// the Mac it is one column under the app's own sidebar, never a second one.
+struct ExercisesHome: View {
     @Environment(AppState.self) private var state
     @Environment(Navigator.self) private var navigator
     let loaded: ExercisesState
-    @State private var path: [MacExercisesRoute] = []
+    @State private var path: [ExercisesRoute] = []
     /// The exercises with their likes, changed here at once and then as the engine says.
     @State private var exercises: [ExerciseInfo]
 
@@ -31,7 +31,8 @@ struct MacExercises: View {
                         .help("Exercise Settings")
                     }
                 }
-                .navigationDestination(for: MacExercisesRoute.self, destination: destination)
+                .closesOverLearn()
+                .navigationDestination(for: ExercisesRoute.self, destination: destination)
         }
         .onChange(of: loaded.exercises) { _, newExercises in exercises = newExercises }
     }
@@ -43,7 +44,7 @@ struct MacExercises: View {
             FormSection(title: "Sessions", footer: "Start Learning uses \(activeName). Change it in Exercise Settings.") {
                 ForEach(loaded.profiles.profiles) { profile in
                     LaunchRow(
-                        icon: MacExerciseIcon.forSessionType(profile.id),
+                        icon: ExerciseIcon.forSessionType(profile.id),
                         title: profile.name,
                         detail: profile.description,
                         badge: profile.id == loaded.profiles.activeProfileId ? "Start Learning" : nil
@@ -56,7 +57,7 @@ struct MacExercises: View {
             FormSection(title: "JLPT", footer: "Only the kanji of that level, new and known, in the mix of \(activeName).") {
                 ForEach([5, 4, 3, 2, 1], id: \.self) { level in
                     LaunchRow(
-                        icon: MacExerciseIcon(symbol: "\(level).square", color: Self.levelColors[level] ?? .gray),
+                        icon: ExerciseIcon(symbol: "\(level).square", color: Self.levelColors[level] ?? .gray),
                         title: "JLPT N\(level)",
                         detail: Self.levelDetails[level] ?? "",
                         badge: nil
@@ -78,9 +79,9 @@ struct MacExercises: View {
 
             FormSection(title: "Library") {
                 ForEach(categories, id: \.value) { category in
-                    NavigationLink(value: MacExercisesRoute.category(category.value)) {
+                    NavigationLink(value: ExercisesRoute.category(category.value)) {
                         HStack(spacing: 10) {
-                            MacExerciseIcon.forCategory(category.value)
+                            ExerciseIcon.forCategory(category.value)
                             RowLabel(title: category.label, detail: category.description)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Text("\(exercises(in: category.value).count)")
@@ -96,17 +97,17 @@ struct MacExercises: View {
     }
 
     @ViewBuilder
-    private func destination(_ route: MacExercisesRoute) -> some View {
+    private func destination(_ route: ExercisesRoute) -> some View {
         switch route {
         case .category(let category):
-            MacExerciseCategoryPage(
+            ExerciseCategoryPage(
                 category: categories.first { $0.value == category } ?? NamedChoice(value: category, label: category, description: DefaultText(wrappedValue: "")),
                 exercises: exercises(in: category),
                 sessionType: activeSessionType,
                 prefer: prefer
             )
         case .settings:
-            MacExerciseSettings(loaded: loaded, exercises: exercises)
+            ExerciseSettingsPage(loaded: loaded, exercises: exercises)
         case .characters(let id):
             WithSessionType(id: id) { editing in CharactersPage(editing: editing) }
         case .exercises(let id):
@@ -177,7 +178,7 @@ struct MacExercises: View {
 }
 
 /// Where Exercises leads.
-enum MacExercisesRoute: Hashable {
+enum ExercisesRoute: Hashable {
     case category(String)
     case settings
     case characters(String)
@@ -188,7 +189,13 @@ enum MacExercisesRoute: Hashable {
 
 /// One kind of exercise: a row that starts a session of all of them, then each exercise, liked
 /// ones first.
-private struct MacExerciseCategoryPage: View {
+private struct ExerciseCategoryPage: View {
+    #if os(macOS)
+    private static let pressWord = "Click"
+    #else
+    private static let pressWord = "Tap"
+    #endif
+
     @Environment(Navigator.self) private var navigator
     let category: NamedChoice
     let exercises: [ExerciseInfo]
@@ -198,12 +205,12 @@ private struct MacExerciseCategoryPage: View {
     var body: some View {
         Form {
             FormSection(title: "") {
-                LaunchRow(icon: MacExerciseIcon.forCategory(category.value), title: "Practice \(category.label)", detail: category.description, badge: nil) {
+                LaunchRow(icon: ExerciseIcon.forCategory(category.value), title: "Practice \(category.label)", detail: category.description, badge: nil) {
                     navigator.startSession(focus: SessionFocus(category: category.value))
                 }
             }
 
-            FormSection(title: "Exercises", footer: "Click an exercise to practise only it. A heart brings it up more often in mixed sessions, a thumbs-down less often.") {
+            FormSection(title: "Exercises", footer: "\(Self.pressWord) an exercise to practise only it. A heart brings it up more often in mixed sessions, a thumbs-down less often.") {
                 ForEach(exercises, id: \.id) { exercise in
                     ExerciseLaunchRow(exercise: exercise, sessionType: sessionType, prefer: prefer)
                 }
@@ -217,7 +224,7 @@ private struct MacExerciseCategoryPage: View {
 
 /// A row that starts something when clicked, lit up under the pointer like a list row.
 private struct LaunchRow: View {
-    let icon: MacExerciseIcon
+    let icon: ExerciseIcon
     let title: String
     let detail: String
     let badge: String?
@@ -287,8 +294,15 @@ private struct ExerciseLaunchRow: View {
     }
 }
 
-/// Like, dislike, or neither: clicking the one already chosen goes back to neither.
+/// Like, dislike, or neither: choosing the one already chosen goes back to neither.
 private struct PreferenceButtons: View {
+    /// A finger needs the larger target Apple asks for; a pointer does not.
+    #if os(macOS)
+    private static let buttonSize = CGSize(width: 24, height: 22)
+    #else
+    private static let buttonSize = CGSize(width: 40, height: 44)
+    #endif
+
     let exercise: ExerciseInfo
     let prefer: (ExerciseInfo, String) -> Void
 
@@ -308,11 +322,14 @@ private struct PreferenceButtons: View {
         } label: {
             Image(systemName: isChosen ? "\(symbol).fill" : symbol)
                 .foregroundStyle(isChosen ? AnyShapeStyle(color) : AnyShapeStyle(.tertiary))
-                .frame(width: 24, height: 22)
+                .frame(width: Self.buttonSize.width, height: Self.buttonSize.height)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .help(isChosen ? "\(label)d. Click to undo." : label)
+        #if os(iOS)
+        .sensoryFeedback(.selection, trigger: isChosen)
+        #endif
         .accessibilityLabel("\(label) \(exercise.name)")
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
@@ -345,45 +362,51 @@ private struct HoverRowStyle: ButtonStyle {
     }
 }
 
-/// The small coloured square before a row, as in System Settings.
-struct MacExerciseIcon: View {
+/// The small coloured square before a row, as in System Settings and the Settings app.
+struct ExerciseIcon: View {
+    #if os(macOS)
+    private static let side: CGFloat = 22
+    #else
+    private static let side: CGFloat = 29
+    #endif
+
     let symbol: String
     let color: Color
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 5, style: .continuous)
+        RoundedRectangle(cornerRadius: Self.side * 0.24, style: .continuous)
             .fill(color.gradient)
-            .frame(width: 22, height: 22)
+            .frame(width: Self.side, height: Self.side)
             .overlay {
                 Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: Self.side * 0.55, weight: .medium))
                     .foregroundStyle(.white)
             }
             .accessibilityHidden(true)
     }
 
-    static func forSessionType(_ id: String) -> MacExerciseIcon {
+    static func forSessionType(_ id: String) -> ExerciseIcon {
         switch id {
-        case "smart": MacExerciseIcon(symbol: "sparkles", color: .blue)
-        case "writer": MacExerciseIcon(symbol: "pencil.and.scribble", color: .orange)
-        case "reader": MacExerciseIcon(symbol: "book", color: .teal)
-        case "listener": MacExerciseIcon(symbol: "ear", color: .pink)
-        case "five-way": MacExerciseIcon(symbol: "shuffle", color: .purple)
-        case "rescue": MacExerciseIcon(symbol: "scope", color: .red)
-        default: MacExerciseIcon(symbol: "slider.horizontal.3", color: .gray)
+        case "smart": ExerciseIcon(symbol: "sparkles", color: .blue)
+        case "writer": ExerciseIcon(symbol: "pencil.and.scribble", color: .orange)
+        case "reader": ExerciseIcon(symbol: "book", color: .teal)
+        case "listener": ExerciseIcon(symbol: "ear", color: .pink)
+        case "five-way": ExerciseIcon(symbol: "shuffle", color: .purple)
+        case "rescue": ExerciseIcon(symbol: "scope", color: .red)
+        default: ExerciseIcon(symbol: "slider.horizontal.3", color: .gray)
         }
     }
 
-    static func forCategory(_ category: String) -> MacExerciseIcon {
+    static func forCategory(_ category: String) -> ExerciseIcon {
         switch category {
-        case "recognition": MacExerciseIcon(symbol: "eye", color: .indigo)
-        case "reading": MacExerciseIcon(symbol: "character.book.closed", color: .teal)
-        case "writing": MacExerciseIcon(symbol: "pencil.and.scribble", color: .orange)
-        case "listening": MacExerciseIcon(symbol: "ear", color: .pink)
-        case "vocabulary": MacExerciseIcon(symbol: "text.bubble", color: .green)
-        case "structure": MacExerciseIcon(symbol: "square.grid.2x2", color: .brown)
-        case "recall": MacExerciseIcon(symbol: "brain.head.profile", color: .purple)
-        default: MacExerciseIcon(symbol: "circle", color: .gray)
+        case "recognition": ExerciseIcon(symbol: "eye", color: .indigo)
+        case "reading": ExerciseIcon(symbol: "character.book.closed", color: .teal)
+        case "writing": ExerciseIcon(symbol: "pencil.and.scribble", color: .orange)
+        case "listening": ExerciseIcon(symbol: "ear", color: .pink)
+        case "vocabulary": ExerciseIcon(symbol: "text.bubble", color: .green)
+        case "structure": ExerciseIcon(symbol: "square.grid.2x2", color: .brown)
+        case "recall": ExerciseIcon(symbol: "brain.head.profile", color: .purple)
+        default: ExerciseIcon(symbol: "circle", color: .gray)
         }
     }
 }
@@ -393,7 +416,7 @@ struct MacExerciseIcon: View {
 /// Everything that shapes automatic sessions, on one page in the manner of System Settings: which
 /// session type Start Learning uses, its length, its kinds and their weights, its exercises, how likes
 /// and dislikes count, and the settings of every session.
-private struct MacExerciseSettings: View {
+private struct ExerciseSettingsPage: View {
     @Environment(AppState.self) private var state
     let loaded: ExercisesState
     let exercises: [ExerciseInfo]
@@ -476,7 +499,7 @@ private struct MacExerciseSettings: View {
                 }
                 .akaruiSwitch()
 
-                NavigationLink(value: MacExercisesRoute.characters(activeId)) {
+                NavigationLink(value: ExercisesRoute.characters(activeId)) {
                     LabeledContent {
                         Text(choices.source.first { $0.value == sessionType.source }?.label ?? "")
                     } label: {
@@ -493,7 +516,7 @@ private struct MacExerciseSettings: View {
                         editing.save(changed, isOn ? "Turning on \(category.label)" : "Turning off \(category.label)")
                     })) {
                         HStack(spacing: 10) {
-                            MacExerciseIcon.forCategory(category.value)
+                            ExerciseIcon.forCategory(category.value)
                             RowLabel(title: category.label, detail: category.description)
                         }
                     }
@@ -521,7 +544,7 @@ private struct MacExerciseSettings: View {
             }
 
             FormSection(title: "Individual exercises", footer: "An exercise that is off is left out of automatic sessions, but stays in the library, where you can still start it yourself.") {
-                NavigationLink(value: MacExercisesRoute.exercises(activeId)) {
+                NavigationLink(value: ExercisesRoute.exercises(activeId)) {
                     LabeledContent {
                         Text(exercisesSummary(sessionType))
                     } label: {
@@ -624,4 +647,3 @@ private struct MacExerciseSettings: View {
         }
     }
 }
-#endif

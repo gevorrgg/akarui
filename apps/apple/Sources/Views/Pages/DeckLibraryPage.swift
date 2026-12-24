@@ -6,6 +6,9 @@ import SwiftUI
 struct DeckLibraryPage: View {
     @Environment(AppState.self) private var state
     @Environment(\.akarui) private var akarui
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     @State private var path: [DeckRoute] = []
     @State private var library: DeckLibrary?
     @State private var results: DeckLibrary?
@@ -25,7 +28,7 @@ struct DeckLibraryPage: View {
         PageNavigationStack(path: $path) {
             content
                 .navigationTitle("Decks")
-                .cornerSearch(text: $query, prompt: "Search decks") {
+                .cornerSearch(title: "Decks", text: $query, prompt: "Search decks", onPhoneToo: true) {
                     NewDeckButton { isCreating = true }
                 }
                 .navigationDestination(for: DeckRoute.self) { route in
@@ -74,22 +77,30 @@ struct DeckLibraryPage: View {
     private var content: some View {
         list
             .softTopBar {
-                VStack(spacing: 12) {
-                    levelPicker
-                        .disabled(!trimmedQuery.isEmpty)
-
-                    // Another level's count slides in with its decks.
-                    ZStack {
-                        if trimmedQuery.isEmpty, let library, let level = chosenDeckLevel(in: library) {
-                            LearnedCountLine(learned: level.learnedCount, total: level.totalCount)
-                                .id(level.level)
-                                .transition(slideTransition)
+                Group {
+                    if isPhone {
+                        // On iPhone the level is a small menu, with the count beside it: one short line.
+                        HStack(spacing: 12) {
+                            levelMenu
+                                .disabled(!trimmedQuery.isEmpty)
+                            learnedCount
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 20)
+                    } else {
+                        VStack(spacing: 12) {
+                            levelPicker
+                                .disabled(!trimmedQuery.isEmpty)
+                            learnedCount
                         }
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
                 .padding(.bottom, 4)
+                #if os(iOS)
+                .background(PageHaze(color: akarui.colors.page))
+                #endif
             }
             .softWindowTop()
             .characterPeekHost()
@@ -109,21 +120,52 @@ struct DeckLibraryPage: View {
         .frame(maxHeight: .infinity)
     }
 
-    @ViewBuilder
-    private var levelPicker: some View {
+    @ViewBuilder private var levelPicker: some View {
         if let levels = library?.levels {
-            GlassChoice(
-                choices: levels.map { Choice(value: JSONValue($0.level), label: $0.name.replacingOccurrences(of: "JLPT ", with: "")) },
-                chosenValue: String(chosenLevel),
-                label: "JLPT level"
-            ) { level in
-                let order = levels.map(\.level)
-                let chosen = Int(level) ?? 5
-                movesForward = (order.firstIndex(of: chosen) ?? 0) >= (order.firstIndex(of: chosenLevel) ?? 0)
-                shownLevel = chosen
-                savedLevel = chosen
+            GlassChoice(choices: levelChoices(levels), chosenValue: String(chosenLevel), label: "JLPT level") { level in
+                choose(level, in: levels)
             }
         }
+    }
+
+    @ViewBuilder private var levelMenu: some View {
+        if let levels = library?.levels {
+            ChoiceMenu(choices: levelChoices(levels), chosenValue: String(chosenLevel), label: "JLPT level") { level in
+                choose(level, in: levels)
+            }
+        }
+    }
+
+    /// The chosen level's count; another level's count slides in with its decks.
+    private var learnedCount: some View {
+        ZStack {
+            if trimmedQuery.isEmpty, let library, let level = chosenDeckLevel(in: library) {
+                LearnedCountLine(learned: level.learnedCount, total: level.totalCount)
+                    .id(level.level)
+                    .transition(slideTransition)
+            }
+        }
+    }
+
+    private func levelChoices(_ levels: [DeckLevel]) -> [Choice] {
+        levels.map { Choice(value: JSONValue($0.level), label: $0.name.replacingOccurrences(of: "JLPT ", with: "")) }
+    }
+
+    private func choose(_ level: String, in levels: [DeckLevel]) {
+        let order = levels.map(\.level)
+        let chosen = Int(level) ?? 5
+        movesForward = (order.firstIndex(of: chosen) ?? 0) >= (order.firstIndex(of: chosenLevel) ?? 0)
+        shownLevel = chosen
+        savedLevel = chosen
+    }
+
+    /// iPhone, and the iPhone Duo folded: room for one short line above the decks.
+    private var isPhone: Bool {
+        #if os(iOS)
+        sizeClass == .compact
+        #else
+        false
+        #endif
     }
 
     private func openDeck(_ id: String) {
@@ -577,6 +619,8 @@ private struct KanjiGrid: View {
                         open(item.symbol)
                     }
                 }
+                #if os(macOS)
+                // On iPhone and iPad holding a kanji shows its card; a kanji is taken out with Edit.
                 .contextMenu {
                     Button("Open \(item.symbol)") { open(item.symbol) }
 
@@ -584,6 +628,7 @@ private struct KanjiGrid: View {
                         Button("Remove from Deck", role: .destructive) { remove(item.symbol) }
                     }
                 }
+                #endif
             }
         }
         .frame(maxWidth: .infinity)

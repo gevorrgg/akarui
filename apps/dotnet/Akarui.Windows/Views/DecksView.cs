@@ -215,9 +215,13 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
             suffixes.Add(count);
         }
 
-        return ListRow.Create(Theme, deck.Name, string.Join(" · ", details), preview, suffixes,
+        var row = ListRow.Create(Theme, deck.Name, string.Join(" · ", details), preview, suffixes,
             open: () => _ = OpenDeckAsync(deck.Id),
-            peek: anchor => _ = PeekAsync(anchor, deck.Id));
+            shouldOpen: Navigator.Peek.ShouldOpen);
+        // Held down, it shows the deck at a glance until it is let go.
+        Navigator.Peek.AttachDeck(row, deck.Id, App.Engine, Theme);
+
+        return row;
     }
 
     private async Task ReloadLibraryAsync()
@@ -314,74 +318,6 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         contentHost.Children.Add(page);
     }
 
-    // A deck at a glance
-
-    private async Task PeekAsync(FrameworkElement anchor, string id)
-    {
-        DeckDetail detail;
-
-        try
-        {
-            detail = await App.Engine.SendAsync<DeckDetail>("deck", new { id });
-        }
-        catch (Exception error)
-        {
-            await Navigator.ShowErrorAsync("The deck could not be opened", error);
-
-            return;
-        }
-
-        var flyout = new Flyout();
-        var column = Ui.Column(12);
-        column.Width = 320;
-
-        var title = Ui.Centered(Ui.Heading(detail.Name, Theme, Ui.BodyLargeSize));
-        column.Children.Add(title);
-
-        if (detail.Description.Length > 0)
-        {
-            var description = Ui.Centered(Ui.Muted(detail.Description, Theme));
-            description.TextAlignment = TextAlignment.Center;
-            column.Children.Add(description);
-        }
-
-        var tiles = new WrapPanel { Spacing = 6, CentersLines = true };
-
-        foreach (var kanji in detail.Kanji.Take(24))
-        {
-            tiles.Children.Add(KanjiTiles.Peek(kanji, Theme));
-        }
-
-        column.Children.Add(tiles);
-        column.Children.Add(Ui.Centered(Ui.Muted(PeekSummary(detail), Theme, Ui.CaptionSize)));
-
-        var open = Ui.Centered(Ui.PrimaryButton("Open", (_, _) =>
-        {
-            flyout.Hide();
-            _ = OpenDeckAsync(id);
-        }));
-        column.Children.Add(open);
-
-        flyout.Content = column;
-        flyout.ShowAt(anchor);
-    }
-
-    private static string PeekSummary(DeckDetail detail)
-    {
-        var parts = new List<string> { detail.Count == 1 ? "1 kanji" : $"{detail.Count} kanji", $"{detail.LearnedCount} learned" };
-
-        if (detail.LearningCount > 0)
-        {
-            parts.Add($"{detail.LearningCount} learning");
-        }
-
-        if (detail.IsInStudy)
-        {
-            parts.Add("in My list");
-        }
-
-        return string.Join(" · ", parts);
-    }
 
     // A deck's own page
 
@@ -587,7 +523,14 @@ public sealed class DeckPage
         var description = $"{kanji.Symbol}, {kanji.Meaning}, {reading}, {stateName}";
         AutomationProperties.SetName(button, description);
         ToolTipService.SetToolTip(button, description);
-        button.Click += (_, _) => _ = OpenCharacterAsync(kanji.Symbol);
+        button.Click += (_, _) =>
+        {
+            if (navigator.Peek.ShouldOpen(button))
+            {
+                _ = OpenCharacterAsync(kanji.Symbol);
+            }
+        };
+        navigator.Peek.AttachCharacter(button, () => kanji.Symbol, app.Engine, Theme);
 
         if (detail.IsCustom)
         {

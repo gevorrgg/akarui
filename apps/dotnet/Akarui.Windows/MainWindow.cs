@@ -1,4 +1,5 @@
 using Akarui.Shared;
+using Akarui.Shared.Protocol;
 using Akarui.Windows.Controls;
 using Akarui.Windows.Services;
 using Akarui.Windows.Views;
@@ -21,11 +22,14 @@ public interface INavigator
     XamlRoot XamlRoot { get; }
     void ShowLearn();
     void ShowPageNamed(string page);
-    void StartSession(IReadOnlyList<string>? onlySymbols = null);
+    void StartSession(IReadOnlyList<string>? onlySymbols = null, SessionFocus? focus = null);
     Task OpenCharacterAsync(string symbol);
     Task ShowErrorAsync(string title, Exception error);
     Task<bool> ConfirmAsync(string heading, string body, string confirmLabel, bool isDestructive);
     void ShowToast(string text);
+
+    /// <summary>The layer over the pages where a held tile shows its card.</summary>
+    PeekLayer Peek { get; }
 }
 
 /// <summary>
@@ -43,6 +47,8 @@ public sealed class MainWindow : Window, INavigator
     private readonly NavigationView navigation = new();
     private readonly Border contentArea = new();
     private readonly Grid pageHost = new();
+
+    public PeekLayer Peek { get; } = new();
     private readonly InfoBar toast = new() { IsClosable = false, Severity = InfoBarSeverity.Informational };
     private CancellationTokenSource? toastTimer;
     private readonly UISettings systemSettings = new();
@@ -114,6 +120,7 @@ public sealed class MainWindow : Window, INavigator
         contentArea.CornerRadius = new CornerRadius(8, 0, 0, 0);
         var contentLayers = new Grid();
         contentLayers.Children.Add(pageHost);
+        contentLayers.Children.Add(Peek.Root);
         toast.VerticalAlignment = VerticalAlignment.Bottom;
         toast.HorizontalAlignment = HorizontalAlignment.Center;
         toast.Margin = new Thickness(16, 0, 16, 24);
@@ -405,9 +412,9 @@ public sealed class MainWindow : Window, INavigator
         }
     }
 
-    public void StartSession(IReadOnlyList<string>? onlySymbols = null)
+    public void StartSession(IReadOnlyList<string>? onlySymbols = null, SessionFocus? focus = null)
     {
-        ShowView(new SessionView(app!, this, onlySymbols), SessionPosition);
+        ShowView(new SessionView(app!, this, onlySymbols, focus), SessionPosition);
     }
 
     public async Task OpenCharacterAsync(string symbol)

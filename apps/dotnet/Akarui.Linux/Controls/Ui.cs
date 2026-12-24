@@ -42,6 +42,35 @@ public static class Ui
         public const string Settings = "akarui-settings-symbolic";
     }
 
+    /// <summary>
+    /// The wheel over a slider scrolls the page, as everywhere else on it, rather than moving the
+    /// slider: a long page is read by scrolling past its sliders. Dragging and keys still move it.
+    /// </summary>
+    public static void PassScrollingOn(Gtk.Widget slider)
+    {
+        var scrolling = Gtk.EventControllerScroll.New(Gtk.EventControllerScrollFlags.Vertical);
+        scrolling.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+        scrolling.OnScroll += (_, args) =>
+        {
+            var parent = slider.GetParent();
+
+            while (parent is not null and not Gtk.ScrolledWindow)
+            {
+                parent = parent.GetParent();
+            }
+
+            if (parent is Gtk.ScrolledWindow page)
+            {
+                var adjustment = page.GetVadjustment()!;
+                var distance = scrolling.GetUnit() == Gdk.ScrollUnit.Wheel ? args.Dy * Math.Max(40, adjustment.GetPageSize() / 8) : args.Dy;
+                adjustment.SetValue(Math.Clamp(adjustment.GetValue() + distance, adjustment.GetLower(), adjustment.GetUpper() - adjustment.GetPageSize()));
+            }
+
+            return true;
+        };
+        slider.AddController(scrolling);
+    }
+
     // Text
 
     public static Gtk.Label Text(string text, params string[] cssClasses)

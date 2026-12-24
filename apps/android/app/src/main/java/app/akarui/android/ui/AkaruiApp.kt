@@ -1,5 +1,9 @@
 package app.akarui.android.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
@@ -17,8 +21,17 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldValue
+import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import kotlinx.coroutines.launch
 import androidx.compose.ui.res.painterResource
 import app.akarui.android.R
+import app.akarui.android.protocol.SessionFocus
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
@@ -60,12 +73,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.StartupState
 import app.akarui.android.ui.cards.CardsScreen
 import app.akarui.android.ui.character.CharacterSheet
 import app.akarui.android.ui.components.CenteredMessage
+import app.akarui.android.ui.components.LocalCloseToLearn
+import app.akarui.android.ui.components.LocalPeek
+import app.akarui.android.ui.components.PeekOverlay
+import app.akarui.android.ui.components.PeekState
 import app.akarui.android.ui.exercises.ExercisesScreen
 import app.akarui.android.ui.learn.LearnScreen
 import app.akarui.android.ui.progress.ProgressScreen
@@ -87,23 +106,23 @@ enum class Page(val title: String) {
 
     companion object {
         /**
-         * The navigation bar of a phone holds five, as Material asks: Progress and Settings open
+         * The navigation bar of a phone holds five, as Material asks: Reading and Exercises open
          * from Learn's top bar there. The rail of a wide window has every page.
          */
-        val compactPages = listOf(Learn, Cards, Decks, Reading, Exercises)
+        val compactPages = listOf(Learn, Cards, Decks, Progress, Settings)
     }
 }
 
 /** What fills the window: one of the pages, or a study session over everything. */
 sealed interface Screen {
     data class OnPage(val page: Page) : Screen
-    data class Studying(val onlySymbols: List<String>?) : Screen
+    data class Studying(val onlySymbols: List<String>?, val focus: SessionFocus? = null) : Screen
 }
 
 /** What views may ask of the app shell, the same on every platform (see INavigator). */
 interface Navigator {
     fun showLearn()
-    fun startSession(onlySymbols: List<String>? = null)
+    fun startSession(onlySymbols: List<String>? = null, focus: SessionFocus? = null)
     fun openCharacter(symbol: String)
 }
 
@@ -149,9 +168,9 @@ private fun AppShell(state: AppState) {
             screen = Screen.OnPage(Page.Learn)
         }
 
-        override fun startSession(onlySymbols: List<String>?) {
+        override fun startSession(onlySymbols: List<String>?, focus: SessionFocus?) {
             openCharacter = null
-            screen = Screen.Studying(onlySymbols)
+            screen = Screen.Studying(onlySymbols, focus)
         }
 
         override fun openCharacter(symbol: String) {
@@ -160,21 +179,29 @@ private fun AppShell(state: AppState) {
     }
 
     val usesAnimations = Akarui.appearance.usesAnimations
+    val peek = remember { PeekState() }
 
-    AnimatedContent(
-        targetState = screen,
-        transitionSpec = { slideBetween(initialState, targetState, usesAnimations) },
-        // Changing pages keeps the bar in place; only entering and leaving a session moves everything.
-        contentKey = { shown -> shown is Screen.Studying },
-        modifier = Modifier.fillMaxSize().background(Akarui.colors.page),
-        label = "screen",
-    ) { shownScreen ->
-        when (shownScreen) {
-            is Screen.Studying -> SessionScreen(state, navigator, shownScreen.onlySymbols)
+    CompositionLocalProvider(LocalPeek provides peek) {
+        Box(Modifier.fillMaxSize()) {
+            AnimatedContent(
+                targetState = screen,
+                transitionSpec = { slideBetween(initialState, targetState, usesAnimations) },
+                // Changing pages keeps the bar in place; only entering and leaving a session moves everything.
+                contentKey = { shown -> shown is Screen.Studying },
+                modifier = Modifier.fillMaxSize().background(Akarui.colors.page),
+                label = "screen",
+            ) { shownScreen ->
+                when (shownScreen) {
+                    is Screen.Studying -> SessionScreen(state, navigator, shownScreen.onlySymbols, shownScreen.focus)
 
-            is Screen.OnPage -> PagesWithNavigation(state, navigator, shownScreen.page) { page ->
-                screen = Screen.OnPage(page)
+                    is Screen.OnPage -> PagesWithNavigation(state, navigator, shownScreen.page) { page ->
+                        screen = Screen.OnPage(page)
+                    }
+                }
             }
+
+            // Over the pages, under the character sheet: a held tile shows its card here.
+            PeekOverlay(peek)
         }
     }
 
@@ -214,7 +241,26 @@ private fun PagesWithNavigation(state: AppState, navigator: Navigator, page: Pag
     // Back from a page opened from Learn returns to Learn.
     BackHandler(enabled = isCompact && page !in shownPages) { choosePage(Page.Learn) }
 
+    // On a phone the bar goes away while a page is scrolled down, and comes back when it is scrolled
+    // up: the cards and decks get the whole screen.
+    val suiteState = rememberNavigationSuiteScaffoldState()
+    val scope = rememberCoroutineScope()
+    val hidesBarOnScroll = remember(isCompact) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (isCompact && source == NestedScrollSource.UserInput) {
+                    if (available.y < -12f && suiteState.currentValue == NavigationSuiteScaffoldValue.Visible) scope.launch { suiteState.hide() }
+                    if (available.y > 12f && suiteState.currentValue == NavigationSuiteScaffoldValue.Hidden) scope.launch { suiteState.show() }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    // A page changed, or the window widened: the bar is shown again.
+    LaunchedEffect(page, isCompact) { suiteState.show() }
+
     NavigationSuiteScaffold(
+        state = suiteState,
         navigationSuiteItems = {
             for (candidate in shownPages) {
                 item(
@@ -242,63 +288,65 @@ private fun PagesWithNavigation(state: AppState, navigator: Navigator, page: Pag
             transitionSpec = { slideBetween(Screen.OnPage(initialState), Screen.OnPage(targetState), usesAnimations) },
             modifier = Modifier
                 .fillMaxSize()
+                .nestedScroll(hidesBarOnScroll)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
             label = "page",
         ) { shownPage ->
             when (shownPage) {
                 Page.Learn -> Column(Modifier.fillMaxSize()) {
                     if (isCompact) {
-                        LearnTopBar(openProgress = { choosePage(Page.Progress) }, openSettings = { choosePage(Page.Settings) })
+                        LearnTopBar(openReading = { choosePage(Page.Reading) }, openExercises = { choosePage(Page.Exercises) })
                     }
                     Box(Modifier.weight(1f)) { LearnScreen(state, navigator) }
                 }
                 Page.Cards -> CardsScreen(state, navigator)
                 Page.Decks -> DecksScreen(state, navigator)
-                Page.Reading -> ReadingScreen(state, navigator)
-                Page.Exercises -> ExercisesScreen(state)
-                Page.Progress -> OpenedFromLearn(isCompact, "Progress", back = { choosePage(Page.Learn) }) { ProgressScreen(state, navigator) }
-                Page.Settings -> OpenedFromLearn(isCompact, "Settings", back = { choosePage(Page.Learn) }) { SettingsScreen(state) }
+                // On a phone these are opened from Learn, and their title line has the way back to it.
+                Page.Reading -> OpenedFromLearn(isCompact, back = { choosePage(Page.Learn) }) { ReadingScreen(state, navigator) }
+                Page.Exercises -> OpenedFromLearn(isCompact, back = { choosePage(Page.Learn) }) { ExercisesScreen(state, navigator) }
+                Page.Progress -> Titled("Progress") { ProgressScreen(state, navigator) }
+                Page.Settings -> Titled("Settings") { SettingsScreen(state) }
             }
         }
     }
 }
 
-/** Learn's bar on a phone: what is not a tab there, as actions at its end. */
+/** Learn's bar on a phone: the pages that are not tabs there, as actions at its end. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LearnTopBar(openProgress: () -> Unit, openSettings: () -> Unit) {
+private fun LearnTopBar(openReading: () -> Unit, openExercises: () -> Unit) {
     TopAppBar(
         title = {},
         actions = {
-            IconButton(onClick = openProgress) { Icon(Icons.Outlined.Insights, contentDescription = "Progress") }
-            IconButton(onClick = openSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+            IconButton(onClick = openReading) { Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = "Reading") }
+            IconButton(onClick = openExercises) { Icon(Icons.Outlined.Checklist, contentDescription = "Exercises") }
         },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Akarui.colors.page, actionIconContentColor = Akarui.colors.ink),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Akarui.colors.page, actionIconContentColor = Akarui.colors.accent),
         windowInsets = WindowInsets(0),
     )
 }
 
-/** A page opened from Learn on a phone: a bar with its name and the way back. Elsewhere, the page. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** A page opened from Learn on a phone: its title line shows the way back to Learn. Elsewhere, the page. */
 @Composable
-private fun OpenedFromLearn(isCompact: Boolean, title: String, back: () -> Unit, content: @Composable () -> Unit) {
+private fun OpenedFromLearn(isCompact: Boolean, back: () -> Unit, content: @Composable () -> Unit) {
     if (!isCompact) {
         content()
         return
     }
 
+    CompositionLocalProvider(LocalCloseToLearn provides back) { content() }
+}
+
+/** A page with its name above it, in the same large type as Cards and Decks. */
+@Composable
+private fun Titled(title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(title) },
-            navigationIcon = {
-                IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Learn") }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Akarui.colors.page,
-                titleContentColor = Akarui.colors.ink,
-                navigationIconContentColor = Akarui.colors.ink,
-            ),
-            windowInsets = WindowInsets(0),
+        Text(
+            title,
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+            color = Akarui.colors.ink,
         )
         Box(Modifier.weight(1f)) { content() }
     }

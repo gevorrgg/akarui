@@ -1,6 +1,9 @@
 package app.akarui.android.protocol
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -112,3 +115,23 @@ data class SessionTypeDetail(
 /** The answer to profile.save. */
 @Serializable
 data class SavedSessionType(val profile: JsonObject)
+
+/**
+ * What a session started from Exercises is about: another session type than the one in use, one kind
+ * of exercise, one exercise, or the kanji of one JLPT level (5 to 1). The same as the Mac's.
+ */
+data class SessionFocus(
+    val profileId: String? = null,
+    val category: String? = null,
+    val exerciseId: String? = null,
+    val level: Int? = null,
+) {
+    /** The request of "session.start": only the fields that are given. */
+    fun request(onlySymbols: List<String>?): JsonObject = buildJsonObject {
+        put("symbols", onlySymbols?.let { symbols -> JsonArray(symbols.map(::JsonPrimitive)) } ?: JsonNull)
+        level?.let { put("level", it) }
+        profileId?.let { put("profileId", it) }
+        category?.let { put("category", it) }
+        exerciseId?.let { put("exerciseId", it) }
+    }
+}

@@ -106,19 +106,24 @@ private struct PagesView: View {
                         .background(akarui.colors.page)
                         .softWindowTop()
                 } label: {
-                    PageLabel(page: page)
+                    PageLabel(page: page, isShown: navigator.page == page)
                 }
             }
         }
+        .minimizesTabBarOnScroll()
         .tabViewStyle(.sidebarAdaptable)
+        .characterPeekWindow()
         #if os(macOS)
         .background(SidebarWidth(width: 200))
         .background(FullScreenSoftTop())
         #else
         .onChange(of: pages) { _, pages in navigator.fitPages(pages) }
         .onAppear { navigator.fitPages(pages) }
-        .sheet(isPresented: $navigator.isShowingSettingsSheet) {
-            SettingsPage(isSheet: true)
+        .sheet(item: $navigator.pageOverLearn) { page in
+            pageContent(page)
+                .environment(\.isOverLearn, true)
+                .background(akarui.colors.page)
+                .softWindowTop()
         }
         #endif
     }
@@ -408,16 +413,31 @@ private struct SidebarWidth: NSViewRepresentable {
 }
 #endif
 
+private extension View {
+    /// On iPhone the tab bar shrinks to the shown tab while the page is scrolled down, and comes back
+    /// when it is scrolled up: the cards and decks get the whole screen.
+    @ViewBuilder
+    func minimizesTabBarOnScroll() -> some View {
+        #if os(iOS)
+        if #available(iOS 26, *) {
+            tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
 #if os(iOS)
-/// Learn in a navigation stack of its own. On a narrow screen its bar holds what is not a tab there:
-/// Progress, opened from Learn, and Settings, as a sheet.
+/// Learn in a navigation stack of its own. On a narrow screen its bar holds the pages that are not
+/// tabs there, Reading and Exercises, opened over it.
 private struct CompactLearnStack: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        @Bindable var navigator = navigator
-
         NavigationStack {
             LearnPage()
                 .navigationTitle("Learn")
@@ -425,19 +445,13 @@ private struct CompactLearnStack: View {
                 .toolbar {
                     if sizeClass == .compact {
                         ToolbarItemGroup(placement: .topBarTrailing) {
-                            Button("Progress", systemImage: AppPage.progress.systemImage ?? "chart.line.uptrend.xyaxis") {
-                                navigator.isShowingProgressInLearn = true
-                            }
-                            Button("Settings", systemImage: AppPage.settings.systemImage ?? "gearshape") {
-                                navigator.isShowingSettingsSheet = true
+                            ForEach(AppPage.pagesOpenedFromLearn) { page in
+                                Button(page.title, systemImage: page.systemImage ?? "book") {
+                                    navigator.pageOverLearn = page
+                                }
                             }
                         }
                     }
-                }
-                .navigationDestination(isPresented: $navigator.isShowingProgressInLearn) {
-                    ProgressPage()
-                        .navigationTitle("Progress")
-                        .toolbarTitleDisplayMode(.inline)
                 }
         }
     }
@@ -448,6 +462,12 @@ private struct CompactLearnStack: View {
 /// template image (KanjiVG strokes), so tab bars and sidebars tint it like the system symbols.
 struct PageLabel: View {
     let page: AppPage
+    /// Whether the page is the one shown: the tab bar of iPhone draws the others grey.
+    var isShown = false
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.akarui) private var akarui
+    #endif
 
     #if os(macOS)
     private static let sidebarCardsImage: NSImage = {
@@ -459,8 +479,37 @@ struct PageLabel: View {
     #endif
 
     var body: some View {
+        #if os(iOS)
+        if sizeClass == .compact, let coloredImage {
+            // The bottom tab bar draws a tab in black while it moves to it, and the tabs not shown in
+            // black too, whatever tint it is given. Drawn in their colours already, the tabs not shown
+            // are grey and the shown one in the accent colour, at every moment.
+            Label {
+                Text(page.title)
+            } icon: {
+                Image(uiImage: coloredImage)
+            }
+        } else {
+            label
+        }
+        #else
+        label
+        #endif
+    }
+
+    #if os(iOS)
+    private var coloredImage: UIImage? {
+        let image = page.systemImage.flatMap { UIImage(systemName: $0) } ?? UIImage(named: "CardsTab")
+        let color = isShown ? UIColor(akarui.colors.controlTint) : .secondaryLabel
+        return image?.withTintColor(color, renderingMode: .alwaysOriginal)
+    }
+    #endif
+
+    @ViewBuilder private var label: some View {
         if let systemImage = page.systemImage {
             Label(page.title, systemImage: systemImage)
+                // The tab bar fills its symbols; outlined, they are lighter, as the drawn 字 of Cards is.
+                .environment(\.symbolVariants, .none)
         } else {
             #if os(macOS)
             // The sidebar sizes an icon by its image's own size, not by a frame, and its symbols are

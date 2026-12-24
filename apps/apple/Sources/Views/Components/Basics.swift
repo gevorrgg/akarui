@@ -246,15 +246,11 @@ extension View {
         modifier(ProminentAction())
     }
 
-    /// On the Mac what scrolls under the toolbar fades into the page (the system's soft edge does
-    /// not show over the app's pages, nor in full screen). Elsewhere it changes nothing.
-    @ViewBuilder
+    /// What scrolls under the toolbar (the navigation bar on iPhone and iPad) fades into the page:
+    /// the system's soft edge alone is faint over the app's pages, and on the Mac it does not show in
+    /// full screen.
     func toolbarHaze() -> some View {
-        #if os(macOS)
         overlay(alignment: .top) { ToolbarHaze() }
-        #else
-        self
-        #endif
     }
 }
 
@@ -303,12 +299,15 @@ private struct SoftWindowTop: ViewModifier {
             content
         }
         #else
-        content
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            content
+        }
         #endif
     }
 }
 
-#if os(macOS)
 /// What scrolls under the window's toolbar fading into the page: the page's colour under the
 /// toolbar, thinning out just below it. For where the system's soft scroll edge does not show.
 struct ToolbarHaze: View {
@@ -317,16 +316,31 @@ struct ToolbarHaze: View {
     var body: some View {
         GeometryReader { geometry in
             let toolbar = geometry.safeAreaInsets.top
+            // On iOS a large title is drawn in the page just under the bar: the haze ends at the bar.
+            #if os(macOS)
             let height = toolbar + 28
+            #else
+            let height = max(toolbar, 1)
+            #endif
             let page = akarui.colors.page
 
+            #if os(macOS)
+            let stops: [Gradient.Stop] = [
+                .init(color: page, location: 0),
+                .init(color: page.opacity(0.95), location: toolbar * 0.6 / height),
+                .init(color: page.opacity(0.7), location: toolbar / height),
+                .init(color: page.opacity(0), location: 1),
+            ]
+            #else
+            let stops: [Gradient.Stop] = [
+                .init(color: page, location: 0),
+                .init(color: page.opacity(0.9), location: 0.55),
+                .init(color: page.opacity(0), location: 1),
+            ]
+            #endif
+
             LinearGradient(
-                stops: [
-                    .init(color: page, location: 0),
-                    .init(color: page.opacity(0.95), location: toolbar * 0.6 / height),
-                    .init(color: page.opacity(0.7), location: toolbar / height),
-                    .init(color: page.opacity(0), location: 1),
-                ],
+                stops: stops,
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -337,7 +351,35 @@ struct ToolbarHaze: View {
         .accessibilityHidden(true)
     }
 }
-#endif
+
+/// A veil of the page's colour behind controls that a list scrolls under: solid at their top, thinning
+/// out a little below them, so what passes under them fades instead of being cut off at an edge.
+struct PageHaze: View {
+    let color: Color
+    /// How far below the controls the veil reaches.
+    var overhang: CGFloat = 22
+
+    var body: some View {
+        LinearGradient(
+            stops: [
+                .init(color: color, location: 0),
+                .init(color: color.opacity(0.92), location: 0.45),
+                .init(color: color.opacity(0.6), location: 0.78),
+                .init(color: color.opacity(0), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .padding(.bottom, -overhang)
+        #if os(macOS)
+        // Up under the toolbar. On iOS the bar has a haze of its own, and a large title is drawn in
+        // the page, where this would cover it.
+        .ignoresSafeArea(edges: .top)
+        #endif
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
 
 private struct ProminentAction: ViewModifier {
     @Environment(\.akarui) private var akarui
