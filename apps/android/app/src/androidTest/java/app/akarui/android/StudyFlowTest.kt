@@ -78,23 +78,54 @@ class StudyFlowTest {
 
     @Test
     fun everyPageOpens() {
-        val shows = listOf("Cards" to null, "Exercises" to "Session types", "Progress" to null, "Settings" to "Light or dark", "Learn" to "Start Learning")
+        val shows = listOf(
+            "Cards" to null,
+            "Decks" to "JLPT N5",
+            "Reading" to "Quick Reading",
+            "Exercises" to "Session types",
+            "Progress" to "Study Days",
+            "Settings" to "Light or dark",
+            "Learn" to "Start Learning",
+        )
 
         for ((page, text) in shows) {
-            tap(hasText(page) and hasClickAction())
+            openPage(page)
             compose.waitForIdle()
-            text?.let { waitFor(hasText(it), STEP_TIMEOUT) }
+            text?.let { waitFor(hasText(it), READING_TIMEOUT) }
         }
+    }
+
+    /** A deck opens as a page of its own, with its kanji, and Back returns to the library. */
+    @Test
+    fun aDeckOpensAndBackReturns() {
+        openPage("Decks")
+        tap(hasText("Nature") and hasClickAction())
+        waitFor(hasText("Start exercise"), STEP_TIMEOUT)
+        waitFor(hasContentDescription("山, mountain", substring = true), STEP_TIMEOUT)
+        tap(hasContentDescription("Back to the decks"))
+        waitFor(hasText("JLPT N5"), STEP_TIMEOUT)
+    }
+
+    /** Quick Reading finds a text, which opens in the reader with its source and licence. */
+    @Test
+    fun quickReadingOpensATextInTheReader() {
+        openPage("Reading")
+        tap(hasText("Find a Text") and hasClickAction())
+        tap(hasText("Read") and hasClickAction())
+        waitFor(hasContentDescription("Text options"), READING_TIMEOUT)
+        waitFor(hasContentDescription("Mark as read"), STEP_TIMEOUT)
+        tap(hasContentDescription("Back to Reading"))
+        waitFor(hasText("Quick Reading"), STEP_TIMEOUT)
     }
 
     /** Settings holds the app's own settings; what sessions ask is on Exercises, and only there. */
     @Test
     fun settingsAndExercisesEachHoldTheirOwnSettings() {
-        tap(hasText("Settings") and hasClickAction())
+        openPage("Settings")
         waitFor(hasText("Light or dark"), STEP_TIMEOUT)
         assertFalse(exists(hasText("New characters a day")))
 
-        tap(hasText("Exercises") and hasClickAction())
+        openPage("Exercises")
         tap(hasText("Study") and hasClickAction())
         waitFor(hasText("New characters a day"), STEP_TIMEOUT)
         assertFalse(exists(hasText("Light or dark")))
@@ -136,6 +167,24 @@ class StudyFlowTest {
         waitFor(hasText("What it asks"), STEP_TIMEOUT)
     }
 
+    /**
+     * Opens a page from the navigation; on a phone Progress and Settings are not in the bar but in
+     * Learn's, so they are opened from there.
+     */
+    private fun openPage(page: String) {
+        val item = hasText(page) and hasClickAction()
+        if (page in listOf("Progress", "Settings")) {
+            waitFor(hasText("Learn") and hasClickAction(), STEP_TIMEOUT)
+            if (!exists(item)) {
+                tapIfShown(hasContentDescription("Back to Learn"))
+                tap(hasText("Learn") and hasClickAction())
+                tap(hasContentDescription(page))
+                return
+            }
+        }
+        tap(item)
+    }
+
     /** The session type Start Learning uses, opened from the list (on a phone, over it). */
     private fun openSmartSession() {
         waitFor(hasText("Smart session"), STEP_TIMEOUT)
@@ -173,6 +222,8 @@ class StudyFlowTest {
     private companion object {
         const val LAUNCH_TIMEOUT = 60_000L
         const val STEP_TIMEOUT = 15_000L
+        /** The reading library is copied out of the app the first time it is opened. */
+        const val READING_TIMEOUT = 60_000L
         const val MAX_STEPS = 120
         const val POLL_MILLIS = 200L
     }

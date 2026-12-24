@@ -93,6 +93,7 @@ import app.akarui.android.ui.components.JapaneseText
 import app.akarui.android.ui.components.LearnedCountLine
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.PageTopBar
+import app.akarui.android.ui.components.readableListPadding
 import app.akarui.android.ui.components.SegmentedChoice
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.Radius
@@ -269,7 +270,7 @@ private fun LevelList(state: AppState, custom: List<DeckSummary>, level: DeckLev
     ) { shownLevel ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+            contentPadding = readableListPadding(),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (custom.isNotEmpty()) {
@@ -296,7 +297,7 @@ private fun SearchResults(state: AppState, found: List<DeckSummary>?, open: (Str
         found.isEmpty() -> CenteredMessage("No decks found. Searched in deck names, topics and related words, and in what each kanji means.")
         else -> LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+            contentPadding = readableListPadding(),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item { SectionHeading("Decks") }

@@ -51,6 +51,19 @@ fun Page(maximumWidth: Dp = 680.dp, content: @Composable ColumnScope.() -> Unit)
     }
 }
 
+/**
+ * A list at a readable width: on a phone the page's margin, on a tablet or an open foldable the list
+ * is centred, at most [maximumWidth] wide, as the Mac's pages are.
+ */
+@Composable
+fun readableListPadding(maximumWidth: Dp = 820.dp, margin: Dp = 16.dp, top: Dp = 12.dp, bottom: Dp = 24.dp): PaddingValues {
+    val screenWidth = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val width = with(density) { screenWidth.toDp() }
+    val side = maxOf(margin, (width - 80.dp - maximumWidth) / 2)
+    return PaddingValues(start = side, end = side, top = top, bottom = bottom)
+}
+
 /** A page's bar: its name at the start and its actions at the end, on the page's own colour. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

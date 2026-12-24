@@ -92,6 +92,7 @@ import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.MenuChip
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.PageTopBar
+import app.akarui.android.ui.components.readableListPadding
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.Radius
 import kotlinx.coroutines.delay
@@ -252,7 +253,7 @@ private fun ReadingLibraryContent(state: AppState, reading: ReadingState, open: 
             else -> LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                contentPadding = readableListPadding(top = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (search.isEmpty()) {
