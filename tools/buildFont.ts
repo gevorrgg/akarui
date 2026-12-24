@@ -1,7 +1,6 @@
 /**
- * Cuts Klee One down to the characters the app teaches. For the web app, the first file covers
- * everyday characters and loads at once; the second is only fetched when a rarer kanji appears.
- * The native apps get one TrueType file with every character, which their font systems read.
+ * Cuts Klee One down to the characters the app teaches: one TrueType file with every character, which
+ * the apps' font systems read.
  *
  *   node tools/buildFont.ts [--source path/to/KleeOne-SemiBold.ttf]
  */
@@ -14,8 +13,6 @@ const PUNCTUATION = '、。「」『』・ー〜！？（）…々〆0123456789 
 
 const projectDirectory = resolve(import.meta.dirname, '..');
 const contentDirectory = join(projectDirectory, 'public', 'content');
-const fontDirectory = join(projectDirectory, 'public', 'fonts');
-/** Outside public/, so that the web app does not ship it. */
 const nativeFontDirectory = join(projectDirectory, 'apps', 'shared', 'fonts');
 
 async function readSourceFont(): Promise<Buffer> {
@@ -52,28 +49,21 @@ function collectCharacters(fileNames: string[]): Set<string> {
 }
 
 async function writeSubset(font: Buffer, characters: Iterable<string>, fileName: string): Promise<void> {
-  const isForNativeApps = fileName.endsWith('.ttf');
-  const targetFormat = isForNativeApps ? 'sfnt' : 'woff2';
-  const subset = await subsetFont(font, [...characters].join(''), { targetFormat });
-  const directory = isForNativeApps ? nativeFontDirectory : fontDirectory;
-  writeFileSync(join(directory, fileName), subset);
+  const subset = await subsetFont(font, [...characters].join(''), { targetFormat: 'sfnt' });
+  writeFileSync(join(nativeFontDirectory, fileName), subset);
   console.log(`${fileName}: ${Math.round(subset.length / 1024)} KB`);
 }
 
 const allKana = Array.from({ length: 0x3100 - 0x3041 }, (_, index) => String.fromCharCode(0x3041 + index));
-const everyday = new Set([
+const characters = new Set([
   ...PUNCTUATION,
   ...allKana,
-  ...collectCharacters(['kana.json', 'kanji-level-5.json', 'kanji-level-4.json', 'kanji-level-3.json']),
+  ...collectCharacters([
+    'kana.json', 'index.json',
+    'kanji-level-5.json', 'kanji-level-4.json', 'kanji-level-3.json', 'kanji-level-2.json', 'kanji-level-1.json', 'kanji-level-0.json',
+  ]),
 ]);
-const all = collectCharacters(['index.json', 'kanji-level-2.json', 'kanji-level-1.json', 'kanji-level-0.json']);
-const rare = [...all].filter(character => !everyday.has(character));
 
 const sourceFont = await readSourceFont();
-mkdirSync(fontDirectory, { recursive: true });
 mkdirSync(nativeFontDirectory, { recursive: true });
-await Promise.all([
-  writeSubset(sourceFont, everyday, 'klee-everyday.woff2'),
-  writeSubset(sourceFont, rare, 'klee-rare.woff2'),
-  writeSubset(sourceFont, [...everyday, ...rare], 'klee-one.ttf'),
-]);
+await writeSubset(sourceFont, characters, 'klee-one.ttf');

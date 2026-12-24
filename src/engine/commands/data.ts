@@ -1,6 +1,6 @@
 /** The learner's data as files: backups, erasing, and merging with other devices for sync. */
 import type { ExportFile } from '../../core/learnerData.ts';
-import { parseBackup } from '../../services/backup.ts';
+import { parseBackup } from '../../core/backup.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readOptionalStrings, readString } from '../requests.ts';
