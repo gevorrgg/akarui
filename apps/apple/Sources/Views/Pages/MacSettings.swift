@@ -168,6 +168,8 @@ struct MacSettingsWindow: View {
         .formStyle(.grouped)
         .buttonBorderShape(.capsule)
         .softWindowTop()
+        // The panes sit on the system's own window background, so the haze takes its colour.
+        .toolbarHaze(color: Color(nsColor: .windowBackgroundColor))
         .navigationTitle(pane.title)
         .toolbar(removing: .title)
     }

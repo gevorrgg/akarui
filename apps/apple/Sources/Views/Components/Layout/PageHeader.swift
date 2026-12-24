@@ -73,7 +73,7 @@ private struct PageHeader<Trailing: View, Controls: View>: ViewModifier {
     func body(content: Content) -> some View {
         #if os(macOS)
         content
-            .headerBar(isShown: hasControls) { controlsWithHaze(reachesScreenTop: true) }
+            .headerBar(isShown: hasControls, appearance: akarui) { controlsWithHaze(reachesScreenTop: true) }
             .toolbar { SearchInToolbar(search: $search, prompt: prompt, trailing: trailing) }
         #else
         if hasTitleLine {
@@ -82,7 +82,7 @@ private struct PageHeader<Trailing: View, Controls: View>: ViewModifier {
                 // Scrolling puts the keyboard away, and with it the open search, as a tap elsewhere does.
                 .scrollDismissesKeyboard(.immediately)
                 .toolbarVisibility(.hidden, for: .navigationBar)
-                .headerBar(isShown: true) {
+                .headerBar(isShown: true, appearance: akarui) {
                     VStack(spacing: 0) {
                         titleLine
                         controls
@@ -91,7 +91,7 @@ private struct PageHeader<Trailing: View, Controls: View>: ViewModifier {
                 }
         } else {
             content
-                .headerBar(isShown: hasControls) { controlsWithHaze(reachesScreenTop: false) }
+                .headerBar(isShown: hasControls, appearance: akarui) { controlsWithHaze(reachesScreenTop: false) }
                 .searchable(text: $search, prompt: Text(prompt))
                 .toolbar { ToolbarItem(placement: .primaryAction) { trailing } }
         }
@@ -177,17 +177,34 @@ private struct SearchInToolbar<Trailing: View>: ToolbarContent {
 #endif
 
 private extension View {
-    /// Places the header's bar above the scrolling content when there is one to show. On iOS 26
-    /// and macOS 26 the content fades out beneath it, as beneath the toolbar; earlier systems stop
-    /// the content at the bar.
+    /// Places the header's bar above the scrolling content when there is one to show; the content
+    /// scrolls on under it into the bar's haze.
+    ///
+    /// - iOS 26: a system bar (`safeAreaBar`), under which the system's soft edge also fades the
+    ///   content out.
+    /// - Mac: a plain inset, drawn with the page. The system's bar is drawn apart from the page, and
+    ///   in a window that is not the active one (the main window while Settings is in front) it took
+    ///   on a new theme half a second after the page, so it jumped in view after the theme fade.
+    ///   The Mac hides the system's soft edge anyway (`softWindowTop`); the bar's haze does its work.
+    ///
+    /// Either way the bar follows a new theme at once, without animating its colours.
+    /// - Parameter appearance: The app's look, whose changes the bar follows at once.
     @ViewBuilder
-    func headerBar(isShown: Bool, @ViewBuilder _ bar: () -> some View) -> some View {
+    func headerBar(isShown: Bool, appearance: AkaruiAppearance, @ViewBuilder _ bar: () -> some View) -> some View {
+        #if os(macOS)
+        if isShown {
+            safeAreaInset(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }
+        } else {
+            self
+        }
+        #else
         if !isShown {
             self
-        } else if #available(iOS 26, macOS 26, *) {
-            safeAreaBar(edge: .top, spacing: 0, content: bar)
+        } else if #available(iOS 26, *) {
+            safeAreaBar(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }
         } else {
-            safeAreaInset(edge: .top, spacing: 0, content: bar)
+            safeAreaInset(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }
         }
+        #endif
     }
 }

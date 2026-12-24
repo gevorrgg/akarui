@@ -11,6 +11,7 @@ extension View {
 
 private struct GlassBackground<Shape: InsettableShape>: ViewModifier {
     @Environment(\.akarui) private var akarui
+    @Environment(\.colorScheme) private var colorScheme
     let shape: Shape
 
     func body(content: Content) -> some View {
@@ -18,6 +19,10 @@ private struct GlassBackground<Shape: InsettableShape>: ViewModifier {
             content
                 .contentShape(shape)
                 .glassEffect(.regular.interactive(), in: shape)
+                // Built anew when light or dark changes: glass that is already there takes about
+                // 1.5 s to settle into the new look, while the page around it changes at once, so
+                // the theme fade either waited for it or let it change in view afterwards.
+                .id(colorScheme)
         } else {
             content
                 .background(shape.fill(akarui.colors.surface))
