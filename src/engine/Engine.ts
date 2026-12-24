@@ -7,9 +7,11 @@
  * sure that a failed request saves nothing.
  */
 import { createCharacterCommands } from './commands/characters.ts';
+import { createDeckCommands } from './commands/decks.ts';
 import { createDataCommands } from './commands/data.ts';
 import { createDrawingCommands } from './commands/drawing.ts';
 import { createHomeCommands } from './commands/home.ts';
+import { createReadingCommands } from './commands/reading.ts';
 import { createSessionCommands } from './commands/session.ts';
 import { createSettingsCommands } from './commands/settings.ts';
 import { createStatisticsCommands } from './commands/statistics.ts';
@@ -64,9 +66,11 @@ function createAllCommands(context: EngineContext): CommandTable {
     ...createSessionCommands(context),
     ...createDrawingCommands(context),
     ...createCharacterCommands(context),
+    ...createDeckCommands(context),
     ...createStatisticsCommands(context),
     ...createSettingsCommands(context),
     ...createDataCommands(context),
     ...createTextCommands(),
+    ...createReadingCommands(context),
   };
 }

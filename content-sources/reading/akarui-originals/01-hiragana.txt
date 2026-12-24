@@ -1,0 +1,189 @@
+===
+id: hiragana-001
+title: あさ
+title-en: Morning
+level: 6
+categories: kana-practice, daily-life
+tags: hiragana, morning
+---
+あさ です。
+おひさま が でて います。
+わたし は おきます。
+かお を あらいます。
+「おはよう。」
+おかあさん が いいます。
+「おはよう ございます。」
+わたし も いいます。
+
+===
+id: hiragana-002
+title: ねこ と いぬ
+title-en: The cat and the dog
+level: 6
+categories: kana-practice, animals
+tags: hiragana, pets
+---
+うち に ねこ が います。
+なまえ は みけ です。
+みけ は しろ と くろ と ちゃいろ です。
+となり の うち に いぬ が います。
+なまえ は ぽち です。
+みけ と ぽち は ともだち です。
+いっしょ に にわ で あそびます。
+よる は みけ も ぽち も ねむります。
+
+===
+id: hiragana-003
+title: あめ の ひ
+title-en: A rainy day
+level: 6
+categories: kana-practice, nature
+tags: hiragana, weather
+---
+きょう は あめ です。
+そと は さむい です。
+わたし は かさ を もって がっこう へ いきます。
+みち に みずたまり が あります。
+かえる が「けろけろ」と なきます。
+あめ の ひ も たのしい です。
+
+===
+id: hiragana-004
+title: おやつ
+title-en: A snack
+level: 6
+categories: kana-practice, food
+tags: hiragana, food
+---
+さんじ です。
+おやつ の じかん です。
+きょう の おやつ は りんご と おせんべい です。
+りんご は あまい です。
+おせんべい は かたい です。
+わたし は おちゃ も のみます。
+「いただきます。」
+「ごちそうさま でした。」
+
+===
+id: hiragana-005
+title: こうえん
+title-en: The park
+level: 6
+categories: kana-practice, daily-life
+tags: hiragana, park
+---
+にちようび に こうえん へ いきました。
+こうえん に は おおきい き が たくさん あります。
+こども が すなば で あそんで いました。
+おじいさん が べんち で しんぶん を よんで いました。
+わたし は ぶらんこ に のりました。
+とても たのしかった です。
+
+===
+id: hiragana-006
+title: ありがとう
+title-en: Thank you
+level: 6
+categories: kana-practice, daily-life
+tags: hiragana, manners
+---
+がっこう で けしごむ を わすれました。
+となり の ゆみさん が「どうぞ。」と いって、けしごむ を かして くれました。
+「ありがとう。」
+わたし は いいました。
+つぎ の ひ、わたし は ゆみさん に あめ を ひとつ あげました。
+ゆみさん は にこにこ して いました。
+
+===
+id: hiragana-007
+title: うみ
+title-en: The sea
+level: 6
+categories: kana-practice, nature, travel
+tags: hiragana, summer
+---
+なつやすみ に かぞく で うみ へ いきました。
+うみ は あおくて ひろい です。
+なみ が ざぶん ざぶん と きます。
+おとうと は かい を ひろいました。
+わたし は すこし およぎました。
+みず は つめたかった です。
+かえり の でんしゃ で みんな ねて しまいました。
+
+===
+id: hiragana-008
+title: おばあちゃん の いえ
+title-en: Grandma's house
+level: 6
+categories: kana-practice, family
+tags: hiragana, family
+---
+おばあちゃん の いえ は やま の ちかく に あります。
+にわ に は はたけ が あります。
+はたけ で だいこん や にんじん を つくって います。
+おばあちゃん は おりょうり が じょうず です。
+わたし は おばあちゃん の おにぎり が だいすき です。
+また あいたい です。
+
+===
+id: hiragana-009
+title: ほし
+title-en: Stars
+level: 6
+categories: kana-practice, nature
+tags: hiragana, night
+---
+よる、そら を みました。
+ほし が きらきら ひかって いました。
+「あれ は なに?」
+おとうさん に ききました。
+「あれ は ほっきょくせい だよ。いつも きた に ある ほし だよ。」
+ほし は とおい ところ に あります。
+でも、あかるく みえます。
+
+===
+id: hiragana-010
+title: たんじょうび
+title-en: Birthday
+level: 6
+categories: kana-practice, family
+tags: hiragana, celebration
+---
+きょう は わたし の たんじょうび です。
+ななさい に なりました。
+おかあさん が けーき を つくって くれました。
+ろうそく が ななほん あります。
+みんな で うた を うたいました。
+「おめでとう!」
+わたし は ふう と ろうそく を けしました。
+
+===
+id: hiragana-011
+title: かいもの
+title-en: Shopping
+level: 6
+categories: kana-practice, daily-life, dialogue
+tags: hiragana, shop
+---
+「いらっしゃいませ。」
+「すみません。たまご は ありますか。」
+「はい、こちら です。」
+「これ を ください。それから、ぎゅうにゅう も ください。」
+「ぜんぶ で さんびゃくえん です。」
+「はい。」
+「ありがとう ございました。」
+
+===
+id: hiragana-012
+title: ふゆ の あさ
+title-en: A winter morning
+level: 6
+categories: kana-practice, nature
+tags: hiragana, winter, snow
+---
+あさ おきる と、そと が まっしろ でした。
+ゆき が ふった の です。
+わたし は いそいで てぶくろ を しました。
+にわ で ゆきだるま を つくりました。
+め は いし、はな は にんじん です。
+ゆきだるま は わらって いる みたい でした。

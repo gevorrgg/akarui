@@ -1,10 +1,12 @@
 package app.akarui.android.engine
 
 import android.content.res.AssetManager
-import app.cash.quickjs.QuickJs
 import app.akarui.android.data.ProgressChange
 import app.akarui.android.data.ProgressDao
 import app.akarui.android.protocol.EngineJson
+import com.dokar.quickjs.QuickJs
+import com.dokar.quickjs.binding.function
+import com.dokar.quickjs.evaluate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -21,17 +23,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.util.concurrent.Executors
 
-/** What the engine may ask of the app: study material and the saved reviews. Called from JavaScript. */
-interface EngineHostFunctions {
-    fun readContent(fileName: String): String
-    fun readReviews(): String
-}
-
-/** The engine object as JavaScript exposes it. */
-interface EngineFunctions {
-    fun handle(requestJson: String): String
-}
-
 class EngineException(val code: String, message: String) : Exception(message)
 
 /**
@@ -44,35 +35,39 @@ class EngineConnection private constructor(
     private val progress: ProgressDao,
     private val readClock: () -> Long,
 ) {
-    /** QuickJS must only ever be touched from the thread that made it, with room for deep JSON. */
+    /**
+     * QuickJS must only ever be touched from one thread, with room for deep JSON. quickjs-kt (rather
+     * than the older app.cash binding) is used because its native library is aligned for devices
+     * with 16 KB memory pages, which Android 15 and later require.
+     */
     private val engineThread: CoroutineDispatcher = Executors.newSingleThreadExecutor { work ->
         Thread(null, work, "Akarui engine", ENGINE_STACK_BYTES)
     }.asCoroutineDispatcher()
 
     private lateinit var quickJs: QuickJs
-    private lateinit var engine: EngineFunctions
 
-    private val host = object : EngineHostFunctions {
-        override fun readContent(fileName: String): String = readContentFile(fileName)
-        override fun readReviews(): String = readReviewsAsJson()
-    }
+    /** The request being handled, which JavaScript takes through the host instead of as source text. */
+    private var pendingRequest: String = ""
 
-    private fun load() {
+    private suspend fun load() {
         val bundle = assets.open("engine/akarui-engine.js").bufferedReader().use { it.readText() }
 
-        quickJs = QuickJs.create()
-        quickJs.evaluate(bundle, "akarui-engine.js")
-        quickJs.set("akaruiHost", EngineHostFunctions::class.java, host)
-        quickJs.evaluate(
+        quickJs = QuickJs.create(engineThread).apply {
+            maxStackSize = QUICKJS_STACK_BYTES
+            function("akaruiReadContent") { arguments -> readContentFile(arguments.firstOrNull() as? String ?: "") }
+            function("akaruiReadReviews") { _ -> readReviewsAsJson() }
+            function("akaruiTakeRequest") { _ -> pendingRequest.also { pendingRequest = "" } }
+        }
+        quickJs.evaluate<Any?>(bundle, "akarui-engine.js")
+        quickJs.evaluate<Any?>(
             """
             var akaruiEngine = AkaruiEngine.create({
-                readContent: function (fileName) { return akaruiHost.readContent(fileName); },
-                readReviews: function () { return akaruiHost.readReviews(); }
+                readContent: function (fileName) { return akaruiReadContent(fileName); },
+                readReviews: function () { return akaruiReadReviews(); }
             });
             """.trimIndent(),
             "host.js",
         )
-        engine = quickJs.get("akaruiEngine", EngineFunctions::class.java)
     }
 
     /** Only plain file names are read, and only from the content folder. */
@@ -110,13 +105,9 @@ class EngineConnection private constructor(
         return EngineJson.decodeFromJsonElement(reader, result)
     }
 
-    private fun handle(command: String, arguments: JsonObject): JsonElement {
+    private suspend fun handle(command: String, arguments: JsonObject): JsonElement {
         val request = JsonObject(arguments + mapOf("command" to JsonPrimitive(command), "now" to JsonPrimitive(readClock())))
-        val responseJson = engine.handle(request.toString())
-        val response = EngineJson.parseToJsonElement(responseJson).jsonObject
-
-        saveChanges(response.getValue("changes").jsonArray)
-
+        val response = respond(request.toString())
         val isSuccessful = response.getValue("ok").jsonPrimitive.content == "true"
 
         if (!isSuccessful) {
@@ -125,6 +116,20 @@ class EngineConnection private constructor(
 
         return response.getValue("result")
     }
+
+    /** Hands a whole request to the engine and saves the changes of its response, which it returns. */
+    private suspend fun respond(requestJson: String): JsonObject {
+        pendingRequest = requestJson
+        val responseJson = quickJs.evaluate<String>("akaruiEngine.handle(akaruiTakeRequest())", "request.js")
+        val response = EngineJson.parseToJsonElement(responseJson).jsonObject
+
+        saveChanges(response.getValue("changes").jsonArray)
+
+        return response
+    }
+
+    /** Sends a request exactly as written, clock included, and returns the whole response; for the shared test vectors. */
+    internal suspend fun sendRaw(requestJson: String): JsonObject = withContext(engineThread) { respond(requestJson) }
 
     private fun saveChanges(changes: JsonArray) {
         if (changes.isEmpty()) {
@@ -143,6 +148,15 @@ class EngineConnection private constructor(
 
     companion object {
         private const val ENGINE_STACK_BYTES = 16L * 1024 * 1024
+        private const val QUICKJS_STACK_BYTES = 8L * 1024 * 1024
+
+        /** Loads the engine without opening it, so that a test can send every request itself. */
+        internal suspend fun load(assets: AssetManager, progress: ProgressDao): EngineConnection {
+            val connection = EngineConnection(assets, progress) { System.currentTimeMillis() }
+            withContext(connection.engineThread) { connection.load() }
+
+            return connection
+        }
 
         /** Loads the engine and opens it with the saved progress. */
         suspend fun start(assets: AssetManager, progress: ProgressDao, hasAudio: Boolean): Pair<EngineConnection, JsonElement> {

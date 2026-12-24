@@ -123,7 +123,7 @@ private fun WordPrompt(context: QuestionContext, prompt: Prompt.Word) {
             val segments = word.segments.map { segment ->
                 val isBlank = prompt.blank != null && segment.text.contains(prompt.blank) && !context.isAnswered
                 val isHighlighted = prompt.highlight != null && segment.text.contains(prompt.highlight)
-                val text = if (isBlank) segment.text.replace(prompt.blank!!, "＿") else segment.text
+                val text = if (isBlank) segment.text.replace(prompt.blank, "＿") else segment.text
 
                 FuriganaSegment(text, segment.reading, isTarget = isHighlighted)
             }

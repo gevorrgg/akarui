@@ -14,7 +14,9 @@ and no server: devices sync, if wanted, through a folder that a sync service alr
 | iPhone, iPad, Mac | SwiftUI | JavaScriptCore | `apps/apple` |
 
 The content covers 5,000 kanji (JLPT N5 to N1 and beyond) and about 9,800 words, built from open
-dictionaries; see [Data and licences](#data-and-licences).
+dictionaries; see [Data and licences](#data-and-licences). The Mac app also has a reading library of
+3,201 Japanese texts (public-domain literature from Aozora Bunko and AKARUI's own graded texts) with
+furigana and Quick Reading; see [docs/READING.md](docs/READING.md).
 
 ## Start here
 
@@ -44,10 +46,12 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 | `src/engine/` | The engine the native apps load: one JSON command interface over the code above |
 | `src/app/`, `src/pages/`, `src/components/`, `src/services/`, `src/styles/` | The web app |
 | `public/content/` | Generated study material, loaded level by level. Separate from progress. |
+| `content-sources/reading/` | AKARUI's own reading texts and the reading library's exclusions and corrections |
+| `content-packs/reading/` | The reading pack the Mac app bundles (built, not kept in git), its manifest and build report |
 | `apps/` | The native apps, and the font they share |
 | `spec/` | The engine protocol, the shared design tokens, and test vectors every platform checks |
 | `packaging/` | Flatpak, AppImage and MSIX packaging |
-| `tools/` | Builds the content, the font, the engine test vectors |
+| `tools/` | Builds the content, the font, the engine test vectors; `tools/reading/` the reading library |
 | `tests/`, `e2e/` | Unit tests of the logic and the engine; browser tests of the web app |
 
 ## Check it
@@ -65,6 +69,10 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 Hand-made corrections, such as which reading to teach first, are in `tools/data/curated.ts`.
 
+    npm run reading:acquire   downloads the Aozora Bunko texts once, about 100 MB
+    npm run reading           builds content-packs/reading/akarui-reading.sqlite, about 3 minutes
+    npm run speech            records content-packs/speech (the Mac app's voice); needs uv and macOS
+
 ## Data and licences
 
 | Source | Used for | Licence |
@@ -74,6 +82,10 @@ Hand-made corrections, such as which reading to teach first, are in `tools/data/
 | Tatoeba / Tanaka Corpus | Sentences | CC BY |
 | kanji-data (David Luz Gouveia) | Assignment of kanji to JLPT levels | Not yet confirmed: check the repository before distributing |
 | Klee One | Character font | SIL OFL, `apps/shared/fonts/OFL.txt` |
+| Aozora Bunko (青空文庫) | 3,111 reading texts | Public domain: every author and translator died by 1945. Credits kept per text |
+| kuromoji with IPADIC | Word analysis and readings while building the reading library (not shipped) | Apache-2.0; IPADIC licence |
+| Kokoro-82M (hexgrad), voice jf_alpha | The Mac app's recorded voice for kana, readings and words (`npm run speech`) | Apache-2.0 |
+| misaki, unidic-lite | Pronunciation of each phrase while building the speech pack (not shipped) | Apache-2.0; MIT (UniDic: GPL, LGPL or BSD) |
 
 JLPT levels are community estimates; there is no official list. Keep the credits shown in Settings when
 you distribute the app, and share the derived data under the same terms.

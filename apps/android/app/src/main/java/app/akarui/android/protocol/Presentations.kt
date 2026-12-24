@@ -226,7 +226,17 @@ data class SettingControl(
 data class SettingDescription(val group: String, val key: String, val title: String, val description: String = "", val control: SettingControl)
 
 @Serializable
-data class SettingsSection(val id: String, val title: String, val explanation: String = "", val settings: List<SettingDescription>)
+data class SettingsSection(
+    val id: String,
+    val title: String,
+    val explanation: String = "",
+    /** "application" (the Settings page) or "learning" (all sessions, on the Exercises page). */
+    val scope: String = "learning",
+    val settings: List<SettingDescription>,
+) {
+    val isForLearning: Boolean
+        get() = scope == "learning"
+}
 
 @Serializable
 data class ProfilesState(val activeProfileId: String, val profiles: List<ProfileSummary>)
@@ -243,6 +253,10 @@ data class ExerciseInfo(
     val cognitiveLoad: Double = 0.0,
     val needsAudio: Boolean = false,
     val isAvailable: Boolean? = null,
+    /** Whether it can be asked with the chosen script (kana or kanji). */
+    val suitsScript: Boolean = true,
+    /** False when it needs a voice the device does not have. */
+    val canBeHeard: Boolean = true,
 )
 
 @Serializable

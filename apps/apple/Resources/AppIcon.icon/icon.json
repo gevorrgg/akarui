@@ -1,0 +1,38 @@
+{
+  "fill" : {
+    "solid" : "srgb:0.07059,0.34902,0.87843,1.00000"
+  },
+  "fill-specializations" : [
+    {
+      "appearance" : "dark",
+      "value" : {
+        "solid" : "srgb:0.05490,0.09020,0.17647,1.00000"
+      }
+    }
+  ],
+  "groups" : [
+    {
+      "name" : "Character",
+      "layers" : [
+        {
+          "name" : "glyph",
+          "image-name" : "glyph.svg",
+          "glass" : true
+        }
+      ],
+      "lighting" : "individual",
+      "specular" : true,
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.4
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}

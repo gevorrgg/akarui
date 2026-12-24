@@ -58,8 +58,10 @@ fun TypingQuestionView(context: QuestionContext, question: Question.Typing) {
             return@LaunchedEffect
         }
 
-        val converted = context.state.engine.send("text.to-kana", arguments("text" to typed, "isFinished" to false), TypedText.serializer())
-        kanaPreview = converted.kana
+        // Only a preview while typing: if it cannot be made, the typed text is judged as it is.
+        kanaPreview = context.state.attempt("Showing the kana") {
+            context.state.engine.send("text.to-kana", arguments("text" to typed, "isFinished" to false), TypedText.serializer())
+        }?.kana.orEmpty()
     }
 
     LaunchedEffect(question) { focus.requestFocus() }
@@ -67,7 +69,9 @@ fun TypingQuestionView(context: QuestionContext, question: Question.Typing) {
     fun submit() {
         scope.launch {
             val answer = if (wantsKana) {
-                context.state.engine.send("text.to-kana", arguments("text" to typed.trim(), "isFinished" to true), TypedText.serializer()).kana
+                context.state.attempt("Reading your answer") {
+                    context.state.engine.send("text.to-kana", arguments("text" to typed.trim(), "isFinished" to true), TypedText.serializer())
+                }?.kana ?: return@launch
             } else {
                 typed.trim()
             }
@@ -127,7 +131,9 @@ fun WordSprintView(context: QuestionContext, question: Question.WordSprint) {
 
     fun tryWord() {
         scope.launch {
-            val kana = context.state.engine.send("text.to-kana", arguments("text" to typed.trim(), "isFinished" to true), TypedText.serializer()).kana
+            val kana = context.state.attempt("Reading your word") {
+                context.state.engine.send("text.to-kana", arguments("text" to typed.trim(), "isFinished" to true), TypedText.serializer())
+            }?.kana ?: return@launch
             val match = question.acceptedWords.firstOrNull { it.text == typed.trim() || it.reading == kana }
 
             if (match != null && match.text !in found) {

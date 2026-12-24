@@ -1,319 +1,96 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Every setting the engine describes, grouped as it groups them, then the learner's data: backups,
-/// sync and erasing. Each control changes the setting at once; nothing is decorative.
+/// The app's own settings: how it looks and sounds, the learner's data, and what this version is.
+/// What shapes learning (levels, cards, writing, reviews) is on the Exercises page instead; the
+/// engine says which section belongs where.
 struct SettingsPage: View {
     @Environment(AppState.self) private var state
-    @State private var page: Loaded<SettingsState> = .loading
+    @State private var settings: Loaded<SettingsState> = .loading
+    /// Opened as a sheet (from Learn on a narrow screen), with a close button.
+    var isSheet = false
 
     var body: some View {
-        LoadedView(loaded: page) { shownPage in
-            SettingsContent(page: shownPage)
+        LoadedView(loaded: settings) { loaded in
+            ApplicationSettings(loaded: loaded, isSheet: isSheet)
         }
         .task(id: state.progressVersion) {
-            page = await Loaded.run { try await state.engine.send("settings", as: SettingsState.self) }
+            settings = await Loaded.run { try await state.engine.send("settings", as: SettingsState.self) }
         }
     }
 }
 
-private struct SettingsContent: View {
+/// The application sections with their current values; a change shows at once.
+private struct ApplicationSettings: View {
     @Environment(AppState.self) private var state
-    let page: SettingsState
+    @Environment(\.dismiss) private var dismiss
+    let loaded: SettingsState
+    let isSheet: Bool
     @State private var values: JSONValue
 
-    init(page: SettingsState) {
-        self.page = page
-        _values = State(initialValue: page.values)
+    init(loaded: SettingsState, isSheet: Bool) {
+        self.loaded = loaded
+        self.isSheet = isSheet
+        _values = State(initialValue: loaded.values)
+    }
+
+    private var sections: [SettingsSection] {
+        loaded.sections.filter { section in !section.isForLearning }
     }
 
     var body: some View {
-        Page {
-            ForEach(page.sections) { section in
-                SectionView(section: section, values: values, change: change)
+        #if os(macOS)
+        // Laid out as System Settings: a sidebar of panes, the chosen one beside it.
+        MacSettingsWindow(sections: sections, values: values, change: change)
+            .onChange(of: loaded.values) { _, newValues in values = newValues }
+        #else
+        NavigationStack {
+            Form {
+                EngineSettingSections(sections: sections, values: values, change: change)
+                DataSection()
+                AboutSection()
             }
-
-            DataSection()
+            .akaruiForm()
+            .navigationTitle("Settings")
+            .toolbar {
+                if isSheet {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        CloseButton { dismiss() }
+                    }
+                }
+            }
         }
+        .onChange(of: loaded.values) { _, newValues in values = newValues }
+        #endif
     }
 
     private func change(_ setting: SettingDescription, to value: JSONValue) {
         Task {
-            guard let newValues = try? await state.changeSetting(group: setting.group, key: setting.key, value: value) else {
-                return
+            let newValues = await state.attempt("Changing “\(setting.title)”") {
+                try await state.changeSetting(group: setting.group, key: setting.key, value: value)
             }
 
-            values = newValues
+            if let newValues {
+                values = newValues
+            }
         }
     }
 }
 
-private struct SectionView: View {
-    let section: SettingsSection
-    let values: JSONValue
-    let change: (SettingDescription, JSONValue) -> Void
-
+/// The version, as support and bug reports need it. On the Mac this is the About window instead.
+private struct AboutSection: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Heading(section.title)
-
-            if !section.explanation.isEmpty {
-                MutedText(section.explanation, size: 13)
-            }
-
-            ForEach(section.settings) { setting in
-                let value = values[setting.group]?[setting.key] ?? .null
-                SettingRow(setting: setting, value: value) { newValue in change(setting, newValue) }
-            }
-        }
-        .padding(.top, 12)
-    }
-}
-
-private struct SettingRow: View {
-    @Environment(\.akarui) private var akarui
-    let setting: SettingDescription
-    let value: JSONValue
-    let change: (JSONValue) -> Void
-
-    private static let wideControls: Set<String> = ["multiple-choice", "palette", "slider"]
-
-    var body: some View {
-        let isWide = Self.wideControls.contains(setting.control.type)
-
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(setting.title).foregroundStyle(akarui.colors.ink)
-
-                    if !setting.description.isEmpty {
-                        MutedText(setting.description, size: 13)
-                    }
-                }
-
-                Spacer(minLength: 12)
-
-                if !isWide {
-                    SettingControlView(setting: setting, value: value, change: change)
-                }
-            }
-
-            if isWide {
-                SettingControlView(setting: setting, value: value, change: change)
-            }
-        }
-        .padding(.vertical, akarui.isCompact ? 4 : 8)
-    }
-}
-
-private struct SettingControlView: View {
-    @Environment(AppState.self) private var state
-    let setting: SettingDescription
-    let value: JSONValue
-    let change: (JSONValue) -> Void
-
-    var body: some View {
-        switch setting.control.type {
-        case "toggle":
-            Toggle("", isOn: Binding(get: { value.boolValue }, set: { change(.bool($0)) }))
-                .labelsHidden()
-                .toggleStyle(.switch)
-        case "choice":
-            SingleChoice(choices: setting.control.choices ?? [], value: value, change: change)
-        case "multiple-choice":
-            MultipleChoice(control: setting.control, value: value, change: change)
-        case "slider":
-            SliderControl(control: setting.control, value: value, change: change)
-        case "voice":
-            VoiceChoice(value: value, change: change)
-        case "palette":
-            PaletteChoice(value: value, change: change)
-        default:
-            MutedText("Unknown control \(setting.control.type)")
-        }
-    }
-}
-
-private struct SingleChoice: View {
-    let choices: [Choice]
-    let value: JSONValue
-    let change: (JSONValue) -> Void
-
-    var body: some View {
-        Picker("", selection: Binding(get: { value.text }, set: choose)) {
-            ForEach(choices, id: \.valueText) { choice in
-                Text(choice.label).tag(choice.valueText)
-            }
-        }
-        .labelsHidden()
-        .pickerStyle(.menu)
-        .fixedSize()
-    }
-
-    private func choose(_ valueText: String) {
-        let chosen = choices.first { choice in choice.valueText == valueText }
-
-        if let chosen {
-            change(chosen.value)
-        }
-    }
-}
-
-/// Check boxes; at least one stays checked where the setting needs one (levels, kana groups).
-private struct MultipleChoice: View {
-    @Environment(\.akarui) private var akarui
-    let control: SettingControl
-    let value: JSONValue
-    let change: (JSONValue) -> Void
-
-    var body: some View {
-        let chosen = Set(value.arrayValue)
-        let choices = control.choices ?? []
-
-        WrappingRow(spacing: 8, lineSpacing: 8) {
-            ForEach(choices, id: \.valueText) { choice in
-                let isChosen = chosen.contains(choice.value)
-                let isLastChosen = isChosen && chosen.count == 1
-                let mustStay = (control.atLeastOne ?? false) && isLastChosen
-
-                Button {
-                    toggle(choice, isChosen: isChosen, chosen: chosen, choices: choices)
-                } label: {
-                    Label(choice.label, systemImage: isChosen ? "checkmark" : "plus")
-                        .font(.system(size: 14, weight: isChosen ? .semibold : .regular))
-                        .foregroundStyle(isChosen ? akarui.colors.ink : akarui.colors.muted)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .hoverHighlight(radius: Radius.control, isChosen: isChosen)
-                }
-                .buttonStyle(.plain)
-                .disabled(mustStay)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func toggle(_ choice: Choice, isChosen: Bool, chosen: Set<JSONValue>, choices: [Choice]) {
-        let newChoices = choices.filter { other in
-            if other.value == choice.value {
-                return !isChosen
-            }
-
-            return chosen.contains(other.value)
-        }
-
-        change(.array(newChoices.map(\.value)))
-    }
-}
-
-private struct SliderControl: View {
-    @Environment(\.akarui) private var akarui
-    let control: SettingControl
-    let value: JSONValue
-    let change: (JSONValue) -> Void
-    @State private var shownValue: Double?
-
-    var body: some View {
-        let minimum = control.minimum ?? 0
-        let maximum = control.maximum ?? 100
-        let step = control.step ?? 1
-        let current = shownValue ?? value.numberValue
-
-        HStack(spacing: 12) {
-            Slider(value: Binding(get: { current }, set: { shownValue = $0 }), in: minimum...maximum, step: step) { isEditing in
-                if !isEditing {
-                    finish(step: step)
-                }
-            }
-
-            Text(Self.format(current, as: control.format))
-                .monospacedDigit()
-                .foregroundStyle(akarui.colors.ink)
-                .frame(minWidth: 48, alignment: .trailing)
+        FormSection(title: "About") {
+            LabeledContent("Version", value: Self.version)
         }
     }
 
-    private func finish(step: Double) {
-        guard let shownValue else {
-            return
-        }
+    private static var version: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let shortVersion = info["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info["CFBundleVersion"] as? String ?? "?"
 
-        let isWholeNumber = step >= 1
-
-        if isWholeNumber {
-            change(JSONValue(Int(shownValue.rounded())))
-        } else {
-            change(.number(shownValue))
-        }
-
-        self.shownValue = nil
-    }
-
-    static func format(_ value: Double, as format: String?) -> String {
-        switch format {
-        case "percent": return "\(Int((value * 100).rounded()))%"
-        case "speed": return String(format: "%.1f×", value)
-        default: return String(Int(value.rounded()))
-        }
-    }
-}
-
-/// The device's Japanese voices. Without one, where to add it.
-private struct VoiceChoice: View {
-    @Environment(AppState.self) private var state
-    let value: JSONValue
-    let change: (JSONValue) -> Void
-
-    var body: some View {
-        if state.speech.isAvailable {
-            Picker("", selection: Binding(get: { value.text }, set: { change(.string($0)) })) {
-                Text("Default").tag("")
-
-                ForEach(state.speech.voiceNames, id: \.self) { name in
-                    Text(name).tag(name)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .fixedSize()
-        } else {
-            MutedText("Add a Japanese voice in the system settings under Accessibility › Spoken Content.", size: 13)
-                .frame(maxWidth: 260, alignment: .trailing)
-                .multilineTextAlignment(.trailing)
-        }
-    }
-}
-
-private struct PaletteChoice: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.akarui) private var akarui
-    let value: JSONValue
-    let change: (JSONValue) -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            ForEach(state.tokens.paletteNames, id: \.self) { paletteName in
-                swatch(paletteName)
-            }
-        }
-    }
-
-    private func swatch(_ paletteName: String) -> some View {
-        let accent = state.tokens.colors(palette: paletteName, isDark: akarui.colors.isDark).accent
-        let isChosen = paletteName == value.text
-
-        return Button {
-            change(.string(paletteName))
-        } label: {
-            Circle()
-                .fill(accent)
-                .frame(width: 28, height: 28)
-                .padding(4)
-                .overlay(Circle().strokeBorder(isChosen ? akarui.colors.ink : .clear, lineWidth: 3))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(paletteName) colours")
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        return "\(shortVersion) (\(build))"
     }
 }
 
@@ -337,7 +114,9 @@ struct BackupDocument: FileDocument {
 }
 
 /// Backups as files; sync through a shared folder; and erasing everything.
-private struct DataSection: View {
+struct DataSection: View {
+    /// On the Mac, only the rows a search in Settings finds.
+    var query = ""
     @Environment(AppState.self) private var state
     @State private var message: String?
     @State private var backupToSave: BackupDocument?
@@ -353,36 +132,114 @@ private struct DataSection: View {
         let inspection: BackupInspection
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Heading("Your data")
-            MutedText("Progress stays on this device. Back it up as a file, or sync it with your other devices through a folder that iCloud Drive or another sync service shares.", size: 13)
+    #if os(macOS)
+    /// As a Mac settings pane: a row per task, with what it does, and push buttons at its end. Push
+    /// buttons keep the system's text colour; the palette colours only the controls that show a choice.
+    static let rowTitles = ["Backup", "Export a backup", "Restore from a backup", "Sync through a folder", "Erase all progress"]
 
-            HStack(spacing: 8) {
-                Button("Export a backup") { Task { await exportBackup() } }.buttonStyle(.quiet)
-                Button("Restore") { isPickingBackup = true }.buttonStyle(.quiet)
-            }
+    private func shows(_ words: String...) -> Bool {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty || "Data".localizedStandardContains(trimmed) || words.contains { $0.localizedStandardContains(trimmed) }
+    }
 
-            HStack(spacing: 8) {
-                Button(state.preferences.hasSyncFolder ? "Choose another sync folder" : "Sync through a folder") { isPickingFolder = true }
-                    .buttonStyle(.quiet)
-
-                if state.preferences.hasSyncFolder {
-                    Button("Stop syncing") {
-                        state.forgetSyncFolder()
-                        message = "This device no longer syncs."
+    private var actions: some View {
+        FormSection(title: "", footer: query.isEmpty ? Self.explanation : "") {
+            if shows("Backup", "Export a backup", "Restore from a backup") {
+                LabeledContent {
+                    HStack {
+                        Button("Restore…") { isPickingBackup = true }
+                            .accessibilityLabel("Restore from a Backup")
+                        Button("Export…") { Task { await exportBackup() } }
+                            .accessibilityLabel("Export a Backup")
                     }
-                    .buttonStyle(.quiet)
+                } label: {
+                    RowLabel(title: "Backup", detail: "A file with all your progress and settings")
                 }
             }
 
-            Button("Erase all progress") { isConfirmingErase = true }.buttonStyle(.quiet)
+            if shows("Sync through a folder") {
+                LabeledContent {
+                    HStack {
+                        if state.preferences.hasSyncFolder {
+                            Button("Stop Syncing") {
+                                state.forgetSyncFolder()
+                                message = "This device no longer syncs."
+                            }
+                        }
+
+                        Button(state.preferences.hasSyncFolder ? "Change Folder…" : "Choose Folder…") { isPickingFolder = true }
+                            .accessibilityLabel(state.preferences.hasSyncFolder ? "Choose Another Sync Folder" : "Sync Through a Folder")
+                    }
+                } label: {
+                    RowLabel(title: "Sync through a folder", detail: syncDetail)
+                }
+            }
+
+            if let syncProblem = state.syncProblem {
+                Label("The last sync did not work: \(syncProblem)", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.secondary)
+            }
 
             if let message {
-                MutedText(message, size: 13)
+                Text(message).foregroundStyle(.secondary)
+            }
+
+            if shows("Erase all progress") {
+                LabeledContent {
+                    Button("Erase…", role: .destructive) { isConfirmingErase = true }
+                        .accessibilityLabel("Erase All Progress")
+                } label: {
+                    RowLabel(title: "Erase all progress", detail: "Every learned character and review on this Mac")
+                }
             }
         }
-        .padding(.top, 12)
+        .buttonStyle(.bordered)
+        .tint(.primary)
+    }
+
+    private var syncDetail: String {
+        guard state.preferences.hasSyncFolder else {
+            return "Off"
+        }
+
+        guard let lastSyncedAt = state.preferences.lastSyncedAt else {
+            return "On, not synced yet"
+        }
+
+        return "On, last synced \(lastSyncedAt.formatted(.relative(presentation: .named)))"
+    }
+    #else
+    private var actions: some View {
+        FormSection(title: "Your data", footer: Self.explanation) {
+            Button("Export a Backup…") { Task { await exportBackup() } }
+            Button("Restore from a Backup…") { isPickingBackup = true }
+            Button(state.preferences.hasSyncFolder ? "Choose Another Sync Folder…" : "Sync Through a Folder…") { isPickingFolder = true }
+
+            if state.preferences.hasSyncFolder {
+                Button("Stop Syncing") {
+                    state.forgetSyncFolder()
+                    message = "This device no longer syncs."
+                }
+            }
+
+            if let syncProblem = state.syncProblem {
+                Label("The last sync did not work: \(syncProblem)", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.secondary)
+            }
+
+            if let message {
+                Text(message).foregroundStyle(.secondary)
+            }
+
+            Button("Erase All Progress…", role: .destructive) { isConfirmingErase = true }
+        }
+    }
+    #endif
+
+    private static let explanation = "Progress stays on this device. Back it up as a file, or sync it with your other devices through a folder that iCloud Drive or another sync service shares."
+
+    var body: some View {
+        actions
         .fileExporter(isPresented: isSavingBackup, document: backupToSave, contentType: .json, defaultFilename: backupFileName) { result in
             message = Self.describeSave(result)
             backupToSave = nil
@@ -416,8 +273,12 @@ private struct DataSection: View {
     }
 
     private func exportBackup() async {
-        guard let backup = try? await state.engine.send("backup.export", as: BackupExport.self) else {
-            message = "The backup could not be made."
+        let backup: BackupExport
+
+        do {
+            backup = try await state.engine.send("backup.export", as: BackupExport.self)
+        } catch {
+            message = "The backup could not be made: \(error.localizedDescription)"
             return
         }
 

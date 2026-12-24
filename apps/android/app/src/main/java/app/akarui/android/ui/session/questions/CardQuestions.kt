@@ -48,7 +48,7 @@ fun DrawingQuestionView(context: QuestionContext, question: Question.Drawing) {
     var isStudying by remember(question) { mutableStateOf(question.studyMilliseconds != null) }
 
     LaunchedEffect(question) {
-        drawing = context.state.engine.send("drawing.start", arguments(), DrawingState.serializer())
+        drawing = context.state.attempt("Opening the writing pad") { context.state.engine.send("drawing.start", arguments(), DrawingState.serializer()) }
     }
 
     // Some questions show the character for a moment first, then ask for it from memory.

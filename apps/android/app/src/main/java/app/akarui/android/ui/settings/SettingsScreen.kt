@@ -23,11 +23,11 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
+import app.akarui.android.BuildConfig
 import app.akarui.android.protocol.BackupExport
 import app.akarui.android.protocol.BackupInspection
 import app.akarui.android.protocol.EngineJson
@@ -65,10 +66,12 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
 
 /**
- * Every setting the engine describes, grouped as it groups them, then the learner's data:
- * backups, sync and erasing. Each control changes the setting at once; nothing is decorative.
+ * The app's own settings (appearance and sound), then the learner's data (backups, sync and
+ * erasing) and the version. What sessions ask and how is on the Exercises page, not here. Each
+ * control changes the setting at once; nothing is decorative.
  */
 @Composable
 fun SettingsScreen(state: AppState) {
@@ -86,22 +89,28 @@ private fun SettingsPage(state: AppState, page: SettingsState) {
     val scope = rememberCoroutineScope()
 
     fun change(setting: SettingDescription, value: JsonElement) {
-        scope.launch { values = state.changeSetting(setting.group, setting.key, value) }
+        scope.launch {
+            state.attempt("Changing “${setting.title}”") { state.changeSetting(setting.group, setting.key, value) }?.let { values = it }
+        }
     }
 
     Page {
-        for (section in page.sections) {
-            Section(section, values, state, ::change)
+        for (section in page.sections.filterNot { it.isForLearning }) {
+            SettingsSectionView(section, values, state, ::change)
         }
 
         DataSection(state)
+        AboutSection()
     }
 }
 
+/** One section of engine settings: its title, what it is for, and a row per setting. */
 @Composable
-private fun Section(section: SettingsSection, values: JsonObject, state: AppState, change: (SettingDescription, JsonElement) -> Unit) {
+internal fun SettingsSectionView(section: SettingsSection, values: JsonObject, state: AppState, change: (SettingDescription, JsonElement) -> Unit) {
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Heading(section.title)
+        if (section.title.isNotEmpty()) {
+            Heading(section.title)
+        }
 
         if (section.explanation.isNotEmpty()) {
             MutedText(section.explanation, fontSize = 13.sp)
@@ -210,22 +219,23 @@ private fun SliderControl(setting: SettingDescription, value: JsonElement, chang
     val minimum = (control.minimum ?: 0.0).toFloat()
     val maximum = (control.maximum ?: 100.0).toFloat()
     val step = (control.step ?: 1.0).toFloat()
-    var shownValue by remember(value) { mutableFloatStateOf(value.jsonPrimitive.double.toFloat()) }
-    val stepCount = ((maximum - minimum) / step).toInt() - 1
+    val stepCount = (((maximum - minimum) / step).toInt() - 1).coerceAtLeast(0)
+    val sliderState = remember(value, minimum, maximum, stepCount) {
+        SliderState(value.jsonPrimitive.double.toFloat(), stepCount, minimum..maximum)
+    }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Slider(
-            value = shownValue,
-            onValueChange = { shownValue = it },
+            state = sliderState,
+            onValueChange = { sliderState.value = it },
             onValueChangeFinished = {
                 val isWholeNumber = step >= 1f
-                change(if (isWholeNumber) JsonPrimitive(shownValue.toInt()) else JsonPrimitive(shownValue.toDouble()))
+                val chosen = sliderState.value
+                change(if (isWholeNumber) JsonPrimitive(chosen.toInt()) else JsonPrimitive(chosen.toDouble()))
             },
-            valueRange = minimum..maximum,
-            steps = stepCount.coerceAtLeast(0),
             modifier = Modifier.weight(1f),
         )
-        Text(formatSliderValue(shownValue.toDouble(), control.format), Modifier.padding(start = 12.dp), color = Akarui.colors.ink)
+        Text(formatSliderValue(sliderState.value.toDouble(), control.format), Modifier.padding(start = 12.dp), color = Akarui.colors.ink)
     }
 }
 
@@ -306,15 +316,21 @@ private fun DataSection(state: AppState) {
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { address: Uri? ->
         address ?: return@rememberLauncherForActivityResult
-        context.contentResolver.openOutputStream(address, "wt")?.bufferedWriter()?.use { it.write(exportText) }
-        message = "Backup saved."
+        message = try {
+            val stream = context.contentResolver.openOutputStream(address, "wt") ?: throw IOException("The file could not be opened.")
+            stream.bufferedWriter().use { it.write(exportText) }
+            "Backup saved."
+        } catch (error: Exception) {
+            "The backup could not be saved: ${error.message}"
+        }
     }
 
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { address: Uri? ->
         address ?: return@rememberLauncherForActivityResult
         scope.launch {
             try {
-                val text = context.contentResolver.openInputStream(address)!!.bufferedReader().use { it.readText() }
+                val text = (context.contentResolver.openInputStream(address) ?: throw IOException("The file could not be opened."))
+                    .bufferedReader().use { it.readText() }
                 val inspection = state.engine.send("backup.inspect", arguments("text" to text), BackupInspection.serializer())
                 pendingRestore = text to inspection
             } catch (error: Exception) {
@@ -345,9 +361,13 @@ private fun DataSection(state: AppState) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuietButton("Export a backup", onClick = {
                 scope.launch {
-                    val backup = state.engine.send("backup.export", arguments(), BackupExport.serializer())
-                    exportText = backup.text
-                    exportLauncher.launch(backup.fileName)
+                    try {
+                        val backup = state.engine.send("backup.export", arguments(), BackupExport.serializer())
+                        exportText = backup.text
+                        exportLauncher.launch(backup.fileName)
+                    } catch (error: Exception) {
+                        message = "The backup could not be made: ${error.message}"
+                    }
                 }
             })
             QuietButton("Restore", onClick = { restoreLauncher.launch(arrayOf("application/json", "*/*")) })
@@ -377,9 +397,13 @@ private fun DataSection(state: AppState) {
                 QuietButton("Restore", onClick = {
                     pendingRestore = null
                     scope.launch {
-                        state.engine.send("backup.import", arguments("text" to text))
-                        state.reloadAfterProgressChange()
-                        message = "Backup restored."
+                        message = try {
+                            state.engine.send("backup.import", arguments("text" to text))
+                            state.reloadAfterProgressChange()
+                            "Backup restored."
+                        } catch (error: Exception) {
+                            "The backup was not restored: ${error.message}"
+                        }
                     }
                 })
             },
@@ -396,14 +420,33 @@ private fun DataSection(state: AppState) {
                 QuietButton("Erase", onClick = {
                     isConfirmingErase = false
                     scope.launch {
-                        state.engine.send("progress.erase")
-                        state.reloadAfterProgressChange()
-                        message = "Progress erased."
+                        message = try {
+                            state.engine.send("progress.erase")
+                            state.reloadAfterProgressChange()
+                            "Progress erased."
+                        } catch (error: Exception) {
+                            "Progress was not erased: ${error.message}"
+                        }
                     }
                 })
             },
             dismissButton = { QuietButton("Cancel", onClick = { isConfirmingErase = false }) },
         )
+    }
+}
+
+/** Which version this is, for a report of a problem. */
+@Composable
+private fun AboutSection() {
+    val version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Heading("About")
+
+        Row(Modifier.fillMaxWidth().heightIn(min = Akarui.appearance.rowHeight), verticalAlignment = Alignment.CenterVertically) {
+            Text("Version", Modifier.weight(1f), color = Akarui.colors.ink)
+            MutedText(version)
+        }
     }
 }
 

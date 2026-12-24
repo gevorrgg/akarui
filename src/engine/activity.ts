@@ -39,6 +39,8 @@ export interface DaySquare {
   shade: number;
   answerCount: number;
   description: string;
+  /** A day of the first or last week that belongs to the year before or after: drawn as a gap. */
+  isOutside?: boolean;
 }
 
 export interface ActivitySquares {
@@ -111,10 +113,77 @@ export function describeActivitySquares(days: Record<string, DayActivity>, now: 
     monthLabels.push(isNewMonth ? shorten(MONTH_NAMES[firstDate.getMonth()]) : '');
   }
 
+  return { weeks, monthLabels, ...describeStreak(days, now) };
+}
+
+function describeStreak(days: Record<string, DayActivity>, now: number): { streakDays: number; streakText: string } {
   const streakDays = countStreak(days, now);
   const streakText = streakDays === 1 ? '1 day in a row' : `${streakDays} days in a row`;
 
-  return { weeks, monthLabels, streakDays, streakText };
+  return { streakDays, streakText };
+}
+
+/** Noon of a calendar day, which no change of clocks moves to another day. */
+function atNoon(year: number, month: number, day: number): Date {
+  return new Date(year, month, day, 12);
+}
+
+/**
+ * One calendar year as squares, Monday first in each week: from the week of 1 January to the week
+ * of 31 December, or to this week for the year that is still going. Days of those weeks that fall
+ * in the year before or after are marked outside.
+ */
+export function describeYearSquares(days: Record<string, DayActivity>, year: number, now: number): ActivitySquares {
+  const today = atNoon(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate());
+  const firstDay = atNoon(year, 0, 1);
+  const lastDay = year >= today.getFullYear() ? today : atNoon(year, 11, 31);
+  const start = atNoon(year, 0, 1 - getWeekday(firstDay));
+  const end = atNoon(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 6 - getWeekday(lastDay));
+
+  const weeks: DaySquare[][] = [];
+  const monthLabels: string[] = [];
+  let previousMonth = -1;
+
+  for (let weekStart = start; weekStart <= end; weekStart = atNoon(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7)) {
+    const week: DaySquare[] = [];
+
+    for (let weekday = 0; weekday < 7; weekday++) {
+      const date = atNoon(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + weekday);
+      const key = toDayKey(date.getTime());
+      const isOutside = date.getFullYear() !== year || date > lastDay;
+      const activity = days[key] ?? createDay();
+
+      week.push({
+        key,
+        shade: isOutside ? 0 : getShade(activity.answerCount),
+        answerCount: isOutside ? 0 : activity.answerCount,
+        description: isOutside ? '' : describeDay(date, activity),
+        ...(isOutside ? { isOutside } : {}),
+      });
+    }
+
+    // A month is named over the first week that has its first day, or that starts in it.
+    const firstInYear = week.find(day => !day.isOutside);
+    const month = firstInYear ? Number(firstInYear.key.slice(5, 7)) - 1 : previousMonth;
+    monthLabels.push(month !== previousMonth ? shorten(MONTH_NAMES[month]) : '');
+    previousMonth = month;
+    weeks.push(week);
+  }
+
+  return { weeks, monthLabels, ...describeStreak(days, now) };
+}
+
+/** The years that have any study in them, and this year, newest first. */
+export function listActivityYears(days: Record<string, DayActivity>, now: number): number[] {
+  const years = new Set([new Date(now).getFullYear()]);
+
+  for (const [key, day] of Object.entries(days)) {
+    if (day.answerCount > 0) {
+      years.add(Number(key.slice(0, 4)));
+    }
+  }
+
+  return [...years].sort((first, second) => second - first);
 }
 
 // Bars over time
@@ -134,6 +203,10 @@ export interface ChartBar {
 export interface Chart {
   metric: ChartMetric;
   range: ChartRange;
+  /** The last day the bars reach, as "2026-12-23". */
+  endKey: string;
+  /** Whether that day is today. */
+  isLatest: boolean;
   bars: ChartBar[];
   /** The top of the scale, rounded up to a readable number. */
   scaleTop: number;
@@ -209,12 +282,100 @@ function listMonthlyBars(days: Record<string, DayActivity>, metric: MetricDescri
   return bars;
 }
 
+/** Months with more days than this show as bars per month instead of per day. */
+const LONGEST_DAILY_RANGE = 62;
+/** At most this many labels under the bars of a range. */
+const RANGE_LABEL_COUNT = 10;
+
+/** "3 Dec – 17 Dec 2026", "28 Nov 2025 – 3 Jan 2026", "Thu 10 Dec 2026" */
+function describeDayRange(first: Date, last: Date): string {
+  const dayMonth = (date: Date) => `${date.getDate()} ${shorten(MONTH_NAMES[date.getMonth()])}`;
+
+  if (toDayKey(first.getTime()) === toDayKey(last.getTime())) {
+    return `${formatShortDate(last)} ${last.getFullYear()}`;
+  }
+
+  if (first.getFullYear() === last.getFullYear()) {
+    return `${dayMonth(first)} – ${dayMonth(last)} ${last.getFullYear()}`;
+  }
+
+  return `${dayMonth(first)} ${first.getFullYear()} – ${dayMonth(last)} ${last.getFullYear()}`;
+}
+
+/** Bars for each day from `first` to `last`, a label under every few of them. */
+function listRangeDailyBars(days: Record<string, DayActivity>, metric: MetricDescription, first: Date, dayCount: number): ChartBar[] {
+  const labelEvery = Math.max(1, Math.ceil(dayCount / RANGE_LABEL_COUNT));
+
+  return Array.from({ length: dayCount }, (_, index): ChartBar => {
+    const date = atNoon(first.getFullYear(), first.getMonth(), first.getDate() + index);
+    const key = toDayKey(date.getTime());
+    const value = metric.getValue(days[key] ?? createDay());
+    const label = dayCount <= 7 ? shorten(WEEKDAY_NAMES[date.getDay()]) : `${date.getDate()} ${shorten(MONTH_NAMES[date.getMonth()])}`;
+
+    return { key, title: formatLongDate(date), axisLabel: index % labelEvery === 0 ? label : '', value, valueText: metric.format(value) };
+  });
+}
+
+/** Bars for each month the range touches, counting only the days inside the range. */
+function listRangeMonthlyBars(days: Record<string, DayActivity>, metric: MetricDescription, first: Date, last: Date): ChartBar[] {
+  const firstKey = toDayKey(first.getTime());
+  const lastKey = toDayKey(last.getTime());
+  const monthCount = (last.getFullYear() - first.getFullYear()) * 12 + last.getMonth() - first.getMonth() + 1;
+  const labelEvery = Math.max(1, Math.ceil(monthCount / RANGE_LABEL_COUNT));
+
+  return Array.from({ length: monthCount }, (_, index): ChartBar => {
+    const month = atNoon(first.getFullYear(), first.getMonth() + index, 1);
+    const monthKey = toDayKey(month.getTime()).slice(0, 7);
+    const daysOfMonth = Object.entries(days).filter(([key]) => key.startsWith(monthKey) && key >= firstKey && key <= lastKey);
+    const value = sum(daysOfMonth.map(([, day]) => metric.getValue(day)));
+    const monthName = MONTH_NAMES[month.getMonth()];
+    const label = monthCount > 12 ? `${shorten(monthName)} ${String(month.getFullYear()).slice(2)}` : shorten(monthName);
+
+    return {
+      key: monthKey,
+      title: `${monthName} ${month.getFullYear()}`,
+      axisLabel: index % labelEvery === 0 ? label : '',
+      value,
+      valueText: metric.format(value),
+    };
+  });
+}
+
+/** Bars for the latest days or months. */
 export function describeChart(days: Record<string, DayActivity>, metricName: ChartMetric, range: ChartRange, now: number): Chart {
   const metric = METRICS[metricName];
   const bars = range === 'year'
     ? listMonthlyBars(days, metric, now)
     : listDailyBars(days, metric, now, range === 'week' ? 7 : 30);
 
+  return finishChart(metricName, range, bars, toDayKey(now), true, RANGE_CAPTIONS[range]);
+}
+
+/**
+ * Bars for the days from `start` to `end` (timestamps on those days, in either order; nothing
+ * after today): a bar per day up to two months, a bar per month for longer.
+ */
+export function describeRangeChart(days: Record<string, DayActivity>, metricName: ChartMetric, start: number, end: number, now: number): Chart {
+  const metric = METRICS[metricName];
+  const toNoon = (timestamp: number) => {
+    const date = new Date(timestamp);
+    return atNoon(date.getFullYear(), date.getMonth(), date.getDate());
+  };
+  const today = toNoon(now);
+  const [earlier, later] = start <= end ? [start, end] : [end, start];
+  const last = toNoon(Math.min(later, today.getTime()));
+  const first = toNoon(Math.min(earlier, last.getTime()));
+  const dayCount = Math.round((last.getTime() - first.getTime()) / DAY) + 1;
+  const isDaily = dayCount <= LONGEST_DAILY_RANGE;
+  const bars = isDaily ? listRangeDailyBars(days, metric, first, dayCount) : listRangeMonthlyBars(days, metric, first, last);
+  const dayWord = dayCount === 1 ? 'day' : 'days';
+  const caption = `${describeDayRange(first, last)} · ${dayCount} ${dayWord}`;
+
+  return finishChart(metricName, isDaily ? 'month' : 'year', bars, toDayKey(last.getTime()), toDayKey(last.getTime()) === toDayKey(now), caption);
+}
+
+function finishChart(metricName: ChartMetric, range: ChartRange, bars: ChartBar[], endKey: string, isLatest: boolean, caption: string): Chart {
+  const metric = METRICS[metricName];
   const total = sum(bars.map(bar => bar.value));
   const highestValue = Math.max(...bars.map(bar => bar.value));
   const readableTop = metric.scaleSteps.find(step => step >= highestValue) ?? highestValue;
@@ -223,10 +384,12 @@ export function describeChart(days: Record<string, DayActivity>, metricName: Cha
   return {
     metric: metricName,
     range,
+    endKey,
+    isLatest,
     bars,
     scaleTop,
     scaleTopText: metric.formatOnAxis(scaleTop),
     totalText: metric.format(total),
-    caption: RANGE_CAPTIONS[range],
+    caption,
   };
 }

@@ -36,7 +36,7 @@ class FolderSync(private val context: Context) {
             throw IOException("The sync folder cannot be opened. Choose it again in the settings.")
         }
 
-        return folder!!
+        return folder
     }
 
     private fun readOtherDeviceFiles(folder: DocumentFile, ownFileName: String): List<String> {

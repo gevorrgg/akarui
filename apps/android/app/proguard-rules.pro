@@ -1,7 +1,4 @@
-# The engine calls the host through QuickJS's Java bridge, which finds methods by reflection.
--keep interface app.akarui.android.engine.EngineHostFunctions { *; }
--keep class * implements app.akarui.android.engine.EngineHostFunctions { *; }
--keep class app.cash.quickjs.** { *; }
+# quickjs-kt brings its own keep rules for its JNI bridge.
 
 # kotlinx.serialization keeps its generated serializers.
 -keepattributes *Annotation*, InnerClasses

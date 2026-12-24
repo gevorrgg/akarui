@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             state.start(isSystemDark(resources.configuration))
-            runCatching { state.syncIfConfigured() }
+            state.syncInBackground()
         }
 
         setContent {
@@ -27,15 +27,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onConfigurationChanged(newConfiguration: Configuration) {
-        super.onConfigurationChanged(newConfiguration)
-        state.useDeviceDarkMode(isSystemDark(newConfiguration))
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        state.useDeviceDarkMode(isSystemDark(newConfig))
     }
 
     override fun onStop() {
         super.onStop()
         // Leaving the app is a natural moment to hand progress to other devices.
-        lifecycleScope.launch { runCatching { state.syncIfConfigured() } }
+        lifecycleScope.launch { state.syncInBackground() }
     }
 
     private fun isSystemDark(configuration: Configuration): Boolean {

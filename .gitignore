@@ -40,3 +40,11 @@ build-flatpak/
 # System files
 .DS_Store
 Thumbs.db
+
+# The reading pack: built by npm run reading (its manifest and build report are kept)
+content-packs/reading/*.sqlite
+content-packs/reading/*.building
+
+# The speech pack: built by npm run speech (its manifest is kept)
+content-packs/speech/*.caf
+content-packs/speech/*-index.json

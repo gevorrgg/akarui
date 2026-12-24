@@ -17,6 +17,7 @@ struct Page<Content: View>: View {
         }
         .scrollIndicators(.hidden)
         .background(akarui.colors.page)
+        .toolbarHaze()
     }
 }
 
@@ -38,7 +39,7 @@ struct Heading: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).font(.system(size: 18, weight: .semibold)).foregroundStyle(akarui.colors.ink)
+        Text(text).scaledFont(18, weight: .semibold).foregroundStyle(akarui.colors.ink)
     }
 }
 
@@ -49,7 +50,7 @@ struct PageTitle: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).font(.system(size: 22, weight: .semibold)).foregroundStyle(akarui.colors.ink)
+        Text(text).scaledFont(22, weight: .semibold).foregroundStyle(akarui.colors.ink)
     }
 }
 
@@ -64,7 +65,7 @@ struct MutedText: View {
     }
 
     var body: some View {
-        Text(text).font(.system(size: size)).foregroundStyle(akarui.colors.muted)
+        Text(text).scaledFont(size).foregroundStyle(akarui.colors.muted)
     }
 }
 
@@ -96,11 +97,11 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .scaledFont(16, weight: .semibold)
             .padding(.horizontal, 28)
             .padding(.vertical, 14)
-            .foregroundStyle(akarui.colors.onAccent)
-            .background(Capsule().fill(akarui.colors.accent.opacity(configuration.isPressed ? 0.85 : 1)))
+            .foregroundStyle(akarui.colors.onPrimaryFill)
+            .background(Capsule().fill(akarui.colors.primaryFill.opacity(configuration.isPressed ? 0.85 : 1)))
             .opacity(isEnabled ? 1 : 0.45)
             .contentShape(Capsule())
     }
@@ -113,7 +114,7 @@ struct QuietButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15))
+            .scaledFont(15)
             .padding(.horizontal, 22)
             .padding(.vertical, 12)
             .foregroundStyle(akarui.colors.ink)
@@ -124,13 +125,13 @@ struct QuietButtonStyle: ButtonStyle {
     }
 }
 
-/// Text in the accent colour, for small actions.
-struct LinkButtonStyle: ButtonStyle {
+/// Text in the accent colour, for small actions. (Not named "link": SwiftUI has its own on macOS.)
+struct TextActionButtonStyle: ButtonStyle {
     @Environment(\.akarui) private var akarui
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15))
+            .scaledFont(15)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .foregroundStyle(akarui.colors.accent.opacity(configuration.isPressed ? 0.6 : 1))
@@ -146,8 +147,8 @@ extension ButtonStyle where Self == QuietButtonStyle {
     static var quiet: QuietButtonStyle { QuietButtonStyle() }
 }
 
-extension ButtonStyle where Self == LinkButtonStyle {
-    static var link: LinkButtonStyle { LinkButtonStyle() }
+extension ButtonStyle where Self == TextActionButtonStyle {
+    static var textAction: TextActionButtonStyle { TextActionButtonStyle() }
 }
 
 /// A quiet raised area: the palette's surface colour with a hairline edge, no shadow.
@@ -196,7 +197,154 @@ struct HoverHighlight: ViewModifier {
 }
 
 extension View {
+    /// On iPad the pointer takes the shape of the control, as system controls do. (On the Mac the
+    /// hover tint above is the convention.)
+    @ViewBuilder
+    func iPadPointerHighlight(radius: CGFloat) -> some View {
+        #if os(iOS)
+        contentShape(.hoverEffect, RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .hoverEffect(.highlight)
+        #else
+        self
+        #endif
+    }
+
     func hoverHighlight(radius: CGFloat = 16, isChosen: Bool = false) -> some View {
         modifier(HoverHighlight(radius: radius, isChosen: isChosen))
+    }
+}
+
+/// Closes a sheet: the system's close button where it has one (Liquid Glass), else "Done".
+struct CloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26, macOS 26, *) {
+            Button(role: .close, action: action)
+        } else {
+            Button("Done", action: action)
+        }
+    }
+}
+
+extension View {
+    /// The name of the page shown. On the Mac it stands centred at the top of the window, as in System
+    /// Settings, in place of the app's name; elsewhere it is the usual navigation title.
+    func pageTitle(_ title: String) -> some View {
+        modifier(WindowPageTitle(title: title))
+    }
+
+    /// The top of a Mac window as macOS 26 draws its own apps: no band behind the toolbar; what
+    /// scrolls under it fades out softly. Earlier systems keep their usual toolbar.
+    func softWindowTop() -> some View {
+        modifier(SoftWindowTop())
+    }
+
+    /// The main action of a Mac page: a prominent button in the deeper, light mode accent. The dark
+    /// mode accents are pale, and a whole button of one glares out of the page.
+    func prominentAction() -> some View {
+        modifier(ProminentAction())
+    }
+
+    /// On the Mac what scrolls under the toolbar fades into the page (the system's soft edge does
+    /// not show over the app's pages, nor in full screen). Elsewhere it changes nothing.
+    @ViewBuilder
+    func toolbarHaze() -> some View {
+        #if os(macOS)
+        overlay(alignment: .top) { ToolbarHaze() }
+        #else
+        self
+        #endif
+    }
+}
+
+private struct WindowPageTitle: ViewModifier {
+    let title: String
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        // The title stays for the Window menu and VoiceOver; the toolbar shows it centred instead.
+        content
+            .navigationTitle(title)
+            .toolbar(removing: .title)
+            .toolbar {
+                // Plain text, as a window title: no glass capsule behind it on macOS 26.
+                if #available(macOS 26, *) {
+                    ToolbarItem(placement: .principal) {
+                        titleText
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .principal) {
+                        titleText
+                    }
+                }
+            }
+        #else
+        content.navigationTitle(title)
+        #endif
+    }
+
+    private var titleText: some View {
+        Text(title)
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct SoftWindowTop: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        if #available(macOS 26, *) {
+            content
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+                .scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+#if os(macOS)
+/// What scrolls under the window's toolbar fading into the page: the page's colour under the
+/// toolbar, thinning out just below it. For where the system's soft scroll edge does not show.
+struct ToolbarHaze: View {
+    @Environment(\.akarui) private var akarui
+
+    var body: some View {
+        GeometryReader { geometry in
+            let toolbar = geometry.safeAreaInsets.top
+            let height = toolbar + 28
+            let page = akarui.colors.page
+
+            LinearGradient(
+                stops: [
+                    .init(color: page, location: 0),
+                    .init(color: page.opacity(0.95), location: toolbar * 0.6 / height),
+                    .init(color: page.opacity(0.7), location: toolbar / height),
+                    .init(color: page.opacity(0), location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: height)
+            .ignoresSafeArea(edges: .top)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+#endif
+
+private struct ProminentAction: ViewModifier {
+    @Environment(\.akarui) private var akarui
+
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.borderedProminent)
+            .tint(akarui.colors.controlTint)
     }
 }

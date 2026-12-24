@@ -72,6 +72,16 @@ describe('the engine bundle', () => {
     expect(badChange).toMatchObject({ ok: false, error: { code: 'invalid-request' } });
     expect(badChange.changes).toEqual([]);
   });
+
+  it('switches the script from the Learn page, and only to a real script', () => {
+    const app = new HarnessApp(SCENARIO_START);
+    app.open(true);
+
+    app.call('settings.change', { group: 'study', key: 'script', value: 'hiragana' });
+    expect(app.call('home')).toMatchObject({ script: 'hiragana' });
+    expect(app.send('settings.change', { group: 'study', key: 'script', value: 'cyrillic' }))
+      .toMatchObject({ ok: false, error: { code: 'invalid-request' } });
+  });
 });
 
 describe('studying through the engine', () => {
@@ -193,6 +203,116 @@ describe('settings', () => {
         expect(response.ok, `${setting.group}.${setting.key}`).toBe(true);
       }
     }
+  });
+});
+
+describe('settings and exercises apart', () => {
+  it('put every section either with the app or with learning', () => {
+    const app = createOpenedApp();
+    const { sections } = app.call('settings');
+    const scopeOf = Object.fromEntries(sections.map((section: { id: string; scope: string }) => [section.id, section.scope]));
+
+    expect(scopeOf).toEqual({ study: 'learning', appearance: 'application', sound: 'application', card: 'learning', drawing: 'learning', reviews: 'learning' });
+  });
+});
+
+describe('session types', () => {
+  it('keep a change after the app is opened again', () => {
+    const app = createOpenedApp();
+    const { profile } = app.call('profile.get', { id: 'smart' });
+    const [exercise] = app.call('exercises');
+    app.call('profile.save', { profile: { ...profile, questionCount: 35, difficulty: 'hard', disabledExerciseIds: [exercise.id] } });
+
+    const reopened = reopen(app);
+    const saved = reopened.call('profile.get', { id: 'smart' }).profile;
+
+    expect(saved).toMatchObject({ questionCount: 35, difficulty: 'hard', disabledExerciseIds: [exercise.id] });
+  });
+
+  it('copy one into a new one in use, which can be deleted again', () => {
+    const app = createOpenedApp();
+    const copied = app.call('profile.copy', { id: 'writer' });
+
+    expect(copied.profile.name).toBe('Handwriting copy');
+    expect(copied.activeProfileId).toBe(copied.profile.id);
+    expect(copied.profile.categoryShares.writing).toBe(75);
+
+    const afterDelete = app.call('profile.delete', { id: copied.profile.id });
+
+    expect(afterDelete.profiles.some((profile: { id: string }) => profile.id === copied.profile.id)).toBe(false);
+    expect(afterDelete.activeProfileId).toBe('smart');
+  });
+
+  it('give two copies made at the same moment different ids', () => {
+    const app = createOpenedApp();
+    const first = app.call('profile.copy', { id: 'smart' }).profile;
+    const second = app.call('profile.copy', { id: 'smart' }).profile;
+
+    expect(second.id).not.toBe(first.id);
+  });
+
+  it('refuse values no session could follow, and change nothing', () => {
+    const app = createOpenedApp();
+    const { profile } = app.call('profile.get', { id: 'smart' });
+    const [exercise] = app.call('exercises');
+    const noShares = Object.fromEntries(Object.keys(profile.categoryShares).map(category => [category, 0]));
+    const broken = [
+      { questionCount: 0 },
+      { categoryShares: noShares },
+      { categoryShares: { ...profile.categoryShares, writing: 101 } },
+      { difficulty: 'impossible' },
+      { recallShare: 120 },
+      { enabledSkills: [] },
+      { disabledExerciseIds: ['no-such-exercise'] },
+      { exerciseFrequencies: { [exercise.id]: 'always' } },
+      { exactQuestionCounts: { [exercise.id]: 2.5 } },
+      { maximumStrokes: 30 },
+      { name: '  ' },
+    ];
+
+    for (const change of broken) {
+      const response = app.send('profile.save', { profile: { ...profile, ...change } });
+      expect(response.ok, JSON.stringify(change)).toBe(false);
+    }
+
+    expect(app.send('profile.save', { profile: { ...profile, id: 'no-such-profile' } }).ok).toBe(false);
+    expect(app.call('profile.get', { id: 'smart' }).profile).toEqual(profile);
+  });
+
+  it('keep only kanji in a list of chosen characters', () => {
+    const app = createOpenedApp();
+    const { profile } = app.call('profile.get', { id: 'smart' });
+    const saved = app.call('profile.save', { profile: { ...profile, source: 'custom', customSymbols: '日 本, abc 水' } }).profile;
+
+    expect(saved.customSymbols).toBe('日本水');
+  });
+
+  it('shape the next session: switched-off exercises are never asked', () => {
+    const app = createOpenedApp();
+    const exercises: { id: string; category: string; isAvailable: boolean }[] = app.call('exercises');
+    const recognition = exercises.filter(exercise => exercise.category === 'recognition' && exercise.isAvailable).map(exercise => exercise.id);
+    const { profile } = app.call('profile.get', { id: 'smart' });
+    const onlyRecognition = Object.fromEntries(Object.keys(profile.categoryShares).map(category => [category, category === 'recognition' ? 100 : 0]));
+    const [kept, ...switchedOff] = recognition;
+    app.call('profile.save', { profile: { ...profile, categoryShares: onlyRecognition, disabledExerciseIds: switchedOff, adaptsToWeakSkills: false } });
+
+    const asked = new Set<string>();
+    let step = app.call('session.start', { seed: 4 });
+
+    for (let count = 0; count < 40 && step.kind !== 'summary'; count += 1) {
+      if (step.kind === 'introduction') {
+        step = app.call('session.continue');
+        continue;
+      }
+
+      asked.add(step.exercise.id);
+      app.call('session.answer', { answer: null, hasGivenUp: true, milliseconds: 3000 });
+      step = app.call('session.rate', { rating: 'again' });
+    }
+
+    expect(switchedOff.length).toBeGreaterThan(0);
+    expect([...asked].filter(id => switchedOff.includes(id))).toEqual([]);
+    expect(asked.has(kept)).toBe(true);
   });
 });
 

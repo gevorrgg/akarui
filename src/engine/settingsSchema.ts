@@ -1,8 +1,9 @@
 /**
  * A description of every setting: what it is called, what it does and which values it takes.
  * The native apps draw their settings screens from it with their own controls, so no setting can be
- * missing or labelled differently on one platform. Every entry changes real behaviour; see
- * spec/SETTINGS.md for where each one takes effect.
+ * missing or labelled differently on one platform. Every entry changes real behaviour. Each
+ * section's scope says where the apps show it: "application" in Settings, "learning" on the
+ * Exercises page beside the session types (see spec/ENGINE-PROTOCOL.md).
  */
 import { ALL_LEVELS, getLevelName } from '../content/ContentLibrary.ts';
 import type { Settings } from '../core/settings.ts';
@@ -32,9 +33,17 @@ export interface SettingDescription {
   control: SettingControl;
 }
 
+/**
+ * Where a section belongs. Application settings (how the app looks and sounds) go in the app's
+ * settings; learning settings shape every study session and go with the exercises, so that each
+ * platform separates them the same way.
+ */
+export type SettingsScope = 'application' | 'learning';
+
 export interface SettingsSection {
   id: string;
   title: string;
+  scope: SettingsScope;
   /** Shown above the settings of the section, or empty. */
   explanation: string;
   settings: SettingDescription[];
@@ -59,6 +68,7 @@ export function describeSettings(): SettingsSection[] {
     {
       id: 'study',
       title: 'Study',
+      scope: 'learning',
       explanation: '',
       settings: [
         setting('study', 'levels', 'Kanji levels', { type: 'multiple-choice', choices: levelChoices, atLeastOne: true }, 'JLPT N5 is the easiest'),
@@ -74,6 +84,7 @@ export function describeSettings(): SettingsSection[] {
     {
       id: 'appearance',
       title: 'Appearance',
+      scope: 'application',
       explanation: '',
       settings: [
         setting('appearance', 'palette', 'Colours', {
@@ -103,6 +114,7 @@ export function describeSettings(): SettingsSection[] {
     {
       id: 'sound',
       title: 'Sound',
+      scope: 'application',
       explanation: '',
       settings: [
         setting('sound', 'playsAutomatically', 'Play automatically', TOGGLE, 'Says the most important reading when a card appears'),
@@ -115,6 +127,7 @@ export function describeSettings(): SettingsSection[] {
     {
       id: 'card',
       title: 'Card',
+      scope: 'learning',
       explanation: '',
       settings: [
         setting('card', 'showsMeaning', 'Show the meaning', TOGGLE, 'When off, tap the card to see it'),
@@ -129,6 +142,7 @@ export function describeSettings(): SettingsSection[] {
     {
       id: 'drawing',
       title: 'Writing',
+      scope: 'learning',
       explanation: 'Each stroke is compared with the model for position, direction and order. This checks how you write; it is not handwriting recognition and not a judgement of beauty.',
       settings: [
         setting('drawing', 'judging', 'Check my strokes', {
@@ -149,6 +163,7 @@ export function describeSettings(): SettingsSection[] {
     {
       id: 'reviews',
       title: 'Reviews',
+      scope: 'learning',
       explanation: 'The FSRS memory model estimates when you are about to forget each skill of each character and brings it back just before.',
       settings: [
         setting('study', 'desiredRetention', 'Remember at least', { type: 'slider', minimum: 0.75, maximum: 0.97, step: 0.01, format: 'percent' }, 'Higher means more reviews'),
@@ -169,10 +184,23 @@ export function describeSettings(): SettingsSection[] {
   ];
 }
 
+/**
+ * Settings that have their own control elsewhere, not a row in the settings screens: the script is
+ * switched by Kanji · Hiragana · Katakana on the Learn page (the `home` command lists its choices).
+ * They are still checked like every other setting when an app changes them.
+ */
+function describeSettingsChangedElsewhere(): SettingDescription[] {
+  return [
+    setting('study', 'script', 'Script', {
+      type: 'choice',
+      choices: [{ value: 'kanji', label: 'Kanji' }, { value: 'hiragana', label: 'Hiragana' }, { value: 'katakana', label: 'Katakana' }],
+    }),
+  ];
+}
+
 /** Rejects values that the description does not allow, so a bug in an app cannot corrupt settings. */
 export function validateSettingChange(group: SettingGroup, key: string, value: unknown): string | null {
-  const description = describeSettings()
-    .flatMap(section => section.settings)
+  const description = [...describeSettings().flatMap(section => section.settings), ...describeSettingsChangedElsewhere()]
     .find(candidate => candidate.group === group && candidate.key === key);
 
   if (!description) {

@@ -17,11 +17,15 @@ import app.akarui.android.protocol.arguments
 import app.akarui.android.sync.FolderSync
 import app.akarui.android.ui.theme.DesignTokens
 import app.akarui.android.ui.theme.AkaruiAppearance
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+
+/** A failure the learner should know about: what they were doing, and what went wrong. */
+data class AppProblem(val action: String, val reason: String)
 
 /** Whether the app is still opening, could not open, or is ready. */
 sealed interface StartupState {
@@ -63,7 +67,59 @@ class AppState(context: Context) {
     private val progressVersionFlow = MutableStateFlow(0)
     val progressVersion: StateFlow<Int> = progressVersionFlow.asStateFlow()
 
+    /** Goes up whenever a session type is chosen, changed, copied or deleted, so Learn and Exercises agree. */
+    private val sessionTypesVersionFlow = MutableStateFlow(0)
+    val sessionTypesVersion: StateFlow<Int> = sessionTypesVersionFlow.asStateFlow()
+
+    fun sessionTypesChanged() {
+        sessionTypesVersionFlow.value += 1
+    }
+
+    /** The failure being shown, if any. Nothing the learner asked for fails silently. */
+    private val problemFlow = MutableStateFlow<AppProblem?>(null)
+    val problem: StateFlow<AppProblem?> = problemFlow.asStateFlow()
+
+    /** Why the last automatic sync failed; shown with the sync settings rather than interrupting. */
+    private val syncProblemFlow = MutableStateFlow<String?>(null)
+    val syncProblem: StateFlow<String?> = syncProblemFlow.asStateFlow()
+
     private var deviceIsDark = false
+
+    /** Runs something the learner asked for; if it fails, says so instead of failing silently or crashing. */
+    suspend fun <Value> attempt(action: String, work: suspend () -> Value): Value? {
+        return try {
+            work()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            report(error, action)
+            null
+        }
+    }
+
+    fun report(error: Throwable, action: String) {
+        problemFlow.value = AppProblem(action, error.message ?: error.toString())
+    }
+
+    fun dismissProblem() {
+        problemFlow.value = null
+    }
+
+    /** Syncs on opening and on leaving the app; a failure is kept for the sync settings to show. */
+    suspend fun syncInBackground() {
+        if (startupFlow.value != StartupState.Ready) {
+            return
+        }
+
+        try {
+            syncIfConfigured()
+            syncProblemFlow.value = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            syncProblemFlow.value = error.message ?: error.toString()
+        }
+    }
 
     suspend fun start(deviceIsDark: Boolean) {
         if (startupFlow.value == StartupState.Ready) {

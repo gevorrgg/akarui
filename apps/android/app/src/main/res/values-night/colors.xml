@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dark page of the default palette, so the window does not flash white before Compose draws. -->
+    <color name="page">#10141C</color>
+    <color name="accent">#1259E0</color>
+</resources>

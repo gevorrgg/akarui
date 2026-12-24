@@ -1,0 +1,188 @@
+===
+id: beginner-001
+title: はじめまして
+title-en: Nice to meet you
+level: 6
+categories: dialogue, daily-life
+tags: greetings, introductions
+---
+「はじめまして。わたしは リン です。」
+「はじめまして。たなか です。」
+「リンさんは どこから きましたか。」
+「たいわん から きました。」
+「そうですか。どうぞ よろしく おねがいします。」
+「こちらこそ、よろしく おねがいします。」
+
+===
+id: beginner-002
+title: いま なんじ ですか
+title-en: What time is it?
+level: 6
+categories: dialogue, daily-life
+tags: time, questions
+---
+「すみません、いま なんじ ですか。」
+「くじ はん です。」
+「ありがとう ございます。じゅぎょうは じゅうじ から ですね。」
+「はい。まだ じかんが ありますね。」
+「じゃあ、コーヒーを のみませんか。」
+「いいですね。」
+
+===
+id: beginner-003
+title: 日よう日
+title-en: Sunday
+level: 5
+categories: daily-life
+tags: weekend, simple sentences
+---
+日よう日です。
+わたしは 九じに おきました。
+あさごはんに パンを 食べました。
+ひるは ともだちと こうえんへ 行きました。
+よるは 本を 読みました。
+いい 日でした。
+
+===
+id: beginner-004
+title: わたしの かぞく
+title-en: My family
+level: 5
+categories: family
+tags: family, introductions
+---
+わたしの かぞくは 四人です。
+父と 母と 兄と わたしです。
+父は かいしゃいんです。
+母は せんせいです。
+兄は 大学生です。
+わたしは 高校生です。
+いぬも 一ぴき います。
+なまえは コロです。
+
+===
+id: beginner-005
+title: いただきます
+title-en: Let's eat
+level: 6
+categories: food, culture, daily-life
+tags: expressions, meals
+---
+にほんでは ごはんの まえに「いただきます」と いいます。
+たべた あとで「ごちそうさまでした」と いいます。
+いえを でる ときは「いってきます」と いいます。
+いえの ひとは「いってらっしゃい」と こたえます。
+かえった ときは「ただいま」と いいます。
+いえの ひとは「おかえりなさい」と こたえます。
+
+===
+id: beginner-006
+title: みちを きく
+title-en: Asking the way
+level: 5
+categories: dialogue, travel
+tags: directions, questions
+---
+「すみません。えきは どこですか。」
+「えきですか。この みちを まっすぐ 行って ください。」
+「まっすぐですね。」
+「はい。それから、二つめの かどを 右に まがって ください。」
+「右ですね。とおいですか。」
+「いいえ、五ふんぐらいです。」
+「どうも ありがとう ございます。」
+
+===
+id: beginner-007
+title: てんき
+title-en: The weather
+level: 5
+categories: nature, daily-life
+tags: weather, simple sentences
+---
+きのうは 雨でした。
+きょうは いい てんきです。
+そらが あおいです。
+あしたは くもりです。
+あさっては 雨です。
+雨の 日は いえで 本を 読みます。
+いい てんきの 日は そとで あそびます。
+
+===
+id: beginner-008
+title: おみせで
+title-en: In a shop
+level: 5
+categories: dialogue, daily-life
+tags: shopping, numbers
+---
+「いらっしゃいませ。」
+「この シャツは いくらですか。」
+「二千円です。」
+「ちょっと 大きいですね。小さいのは ありますか。」
+「はい、こちらです。」
+「じゃあ、これを ください。」
+「ありがとう ございます。」
+
+===
+id: beginner-009
+title: すきな もの
+title-en: Things I like
+level: 6
+categories: daily-life
+tags: likes, simple sentences
+---
+わたしは ねこが すきです。
+いぬも すきです。
+くだものは いちごが すきです。
+やさいは あまり すきじゃ ないです。
+スポーツは すいえいが すきです。
+あなたは なにが すきですか。
+
+===
+id: beginner-010
+title: でんわ
+title-en: On the phone
+level: 5
+categories: dialogue, daily-life
+tags: telephone, plans
+---
+「もしもし、ゆきです。」
+「あ、ゆきちゃん。どうしたの?」
+「あした、いっしょに えいがを 見ない?」
+「いいね。何じに する?」
+「二じは どう?」
+「うん、だいじょうぶ。えきで あおう。」
+「じゃあ、また あした。」
+
+===
+id: beginner-011
+title: しゅくだい
+title-en: Homework
+level: 5
+categories: education, daily-life
+tags: school, simple sentences
+---
+きょうは しゅくだいが たくさん あります。
+さんすうと こくごと えいごです。
+さきに さんすうを しました。
+むずかしかったです。
+つぎに こくごを しました。
+かんじを 十かい かきました。
+えいごは あした します。
+もう ねむいです。
+
+===
+id: beginner-012
+title: びょういんで
+title-en: At the doctor's
+level: 5
+categories: dialogue, daily-life
+tags: health, body
+---
+「きょうは どう しましたか。」
+「あたまが いたいです。ねつも あります。」
+「いつからですか。」
+「きのうの よるからです。」
+「かぜですね。この くすりを 一日 三かい のんで ください。」
+「はい。おふろは だいじょうぶですか。」
+「きょうは やすんで ください。」

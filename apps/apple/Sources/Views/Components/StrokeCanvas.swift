@@ -91,6 +91,7 @@ struct StrokeCanvas: View {
         }
 
         for number in scene.numbers {
+            // In the 109-unit model space, so it grows with the canvas rather than with the text size.
             let label = Text(number.label).font(.system(size: 7)).foregroundStyle(scene.numberColor)
             let position = CGPoint(x: number.position.x, y: number.position.y)
             context.draw(label, at: position, anchor: .bottomLeading)
@@ -206,5 +207,28 @@ final class StrokeOrderAnimation {
 
     func stop() {
         playing?.cancel()
+    }
+}
+
+/// Gives a canvas the learner's chosen size, or less when there is less room: a narrow window,
+/// Split View, a small iPhone or one half of iPhone Duo's inner display. Strokes are judged in the
+/// 109-unit model box, so a smaller canvas changes nothing about how they are judged.
+struct FittingCanvas<Content: View>: View {
+    let preferredSize: CGFloat
+    @ViewBuilder let content: (CGFloat) -> Content
+    @State private var availableWidth: CGFloat?
+
+    private static var smallestSize: CGFloat { 160 }
+
+    var body: some View {
+        let fittedSize = max(Self.smallestSize, min(preferredSize, availableWidth ?? preferredSize))
+
+        content(fittedSize)
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { geometry in
+                geometry.size.width
+            } action: { width in
+                availableWidth = width
+            }
     }
 }

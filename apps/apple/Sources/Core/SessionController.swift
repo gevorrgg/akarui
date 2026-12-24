@@ -18,9 +18,10 @@ final class SessionController {
         self.state = state
     }
 
-    func start(onlySymbols: [String]?) async {
+    func start(onlySymbols: [String]?, focus: SessionFocus? = nil) async {
         let symbols = onlySymbols.map { JSONValue($0) } ?? .null
-        await show { try await self.state.engine.send("session.start", ["symbols": symbols], as: SessionStep.self) }
+        let request = (focus?.request ?? [:]).merging(["symbols": symbols]) { _, symbols in symbols }
+        await show { try await self.state.engine.send("session.start", request, as: SessionStep.self) }
     }
 
     func goOn() async {

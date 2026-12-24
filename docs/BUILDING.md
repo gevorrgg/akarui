@@ -42,25 +42,62 @@ After changing NuGet dependencies, regenerate the offline sources the Flatpak bu
 
 ## Android
 
-Needs Android Studio (or the Android SDK with JDK 17). Open `apps/android` in Android Studio, or from a
-shell create the Gradle wrapper once and build:
+Needs the Android SDK with platform 37.1 (AGP installs it on the first build when it may) and JDK 17
+or later; Android Studio's bundled JDK works:
 
+    export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"   # macOS
     cd apps/android
-    gradle wrapper
-    ./gradlew assembleDebug
+    ./gradlew assembleDebug        # or assembleRelease: minified with R8, unsigned
 
 The build copies the engine, content, design tokens and font from the repository into the APK, so
-`npm run engine` must have run first. The engine runs in QuickJS; progress is kept with Room.
+`npm run engine` must have run first; the build stops with that advice when the bundle is missing.
+The engine runs in QuickJS (quickjs-kt, whose native library is aligned for 16 KB memory pages);
+progress is kept with Room. Uses AGP 9 with its built-in Kotlin support, so there is no
+`kotlin-android` plugin.
+
+Release builds are unsigned: give a signing configuration of your own (keystore outside the
+repository) before distributing.
+
+Tests:
+
+    ./gradlew testDebugUnitTest            # on the computer
+    ./gradlew connectedDebugAndroidTest    # on a running emulator or device
+
+The device tests replay `spec/vectors/study-scenario.json` through QuickJS, study a whole session,
+open every page, and lay a session out on a simulated half-opened foldable (book and tabletop) with
+`androidx.window:window-testing`. **They erase the app's progress on the device they run on.**
 
 ## Apple
 
-Needs a Mac with Xcode 26 (for Liquid Glass) and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+Needs a Mac with Xcode 26 or later (for Liquid Glass and the Icon Composer icon) and
+[XcodeGen](https://github.com/yonaskolb/XcodeGen). Run `xcodegen` again after adding or removing a
+file; the project is generated and not kept in the repository.
 
     brew install xcodegen
     cd apps/apple
     xcodegen
     open Akarui.xcodeproj
 
+The Mac app bundles the reading library, which is a build output: build it once before the first Mac
+build, from the repository's root (see [READING.md](READING.md)):
+
+    npm run reading:acquire && npm run reading
+
 One SwiftUI code base builds the iPhone and iPad app (`Akarui-iOS`) and the Mac app (`Akarui-macOS`).
 The engine runs in JavaScriptCore; progress is kept in SQLite. Choose your team under Signing before
-running on a device.
+running on a device. The app icon is `Resources/AppIcon.icon` (Icon Composer: light, dark, tinted and
+clear from one file).
+
+Tests:
+
+    xcodebuild test -project Akarui.xcodeproj -scheme Akarui-macOS -destination platform=macOS
+    xcodebuild test -project Akarui.xcodeproj -scheme Akarui-iOS -destination 'platform=iOS Simulator,name=iPhone 17e'
+
+The first runs the unit tests (protocol decoding, the progress database, fold geometry, and the
+shared engine vectors through JavaScriptCore) and the Mac UI tests of the Settings window, which
+drive the real app: macOS asks once to let Xcode's test runner control the computer. Only the unit
+tests: add `-only-testing:AkaruiTests`, which also runs with `CODE_SIGNING_ALLOWED=NO`. The second runs the iPhone and iPad UI tests, which study a whole
+session, end one early and open every page, keeping a screenshot of each kind of screen in the
+result bundle. In Debug builds the launch argument `-AkaruiFreshProgress` opens an empty, temporary
+progress database, so the UI tests never touch real progress; `-AkaruiTestProgress <name>` opens a
+temporary one by that name, which a test can relaunch the app to find again.

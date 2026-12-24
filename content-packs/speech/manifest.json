@@ -1,0 +1,18 @@
+{
+ "builtAt": "2026-12-24T00:15:03.255Z",
+ "voice": {
+  "model": "Kokoro-82M",
+  "source": "https://huggingface.co/hexgrad/Kokoro-82M",
+  "name": "jf_alpha",
+  "licence": "Apache-2.0",
+  "attribution": "Speech generated with Kokoro-82M by hexgrad (Apache License 2.0)."
+ },
+ "pronunciation": "Phonemes from misaki (lang ja) with unidic-lite, made from each phrase in kana; see tools/speech/synthesize.py.",
+ "encoding": "Opus, 24 kbit/s, mono, 24000 Hz",
+ "phrases": 11579,
+ "clips": 11579,
+ "skipped": [],
+ "minutes": 125.1,
+ "packBytes": 22960923,
+ "indexBytes": 401021
+}

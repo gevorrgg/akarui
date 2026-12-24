@@ -74,7 +74,7 @@ struct OptionButton: View {
         if isJapanese {
             Text(option.label).font(akarui.characterFont(size: 26)).foregroundStyle(akarui.colors.ink)
         } else {
-            Text(option.label).font(.system(size: 16)).foregroundStyle(akarui.colors.ink)
+            Text(option.label).scaledFont(16).foregroundStyle(akarui.colors.ink)
         }
     }
 

@@ -132,8 +132,11 @@ function browse(context: EngineContext, request: EngineRequest): unknown {
     return { symbol, isIntroduced, strength };
   });
 
+  // Learned as Progress counts it, of everything on the level or script (or found), whatever the filter.
+  const learnedCount = symbols.filter(symbol => Boolean(learner.getProgress(symbol)?.learnedAt)).length;
+
   const levels = ALL_LEVELS.map(value => {
-    const label = value === 0 ? 'More' : getLevelName(value);
+    const label = value === 0 ? 'Advanced' : getLevelName(value);
 
     return { value, label };
   });
@@ -146,6 +149,8 @@ function browse(context: EngineContext, request: EngineRequest): unknown {
     levels,
     filters: CARD_FILTERS,
     countText: `${tiles.length} characters`,
+    learnedCount,
+    totalCount: symbols.length,
     tiles,
   };
 }

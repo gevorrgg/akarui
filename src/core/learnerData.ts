@@ -56,6 +56,16 @@ export interface GeneralData {
   profiles: TrainingProfile[];
   activeProfileId: string;
   settings: Settings;
+  /** Decks the learner made. Built-in decks come with the content and are not saved. */
+  decks: CustomDeck[];
+}
+
+/** A deck of the learner's own: only symbols, so progress stays with each character. */
+export interface CustomDeck {
+  id: string;
+  name: string;
+  description: string;
+  symbols: string;
 }
 
 export interface LearnerData {
@@ -96,6 +106,7 @@ export function createGeneralData(): GeneralData {
     profiles: createBuiltInProfiles(),
     activeProfileId: DEFAULT_PROFILE_ID,
     settings: completeSettings(undefined),
+    decks: [],
   };
 }
 

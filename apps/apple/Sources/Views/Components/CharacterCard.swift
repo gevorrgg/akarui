@@ -14,7 +14,7 @@ struct CharacterCard: View {
 
             if showsMeaning {
                 Text(card.meaning)
-                    .font(.system(size: 22, weight: .semibold))
+                    .scaledFont(22, weight: .semibold)
                     .foregroundStyle(akarui.colors.ink)
             }
 
@@ -52,16 +52,26 @@ private struct ReadingRow: View {
     let reading: ReadingPresentation
     let showsRomaji: Bool
     let speak: ((String) -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The label column grows with the text, so “Kun'yomi” never breaks.
+    @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 96
 
     var body: some View {
+        // At accessibility text sizes the label goes above the reading, which then has the whole width.
+        let isStacked = typeSize.isAccessibilitySize
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
+
         HStack {
-            MutedText(reading.label).frame(width: 96, alignment: .leading)
+            layout {
+                MutedText(reading.label)
+                    .frame(width: isStacked ? nil : labelWidth, alignment: .leading)
 
-            VStack(alignment: .leading, spacing: 2) {
-                readingText.font(akarui.characterFont(size: 22))
+                VStack(alignment: .leading, spacing: 2) {
+                    readingText.font(akarui.characterFont(size: 22))
 
-                if showsRomaji && !reading.romaji.isEmpty {
-                    MutedText(reading.romaji, size: 13)
+                    if showsRomaji && !reading.romaji.isEmpty {
+                        MutedText(reading.romaji, size: 13)
+                    }
                 }
             }
 
@@ -114,7 +124,7 @@ struct SpeakerButton: View {
                 speak(text)
             } label: {
                 Image(systemName: "speaker.wave.2")
-                    .font(.system(size: 17))
+                    .scaledFont(17)
                     .foregroundStyle(akarui.colors.accent)
                     .frame(width: 40, height: 40)
                     .hoverHighlight(radius: 20)

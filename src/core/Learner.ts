@@ -3,7 +3,7 @@ import { clamp, sum } from './numbers.ts';
 import { DAY, toDayKey } from './dates.ts';
 import {
   APP_NAME, createDay, createExerciseStatistics, createGeneralData, SKILLS_TO_BE_LEARNED,
-  type CharacterProgress, type DayActivity, type ExerciseStatistics, type ExportFile, type GeneralData, type LearnerData, type ReviewRecord,
+  type CharacterProgress, type CustomDeck, type DayActivity, type ExerciseStatistics, type ExportFile, type GeneralData, type LearnerData, type ReviewRecord,
 } from './learnerData.ts';
 import { getRecallChance, getStrength, isDue, MASTERED_STRENGTH, updateMemory, type Memory, type Rating, type ReviewPolicy } from './memory.ts';
 import type { TrainingProfile } from './profiles.ts';
@@ -121,6 +121,21 @@ export class Learner {
     const updatedProfiles = this.profiles.map(existing => existing.id === profile.id ? profile : existing);
 
     this.updateGeneralData({ profiles: exists ? updatedProfiles : [...this.profiles, profile] });
+  }
+
+  get decks(): CustomDeck[] {
+    return this.general.decks;
+  }
+
+  saveDeck(deck: CustomDeck): void {
+    const exists = this.decks.some(({ id }) => id === deck.id);
+    const updatedDecks = this.decks.map(existing => existing.id === deck.id ? deck : existing);
+
+    this.updateGeneralData({ decks: exists ? updatedDecks : [...this.decks, deck] });
+  }
+
+  deleteDeck(id: string): void {
+    this.updateGeneralData({ decks: this.decks.filter(deck => deck.id !== id) });
   }
 
   deleteProfile(id: string): void {

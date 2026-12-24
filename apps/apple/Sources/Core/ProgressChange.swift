@@ -36,7 +36,7 @@ enum ProgressChange {
             try database.saveGeneral(try Self.text(of: general))
 
         case .addReviews(let reviews):
-            try database.addReviews(reviews.map(Self.readReview))
+            try database.addReviews(try reviews.map(Self.readReview))
 
         case .replaceEverything(let file):
             try database.deleteEverything()
@@ -49,14 +49,19 @@ enum ProgressChange {
         }
     }
 
-    private static func readReview(_ review: JSONValue) -> ReviewRow {
-        ReviewRow(
-            symbol: review["symbol"]?.text ?? "",
-            skill: review["skill"]?.text ?? "",
-            exerciseId: review["exerciseId"]?.text ?? "",
-            score: review["score"]?.numberValue ?? 0,
-            reviewedAt: review["reviewedAt"]?.numberValue ?? 0
-        )
+    /// A review without its character, skill, score or time is refused rather than saved half-empty,
+    /// which rolls back the whole response it came with.
+    private static func readReview(_ review: JSONValue) throws -> ReviewRow {
+        guard
+            case .string(let symbol) = review["symbol"], !symbol.isEmpty,
+            case .string(let skill) = review["skill"], !skill.isEmpty,
+            case .number(let score) = review["score"],
+            case .number(let reviewedAt) = review["reviewedAt"], reviewedAt.isFinite
+        else {
+            throw EngineError(code: "internal", message: "The engine reported an incomplete review.")
+        }
+
+        return ReviewRow(symbol: symbol, skill: skill, exerciseId: review["exerciseId"]?.text ?? "", score: score, reviewedAt: reviewedAt)
     }
 
     private static func text(of value: JSONValue) throws -> String {

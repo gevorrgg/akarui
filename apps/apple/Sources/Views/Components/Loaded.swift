@@ -14,25 +14,37 @@ struct LoadedView<Value, Content: View>: View {
     @ViewBuilder let content: (Value) -> Content
 
     var body: some View {
-        switch loaded {
-        case .loading:
-            CenteredMessage(text: "Getting ready…")
-        case .failed(let message):
-            CenteredMessage(text: "Something went wrong: \(message)")
-        case .ready(let value):
-            content(value)
+        Group {
+            switch loaded {
+            case .loading:
+                CenteredMessage(text: "Getting ready…")
+            case .failed(let message):
+                CenteredMessage(text: "Something went wrong: \(message)")
+            case .ready(let value):
+                content(value)
+            }
         }
+        .pageLoading(loaded.isLoading)
     }
 }
 
 extension Loaded {
     /// Runs a load, keeping whatever was there until it succeeds or fails.
-    static func run(_ load: () async throws -> Value) async -> Loaded<Value> {
+    /// It runs on the caller's actor, so a page on the main actor can load without sending anything.
+    static func run(isolation: isolated (any Actor)? = #isolation, _ load: () async throws -> Value) async -> Loaded<Value> {
         do {
             return .ready(try await load())
         } catch {
             return .failed(error.localizedDescription)
         }
+    }
+
+    var isLoading: Bool {
+        if case .loading = self {
+            return true
+        }
+
+        return false
     }
 
     var value: Value? {

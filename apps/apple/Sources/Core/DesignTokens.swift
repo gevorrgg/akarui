@@ -11,6 +11,37 @@ struct AkaruiColors: Equatable {
     let accent: Color
     let accentSoft: Color
     let onAccent: Color
+    /// The track of a switch that is on: the light mode's accent in both modes. The dark accents are
+    /// pale, and on them the white knob of a switch all but disappears.
+    let switchTrack: Color
+
+    /// What the system's controls are tinted with: default and prominent buttons, pickers. On the
+    /// Mac the deeper light mode accent, as on switches, since a whole button of the pale dark mode
+    /// accent glares out of the page; elsewhere the accent itself.
+    var controlTint: Color {
+        #if os(macOS)
+        switchTrack
+        #else
+        accent
+        #endif
+    }
+
+    /// The fill of the one strong button of a screen and the text on it.
+    var primaryFill: Color {
+        #if os(macOS)
+        switchTrack
+        #else
+        accent
+        #endif
+    }
+
+    var onPrimaryFill: Color {
+        #if os(macOS)
+        .white
+        #else
+        onAccent
+        #endif
+    }
     let good: Color
     let goodSoft: Color
     let fair: Color
@@ -65,6 +96,7 @@ struct DesignTokens {
         let activity = root["activity"]?[mode]?.arrayValue ?? []
 
         func paletteColor(_ name: String) -> Color { Self.parseColor(palette[name]?.text ?? "#000000") }
+        let lightAccent = Self.parseColor(chosenPalette["light"]?["accent"]?.text ?? "#000000")
         func semanticColor(_ name: String) -> Color { Self.parseColor(semantic[name]?.text ?? "#000000") }
 
         // With the red palette, mistakes are purple so that they do not look like selections.
@@ -72,16 +104,29 @@ struct DesignTokens {
         let missed = usesPurpleForMistakes ? Self.parseColor(isDark ? "#dba6f2" : "#7d2a96") : semanticColor("missed")
         let missedSoft = usesPurpleForMistakes ? Self.parseColor(isDark ? "#402350" : "#f4e4fa") : semanticColor("missedSoft")
 
+        #if os(macOS)
+        // On the Mac the window keeps the system's backgrounds, as the sidebar, the toolbar and every
+        // other Mac app do; the palette shows in the accent and the other colours.
+        let page = Color(nsColor: .windowBackgroundColor)
+        // Cards sit on the window as grouped Form sections do: a step lighter in dark, a step greyer in light
+        // (in light the window background is already white, the same as controlBackgroundColor).
+        let surface = Color(white: isDark ? 0.17 : 0.955)
+        #else
+        let page = paletteColor("page")
+        let surface = paletteColor("surface")
+        #endif
+
         return AkaruiColors(
             isDark: isDark,
-            page: paletteColor("page"),
-            surface: paletteColor("surface"),
+            page: page,
+            surface: surface,
             ink: paletteColor("ink"),
             muted: paletteColor("muted"),
             ghost: paletteColor("ghost"),
             accent: paletteColor("accent"),
             accentSoft: paletteColor("accentSoft"),
             onAccent: paletteColor("onAccent"),
+            switchTrack: lightAccent,
             good: semanticColor("good"),
             goodSoft: semanticColor("goodSoft"),
             fair: semanticColor("fair"),
@@ -148,12 +193,17 @@ struct AkaruiAppearance: Equatable {
     let colorScheme: ColorScheme
 
     /// The font for large characters: Klee One, or the system's gothic face.
+    /// Text-sized characters (readings, furigana, words) follow the learner's text size; display
+    /// glyphs above `largestScaledCharacterSize` keep the size the settings chose.
     func characterFont(size: CGFloat) -> Font {
+        let scales = size <= largestScaledCharacterSize
+        let textStyle = Font.TextStyle.closest(to: size)
+
         guard let characterFontName else {
-            return .system(size: size, weight: .regular)
+            return scales ? .system(textStyle).weight(.regular) : .system(size: size, weight: .regular)
         }
 
-        return .custom(characterFontName, fixedSize: size)
+        return scales ? .custom(characterFontName, size: size, relativeTo: textStyle) : .custom(characterFontName, fixedSize: size)
     }
 
     /// A restrained animation, or none when the learner turned animations off.

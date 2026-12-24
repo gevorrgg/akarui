@@ -48,8 +48,9 @@ import kotlinx.serialization.json.JsonPrimitive
 @Composable
 fun LearnScreen(state: AppState, navigator: Navigator) {
     val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
+    val sessionTypesVersion by state.sessionTypesVersion.collectAsStateWithLifecycle()
     val settings by state.settings.collectAsStateWithLifecycle()
-    val home = rememberLoaded(progressVersion, settings) { state.home() }
+    val home = rememberLoaded(progressVersion, sessionTypesVersion, settings) { state.home() }
 
     ShowLoaded(home.value) { shownHome ->
         Home(state, navigator, shownHome)
@@ -66,7 +67,7 @@ private fun Home(state: AppState, navigator: Navigator, home: HomeState) {
         if (home.scripts.size > 1) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 SegmentedChoice(home.scripts, home.script, onChoose = { script ->
-                    scope.launch { state.changeSetting("study", "script", JsonPrimitive(script)) }
+                    scope.launch { state.attempt("Changing the script") { state.changeSetting("study", "script", JsonPrimitive(script)) } }
                 })
             }
         }
@@ -97,7 +98,7 @@ private fun Home(state: AppState, navigator: Navigator, home: HomeState) {
     }
 }
 
-/** The study plan ("JLPT N5", "Writing first"…), changed from a small menu under the button. */
+/** The session type Start Learning uses, changed from a small menu under the button; edited on Exercises. */
 @Composable
 private fun ProfileChooser(state: AppState, home: HomeState) {
     val scope = rememberCoroutineScope()
@@ -107,8 +108,8 @@ private fun ProfileChooser(state: AppState, home: HomeState) {
     Box {
         LinkButton(home.profile.name, onClick = {
             scope.launch {
-                profiles = state.engine.send("profiles", arguments(), ProfilesState.serializer())
-                isOpen = true
+                profiles = state.attempt("Loading the session types") { state.engine.send("profiles", arguments(), ProfilesState.serializer()) }
+                isOpen = profiles != null
             }
         })
 
@@ -124,8 +125,10 @@ private fun ProfileChooser(state: AppState, home: HomeState) {
                     onClick = {
                         isOpen = false
                         scope.launch {
-                            state.engine.send("profile.activate", arguments("id" to profile.id))
-                            state.reloadAfterProgressChange()
+                            state.attempt("Changing the session type") {
+                                state.engine.send("profile.activate", arguments("id" to profile.id))
+                                state.sessionTypesChanged()
+                            }
                         }
                     },
                 )

@@ -113,5 +113,31 @@ export function runStandardScenario(app: HarnessApp): void {
   app.send('session.answer', { answer: null });
   app.call('text.to-kana', { text: 'shinbun', isFinished: false });
   app.call('text.to-kana', { text: 'Kyou no shinn', isFinished: true });
+  editSessionTypes(app, options);
   app.call('backup.export');
+}
+
+/** The Exercises section: copy a session type, change it, study with it, refuse a broken one, delete it. */
+function editSessionTypes(app: HarnessApp, options: ScenarioOptions): void {
+  app.call('profiles');
+  const exercises = app.call('exercises');
+  const copied = app.call('profile.copy', { id: 'writer' });
+  const { profile } = app.call('profile.get', { id: copied.profile.id });
+  const firstWritingExercise = exercises.find((exercise: { category: string }) => exercise.category === 'writing');
+
+  app.call('profile.save', {
+    profile: {
+      ...profile,
+      name: 'Short writing',
+      questionCount: 8,
+      difficulty: 'easy',
+      disabledExerciseIds: [firstWritingExercise.id],
+      exerciseFrequencies: { [exercises[0].id]: 'often' },
+    },
+  });
+  app.send('profile.save', { profile: { ...profile, questionCount: 0 } });
+  studyOneSession(app, { ...options, seed: 21, stepLimit: 20 });
+  app.call('profile.activate', { id: 'smart' });
+  app.call('profile.delete', { id: copied.profile.id });
+  app.send('profile.delete', { id: 'smart' });
 }

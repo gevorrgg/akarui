@@ -75,7 +75,9 @@ fun DrawingPad(
         isBusy = true
 
         try {
-            val verdict = state.engine.send("drawing.stroke", arguments("points" to pointsToJson(points)), StrokeVerdict.serializer())
+            val verdict = state.attempt("Checking the stroke") {
+                state.engine.send("drawing.stroke", arguments("points" to pointsToJson(points)), StrokeVerdict.serializer())
+            } ?: return
             message = verdict.message
             hintIndex = verdict.hintStrokeIndex
 
@@ -95,7 +97,9 @@ fun DrawingPad(
 
         try {
             val strokes = JsonArray(freehandStrokes.map { pointsToJson(it) })
-            val result = state.engine.send("drawing.check", arguments("strokes" to strokes), FreehandResult.serializer())
+            val result = state.attempt("Checking the character") {
+                state.engine.send("drawing.check", arguments("strokes" to strokes), FreehandResult.serializer())
+            } ?: return
             finish(result.drawing)
         } finally {
             isBusy = false
@@ -103,12 +107,14 @@ fun DrawingPad(
     }
 
     suspend fun showHint() {
-        val hint = state.engine.send("drawing.hint", arguments("freehandStrokeCount" to freehandStrokes.size), HintResult.serializer())
+        val hint = state.attempt("Showing a hint") {
+            state.engine.send("drawing.hint", arguments("freehandStrokeCount" to freehandStrokes.size), HintResult.serializer())
+        } ?: return
         hintIndex = hint.hintStrokeIndex
     }
 
     suspend fun startOver() {
-        val result = state.engine.send("drawing.restart", arguments(), RestartResult.serializer())
+        val result = state.attempt("Starting over") { state.engine.send("drawing.restart", arguments(), RestartResult.serializer()) } ?: return
         freehandStrokes.clear()
         drawnCount = 0
         hintIndex = null
@@ -254,7 +260,7 @@ private fun createScene(
         strokes = strokes,
         ink = ink,
         inkColor = colors.ink,
-        directionOf = if (showsDirection) drawing.strokes.points[nextStrokeIndex!!] else null,
+        directionOf = if (showsDirection) drawing.strokes.points[nextStrokeIndex] else null,
         directionColor = colors.accent,
     )
 }

@@ -157,6 +157,7 @@ function mergeGeneral(local: GeneralData, other: GeneralData): GeneralData {
     notes: fillIn(local.notes, other.notes),
     preferredReadings: fillIn(local.preferredReadings, other.preferredReadings),
     profiles: [...local.profiles, ...missingProfiles],
+    decks: [...local.decks, ...other.decks.filter(deck => !local.decks.some(({ id }) => id === deck.id))],
   };
 }
 

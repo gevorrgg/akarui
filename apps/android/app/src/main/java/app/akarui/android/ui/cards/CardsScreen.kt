@@ -84,7 +84,7 @@ fun CardsScreen(state: AppState, navigator: Navigator) {
 
     LaunchedEffect(query, progressVersion) {
         val request = arguments("script" to query.script, "level" to query.level, "filter" to query.filter, "search" to query.search)
-        browse = state.engine.send("browse", request, BrowseState.serializer())
+        state.attempt("Loading the cards") { state.engine.send("browse", request, BrowseState.serializer()) }?.let { browse = it }
     }
 
     // Searches when typing pauses, not on every key.

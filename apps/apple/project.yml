@@ -25,6 +25,11 @@ targetTemplates:
     sources:
       - path: Sources
       - path: Resources/Assets.xcassets
+      # The app icon, made with Icon Composer: layered for Liquid Glass, with light, dark, clear and
+      # tinted appearances drawn by the system. actool also writes flat icons for older systems.
+      - path: Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
       - path: ../../engine-dist/akarui-engine.js
         buildPhase: resources
       - path: ../../public/content
@@ -34,14 +39,28 @@ targetTemplates:
         buildPhase: resources
       - path: ../shared/fonts/klee-one.ttf
         buildPhase: resources
+      # The reading library (npm run reading).
+      - path: ../../content-packs/reading/akarui-reading.sqlite
+        buildPhase: resources
+      # The natural voice (npm run speech), as the folder speech/ of the app's resources; without the
+      # recording in it the app speaks with the device's voice.
+      - path: ../../content-packs/speech
+        type: folder
+        buildPhase: resources
     info:
       path: Resources/Info-${target_name}.plist
       properties:
         CFBundleDisplayName: Akarui
+        # The name in the Mac menu bar (Akarui > Settings…) and About window, not the target's name.
+        CFBundleName: Akarui
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts: [klee-one.ttf]
         ATSApplicationFontsPath: "."
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # iPad: every orientation, which Split View, Slide Over and Stage Manager require.
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
 
 targets:
@@ -67,9 +86,57 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.akarui.Akarui
 
+  # The protocol, the saved progress and the shared engine vectors, on the Mac (JavaScriptCore and
+  # SQLite are the same on every Apple system).
   AkaruiTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Tests]
+    sources:
+      - path: Tests
+      - path: ../../spec/vectors/study-scenario.json
+        buildPhase: resources
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.akarui.AkaruiTests
     dependencies:
       - target: Akarui-macOS
+
+  # The learner's main paths, driven on iPhone, iPad and iPhone Duo simulators.
+  AkaruiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.akarui.AkaruiUITests
+    dependencies:
+      - target: Akarui-iOS
+
+  # The Mac Settings window: ⌘, its panes, the pane it reopens on, and settings kept after a relaunch.
+  AkaruiMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [MacUITests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.akarui.AkaruiMacUITests
+    dependencies:
+      - target: Akarui-macOS
+
+schemes:
+  Akarui-iOS:
+    build:
+      targets:
+        Akarui-iOS: all
+    test:
+      targets: [AkaruiUITests]
+  Akarui-macOS:
+    build:
+      targets:
+        Akarui-macOS: all
+    test:
+      targets: [AkaruiTests, AkaruiMacUITests]

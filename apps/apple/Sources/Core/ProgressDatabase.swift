@@ -49,6 +49,20 @@ final class ProgressDatabase: @unchecked Sendable {
 
     /// The default place: Application Support/Akarui/progress.sqlite.
     static func openDefault() throws -> ProgressDatabase {
+        #if DEBUG
+        // UI tests start every run from nothing, without touching the progress of the simulator.
+        // `-AkaruiTestProgress <name>` instead keeps one scratch database by that name, so that a test
+        // can relaunch the app and find what it saved.
+        let arguments = ProcessInfo.processInfo.arguments
+        let namedIndex = arguments.firstIndex(of: "-AkaruiTestProgress")
+        let scratchName = namedIndex.flatMap { index in arguments.indices.contains(index + 1) ? arguments[index + 1] : nil }
+
+        if arguments.contains("-AkaruiFreshProgress") || scratchName != nil {
+            let scratchUrl = FileManager.default.temporaryDirectory.appendingPathComponent("AkaruiUITests-\(scratchName ?? UUID().uuidString)")
+            return try open(at: scratchUrl.appendingPathComponent("progress.sqlite"))
+        }
+        #endif
+
         let supportFolder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let fileUrl = supportFolder.appendingPathComponent("Akarui").appendingPathComponent("progress.sqlite")
 

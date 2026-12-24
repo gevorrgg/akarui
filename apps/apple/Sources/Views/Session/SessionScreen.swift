@@ -16,8 +16,26 @@ struct SessionScreen: View {
             SessionTopBar(progress: session?.step?.progress, close: close)
 
             if let session, let step = session.step {
-                stepArea(session: session, step: step)
-                answerArea(session: session, step: step)
+                FoldReader { fold in
+                    if let fold {
+                        // On a folding display the question keeps one side and the answers and
+                        // feedback the other, so the question stays in view while reading feedback.
+                        FoldSplit(fold: fold) {
+                            stepArea(session: session, step: step)
+                        } secondary: {
+                            ScrollView {
+                                answerArea(session: session, step: step)
+                                    .frame(maxWidth: .infinity, minHeight: 200)
+                            }
+                            .defaultScrollAnchor(.center)
+                        }
+                    } else {
+                        VStack(spacing: 0) {
+                            stepArea(session: session, step: step)
+                            answerArea(session: session, step: step)
+                        }
+                    }
+                }
             } else {
                 CenteredMessage(text: "Getting ready…")
             }
@@ -26,29 +44,35 @@ struct SessionScreen: View {
         .task(id: request.id) {
             let controller = SessionController(state: state)
             session = controller
-            await controller.start(onlySymbols: request.onlySymbols)
+            await controller.start(onlySymbols: request.onlySymbols, focus: request.focus)
         }
         .onDisappear { session?.stop() }
-        #if os(macOS)
-        .onExitCommand(perform: close)
-        #endif
+        .accessibilityAction(.escape, close)
+        .onChange(of: navigator.endSessionRequests) { close() }
     }
 
     private func stepArea(session: SessionController, step: SessionStep) -> some View {
-        ScrollView {
-            VStack(spacing: akarui.spacing) {
-                StepContent(session: session, step: step)
-            }
+        ScrollViewReader { scroller in
+            ScrollView {
+                VStack(spacing: akarui.spacing) {
+                    StepContent(session: session, step: step)
+                }
             .frame(maxWidth: Self.contentWidth)
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
             .id(stepIdentity(step))
             .transition(stepTransition)
+            }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .animation(akarui.animation(.easeOut(duration: 0.22)), value: stepIdentity(step))
+            .environment(\.revealInSession, RevealInSession { id in
+                withAnimation(akarui.animation(.easeOut(duration: 0.25))) {
+                    scroller.scrollTo(id, anchor: .bottom)
+                }
+            })
         }
-        .scrollIndicators(.hidden)
-        .scrollDismissesKeyboard(.interactively)
-        .animation(akarui.animation(.easeOut(duration: 0.22)), value: stepIdentity(step))
     }
 
     private func answerArea(session: SessionController, step: SessionStep) -> some View {
@@ -95,13 +119,15 @@ private struct SessionTopBar: View {
         HStack(spacing: 12) {
             Button(action: close) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .medium))
+                    .scaledFont(15, weight: .medium)
                     .foregroundStyle(akarui.colors.ink)
                     .frame(width: 40, height: 40)
                     .hoverHighlight(radius: 20)
             }
             .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
             .accessibilityLabel("End the session")
+            .help("End the session (Esc)")
 
             ProgressLine(share: progress?.share ?? 0)
 
@@ -188,7 +214,7 @@ private struct AnswerBar: View {
             .disabled(session.isBusy)
         } else if step.isQuestion {
             Button("I don't know") { Task { await session.giveUp() } }
-                .buttonStyle(.link)
+                .buttonStyle(.textAction)
                 .disabled(session.isBusy)
         } else if step.isSummary {
             Button("Done") { navigator.showLearn() }
@@ -248,4 +274,17 @@ private struct SymbolGroup: View {
             }
         }
     }
+}
+
+/// Lets a question bring its answer controls into view, for example above the keyboard.
+struct RevealInSession {
+    let reveal: (String) -> Void
+
+    func callAsFunction(_ id: String) {
+        reveal(id)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var revealInSession = RevealInSession { _ in }
 }
