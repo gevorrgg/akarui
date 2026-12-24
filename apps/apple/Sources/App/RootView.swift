@@ -6,7 +6,9 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppState.self) private var state
     @Environment(Navigator.self) private var navigator
-    @Environment(\.colorScheme) private var deviceColorScheme
+    /// Not the environment's colour scheme: that follows the look the app chose, and after Light or
+    /// Dark, Like my device kept the app in it until something else changed.
+    @State private var device = DeviceColorScheme()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -22,10 +24,11 @@ struct RootView: View {
             }
         }
         .task {
-            await state.start(deviceColorScheme: deviceColorScheme)
+            device.start()
+            await state.start(deviceColorScheme: device.colorScheme)
             await state.syncInBackground()
         }
-        .onChange(of: deviceColorScheme) { _, colorScheme in
+        .onChange(of: device.colorScheme) { _, colorScheme in
             state.useDeviceColorScheme(colorScheme)
         }
         .onChange(of: scenePhase) { _, phase in
@@ -560,4 +563,48 @@ extension Binding where Value == String? {
             set: { wrappedValue = $0?.value }
         )
     }
+}
+
+/// Light or dark as the device is set, whatever look the app shows: the app's own windows take on
+/// the look it chose, so the system's is read where that choice does not reach.
+@MainActor
+@Observable
+private final class DeviceColorScheme {
+    private(set) var colorScheme: ColorScheme = .light
+    @ObservationIgnored private var observation: Any?
+
+    func start() {
+        guard observation == nil else {
+            return
+        }
+
+        #if os(macOS)
+        // The app as a whole keeps the system's look; only its windows take the chosen one.
+        colorScheme = Self.colorScheme(of: NSApplication.shared.effectiveAppearance)
+        observation = NSApplication.shared.observe(\.effectiveAppearance) { [weak self] application, _ in
+            MainActor.assumeIsolated {
+                self?.colorScheme = Self.colorScheme(of: application.effectiveAppearance)
+            }
+        }
+        #else
+        // The scene keeps the system's look; the chosen one is set on its window.
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
+            return
+        }
+        colorScheme = Self.colorScheme(of: scene.traitCollection)
+        observation = scene.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (scene: UIWindowScene, _: UITraitCollection) in
+            self?.colorScheme = Self.colorScheme(of: scene.traitCollection)
+        }
+        #endif
+    }
+
+    #if os(macOS)
+    private static func colorScheme(of appearance: NSAppearance) -> ColorScheme {
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
+    }
+    #else
+    private static func colorScheme(of traits: UITraitCollection) -> ColorScheme {
+        traits.userInterfaceStyle == .dark ? .dark : .light
+    }
+    #endif
 }
