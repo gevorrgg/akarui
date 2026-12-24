@@ -10,6 +10,8 @@ namespace Akarui.Linux.Views;
 /// </summary>
 public sealed class LearnView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
+    public override string Title => "Learn";
+
     private Gtk.Button? startButton;
 
     public override async Task LoadAsync()

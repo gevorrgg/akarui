@@ -223,6 +223,11 @@ public static class ActivitySquaresView
 
             for (var dayIndex = 0; dayIndex < week.Count; dayIndex++)
             {
+                if (week[dayIndex].IsOutside)
+                {
+                    continue;
+                }
+
                 var left = weekIndex * (SquareSize + SquareGap);
                 var top = dayIndex * (SquareSize + SquareGap);
                 theme.ActivityShade(week[dayIndex].Shade).Use(context);

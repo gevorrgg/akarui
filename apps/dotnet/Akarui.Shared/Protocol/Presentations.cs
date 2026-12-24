@@ -64,7 +64,8 @@ public sealed record ProfileSummary(string Id, string Name, string Description, 
 
 public sealed record TodaySummary(int AnswerCount, int LearnedCount, double ActiveMilliseconds, string Text);
 
-public sealed record DaySquare(string Key, int Shade, int AnswerCount, string Description);
+/// <summary>One day of the squares; a day of the first or last week of a calendar year that falls outside it is left as a gap.</summary>
+public sealed record DaySquare(string Key, int Shade, int AnswerCount, string Description, bool IsOutside = false);
 
 public sealed record ActivitySquares(
     IReadOnlyList<IReadOnlyList<DaySquare>> Weeks,
@@ -117,7 +118,10 @@ public sealed record BrowseState(
     IReadOnlyList<Choice> Levels,
     IReadOnlyList<Choice> Filters,
     string CountText,
-    IReadOnlyList<CharacterTile> Tiles);
+    IReadOnlyList<CharacterTile> Tiles,
+    // Learned, of every character on the level or script (or found by the search), whatever the filter.
+    int? LearnedCount = null,
+    int? TotalCount = null);
 
 // Statistics
 
@@ -140,7 +144,10 @@ public sealed record ActivityChart(
     double ScaleTop,
     string ScaleTopText,
     string TotalText,
-    string Caption);
+    string Caption,
+    /// <summary>The last day the bars reach ("2026-12-23"), and whether that is today.</summary>
+    string? EndKey = null,
+    bool? IsLatest = null);
 
 public sealed record LevelProgress(string Name, int LearnedCount, int StartedCount, int TotalCount);
 
@@ -160,7 +167,13 @@ public sealed record StatisticsState(
     IReadOnlyList<ForecastDay> Forecast,
     IReadOnlyList<SkillStrength> Skills,
     IReadOnlyList<DifficultCharacter> DifficultCharacters,
-    IReadOnlyList<TrapCount> Traps);
+    IReadOnlyList<TrapCount> Traps,
+    StatisticsCoverage? Coverage = null,
+    /// <summary>The years with any study in them and this year, newest first: what the squares can show.</summary>
+    IReadOnlyList<int>? ActivityYears = null);
+
+/// <summary>How much of what AKARUI teaches is learned: characters, and words with every character learned.</summary>
+public sealed record StatisticsCoverage(int LearnedCharacterCount, int CharacterCount, int ReadableWordCount, int WordCount);
 
 // Settings, session types and data
 
@@ -175,7 +188,11 @@ public sealed record SettingControl(
 
 public sealed record SettingDescription(string Group, string Key, string Title, string Description, SettingControl Control);
 
-public sealed record SettingsSection(string Id, string Title, string Explanation, IReadOnlyList<SettingDescription> Settings);
+/// <summary>A group of settings; its scope is "application" (the Settings page) or "learning" (every session, on the Exercises page).</summary>
+public sealed record SettingsSection(string Id, string Title, string Explanation, IReadOnlyList<SettingDescription> Settings, string Scope = "learning")
+{
+    public bool IsForLearning => Scope == "learning";
+}
 
 public sealed record SettingsState(Settings Values, IReadOnlyList<SettingsSection> Sections);
 
@@ -193,7 +210,11 @@ public sealed record ExerciseInfo(
     string AnswerMode,
     double CognitiveLoad,
     bool NeedsAudio,
-    bool? IsAvailable);
+    bool? IsAvailable,
+    /// <summary>Whether it can be asked with the chosen script (kana or kanji).</summary>
+    bool SuitsScript = true,
+    /// <summary>False when it needs a voice the device does not have.</summary>
+    bool CanBeHeard = true);
 
 public sealed record BackupExport(string FileName, string Text, int CharacterCount);
 

@@ -148,7 +148,7 @@ function browse(context: EngineContext, request: EngineRequest): unknown {
     search,
     levels,
     filters: CARD_FILTERS,
-    countText: `${tiles.length} characters`,
+    countText: tiles.length === 1 ? '1 character' : `${tiles.length} characters`,
     learnedCount,
     totalCount: symbols.length,
     tiles,

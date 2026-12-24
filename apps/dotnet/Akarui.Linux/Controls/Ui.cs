@@ -23,11 +23,23 @@ public static class Ui
         public const string Hint = "dialog-information-symbolic";
         public const string Replay = "view-refresh-symbolic";
         public const string Search = "system-search-symbolic";
-        public const string Learn = "accessories-text-editor-symbolic";
-        /// <summary>字, drawn from its KanjiVG strokes: Assets/icons/hicolor/scalable/actions.</summary>
+        public const string Add = "list-add-symbolic";
+        public const string Back = "go-previous-symbolic";
+        public const string Next = "go-next-symbolic";
+        public const string Menu = "view-more-symbolic";
+        public const string Calendar = "x-office-calendar-symbolic";
+        public const string TextOptions = "akarui-text-size-symbolic";
+        public const string Done = "object-select-symbolic";
+
+        // The pages, all shipped in Assets/icons/hicolor/scalable/actions so that every desktop shows
+        // the same ones: Material Symbols (Apache License 2.0), and 字 from KanjiVG for Cards.
+        public const string Learn = "akarui-learn-symbolic";
         public const string Cards = "akarui-cards-symbolic";
-        public const string Progress = "x-office-presentation-symbolic";
-        public const string Settings = "emblem-system-symbolic";
+        public const string Decks = "akarui-decks-symbolic";
+        public const string Reading = "akarui-reading-symbolic";
+        public const string Exercises = "akarui-exercises-symbolic";
+        public const string Progress = "akarui-progress-symbolic";
+        public const string Settings = "akarui-settings-symbolic";
     }
 
     // Text

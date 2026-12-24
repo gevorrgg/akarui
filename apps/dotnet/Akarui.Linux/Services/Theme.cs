@@ -65,7 +65,15 @@ public sealed class Theme(ThemeColors colors)
     {
         var colors = ThemeTokens.Create(settings.Appearance, settings.Drawing, deviceIsDark);
 
-        return new Theme(colors);
+        // As on the Mac, the window keeps the desktop's own backgrounds (libadwaita's window and card
+        // colours); the palette shows in the accent and the other colours.
+        var desktopColors = colors with
+        {
+            Page = colors.IsDark ? "#222226" : "#fafafb",
+            Surface = colors.IsDark ? "#2e2e32" : "#ffffff",
+        };
+
+        return new Theme(desktopColors);
     }
 
     /// <summary>Libadwaita's named colours and Akarui's own classes, for the whole display.</summary>
@@ -77,16 +85,6 @@ public sealed class Theme(ThemeColors colors)
         css.AppendLine($"@define-color accent_bg_color {c.Accent};");
         css.AppendLine($"@define-color accent_fg_color {c.OnAccent};");
         css.AppendLine($"@define-color accent_color {c.Accent};");
-        css.AppendLine($"@define-color window_bg_color {c.Page};");
-        css.AppendLine($"@define-color window_fg_color {c.Ink};");
-        css.AppendLine($"@define-color view_bg_color {c.Page};");
-        css.AppendLine($"@define-color view_fg_color {c.Ink};");
-        css.AppendLine($"@define-color headerbar_bg_color {c.Page};");
-        css.AppendLine($"@define-color headerbar_fg_color {c.Ink};");
-        css.AppendLine($"@define-color card_bg_color {c.Surface};");
-        css.AppendLine($"@define-color card_fg_color {c.Ink};");
-        css.AppendLine($"@define-color dialog_bg_color {c.Page};");
-        css.AppendLine($"@define-color popover_bg_color {c.Surface};");
         css.AppendLine($"@define-color success_color {c.Good};");
         css.AppendLine($"@define-color error_color {c.Missed};");
         css.AppendLine($"@define-color warning_color {c.Fair};");
@@ -132,6 +130,26 @@ public sealed class Theme(ThemeColors colors)
             .swatch { min-width: 30px; min-height: 30px; border-radius: 15px; padding: 0; }
             .swatch:checked { box-shadow: 0 0 0 3px {{c.Page}}, 0 0 0 5px {{c.Ink}}; }
             .blank { border-bottom: 2px solid {{c.Accent}}; min-width: 40px; }
+            .tonal { background: {{c.AccentSoft}}; color: {{c.Accent}}; }
+            .tonal:hover { background: mix({{c.AccentSoft}}, {{c.Accent}}, 0.12); }
+            .kanji-item { border-radius: 12px; padding: 8px 4px; border: 1.5px solid transparent; }
+            .kanji-item.learned, .peek-tile.learned, .legend-swatch.learned { border-color: {{c.Good}}; }
+            .kanji-item.learning, .peek-tile.learning, .legend-swatch.learning { border-color: alpha({{c.Accent}}, 0.45); }
+            .peek-tile { border-radius: 10px; background: alpha(@window_bg_color, 0.6); border: 1.5px solid transparent; }
+            .legend-swatch { min-width: 14px; min-height: 14px; border-radius: 4px; border: 2px solid transparent; }
+            .level-badge { border-radius: 999px; padding: 2px 10px; background: {{c.AccentSoft}}; color: {{c.Accent}}; font-size: 12px; font-weight: 600; }
+            .reading-row { padding: 14px 16px; }
+            .chosen-row { background: alpha({{c.Accent}}, 0.12); }
+            .quick-reading { padding: 20px; border-radius: 16px; }
+            .chip { border-radius: 999px; padding: 4px 14px; min-height: 0; background: transparent; box-shadow: inset 0 0 0 1px alpha(currentColor, 0.18); font-weight: normal; }
+            .chip:hover { background: alpha(currentColor, 0.06); }
+            .chip:checked { background: {{c.AccentSoft}}; color: {{c.Accent}}; box-shadow: none; font-weight: 600; }
+            .reader-piece { border-radius: 4px; padding: 0; min-height: 0; min-width: 0; background: none; box-shadow: none; }
+            .reader-piece:hover { background: alpha({{c.Accent}}, 0.10); }
+            .reader-piece.chosen { background: alpha({{c.Accent}}, 0.18); }
+            .ruby { color: {{c.Muted}}; }
+            .ruby.from-source { color: {{c.Accent}}; }
+            .coverage-value { font-size: 20px; font-weight: 600; }
             scrollbar { opacity: 0; }
             """);
 

@@ -8,6 +8,13 @@
   },
   {
     "type": "file",
+    "url": "https://api.nuget.org/v3-flatcontainer/concentus/2.2.2/concentus.2.2.2.nupkg",
+    "sha512": "8f44bdd4b71e1a097146b7dd5ca3a2cf642193746af377599f0f6f4e0135e79414256c3c370dfcd6f4e78346206d2b2b540603cd8d4910db0547c9f0a9d4dbfe",
+    "dest": "nuget-sources",
+    "dest-filename": "concentus.2.2.2.nupkg"
+  },
+  {
+    "type": "file",
     "url": "https://api.nuget.org/v3-flatcontainer/gircore.adw-1/0.8.1/gircore.adw-1.0.8.1.nupkg",
     "sha512": "cc5cc037f00b4c74320ce9667e5d4ecc8734509b74b1663d5a7aab66dbe8f2f86ef32d258156fa418e5a9469ac32822f8ec675b79374664fe5c84906ae3702a5",
     "dest": "nuget-sources",

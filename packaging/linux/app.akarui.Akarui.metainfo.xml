@@ -14,8 +14,10 @@
     <ul>
       <li>FSRS scheduling with daily limits and a visible reason for every card</li>
       <li>Eleven kinds of questions, from reading and meaning to writing from memory</li>
-      <li>Japanese speech through Open JTalk, cached for offline use</li>
-      <li>Statistics by day, week and JLPT level</li>
+      <li>Kanji decks by theme and JLPT level, and decks of your own</li>
+      <li>A library of Japanese texts to read, with furigana for the kanji you have not learned yet and every word explained with a click</li>
+      <li>A natural Japanese voice built in for kana, readings and words; Open JTalk for the rest</li>
+      <li>Statistics with study days, the share of characters learned and words you can read</li>
       <li>Works offline; progress stays on this device, with optional folder sync to your other devices</li>
     </ul>
   </description>

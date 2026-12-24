@@ -2,13 +2,16 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Akarui.Shared.Speech;
 
 namespace Akarui.Linux.Services;
 
 /// <summary>
-/// Japanese speech on Linux, without a network. Open JTalk gives natural Japanese and is preferred;
-/// eSpeak NG's Japanese voices work when Open JTalk is missing. Speech is rendered to WAV files in
-/// ~/.cache/akarui/speech once and played from there afterwards.
+/// Japanese speech on Linux, without a network. The app carries its own natural voice (the speech pack,
+/// <see cref="RecordedSpeech"/>): the default voice says every phrase it has recorded. The rest, and
+/// everything when a voice is chosen in the settings, is said by Open JTalk, or eSpeak NG's Japanese
+/// voices when Open JTalk is missing. Speech is rendered to WAV files in ~/.cache/akarui/speech once and
+/// played from there afterwards.
 /// </summary>
 public sealed class JapaneseSpeech : IDisposable
 {
@@ -16,6 +19,7 @@ public sealed class JapaneseSpeech : IDisposable
     private const int PauseBetweenRepetitionsMilliseconds = 450;
 
     private readonly List<Voice> voices;
+    private readonly RecordedSpeech? recorded;
     private readonly string cacheFolder;
     private Gtk.MediaFile? currentPlayer;
     private int playbackNumber;
@@ -23,6 +27,7 @@ public sealed class JapaneseSpeech : IDisposable
     public JapaneseSpeech()
     {
         voices = FindVoices();
+        recorded = RecordedSpeech.OpenBundled();
         var cacheHome = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
         var hasCacheHome = !string.IsNullOrEmpty(cacheHome);
         var cacheRoot = hasCacheHome ? cacheHome! : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
@@ -32,7 +37,10 @@ public sealed class JapaneseSpeech : IDisposable
     /// <summary>A way of speaking Japanese that this computer has.</summary>
     private sealed record Voice(string Name, string Engine, string Program, string? Model, string? Dictionary);
 
-    public bool IsAvailable => voices.Count > 0;
+    public bool IsAvailable => recorded is not null || voices.Count > 0;
+
+    /// <summary>Whether the app's own voice is in it: then the default voice is that one.</summary>
+    public bool HasRecordedVoice => recorded is not null;
 
     public IReadOnlyList<string> VoiceNames => voices.Select(voice => voice.Name).ToList();
 
@@ -42,10 +50,17 @@ public sealed class JapaneseSpeech : IDisposable
 
     public async Task SpeakAsync(string text, double speed, int repetitions, string voiceName)
     {
-        var voice = ChooseVoice(voiceName);
-        var hasNothingToSay = voice is null || string.IsNullOrWhiteSpace(text);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
 
-        if (hasNothingToSay)
+        // The app's voice, unless a voice of this computer was chosen, for every phrase it has.
+        var isChosenVoiceHere = voices.Any(voice => voice.Name == voiceName);
+        var usesRecordedVoice = recorded is not null && !isChosenVoiceHere && recorded.CanSay(text);
+        var voice = usesRecordedVoice ? null : ChooseVoice(voiceName);
+
+        if (!usesRecordedVoice && voice is null)
         {
             return;
         }
@@ -55,7 +70,7 @@ public sealed class JapaneseSpeech : IDisposable
 
         try
         {
-            var clipPath = await RenderClipAsync(voice!, text, speed);
+            var clipPath = usesRecordedVoice ? await RenderRecordedClipAsync(text, speed) : await RenderClipAsync(voice!, text, speed);
 
             for (var repetition = 0; repetition < repetitions; repetition++)
             {
@@ -98,18 +113,58 @@ public sealed class JapaneseSpeech : IDisposable
 
     // Rendering
 
-    private async Task<string> RenderClipAsync(Voice voice, string text, double speed)
+    private string ClipPath(string voiceName, string text, double speed)
     {
         Directory.CreateDirectory(cacheFolder);
         var roundedSpeed = Math.Round(speed, 2).ToString(CultureInfo.InvariantCulture);
-        var clipKey = $"{voice.Name}|{roundedSpeed}|{text}";
+        var clipKey = $"{voiceName}|{roundedSpeed}|{text}";
         var clipName = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(clipKey)))[..32];
-        var clipPath = Path.Combine(cacheFolder, clipName + ".wav");
 
-        if (File.Exists(clipPath))
+        return Path.Combine(cacheFolder, clipName + ".wav");
+    }
+
+    private static bool IsCached(string clipPath)
+    {
+        if (!File.Exists(clipPath))
         {
-            File.SetLastWriteTimeUtc(clipPath, DateTime.UtcNow);
+            return false;
+        }
 
+        File.SetLastWriteTimeUtc(clipPath, DateTime.UtcNow);
+
+        return true;
+    }
+
+    /// <summary>The recorded phrase, decoded and at the chosen pace, as a WAV file.</summary>
+    private async Task<string> RenderRecordedClipAsync(string text, double speed)
+    {
+        var clipPath = ClipPath("akarui-recorded", text, speed);
+
+        if (IsCached(clipPath))
+        {
+            return clipPath;
+        }
+
+        var speech = recorded!;
+        var temporaryPath = clipPath + ".part";
+        await Task.Run(() =>
+        {
+            var samples = speech.Samples(text) ?? throw new InvalidOperationException("The phrase is not in the speech pack.");
+            var paced = SpeechAudio.ChangePace(samples, speech.SampleRate, Math.Clamp(speed, 0.25, 4));
+            SpeechAudio.WriteWav(temporaryPath, paced, speech.SampleRate);
+        });
+        File.Move(temporaryPath, clipPath, overwrite: true);
+        TrimCache();
+
+        return clipPath;
+    }
+
+    private async Task<string> RenderClipAsync(Voice voice, string text, double speed)
+    {
+        var clipPath = ClipPath(voice.Name, text, speed);
+
+        if (IsCached(clipPath))
+        {
             return clipPath;
         }
 
@@ -366,5 +421,9 @@ public sealed class JapaneseSpeech : IDisposable
         }
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        Stop();
+        recorded?.Dispose();
+    }
 }

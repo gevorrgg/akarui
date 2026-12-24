@@ -13,6 +13,8 @@ namespace Akarui.Linux.Views;
 /// </summary>
 public sealed class CardsView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
+    public override string Title => "Cards";
+
     private readonly Gtk.Box controls = Ui.Column(12);
     private readonly Gtk.Box choiceRow = Ui.Row(12);
     private readonly Gtk.Label countText = Ui.Muted("", "caption-text");
@@ -174,6 +176,20 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         return previousValues.FirstOrDefault(values.Contains) ?? "";
     }
 
+    /// <summary>"12 of 79 learned", the learned number brighter, and how many are shown when a filter hides some.</summary>
+    private void ShowCount(BrowseState browse)
+    {
+        if (browse.LearnedCount is int learned && browse.TotalCount is int total && total > 0)
+        {
+            var shown = browse.Tiles.Count != total ? $" · {Ui.Escape(browse.CountText)} shown" : "";
+            countText.SetMarkup($"<b>{learned:N0}</b> of {total:N0} learned{shown}");
+
+            return;
+        }
+
+        countText.SetText(browse.CountText);
+    }
+
     /// <summary>
     /// Fills the hidden grid and slides over to it, or, without a slide (search, the first load),
     /// refills the grid on screen.
@@ -181,7 +197,7 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     private void ShowTiles(BrowseState browse, Gtk.StackTransitionType? slide)
     {
         state = browse;
-        countText.SetText(browse.CountText);
+        ShowCount(browse);
 
         var slidesIn = slide is not null && Theme.UsesAnimations;
 
