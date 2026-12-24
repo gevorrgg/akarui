@@ -39,11 +39,11 @@ targetTemplates:
         buildPhase: resources
       - path: ../shared/fonts/klee-one.ttf
         buildPhase: resources
-      # The reading library (npm run reading). Optional, so the app still builds where the pack has
-      # not been made (as in CI); the reading page is then empty.
-      - path: ../../content-packs/reading/akarui-reading.sqlite
+      # The reading library (npm run reading). Taken by pattern, so the app still builds where the
+      # pack has not been made (as in CI); the reading page is then empty.
+      - path: ../../content-packs/reading
+        includes: ["*.sqlite"]
         buildPhase: resources
-        optional: true
       # The natural voice (npm run speech), as the folder speech/ of the app's resources; without the
       # recording in it the app speaks with the device's voice.
       - path: ../../content-packs/speech
