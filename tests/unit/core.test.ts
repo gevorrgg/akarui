@@ -14,7 +14,7 @@ import { RandomSource } from '../../src/core/random.ts';
 import { compareDrawing, compareStroke } from '../../src/core/strokeMatching.ts';
 import { getPathPoints, type Point } from '../../src/core/strokePath.ts';
 import { scoreMeaning } from '../../src/questions/meanings.ts';
-import { parseBackup } from '../../src/services/backup.ts';
+import { parseBackup } from '../../src/core/backup.ts';
 import { createLearner, loadLibrary, START } from './helpers.ts';
 
 let library: ContentLibrary;

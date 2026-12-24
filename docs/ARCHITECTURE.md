@@ -7,9 +7,9 @@
                 │ core/       memory model (FSRS-5), settings, statistics, strokes  │
                 │ exercises/  questions/  training/   exercises, judging, sessions   │
                 │ engine/     one JSON command interface over all of it             │
-                └───────────────┬───────────────────────────────┬───────────────────┘
-                                │ npm run engine                │ vite build
-                    engine-dist/akarui-engine.js          dist/ (web app)
+                └───────────────┬───────────────────────────────────────────────────┘
+                                │ npm run engine
+                    engine-dist/akarui-engine.js
               ┌─────────────┬───┴──────────┬──────────────┐
            Jint          Jint          QuickJS      JavaScriptCore
          Windows        Linux         Android        iOS, macOS
@@ -50,7 +50,7 @@ tables:
 | `general` | settings, session types, daily activity |
 | `reviews` | every answer ever given, for statistics, backups and sync |
 
-The web app keeps the same shapes in IndexedDB. Data versions are migrated by the engine
+Data versions are migrated by the engine
 (`DATA_VERSION` in `src/core/learnerData.ts`); each platform's database has its own schema version.
 
 The reading library is content too, but too large to pass through the engine: `tools/reading/`
@@ -79,6 +79,5 @@ own materials only where the platform provides them (Mica on Windows, Liquid Gla
 
 ## The former name
 
-The app was first called Fude. Two traces are kept on purpose: the web app's IndexedDB database is
-still named `fude`, so existing progress is found; and backups written as Fude (`"app": "fude"`) can
-still be restored. The desktop apps move a `Fude` data folder to `Akarui` on their first start.
+The app was first called Fude. Backups written as Fude (`"app": "fude"`) can still be restored, also
+backups from the former web app. The desktop apps move a `Fude` data folder to `Akarui` on their first start.

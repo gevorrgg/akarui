@@ -7,8 +7,7 @@ moves a platform forward.
 
 | Part | Written | Built | Run and looked at | Automated tests |
 | --- | --- | --- | --- | --- |
-| Engine (`src/engine`) | yes | yes | through every app below | 184 unit tests pass, including the built bundle |
-| Web app | yes | yes | earlier | unit tests pass; browser tests (`npm run test:browser`) not rerun after the rename |
+| Engine (`src/engine`) | yes | yes | through every app below | 185 unit tests pass, including the built bundle |
 | Windows | yes | yes | yes: every page, a session, the title bar, the cards | `Akarui.Shared.Tests`: 14 pass |
 | Linux | yes | yes (WSL, Ubuntu 24.04) | yes: every page, a session, settings, a second launch | same shared tests |
 | Android | yes | yes: debug and release (R8) | yes, on an emulator (phone, and a tablet-sized display) | 7 unit tests, 8 device tests pass |
@@ -28,7 +27,8 @@ the same on every platform and survives a restart. The Windows and Linux apps st
 in their settings page; they have no Exercises page yet.
 
 There is no notifications, language, keyboard-shortcut or update setting, because the app has none of
-these features. Trying an exercise on its own and the per-exercise statistics exist only in the web app.
+these features. Trying an exercise on its own and the per-exercise statistics existed only in the web
+app, which was removed in December 2026: it had fallen behind the native apps (no Reading, no Decks).
 
 ## Reading (Mac)
 
@@ -79,7 +79,6 @@ the Reading page has not been looked at.
 ## The rename from Fude
 
 Done everywhere in code, ids and packaging (`app.akarui.Akarui`, `app.akarui.android`). Kept on
-purpose for existing progress: the web app's IndexedDB name `fude`, and restoring backups that say
-`"app": "fude"`. The desktop apps move a `Fude` data folder to `Akarui` on first start. App ids
+purpose for existing progress: restoring backups that say `"app": "fude"`. The desktop apps move a `Fude` data folder to `Akarui` on first start. App ids
 changed, so an Android or Apple build installs as a new app; no build had been distributed under the
 old ids.
