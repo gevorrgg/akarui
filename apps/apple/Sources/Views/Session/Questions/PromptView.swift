@@ -13,7 +13,7 @@ struct PromptView: View {
             case .text(let text): TextPrompt(prompt: text)
             case .pair(let pair):
                 BigCharacter(symbol: pair.symbol)
-                Text(pair.text).font(.system(size: 22)).foregroundStyle(akarui.colors.ink).multilineTextAlignment(.center)
+                Text(pair.text).scaledFont(22).foregroundStyle(akarui.colors.ink).multilineTextAlignment(.center)
             case .flash(let flash): FlashPrompt(prompt: flash)
             case .audio(let audio): AudioPrompt(context: context, prompt: audio)
             case .word(let word): WordPrompt(context: context, prompt: word)
@@ -74,7 +74,7 @@ private struct TextPrompt: View {
         if prompt.isJapanese ?? false {
             JapaneseText(prompt.text, size: 40)
         } else {
-            Text(prompt.text).font(.system(size: 26)).foregroundStyle(akarui.colors.ink).multilineTextAlignment(.center)
+            Text(prompt.text).scaledFont(26).foregroundStyle(akarui.colors.ink).multilineTextAlignment(.center)
         }
 
         NoteText(note: prompt.note)
@@ -108,7 +108,7 @@ private struct AudioPrompt: View {
             context.state.speak(prompt.speech)
         } label: {
             Image(systemName: "speaker.wave.2.fill")
-                .font(.system(size: 22))
+                .scaledFont(22)
                 .foregroundStyle(akarui.colors.accent)
                 .frame(width: 64, height: 64)
                 .background(Circle().fill(akarui.colors.accentSoft))

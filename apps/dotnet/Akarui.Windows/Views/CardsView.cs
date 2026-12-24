@@ -4,6 +4,7 @@ using Akarui.Windows.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
@@ -75,7 +76,16 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         tiles.ItemContainerTransitions = [];
         UseTileColors(tiles.Resources);
         tiles.ContainerContentChanging += FillTile;
-        tiles.ItemClick += async (_, args) => await Navigator.OpenCharacterAsync(((CharacterTile)args.ClickedItem).Symbol);
+        tiles.ItemClick += async (_, args) =>
+        {
+            // A tile held for a look at its character opens nothing when it is let go.
+            var isPeeked = tiles.ContainerFromItem(args.ClickedItem) is UIElement container && !Navigator.Peek.ShouldOpen(container);
+
+            if (!isPeeked)
+            {
+                await Navigator.OpenCharacterAsync(((CharacterTile)args.ClickedItem).Symbol);
+            }
+        };
         ScrollViewer.SetVerticalScrollBarVisibility(tiles, ScrollBarVisibility.Hidden);
         AutomationProperties.SetName(tiles, "Characters");
 
@@ -217,10 +227,33 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         return previousValues.FirstOrDefault(values.Contains) ?? "";
     }
 
+    /// <summary>"12 of 79 learned", the learned number brighter, and how many are shown when a filter hides some.</summary>
+    private void ShowCount(BrowseState browse)
+    {
+        countText.Inlines.Clear();
+
+        if (browse.LearnedCount is int learned && browse.TotalCount is int total && total > 0)
+        {
+            var number = new Microsoft.UI.Xaml.Documents.Run
+            {
+                Text = learned.ToString("N0", System.Globalization.CultureInfo.CurrentCulture),
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Theme.Ink),
+            };
+            var shown = browse.Tiles.Count != total ? $" · {browse.CountText} shown" : "";
+            countText.Inlines.Add(number);
+            countText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $" of {total:N0} learned{shown}" });
+
+            return;
+        }
+
+        countText.Text = browse.CountText;
+    }
+
     private void ShowTiles(BrowseState browse, SlideDirection? slide)
     {
         state = browse;
-        countText.Text = browse.CountText;
+        ShowCount(browse);
         tiles.ItemsSource = browse.Tiles;
 
         if (slide is SlideDirection direction)
@@ -315,6 +348,17 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         tile.PointerReleased += (_, _) => tile.Background = hoverBrush;
     }
 
+    private readonly HashSet<SelectorItem> peekContainers = [];
+
+    /// <summary>A tile held down shows its character; containers are reused, so the symbol is read when it is held.</summary>
+    private void AddPeekOnce(SelectorItem container)
+    {
+        if (peekContainers.Add(container))
+        {
+            Navigator.Peek.AttachCharacter(container, () => (container.Content as CharacterTile)?.Symbol ?? "", App.Engine, Theme);
+        }
+    }
+
     /// <summary>Fills a tile as it scrolls into view; only visible tiles exist.</summary>
     private void FillTile(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
@@ -323,6 +367,7 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         var symbolText = (TextBlock)grid.Children[0];
         var strengthLine = (Rectangle)grid.Children[1];
         AddHoverOnce(grid);
+        AddPeekOnce(args.ItemContainer);
 
         symbolText.Text = tile.Symbol;
         symbolText.FontFamily = Theme.CharacterFont;

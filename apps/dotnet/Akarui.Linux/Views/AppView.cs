@@ -1,3 +1,5 @@
+using Akarui.Shared.Protocol;
+using Akarui.Linux.Controls;
 using Akarui.Linux.Services;
 
 namespace Akarui.Linux.Views;
@@ -7,7 +9,12 @@ public interface INavigator
 {
     Gtk.Window Window { get; }
     void ShowLearn();
-    void StartSession(IReadOnlyList<string>? onlySymbols = null);
+    void ShowPageNamed(string page);
+    Adw.HeaderBar CreateHeaderBar(string title, Gtk.Widget? titleWidget = null);
+
+    /// <summary>The layer over the pages where a held tile shows its card.</summary>
+    PeekLayer Peek { get; }
+    void StartSession(IReadOnlyList<string>? onlySymbols = null, SessionFocus? focus = null);
     Task OpenCharacterAsync(string symbol);
     Task ShowErrorAsync(string title, Exception error);
     Task<bool> ConfirmAsync(string heading, string body, string confirmLabel, bool isDestructive);
@@ -26,6 +33,12 @@ public abstract class AppView(AppState app, INavigator navigator)
 
     public abstract Task LoadAsync();
 
+    /// <summary>The title in the page's header bar; a page without one fills the window (a session).</summary>
+    public virtual string Title => "";
+
+    /// <summary>Buttons at the end of the page's header bar, such as Search or Add.</summary>
+    protected virtual IEnumerable<Gtk.Widget> HeaderActions() => [];
+
     /// <summary>Called when the page is about to be replaced.</summary>
     public virtual void Leave()
     {
@@ -34,7 +47,39 @@ public abstract class AppView(AppState app, INavigator navigator)
     /// <summary>Returns true when the page used the key.</summary>
     public virtual bool HandleKey(uint key, Gdk.ModifierType modifiers) => false;
 
+    /// <summary>Shows the page's content under its header bar (or alone, for a page without a title).</summary>
     protected void SetContent(Gtk.Widget content)
+    {
+        if (Title.Length == 0)
+        {
+            SetContentWithoutHeader(content);
+
+            return;
+        }
+
+        var header = Navigator.CreateHeaderBar(Title);
+
+        foreach (var action in HeaderActions().Reverse())
+        {
+            header.PackEnd(action);
+        }
+
+        SetContentWithoutHeader(WithHeader(header, content));
+    }
+
+    /// <summary>A header bar above content, as each page and each page within a page has.</summary>
+    protected static Adw.ToolbarView WithHeader(Adw.HeaderBar header, Gtk.Widget content)
+    {
+        var toolbar = Adw.ToolbarView.New();
+        toolbar.AddTopBar(header);
+        toolbar.SetContent(content);
+        toolbar.SetTopBarStyle(Adw.ToolbarStyle.Flat);
+
+        return toolbar;
+    }
+
+    /// <summary>Shows content as it is: pages that bring their own header bars and navigation.</summary>
+    protected void SetContentWithoutHeader(Gtk.Widget content)
     {
         Controls.Ui.RemoveAllChildren(Widget);
         content.SetVexpand(true);

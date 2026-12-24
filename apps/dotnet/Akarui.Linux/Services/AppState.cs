@@ -27,6 +27,9 @@ public sealed class AppState : IDisposable
     public DevicePreferences Preferences { get; private set; }
     public JapaneseSpeech Speech { get; }
     public SoundEffects Effects { get; } = new();
+
+    /// <summary>The reading library and history, opened the first time Reading is shown.</summary>
+    public Akarui.Shared.Reading.ReadingState Reading { get; } = new(Path.Combine(DataFolder, "reading-history.sqlite"));
     public Settings Settings { get; private set; } = null!;
     public Theme Theme { get; private set; } = null!;
 
@@ -193,6 +196,7 @@ public sealed class AppState : IDisposable
     {
         Speech.Dispose();
         Effects.Dispose();
+        Reading.Dispose();
         Engine.Dispose();
         Database.Dispose();
     }

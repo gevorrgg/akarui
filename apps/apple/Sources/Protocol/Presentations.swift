@@ -23,7 +23,7 @@ struct ReadingPresentation: Codable, Hashable, Sendable {
 struct FuriganaSegment: Codable, Hashable, Sendable {
     let text: String
     let reading: String?
-    @DefaultFalse var isTarget: Bool
+    @DefaultFalse var isTarget: Bool = false
 }
 
 struct ExampleSentence: Codable, Hashable, Sendable {
@@ -102,6 +102,8 @@ struct DaySquare: Codable, Hashable, Sendable, Identifiable {
     let shade: Int
     let answerCount: Int
     let description: String
+    /// A day of the first or last week of a calendar year that falls outside it: left as a gap.
+    var isOutside: Bool? = nil
 
     var id: String { key }
 }
@@ -182,6 +184,9 @@ struct BrowseState: Codable, Hashable, Sendable {
     let levels: [Choice]
     let filters: [Choice]
     let countText: String
+    /// Learned, of every character on the level or script (or found by the search), whatever the filter.
+    var learnedCount: Int? = nil
+    var totalCount: Int? = nil
     let tiles: [CharacterTile]
 }
 
@@ -211,6 +216,9 @@ struct ChartBar: Codable, Hashable, Sendable, Identifiable {
 struct ActivityChart: Codable, Hashable, Sendable {
     let metric: String
     let range: String
+    /// The last day the bars reach ("2026-12-23"), and whether that is today.
+    var endKey: String? = nil
+    var isLatest: Bool? = nil
     let bars: [ChartBar]
     let scaleTop: Double
     let scaleTopText: String
@@ -249,9 +257,20 @@ struct TrapCount: Codable, Hashable, Sendable {
     let count: Int
 }
 
+/// How much of the library is learned: its characters, and the words all of whose characters are.
+struct StatisticsCoverage: Codable, Hashable, Sendable {
+    let learnedCharacterCount: Int
+    let characterCount: Int
+    let readableWordCount: Int
+    let wordCount: Int
+}
+
 struct StatisticsState: Codable, Hashable, Sendable {
+    var coverage: StatisticsCoverage? = nil
     let totals: StatisticsTotals
     let activity: ActivitySquares
+    /// The years with any study in them and this year, newest first: what the squares can show.
+    @DefaultList<Int> var activityYears: [Int]
     let chart: ActivityChart
     @DefaultList<LevelProgress> var levels: [LevelProgress]
     @DefaultList<ForecastDay> var forecast: [ForecastDay]
@@ -285,8 +304,12 @@ struct SettingDescription: Codable, Hashable, Sendable, Identifiable {
 struct SettingsSection: Codable, Hashable, Sendable, Identifiable {
     let id: String
     let title: String
+    /// "application": the app's settings. "learning": shown with the exercises.
+    let scope: String
     @DefaultText var explanation: String
     let settings: [SettingDescription]
+
+    var isForLearning: Bool { scope == "learning" }
 }
 
 struct ProfilesState: Codable, Hashable, Sendable {
@@ -305,6 +328,12 @@ struct ExerciseInfo: Codable, Hashable, Sendable {
     @DefaultZeroNumber var cognitiveLoad: Double
     @DefaultFalse var needsAudio: Bool
     let isAvailable: Bool?
+    /// Used for the script studied now (kanji, hiragana or katakana).
+    @DefaultTrue var suitsScript: Bool
+    /// Needs no sound, or this device can speak Japanese.
+    @DefaultTrue var canBeHeard: Bool
+    /// "like", "dislike", or "neutral" (also when an older engine says nothing).
+    @DefaultText var preference: String
 }
 
 struct BackupExport: Codable, Hashable, Sendable {

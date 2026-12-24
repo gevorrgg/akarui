@@ -99,7 +99,7 @@ struct AnswerOption: Decodable, Hashable, Sendable, Identifiable {
     let value: String
     let label: String
     let explanation: String?
-    @Default<Defaults.TextStyle> var style: String
+    @Default<Defaults.TextStyle> var style: String = "text"
     let symbol: String?
     let trap: String?
 

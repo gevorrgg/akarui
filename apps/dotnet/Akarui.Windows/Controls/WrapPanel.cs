@@ -9,6 +9,11 @@ public sealed class WrapPanel : Panel
 {
     public double Spacing { get; set; } = 8;
 
+    /// <summary>The space between lines, when it differs from the space between children.</summary>
+    public double? LineSpacing { get; set; }
+
+    private double Between => LineSpacing ?? Spacing;
+
     /// <summary>Centres each line instead of starting it at the left.</summary>
     public bool CentersLines { get; set; }
 
@@ -16,7 +21,7 @@ public sealed class WrapPanel : Panel
     {
         var lines = ArrangeIntoLines(availableSize.Width, measureFirst: true);
         var widestLine = lines.Count == 0 ? 0 : lines.Max(line => line.Width);
-        var totalHeight = lines.Sum(line => line.Height) + (Spacing * Math.Max(0, lines.Count - 1));
+        var totalHeight = lines.Sum(line => line.Height) + (Between * Math.Max(0, lines.Count - 1));
 
         return new Size(widestLine, totalHeight);
     }
@@ -37,7 +42,7 @@ public sealed class WrapPanel : Panel
                 left += size.Width + Spacing;
             }
 
-            top += line.Height + Spacing;
+            top += line.Height + Between;
         }
 
         return finalSize;

@@ -3,12 +3,12 @@ import Foundation
 /// A value to use when the engine leaves a field out, so the models read like the engine's types
 /// instead of being optional everywhere.
 protocol DefaultValue {
-    associatedtype Value: Codable & Hashable & Sendable
+    associatedtype Value: Decodable & Hashable & Sendable
     static var defaultValue: Value { get }
 }
 
 @propertyWrapper
-struct Default<Source: DefaultValue>: Codable, Hashable, Sendable {
+struct Default<Source: DefaultValue>: Decodable, Hashable, Sendable {
     var wrappedValue: Source.Value
 
     init(wrappedValue: Source.Value = Source.defaultValue) {
@@ -26,6 +26,10 @@ struct Default<Source: DefaultValue>: Codable, Hashable, Sendable {
         }
     }
 
+}
+
+/// Encodable only when the value is, so that decode-only protocol types can still use defaults.
+extension Default: Encodable where Source.Value: Encodable {
     func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(wrappedValue)
@@ -49,11 +53,11 @@ enum Defaults {
     enum TextStyle: DefaultValue { static var defaultValue: String { "text" } }
     enum ListLayout: DefaultValue { static var defaultValue: String { "list" } }
 
-    enum EmptyList<Element: Codable & Hashable & Sendable>: DefaultValue {
+    enum EmptyList<Element: Decodable & Hashable & Sendable>: DefaultValue {
         static var defaultValue: [Element] { [] }
     }
 
-    enum EmptyMap<Element: Codable & Hashable & Sendable>: DefaultValue {
+    enum EmptyMap<Element: Decodable & Hashable & Sendable>: DefaultValue {
         static var defaultValue: [String: Element] { [:] }
     }
 }
@@ -63,5 +67,5 @@ typealias DefaultTrue = Default<Defaults.True>
 typealias DefaultText = Default<Defaults.EmptyText>
 typealias DefaultZero = Default<Defaults.Zero>
 typealias DefaultZeroNumber = Default<Defaults.ZeroNumber>
-typealias DefaultList<Element: Codable & Hashable & Sendable> = Default<Defaults.EmptyList<Element>>
-typealias DefaultMap<Element: Codable & Hashable & Sendable> = Default<Defaults.EmptyMap<Element>>
+typealias DefaultList<Element: Decodable & Hashable & Sendable> = Default<Defaults.EmptyList<Element>>
+typealias DefaultMap<Element: Decodable & Hashable & Sendable> = Default<Defaults.EmptyMap<Element>>

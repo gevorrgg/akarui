@@ -33,6 +33,9 @@ public abstract class AppView : UserControl
     {
     }
 
+    /// <summary>The same scrolling page, for parts of pages that are not views themselves.</summary>
+    public static ScrollViewer CreateScrollingPage(UIElement content, double maximumWidth = 760) => CreatePage(content, maximumWidth);
+
     /// <summary>A scrolling page with the content centred at a readable width.</summary>
     protected static ScrollViewer CreatePage(UIElement content, double maximumWidth = 760)
     {

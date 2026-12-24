@@ -56,7 +56,7 @@ data from an earlier version brought up to date.
 
 | Command | Arguments | Result |
 | --- | --- | --- |
-| `session.start` | `symbols` (optional: only these), `seed` (optional) | a step |
+| `session.start` | `symbols` (optional: only these), `seed` (optional), `profileId` (optional: another session type than the active one), `level` (optional: 5 to 1, or 0, only the kanji of that level, new and known, in the session type's mix), `category` or `exerciseId` (optional: only that kind of exercise, or only that exercise, even if it is switched off) | a step |
 | `session.continue` | | the step after an introduction |
 | `session.mark-known` | | the step after an introduction, the character counted as known |
 | `session.answer` | `answer`, `hasGivenUp`, `milliseconds` | feedback, with the suggested rating |
@@ -89,11 +89,25 @@ Strokes are judged by order, direction and shape against KanjiVG stroke data, ne
 | `character.prefer-reading` | `symbol`, `kind` (`on` or `kun`), `reading` | the character |
 | `browse` | `script`, `level`, `filter`, `search` | tiles of characters |
 | `statistics` | `metric` (`time`, `answers`, `learned`), `range` (`week`, `month`, `year`) | statistics |
-| `settings` | | `{ values, sections }`: the values and how to show each setting |
+| `settings` | | `{ values, sections }`: the values and how to show each setting. Each section has a `scope`: `application` (shown in the app's settings) or `learning` (shown with the exercises) |
 | `settings.change` | `group`, `key`, `value` | `{ values }` |
-| `profiles`, `profile.activate` `{id}`, `profile.get` `{id}`, `profile.save` `{profile}`, `profile.delete` `{id}` | | session types |
-| `exercises` | | every exercise, and whether it can be used now |
+| `profiles` | | `{ activeProfileId, profiles }`: the session types; Start Learning uses the active one |
+| `profile.activate` | `id` | as `profiles` |
+| `profile.get` | `id` | `{ profile, isBuiltIn, categories, skills, choices }`: one session type, with the names of its skills, the names and descriptions of its categories, and the labelled choices for `difficulty`, `source`, `order` and an exercise's `frequency` |
+| `profile.save` | `profile`: a whole session type that exists | `{ profile }`. Values no session could follow are refused with `invalid-request`; only kanji are kept in `customSymbols` |
+| `profile.copy` | `id` | as `profiles`, and `profile`: a copy named "… copy", which becomes the active one |
+| `profile.delete` | `id` (not a built-in one) | as `profiles` |
+| `exercises` | | every exercise: `id`, `name`, `category`, `categoryName`, `description`, `trains`, `answerMode`, `needsAudio`, `suitsScript` (used for the script studied), `canBeHeard` (needs no sound, or the device can speak), `isAvailable` (both), and `preference` (`like`, `dislike` or `neutral`) |
+| `decks` | `search` (optional) | without a search: `levels` (JLPT N5 to N1, then Advanced, each with `decks`) and `custom` (the learner's decks); with one: `results`, best first, each with `matches` (the kanji whose meaning matched). A deck: `id`, `name`, `description`, `isCustom`, `levelName`, `count`, `learnedCount`, `learningCount`, `studyCount` (in My list), `preview`. Built-in decks come from content/decks.json (`npm run decks`) |
+| `deck` | `id` | a deck, and `kanji`: each `symbol`, `meaning`, `kunReading`, `onReading` and `state` (`new`, `learning`, or `learned` as Strong in Cards) |
+| `deck.study` | `id`, `add` (false to take out) | as `deck`; adds the deck's kanji to My list once each, or takes them out. Progress is not touched |
+| `deck.create` | `name`, `description` (optional), `symbols` (optional) | as `deck`; only known kanji are kept, each once |
+| `deck.save` | `id`, and any of `name`, `description`, `symbols` | as `deck`; built-in decks are refused |
+| `deck.delete` | `id` | null; built-in decks are refused |
+| `exercise.prefer` | `id`, `preference` (`like`, `dislike` or `neutral`) | as `exercises` |
+| `exercises.preferences` | `dislikedHandling` (`less` or `exclude`, optional), `favorsLiked` (optional) | `values`: all settings. Likes and dislikes live in `values.exercises` and are backed up with the settings. Liked exercises come up more often in automatic sessions when `favorsLiked`; disliked ones less often, or never when `exclude`, unless the session type always includes them. Switched-off exercises never come up automatically. |
 | `text.to-kana` | `text`, `isFinished` | `{ kana, reading }`: romaji typed so far as kana |
+| `reading.profile` | | `{ characters, studyScript, studyLevels, strongStrength }`: every character the learner has met, each `symbol`, `strength` (0 to 1) and `isStrong` (as Strong in Cards). Read only; used by readers to choose a text from the app's reading pack, which the engine does not hold |
 
 ### The learner's data
 

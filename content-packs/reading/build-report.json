@@ -1,0 +1,657 @@
+{
+ "packVersion": "2026-12-23.3201",
+ "builtAt": "2026-12-23T18:29:05.029Z",
+ "seconds": 154,
+ "texts": 3201,
+ "bySource": {
+  "aozora": 3111,
+  "akarui": 90
+ },
+ "uniqueAuthors": 270,
+ "uniqueAuthorsBySource": {
+  "aozora": 269,
+  "akarui": 1
+ },
+ "byEstimatedLevel": {
+  "N1": 1529,
+  "Advanced": 1281,
+  "N2": 282,
+  "N5": 36,
+  "N3": 35,
+  "N4": 23,
+  "Beginner": 15
+ },
+ "byEstimatedLevelAndSource": {
+  "aozora": {
+   "N1": 1529,
+   "Advanced": 1281,
+   "N2": 274,
+   "N3": 19,
+   "N4": 5,
+   "N5": 3
+  },
+  "akarui": {
+   "N5": 33,
+   "N4": 18,
+   "N3": 16,
+   "Beginner": 15,
+   "N2": 8
+  }
+ },
+ "byCategory": {
+  "Literature": 2644,
+  "Fiction": 1539,
+  "Essays": 809,
+  "Nature": 393,
+  "Poetry": 245,
+  "Children's Stories": 232,
+  "Arts": 185,
+  "Family": 137,
+  "Travel": 134,
+  "Science": 129,
+  "Society": 126,
+  "Education": 110,
+  "Drama": 80,
+  "Philosophy": 80,
+  "History": 62,
+  "Animals": 61,
+  "Japanese Culture": 57,
+  "Daily Life": 45,
+  "Food": 39,
+  "Work and Business": 37,
+  "Biography": 34,
+  "Kana Practice": 20,
+  "Technology": 18,
+  "Dialogues": 12,
+  "Language": 10,
+  "Religion and Myth": 4
+ },
+ "categoryEvidence": {
+  "source": 6553,
+  "content": 689
+ },
+ "characters": 21213740,
+ "vocabularyItems": 95966,
+ "kanji": 5942,
+ "kanjiOutsideAkarui": 1607,
+ "furigana": {
+  "source": 329121,
+  "dictionary": 3839641,
+  "analyzer": 83586,
+  "unreadKanji": 289526
+ },
+ "changesSinceLastBuild": {
+  "added": 0,
+  "changed": 0,
+  "removed": 0
+ },
+ "aozoraCatalogueLeftOut": {
+  "a contributor died after 1945": 9489,
+  "orthography 旧字旧仮名": 1254,
+  "orthography 新字旧仮名": 2608,
+  "work still in copyright": 488,
+  "a contributor with an unknown year of death": 110,
+  "orthography その他": 12,
+  "orthography 旧字新仮名": 1,
+  "no text file on aozora.gr.jp": 1
+ },
+ "leftOut": {
+  "longer than 30000 characters": 264,
+  "a character described without a code": 211,
+  "shorter than 200 characters": 108,
+  "an image in the text": 71,
+  "kanbun reading marks": 63,
+  "an image in the text, a character described without a code": 11,
+  "kanbun reading marks, a character described without a code": 8,
+  "a character described without a code, kanbun reading marks": 6,
+  "a character described without a code, an image in the text": 6,
+  "kanbun reading marks, an image in the text": 5,
+  "an image in the text, kanbun reading marks": 4,
+  "another edition of": 4,
+  "an image in the text, kanbun reading marks, a character described without a code": 2,
+  "mostly not Japanese": 2,
+  "a character described without a code, an image in the text, kanbun reading marks": 1
+ },
+ "assignedVersusEstimated": [
+  {
+   "uid": "akarui:hiragana-001",
+   "assigned": "Beginner",
+   "estimated": "Beginner",
+   "score": 3.8
+  },
+  {
+   "uid": "akarui:katakana-002",
+   "assigned": "Beginner",
+   "estimated": "Beginner",
+   "score": 3.9
+  },
+  {
+   "uid": "akarui:beginner-009",
+   "assigned": "Beginner",
+   "estimated": "Beginner",
+   "score": 4.8
+  },
+  {
+   "uid": "akarui:hiragana-006",
+   "assigned": "Beginner",
+   "estimated": "Beginner",
+   "score": 5.8
+  },
+  {
+   "uid": "akarui:hiragana-002",
+   "assigned": "Beginner",
+   "estimated": "Beginner",
+   "score": 6
+  },
+  {
+   "uid": "akarui:beginner-005",
+   "assigned": "Beginner",
+   "estimated": "Beginner",
+   "score": 6.5
+  },
+  {
+   "uid": "akarui:katakana-006",
+   "assigned": "Beginner",
+   "estimated": "Beginner",
+   "score": 7.1
+  },
+  {
+   "uid": "akarui:hiragana-011",
+   "assigned": "Beginner",
+   "estimated": "Beginner",
+   "score": 7.4
+  },
+  {
+   "uid": "akarui:hiragana-012",
+   "assigned": "Beginner",
+   "estimated": "Beginner",
+   "score": 8
+  },
+  {
+   "uid": "akarui:hiragana-009",
+   "assigned": "Beginner",
+   "estimated": "Beginner",
+   "score": 8.2
+  },
+  {
+   "uid": "akarui:beginner-007",
+   "assigned": "N5",
+   "estimated": "Beginner",
+   "score": 8.4
+  },
+  {
+   "uid": "akarui:beginner-011",
+   "assigned": "N5",
+   "estimated": "Beginner",
+   "score": 8.4
+  },
+  {
+   "uid": "akarui:beginner-012",
+   "assigned": "N5",
+   "estimated": "Beginner",
+   "score": 8.6
+  },
+  {
+   "uid": "akarui:katakana-001",
+   "assigned": "Beginner",
+   "estimated": "Beginner",
+   "score": 9.4
+  },
+  {
+   "uid": "akarui:beginner-008",
+   "assigned": "N5",
+   "estimated": "Beginner",
+   "score": 11.4
+  },
+  {
+   "uid": "akarui:hiragana-010",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 14.4
+  },
+  {
+   "uid": "akarui:katakana-005",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 15.4
+  },
+  {
+   "uid": "akarui:katakana-007",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 15.5
+  },
+  {
+   "uid": "akarui:beginner-001",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 15.9
+  },
+  {
+   "uid": "akarui:hiragana-003",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 16.8
+  },
+  {
+   "uid": "akarui:hiragana-005",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 16.8
+  },
+  {
+   "uid": "akarui:n5-005",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 17.2
+  },
+  {
+   "uid": "akarui:hiragana-004",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 17.4
+  },
+  {
+   "uid": "akarui:katakana-003",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 17.7
+  },
+  {
+   "uid": "akarui:n5-021",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 17.7
+  },
+  {
+   "uid": "akarui:hiragana-008",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 17.8
+  },
+  {
+   "uid": "akarui:katakana-008",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 18.2
+  },
+  {
+   "uid": "akarui:n5-011",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 18.9
+  },
+  {
+   "uid": "akarui:n5-026",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 19
+  },
+  {
+   "uid": "akarui:n5-006",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 19.6
+  },
+  {
+   "uid": "akarui:n5-010",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 20.1
+  },
+  {
+   "uid": "akarui:n5-009",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 20.2
+  },
+  {
+   "uid": "akarui:n5-022",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 20.4
+  },
+  {
+   "uid": "akarui:n5-015",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 20.5
+  },
+  {
+   "uid": "akarui:n5-024",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 20.6
+  },
+  {
+   "uid": "akarui:beginner-010",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 20.7
+  },
+  {
+   "uid": "akarui:n5-016",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 20.7
+  },
+  {
+   "uid": "akarui:beginner-002",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 20.8
+  },
+  {
+   "uid": "akarui:hiragana-007",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 21
+  },
+  {
+   "uid": "akarui:n5-025",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 21.1
+  },
+  {
+   "uid": "akarui:n5-014",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 21.4
+  },
+  {
+   "uid": "akarui:n5-018",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 21.7
+  },
+  {
+   "uid": "akarui:n5-019",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 21.8
+  },
+  {
+   "uid": "akarui:beginner-004",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 22.3
+  },
+  {
+   "uid": "akarui:katakana-004",
+   "assigned": "Beginner",
+   "estimated": "N5",
+   "score": 22.4
+  },
+  {
+   "uid": "akarui:n5-012",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 22.6
+  },
+  {
+   "uid": "akarui:n5-007",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 23
+  },
+  {
+   "uid": "akarui:beginner-006",
+   "assigned": "N5",
+   "estimated": "N5",
+   "score": 23.7
+  },
+  {
+   "uid": "akarui:n5-004",
+   "assigned": "N5",
+   "estimated": "N4",
+   "score": 24.1
+  },
+  {
+   "uid": "akarui:beginner-003",
+   "assigned": "N5",
+   "estimated": "N4",
+   "score": 24.5
+  },
+  {
+   "uid": "akarui:n5-020",
+   "assigned": "N5",
+   "estimated": "N4",
+   "score": 25.2
+  },
+  {
+   "uid": "akarui:n5-017",
+   "assigned": "N5",
+   "estimated": "N4",
+   "score": 25.4
+  },
+  {
+   "uid": "akarui:n4-010",
+   "assigned": "N4",
+   "estimated": "N4",
+   "score": 26.7
+  },
+  {
+   "uid": "akarui:n4-013",
+   "assigned": "N4",
+   "estimated": "N4",
+   "score": 27.3
+  },
+  {
+   "uid": "akarui:n4-015",
+   "assigned": "N4",
+   "estimated": "N4",
+   "score": 27.6
+  },
+  {
+   "uid": "akarui:n5-002",
+   "assigned": "N5",
+   "estimated": "N4",
+   "score": 27.6
+  },
+  {
+   "uid": "akarui:n5-003",
+   "assigned": "N5",
+   "estimated": "N4",
+   "score": 28.2
+  },
+  {
+   "uid": "akarui:n4-001",
+   "assigned": "N4",
+   "estimated": "N4",
+   "score": 28.5
+  },
+  {
+   "uid": "akarui:n4-009",
+   "assigned": "N4",
+   "estimated": "N4",
+   "score": 29.2
+  },
+  {
+   "uid": "akarui:n4-012",
+   "assigned": "N4",
+   "estimated": "N4",
+   "score": 29.4
+  },
+  {
+   "uid": "akarui:n5-013",
+   "assigned": "N5",
+   "estimated": "N4",
+   "score": 29.4
+  },
+  {
+   "uid": "akarui:n4-004",
+   "assigned": "N4",
+   "estimated": "N4",
+   "score": 30.4
+  },
+  {
+   "uid": "akarui:n5-001",
+   "assigned": "N5",
+   "estimated": "N4",
+   "score": 30.7
+  },
+  {
+   "uid": "akarui:n4-003",
+   "assigned": "N4",
+   "estimated": "N4",
+   "score": 31.3
+  },
+  {
+   "uid": "akarui:n4-002",
+   "assigned": "N4",
+   "estimated": "N4",
+   "score": 31.5
+  },
+  {
+   "uid": "akarui:n5-023",
+   "assigned": "N5",
+   "estimated": "N4",
+   "score": 32.9
+  },
+  {
+   "uid": "akarui:n4-005",
+   "assigned": "N4",
+   "estimated": "N3",
+   "score": 33.3
+  },
+  {
+   "uid": "akarui:n4-007",
+   "assigned": "N4",
+   "estimated": "N3",
+   "score": 33.3
+  },
+  {
+   "uid": "akarui:n4-006",
+   "assigned": "N4",
+   "estimated": "N3",
+   "score": 33.5
+  },
+  {
+   "uid": "akarui:n4-017",
+   "assigned": "N4",
+   "estimated": "N3",
+   "score": 33.6
+  },
+  {
+   "uid": "akarui:n4-011",
+   "assigned": "N4",
+   "estimated": "N3",
+   "score": 33.9
+  },
+  {
+   "uid": "akarui:n3-012",
+   "assigned": "N3",
+   "estimated": "N3",
+   "score": 34.6
+  },
+  {
+   "uid": "akarui:n3-009",
+   "assigned": "N3",
+   "estimated": "N3",
+   "score": 35.2
+  },
+  {
+   "uid": "akarui:n4-014",
+   "assigned": "N4",
+   "estimated": "N3",
+   "score": 36.9
+  },
+  {
+   "uid": "akarui:n4-018",
+   "assigned": "N4",
+   "estimated": "N3",
+   "score": 36.9
+  },
+  {
+   "uid": "akarui:n4-016",
+   "assigned": "N4",
+   "estimated": "N3",
+   "score": 37.6
+  },
+  {
+   "uid": "akarui:n4-008",
+   "assigned": "N4",
+   "estimated": "N3",
+   "score": 37.8
+  },
+  {
+   "uid": "akarui:n3-010",
+   "assigned": "N3",
+   "estimated": "N3",
+   "score": 38
+  },
+  {
+   "uid": "akarui:n5-008",
+   "assigned": "N5",
+   "estimated": "N3",
+   "score": 38.7
+  },
+  {
+   "uid": "akarui:n3-002",
+   "assigned": "N3",
+   "estimated": "N3",
+   "score": 39.8
+  },
+  {
+   "uid": "akarui:n3-011",
+   "assigned": "N3",
+   "estimated": "N3",
+   "score": 40.1
+  },
+  {
+   "uid": "akarui:n3-013",
+   "assigned": "N3",
+   "estimated": "N3",
+   "score": 41.4
+  },
+  {
+   "uid": "akarui:n3-004",
+   "assigned": "N3",
+   "estimated": "N2",
+   "score": 42
+  },
+  {
+   "uid": "akarui:n3-007",
+   "assigned": "N3",
+   "estimated": "N2",
+   "score": 42.2
+  },
+  {
+   "uid": "akarui:n3-008",
+   "assigned": "N3",
+   "estimated": "N2",
+   "score": 42.4
+  },
+  {
+   "uid": "akarui:n3-006",
+   "assigned": "N3",
+   "estimated": "N2",
+   "score": 42.9
+  },
+  {
+   "uid": "akarui:n3-003",
+   "assigned": "N3",
+   "estimated": "N2",
+   "score": 44.2
+  },
+  {
+   "uid": "akarui:n3-014",
+   "assigned": "N3",
+   "estimated": "N2",
+   "score": 48.2
+  },
+  {
+   "uid": "akarui:n3-005",
+   "assigned": "N3",
+   "estimated": "N2",
+   "score": 49.7
+  },
+  {
+   "uid": "akarui:n3-001",
+   "assigned": "N3",
+   "estimated": "N2",
+   "score": 51.4
+  }
+ ]
+}

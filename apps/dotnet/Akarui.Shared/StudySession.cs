@@ -15,9 +15,11 @@ public sealed class StudySession(EngineConnection engine)
     public Feedback? Feedback { get; private set; }
     public bool HasEnded => Step is null || Step.IsSummary;
 
-    public async Task<SessionStep> StartAsync(IReadOnlyList<string>? onlySymbols = null)
+    public async Task<SessionStep> StartAsync(IReadOnlyList<string>? onlySymbols = null, SessionFocus? focus = null)
     {
-        var step = await engine.SendAsync<SessionStep>("session.start", new { symbols = onlySymbols });
+        var request = new Dictionary<string, object?> { ["symbols"] = onlySymbols };
+        focus?.AddTo(request);
+        var step = await engine.SendAsync<SessionStep>("session.start", request);
 
         return Show(step);
     }

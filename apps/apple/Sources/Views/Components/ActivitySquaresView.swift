@@ -4,9 +4,9 @@ import SwiftUI
 struct ActivitySquaresView: View {
     @Environment(\.akarui) private var akarui
     let activity: ActivitySquares
-
-    private let square: CGFloat = 11
-    private let gap: CGFloat = 3
+    /// Smaller where the screen is short, so that the page fits without scrolling.
+    var square: CGFloat = 11
+    var gap: CGFloat = 3
 
     var body: some View {
         VStack(spacing: 8) {
@@ -15,6 +15,7 @@ struct ActivitySquaresView: View {
             }
             .frame(width: (square + gap) * CGFloat(activity.weeks.count), height: (square + gap) * 7)
             .accessibilityLabel(activity.streakText)
+            .accessibilityIdentifier("Activity")
 
             MutedText(activity.streakText)
         }

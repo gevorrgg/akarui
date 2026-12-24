@@ -88,7 +88,14 @@ data class ProfileSummary(val id: String, val name: String, val description: Str
 data class TodaySummary(val answerCount: Int, val learnedCount: Int, val activeMilliseconds: Double, val text: String)
 
 @Serializable
-data class DaySquare(val key: String, val shade: Int, val answerCount: Int, val description: String)
+data class DaySquare(
+    val key: String,
+    val shade: Int,
+    val answerCount: Int,
+    val description: String,
+    /** A day of the first or last week of a calendar year that falls outside it: left as a gap. */
+    val isOutside: Boolean = false,
+)
 
 @Serializable
 data class ActivitySquares(
@@ -152,6 +159,9 @@ data class BrowseState(
     val filters: List<Choice>,
     val countText: String,
     val tiles: List<CharacterTile>,
+    /** "0 of 79 learned", as on the other platforms; absent from older engines. */
+    val learnedCount: Int? = null,
+    val totalCount: Int? = null,
 )
 
 // Statistics
@@ -175,6 +185,9 @@ data class ChartBar(val key: String, val title: String, val axisLabel: String, v
 data class ActivityChart(
     val metric: String,
     val range: String,
+    /** The last day the bars reach ("2026-12-23"), and whether that is today. */
+    val endKey: String? = null,
+    val isLatest: Boolean? = null,
     val bars: List<ChartBar>,
     val scaleTop: Double,
     val scaleTopText: String,
@@ -198,9 +211,20 @@ data class DifficultCharacter(val symbol: String, val missCount: Int, val weakes
 data class TrapCount(val trap: String, val name: String, val advice: String, val count: Int)
 
 @Serializable
+data class StatisticsCoverage(
+    val learnedCharacterCount: Int,
+    val characterCount: Int,
+    val readableWordCount: Int,
+    val wordCount: Int,
+)
+
+@Serializable
 data class StatisticsState(
+    val coverage: StatisticsCoverage? = null,
     val totals: StatisticsTotals,
     val activity: ActivitySquares,
+    /** The years with any study in them and this year, newest first: what the squares can show. */
+    val activityYears: List<Int> = emptyList(),
     val chart: ActivityChart,
     val levels: List<LevelProgress> = emptyList(),
     val forecast: List<ForecastDay> = emptyList(),
@@ -226,7 +250,17 @@ data class SettingControl(
 data class SettingDescription(val group: String, val key: String, val title: String, val description: String = "", val control: SettingControl)
 
 @Serializable
-data class SettingsSection(val id: String, val title: String, val explanation: String = "", val settings: List<SettingDescription>)
+data class SettingsSection(
+    val id: String,
+    val title: String,
+    val explanation: String = "",
+    /** "application" (the Settings page) or "learning" (all sessions, on the Exercises page). */
+    val scope: String = "learning",
+    val settings: List<SettingDescription>,
+) {
+    val isForLearning: Boolean
+        get() = scope == "learning"
+}
 
 @Serializable
 data class ProfilesState(val activeProfileId: String, val profiles: List<ProfileSummary>)
@@ -243,6 +277,12 @@ data class ExerciseInfo(
     val cognitiveLoad: Double = 0.0,
     val needsAudio: Boolean = false,
     val isAvailable: Boolean? = null,
+    /** Whether it can be asked with the chosen script (kana or kanji). */
+    val suitsScript: Boolean = true,
+    /** False when it needs a voice the device does not have. */
+    val canBeHeard: Boolean = true,
+    /** "like", "dislike" or "neutral": liked ones come more often in mixed sessions. */
+    val preference: String = "neutral",
 )
 
 @Serializable

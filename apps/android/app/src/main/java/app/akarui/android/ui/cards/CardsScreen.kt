@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,10 +53,28 @@ import app.akarui.android.protocol.Choice
 import app.akarui.android.protocol.EngineJson
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
+import app.akarui.android.ui.components.CharacterPeekCard
 import app.akarui.android.ui.components.JapaneseText
+import app.akarui.android.ui.components.tapOrPeek
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.SegmentedChoice
 import app.akarui.android.ui.theme.Akarui
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.window.core.layout.WindowSizeClass
+import app.akarui.android.ui.components.ChoiceMenu
+import app.akarui.android.ui.components.LearnedCountLine
+import app.akarui.android.ui.components.SearchTitleLine
+import app.akarui.android.ui.components.fadingTopEdge
+import app.akarui.android.ui.components.rememberClearsFocusOnScroll
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -84,7 +103,7 @@ fun CardsScreen(state: AppState, navigator: Navigator) {
 
     LaunchedEffect(query, progressVersion) {
         val request = arguments("script" to query.script, "level" to query.level, "filter" to query.filter, "search" to query.search)
-        browse = state.engine.send("browse", request, BrowseState.serializer())
+        state.attempt("Loading the cards") { state.engine.send("browse", request, BrowseState.serializer()) }?.let { browse = it }
     }
 
     // Searches when typing pauses, not on every key.
@@ -99,35 +118,50 @@ fun CardsScreen(state: AppState, navigator: Navigator) {
         query = update(query)
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SegmentedChoice(Scripts, query.script, onChoose = { script ->
-                change(Scripts, query.script, script) { it.copy(script = script) }
-            })
+    val isCompact = !currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val focusManager = LocalFocusManager.current
+    val clearsFocusOnScroll = rememberClearsFocusOnScroll()
 
-            OutlinedTextField(
-                value = typedSearch,
-                onValueChange = { typedSearch = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Search: meaning, reading or character") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-            )
+    Column(
+        Modifier
+            .fillMaxSize()
+            // A tap anywhere else on the page closes the search, as on the iPhone.
+            .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
+            .nestedScroll(clearsFocusOnScroll),
+    ) {
+        SearchTitleLine("Cards", typedSearch, { typedSearch = it }, prompt = "Meaning, reading or kanji")
 
-            browse?.let { shown ->
-                if (shown.script == "kanji") {
-                    SegmentedChoice(shown.levels, shown.level.toString(), onChoose = { level ->
-                        change(shown.levels, shown.level.toString(), level) { it.copy(level = level.toInt()) }
-                    })
-                }
+        val shown = browse
+        val levels = shown?.levels.orEmpty()
+        val chooseScript: (String) -> Unit = { script -> change(Scripts, query.script, script) { it.copy(script = script) } }
+        val chooseLevel: (String) -> Unit = { level -> change(levels, query.level.toString(), level) { it.copy(level = level.toInt()) } }
+        val chooseFilter: (String) -> Unit = { filter -> change(shown?.filters.orEmpty(), query.filter, filter) { it.copy(filter = filter) } }
 
-                SegmentedChoice(shown.filters, shown.filter, onChoose = { filter ->
-                    change(shown.filters, shown.filter, filter) { it.copy(filter = filter) }
-                })
-
-                MutedText(shown.countText, fontSize = 13.sp)
+        if (isCompact) {
+            // On a phone the three choices are small menus in one line, with the count after them:
+            // three rows of segments left no room for the cards, the phone on its side least of all.
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ChoiceMenu(Scripts, query.script, "Script", chooseScript)
+                if (query.script == "kanji" && levels.isNotEmpty()) ChoiceMenu(levels, query.level.toString(), "Level", chooseLevel)
+                shown?.let { if (it.filters.isNotEmpty()) ChoiceMenu(it.filters, it.filter, "Show", chooseFilter) }
+                shown?.let { CountLine(it, Modifier.padding(start = 6.dp)) }
             }
+        } else {
+            // Wide: the choices as segments in centred rows that wrap, as on the Mac and iPad.
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SegmentedChoice(Scripts, query.script, onChoose = chooseScript)
+                if (query.script == "kanji" && levels.isNotEmpty()) SegmentedChoice(levels, query.level.toString(), onChoose = chooseLevel)
+                shown?.let { if (it.filters.isNotEmpty()) SegmentedChoice(it.filters, it.filter, onChoose = chooseFilter) }
+            }
+            shown?.let { CountLine(it, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 4.dp)) }
         }
 
         val shownBrowse = browse ?: return@Column
@@ -148,27 +182,39 @@ fun CardsScreen(state: AppState, navigator: Navigator) {
             },
             label = "cards $groupKey",
         ) { shown ->
-            TileGrid(shown.tiles, onOpen = navigator::openCharacter)
+            TileGrid(state, shown.tiles, onOpen = navigator::openCharacter)
         }
     }
 }
 
+/** "0 of 79 learned"; from an engine without those counts, its own count of the cards. */
 @Composable
-private fun TileGrid(tiles: List<CharacterTile>, onOpen: (String) -> Unit) {
+private fun CountLine(browse: BrowseState, modifier: Modifier = Modifier) {
+    if (browse.learnedCount != null && browse.totalCount != null) {
+        LearnedCountLine(browse.learnedCount, browse.totalCount, modifier)
+    } else {
+        MutedText(browse.countText, modifier, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun TileGrid(state: AppState, tiles: List<CharacterTile>, onOpen: (String) -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 72.dp),
-        modifier = Modifier.fillMaxSize(),
+        // The cards fade out under the choices above them instead of being cut off.
+        modifier = Modifier.fillMaxSize().fadingTopEdge(14.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(tiles, key = { it.symbol }) { tile ->
-            Tile(tile, onOpen)
+            Tile(state, tile, onOpen)
         }
     }
 }
 
 @Composable
-private fun Tile(tile: CharacterTile, onOpen: (String) -> Unit) {
+private fun Tile(state: AppState, tile: CharacterTile, onOpen: (String) -> Unit) {
     val colors = Akarui.colors
     val shape = RoundedCornerShape(16.dp)
     val description = if (tile.isIntroduced) "${tile.symbol}, ${(tile.strength * 100).toInt()}% strong" else "${tile.symbol}, not studied yet"
@@ -178,7 +224,9 @@ private fun Tile(tile: CharacterTile, onOpen: (String) -> Unit) {
             .size(72.dp)
             .background(colors.surface, shape)
             .border(1.dp, colors.ghost, shape)
-            .clickable { onOpen(tile.symbol) }
+            .clip(shape)
+            // A tap opens the character; holding it shows its card until the finger lifts, as on the Mac.
+            .tapOrPeek("Open ${tile.symbol}", onTap = { onOpen(tile.symbol) }) { CharacterPeekCard(state, tile.symbol) }
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {

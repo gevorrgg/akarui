@@ -4,6 +4,7 @@ import SwiftUI
 /// the same way on every platform), so a keyboard without Japanese input works too.
 struct TypingQuestionView: View {
     @Environment(\.akarui) private var akarui
+    @Environment(\.revealInSession) private var revealInSession
     let context: QuestionContext
     let question: Question.Typing
     @State private var typed = ""
@@ -32,9 +33,31 @@ struct TypingQuestionView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .id(Self.answerArea)
         .onAppear { isFocused = true }
+        .onChange(of: isFocused) { _, isNowFocused in
+            if isNowFocused {
+                revealAnswerArea()
+            }
+        }
+        .onChange(of: context.isAnswered) { _, isAnswered in
+            // The feedback appears below; the keyboard would hide it.
+            if isAnswered {
+                isFocused = false
+            }
+        }
         .task(id: typed) {
             await previewKana()
+        }
+    }
+
+    private static let answerArea = "typing-answer"
+
+    /// After the keyboard has come up, so that the field and Check stand above it.
+    private func revealAnswerArea() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            revealInSession(Self.answerArea)
         }
     }
 
@@ -85,7 +108,7 @@ struct AnswerField: View {
     var body: some View {
         TextField(placeholder, text: $text)
             .textFieldStyle(.plain)
-            .font(.system(size: 22))
+            .scaledFont(22)
             .multilineTextAlignment(.center)
             .autocorrectionDisabled()
             #if os(iOS)

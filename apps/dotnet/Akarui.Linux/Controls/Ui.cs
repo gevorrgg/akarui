@@ -23,11 +23,52 @@ public static class Ui
         public const string Hint = "dialog-information-symbolic";
         public const string Replay = "view-refresh-symbolic";
         public const string Search = "system-search-symbolic";
-        public const string Learn = "accessories-text-editor-symbolic";
-        /// <summary>字, drawn from its KanjiVG strokes: Assets/icons/hicolor/scalable/actions.</summary>
+        public const string Add = "list-add-symbolic";
+        public const string Back = "go-previous-symbolic";
+        public const string Next = "go-next-symbolic";
+        public const string Menu = "view-more-symbolic";
+        public const string Calendar = "x-office-calendar-symbolic";
+        public const string TextOptions = "akarui-text-size-symbolic";
+        public const string Done = "object-select-symbolic";
+
+        // The pages, all shipped in Assets/icons/hicolor/scalable/actions so that every desktop shows
+        // the same ones: Material Symbols (Apache License 2.0), and 字 from KanjiVG for Cards.
+        public const string Learn = "akarui-learn-symbolic";
         public const string Cards = "akarui-cards-symbolic";
-        public const string Progress = "x-office-presentation-symbolic";
-        public const string Settings = "emblem-system-symbolic";
+        public const string Decks = "akarui-decks-symbolic";
+        public const string Reading = "akarui-reading-symbolic";
+        public const string Exercises = "akarui-exercises-symbolic";
+        public const string Progress = "akarui-progress-symbolic";
+        public const string Settings = "akarui-settings-symbolic";
+    }
+
+    /// <summary>
+    /// The wheel over a slider scrolls the page, as everywhere else on it, rather than moving the
+    /// slider: a long page is read by scrolling past its sliders. Dragging and keys still move it.
+    /// </summary>
+    public static void PassScrollingOn(Gtk.Widget slider)
+    {
+        var scrolling = Gtk.EventControllerScroll.New(Gtk.EventControllerScrollFlags.Vertical);
+        scrolling.SetPropagationPhase(Gtk.PropagationPhase.Capture);
+        scrolling.OnScroll += (_, args) =>
+        {
+            var parent = slider.GetParent();
+
+            while (parent is not null and not Gtk.ScrolledWindow)
+            {
+                parent = parent.GetParent();
+            }
+
+            if (parent is Gtk.ScrolledWindow page)
+            {
+                var adjustment = page.GetVadjustment()!;
+                var distance = scrolling.GetUnit() == Gdk.ScrollUnit.Wheel ? args.Dy * Math.Max(40, adjustment.GetPageSize() / 8) : args.Dy;
+                adjustment.SetValue(Math.Clamp(adjustment.GetValue() + distance, adjustment.GetLower(), adjustment.GetUpper() - adjustment.GetPageSize()));
+            }
+
+            return true;
+        };
+        slider.AddController(scrolling);
     }
 
     // Text

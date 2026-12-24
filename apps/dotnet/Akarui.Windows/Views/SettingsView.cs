@@ -33,7 +33,8 @@ public sealed class SettingsView(AppState app, INavigator navigator) : AppView(a
 
         var column = Ui.Column(Theme.Gap * 2);
 
-        foreach (var section in sections)
+        // Learning settings live on the Exercises page, as on the Mac.
+        foreach (var section in sections.Where(section => !section.IsForLearning))
         {
             column.Children.Add(CreateSection(section));
         }
@@ -47,9 +48,25 @@ public sealed class SettingsView(AppState app, INavigator navigator) : AppView(a
         Content = page;
     }
 
+    /// <summary>One learning section, without its title, for the Exercises page.</summary>
+    public async Task<UIElement> CreateLearningSectionAsync(string sectionId)
+    {
+        var state = await App.Engine.SendAsync("settings");
+        values = state.GetProperty("values");
+        var sections = state.GetProperty("sections").Deserialize<List<SettingsSection>>(AkaruiJson.Options)!;
+        var section = sections.First(section => section.Id == sectionId);
+
+        return CreateSection(section with { Title = "" });
+    }
+
     private StackPanel CreateSection(SettingsSection section)
     {
-        var column = Ui.Column(4, Ui.Heading(section.Title, Theme));
+        var column = Ui.Column(4);
+
+        if (section.Title != "")
+        {
+            column.Children.Add(Ui.Heading(section.Title, Theme));
+        }
 
         if (section.Explanation != "")
         {
@@ -272,7 +289,9 @@ public sealed class SettingsView(AppState app, INavigator navigator) : AppView(a
 
         var currentVoice = ReadValue(setting).GetString() ?? "";
         var comboBox = new ComboBox { MinWidth = 220 };
-        comboBox.Items.Add(new ComboBoxItem { Content = "Automatic", Tag = "" });
+        // The first choice is the app's own natural voice when it has one, else the first voice found.
+        var defaultName = App.Speech.HasRecordedVoice ? "Akarui Natural Voice" : "Automatic";
+        comboBox.Items.Add(new ComboBoxItem { Content = defaultName, Tag = "" });
 
         foreach (var voiceName in App.Speech.VoiceNames)
         {
@@ -285,7 +304,7 @@ public sealed class SettingsView(AppState app, INavigator navigator) : AppView(a
         {
             var voiceName = (string)((ComboBoxItem)comboBox.SelectedItem).Tag;
             await ChangeAsync(setting, voiceName);
-            App.Say("日本語");
+            App.Say("にほんご");
         };
 
         return comboBox;
@@ -488,7 +507,7 @@ public sealed class SettingsView(AppState app, INavigator navigator) : AppView(a
     private StackPanel CreateAboutSection()
     {
         var column = Ui.Column(6, Ui.Heading("About", Theme));
-        column.Children.Add(Ui.Muted("Akarui 3.0 for Windows. Kanji data: KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0), stroke order: KanjiVG (Ulrich Apel, CC BY-SA 3.0), components: KRADFILE (CC BY-SA 4.0), example sentences: Tatoeba and the Tanaka Corpus (CC BY), font: Klee One (Fontworks, SIL OFL 1.1).", Theme, Ui.CaptionSize));
+        column.Children.Add(Ui.Muted("Akarui 3.0 for Windows. Kanji data: KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0), stroke order: KanjiVG (Ulrich Apel, CC BY-SA 3.0), components: KRADFILE (CC BY-SA 4.0), example sentences: Tatoeba and the Tanaka Corpus (CC BY), font: Klee One (Fontworks, SIL OFL 1.1). Reading texts: each with its source and licence, shown under the text. Natural voice: speech generated with Kokoro-82M by hexgrad (Apache License 2.0), decoded with Concentus (BSD); other speech: the voices of Windows.", Theme, Ui.CaptionSize));
         column.Children.Add(Ui.Muted("Keys while studying: Enter continues · Esc ends the session · 1–9 choose an answer · 1–4 choose a rating · Space turns a card.", Theme, Ui.CaptionSize));
 
         return column;

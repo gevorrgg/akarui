@@ -15,6 +15,12 @@ public sealed record DevicePreferences
     public int WindowWidth { get; init; }
     public int WindowHeight { get; init; }
 
+    /// <summary>The JLPT level shown in Decks (0 for Advanced).</summary>
+    public int DecksLevel { get; init; } = 5;
+
+    /// <summary>The Reading page's choices and the reader's, kept between launches.</summary>
+    public ReadingPreferences Reading { get; init; } = new();
+
     public bool HasSyncFolder => SyncFolder != "" && Directory.Exists(SyncFolder);
 
     public static DevicePreferences Load(string filePath)
@@ -36,6 +42,22 @@ public sealed record DevicePreferences
         var text = JsonSerializer.Serialize(this, AkaruiJson.Options);
         FileWriting.WriteAtomically(filePath, text);
     }
+}
+
+/// <summary>What the Reading page and the reader remember: the library's filters, Quick Reading's choices, the text size and furigana.</summary>
+public sealed record ReadingPreferences
+{
+    /// <summary>The library's level as the pack numbers it (6 kana only to 0 Advanced), or -1 for all.</summary>
+    public int Level { get; init; } = -1;
+    public string Category { get; init; } = "";
+    public string Script { get; init; } = "any";
+    public string QuickCategory { get; init; } = "";
+    public int QuickLevel { get; init; } = -1;
+    public string QuickLength { get; init; } = "automatic";
+    public string QuickScript { get; init; } = "any";
+    public double TextSize { get; init; } = 22;
+    /// <summary>"all", "newKanji" (over kanji not yet strong) or "none".</summary>
+    public string Furigana { get; init; } = "newKanji";
 }
 
 public static class FileWriting

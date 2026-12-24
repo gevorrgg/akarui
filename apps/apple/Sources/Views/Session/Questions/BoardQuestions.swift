@@ -213,7 +213,7 @@ struct PassageView: View {
     var body: some View {
         if let currentGoal, !context.isAnswered {
             Text("Find: \(currentGoal.meaning)")
-                .font(.system(size: 20))
+                .scaledFont(20)
                 .foregroundStyle(akarui.colors.accent)
                 .multilineTextAlignment(.center)
         }

@@ -2,6 +2,7 @@ using Akarui.Linux.Controls;
 using Akarui.Linux.Services;
 using Akarui.Linux.Views;
 using Akarui.Shared;
+using Akarui.Shared.Protocol;
 
 namespace Akarui.Linux;
 
@@ -15,14 +16,13 @@ public sealed class MainWindow : INavigator
     private const int MinimumHeight = 560;
 
     private readonly Adw.ApplicationWindow window;
-    private readonly Adw.ToolbarView toolbar = Adw.ToolbarView.New();
-    /// <summary>Drives the page switchers only; libadwaita's view stack cannot slide.</summary>
-    private readonly Adw.ViewStack pages = Adw.ViewStack.New();
+    private readonly Adw.OverlaySplitView split = Adw.OverlaySplitView.New();
+    private readonly Gtk.ListBox sidebarList = Gtk.ListBox.New();
+    private readonly List<(string Name, Gtk.ListBoxRow Row)> sidebarRows = [];
 
     /// <summary>Holds the pages themselves and slides between them.</summary>
     private readonly Gtk.Stack pageSlides = Gtk.Stack.New();
     private readonly Gtk.Overlay themeOverlay = Gtk.Overlay.New();
-    private readonly Adw.ViewSwitcherBar bottomSwitcher = Adw.ViewSwitcherBar.New();
     private readonly Adw.ToastOverlay toasts = Adw.ToastOverlay.New();
     private readonly Gtk.Box sessionHost = Gtk.Box.New(Gtk.Orientation.Vertical, 0);
     private readonly Gtk.Stack modeStack = Gtk.Stack.New();
@@ -31,6 +31,19 @@ public sealed class MainWindow : INavigator
     private AppState? app;
     private AppView? currentView;
     private string currentPage = "learn";
+    private bool isChoosingRowInCode;
+
+    /// <summary>The pages in the sidebar's order, as on the Mac: name, title, icon.</summary>
+    public static readonly IReadOnlyList<(string Name, string Title, string Icon)> PageList =
+    [
+        ("learn", "Learn", Ui.Icons.Learn),
+        ("cards", "Cards", Ui.Icons.Cards),
+        ("decks", "Decks", Ui.Icons.Decks),
+        ("reading", "Reading", Ui.Icons.Reading),
+        ("exercises", "Exercises", Ui.Icons.Exercises),
+        ("progress", "Progress", Ui.Icons.Progress),
+        ("settings", "Settings", Ui.Icons.Settings),
+    ];
 
     public MainWindow(Adw.Application application)
     {
@@ -53,9 +66,13 @@ public sealed class MainWindow : INavigator
 
     public Gtk.Window Window => window;
 
+    public PeekLayer Peek { get; private set; } = null!;
+
     /// <summary>Icons that come with Akarui, such as 字 for the cards page.</summary>
     private static void AddOwnIcons()
     {
+        // As part of the hicolor theme, whose folders GTK knows without an index.theme here: icons read
+        // straight from a folder are drawn as they are, while themed symbolic ones take the text colour.
         var iconFolder = Path.Combine(AppContext.BaseDirectory, "Assets", "icons");
         var iconTheme = Gtk.IconTheme.GetForDisplay(Gdk.Display.GetDefault()!);
         iconTheme.AddSearchPath(iconFolder);
@@ -63,37 +80,65 @@ public sealed class MainWindow : INavigator
 
     public void Present() => window.Present();
 
+    /// <summary>
+    /// A sidebar with the pages, as on the Mac, and the page beside it with its own header bar. A
+    /// narrow window folds the sidebar away; the header bar's sidebar button brings it over the page.
+    /// </summary>
     private void BuildLayout()
     {
-        AddPage("learn", "Learn", Ui.Icons.Learn);
-        AddPage("cards", "Cards", Ui.Icons.Cards);
-        AddPage("progress", "Progress", Ui.Icons.Progress);
-        AddPage("settings", "Settings", Ui.Icons.Settings);
+        sidebarList.AddCssClass("navigation-sidebar");
+        sidebarList.SetSelectionMode(Gtk.SelectionMode.Browse);
 
-        var topSwitcher = Adw.ViewSwitcher.New();
-        topSwitcher.SetStack(pages);
-        topSwitcher.SetPolicy(Adw.ViewSwitcherPolicy.Wide);
+        foreach (var (name, title, icon) in PageList)
+        {
+            AddPage(name, title, icon);
+        }
 
-        var header = Adw.HeaderBar.New();
-        header.SetTitleWidget(topSwitcher);
+        sidebarList.OnRowSelected += (_, args) =>
+        {
+            if (isChoosingRowInCode || args.Row is null)
+            {
+                return;
+            }
 
-        bottomSwitcher.SetStack(pages);
+            var chosen = sidebarRows.FirstOrDefault(entry => entry.Row == args.Row).Name;
 
-        toolbar.AddTopBar(header);
+            if (chosen is not null)
+            {
+                OnPageChosen(chosen);
+            }
+        };
+
+        var sidebarScroller = Gtk.ScrolledWindow.New();
+        sidebarScroller.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        sidebarScroller.SetChild(sidebarList);
+        sidebarScroller.SetVexpand(true);
+
+        var sidebarHeader = Adw.HeaderBar.New();
+        sidebarHeader.SetTitleWidget(Adw.WindowTitle.New("Akarui", ""));
+
+        var sidebar = Adw.ToolbarView.New();
+        sidebar.AddTopBar(sidebarHeader);
+        sidebar.SetContent(sidebarScroller);
+
         pageSlides.SetTransitionDuration(Motion.SlideMilliseconds);
         pageSlides.SetVexpand(true);
-        toolbar.SetContent(pageSlides);
-        toolbar.AddBottomBar(bottomSwitcher);
+        pageSlides.SetHexpand(true);
 
-        // Narrow windows move the page switcher to the bottom, where thumbs reach it.
-        var narrowCondition = Adw.BreakpointCondition.Parse("max-width: 600sp");
-        var narrow = Adw.Breakpoint.New(narrowCondition);
-        narrow.AddSetter(bottomSwitcher, "reveal", new GObject.Value(true));
-        narrow.AddSetter(header, "show-title", new GObject.Value(false));
+        split.SetSidebar(sidebar);
+        Peek = new PeekLayer(pageSlides);
+        split.SetContent(Peek.Widget);
+        split.SetMinSidebarWidth(200);
+        split.SetMaxSidebarWidth(260);
+        split.SetSidebarWidthFraction(0.22);
+
+        // Narrow windows fold the sidebar away; it comes back over the page from the header bar.
+        var narrow = Adw.Breakpoint.New(Adw.BreakpointCondition.Parse("max-width: 640sp"));
+        narrow.AddSetter(split, "collapsed", new GObject.Value(true));
         window.AddBreakpoint(narrow);
 
         sessionHost.SetVexpand(true);
-        modeStack.AddNamed(toolbar, "pages");
+        modeStack.AddNamed(split, "pages");
         modeStack.AddNamed(sessionHost, "session");
         modeStack.SetTransitionType(Gtk.StackTransitionType.SlideLeftRight);
         modeStack.SetTransitionDuration(Motion.SlideMilliseconds);
@@ -104,13 +149,7 @@ public sealed class MainWindow : INavigator
 
         pageSlides.SetSensitive(false);
         pageHosts["learn"].Append(CreateLoadingMessage("Getting ready…"));
-        pages.OnNotify += (_, args) =>
-        {
-            if (args.Pspec.GetName() == "visible-child-name")
-            {
-                OnPageChosen();
-            }
-        };
+        SelectSidebarRow("learn");
     }
 
     private void AddPage(string name, string title, string iconName)
@@ -120,8 +159,54 @@ public sealed class MainWindow : INavigator
         pageHosts[name] = host;
         pageSlides.AddNamed(host, name);
 
-        var switcherPlaceholder = Gtk.Box.New(Gtk.Orientation.Vertical, 0);
-        pages.AddTitledWithIcon(switcherPlaceholder, name, title, iconName);
+        var icon = Gtk.Image.NewFromIconName(iconName);
+        var label = Gtk.Label.New(title);
+        label.SetXalign(0);
+        var content = Gtk.Box.New(Gtk.Orientation.Horizontal, 12);
+        content.Append(icon);
+        content.Append(label);
+        content.SetMarginTop(2);
+        content.SetMarginBottom(2);
+        content.SetMarginStart(4);
+
+        var row = Gtk.ListBoxRow.New();
+        row.SetChild(content);
+        row.SetTooltipText(title);
+        sidebarList.Append(row);
+        sidebarRows.Add((name, row));
+    }
+
+    private void SelectSidebarRow(string page)
+    {
+        var row = sidebarRows.FirstOrDefault(entry => entry.Name == page).Row;
+
+        if (row is null)
+        {
+            return;
+        }
+
+        isChoosingRowInCode = true;
+        sidebarList.SelectRow(row);
+        isChoosingRowInCode = false;
+    }
+
+    /// <summary>
+    /// The header bar of a page: its title, and the button that brings back a folded sidebar. Pages
+    /// add their own buttons at the end.
+    /// </summary>
+    public Adw.HeaderBar CreateHeaderBar(string title, Gtk.Widget? titleWidget = null)
+    {
+        var header = Adw.HeaderBar.New();
+        header.SetTitleWidget(titleWidget ?? Adw.WindowTitle.New(title, ""));
+
+        var sidebarButton = Gtk.ToggleButton.New();
+        sidebarButton.SetIconName("sidebar-show-symbolic");
+        sidebarButton.SetTooltipText("Show Pages");
+        split.BindProperty("collapsed", sidebarButton, "visible", GObject.BindingFlags.SyncCreate);
+        split.BindProperty("show-sidebar", sidebarButton, "active", GObject.BindingFlags.SyncCreate | GObject.BindingFlags.Bidirectional);
+        header.PackStart(sidebarButton);
+
+        return header;
     }
 
     private static Gtk.Widget CreateLoadingMessage(string text)
@@ -196,6 +281,12 @@ public sealed class MainWindow : INavigator
         if (launch.OpenSymbol is string symbol)
         {
             await OpenCharacterAsync(symbol);
+        }
+
+        if (launch.ReadText is string uid)
+        {
+            app!.Reading.PendingText = uid;
+            ShowPage("reading");
         }
     }
 
@@ -309,9 +400,13 @@ public sealed class MainWindow : INavigator
 
     // Moving between pages
 
-    private void OnPageChosen()
+    private void OnPageChosen(string chosenPage)
     {
-        var chosenPage = pages.GetVisibleChildName() ?? "learn";
+        if (split.GetCollapsed())
+        {
+            split.SetShowSidebar(false);
+        }
+
         var isAlreadyShown = chosenPage == currentPage && currentView is not null && currentView is not SessionView;
 
         if (!isAlreadyShown)
@@ -338,10 +433,7 @@ public sealed class MainWindow : INavigator
         currentView?.Leave();
         currentView = view;
 
-        if (pages.GetVisibleChildName() != page)
-        {
-            pages.SetVisibleChildName(page);
-        }
+        SelectSidebarRow(page);
 
         _ = LoadAndShowAsync(view, () =>
         {
@@ -381,6 +473,9 @@ public sealed class MainWindow : INavigator
         return page switch
         {
             "cards" => new CardsView(app!, this),
+            "decks" => new DecksView(app!, this),
+            "reading" => new ReadingView(app!, this),
+            "exercises" => new ExercisesView(app!, this),
             "progress" => new ProgressView(app!, this),
             "settings" => new SettingsView(app!, this),
             _ => new LearnView(app!, this),
@@ -392,9 +487,14 @@ public sealed class MainWindow : INavigator
         ShowPage("learn");
     }
 
-    public void StartSession(IReadOnlyList<string>? onlySymbols = null)
+    public void ShowPageNamed(string page)
     {
-        var session = new SessionView(app!, this, onlySymbols);
+        ShowPage(page);
+    }
+
+    public void StartSession(IReadOnlyList<string>? onlySymbols = null, SessionFocus? focus = null)
+    {
+        var session = new SessionView(app!, this, onlySymbols, focus);
         currentView?.Leave();
         currentView = session;
 
@@ -493,6 +593,18 @@ public sealed class MainWindow : INavigator
             if (hasDialogOpen || currentView is null)
             {
                 return false;
+            }
+
+            // Ctrl+1 to Ctrl+7 open the pages in the sidebar's order, as Command+1 to 7 on the Mac.
+            var isControl = (args.State & Gdk.ModifierType.ControlMask) != 0;
+            var pageNumber = (int)args.Keyval - (int)Gdk.Constants.KEY_1;
+            var isPageKey = isControl && pageNumber >= 0 && pageNumber < PageList.Count;
+
+            if (isPageKey && currentView is not SessionView)
+            {
+                ShowPage(PageList[pageNumber].Name);
+
+                return true;
             }
 
             return currentView.HandleKey(args.Keyval, args.State);

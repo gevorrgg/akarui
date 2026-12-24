@@ -53,6 +53,10 @@ tables:
 The web app keeps the same shapes in IndexedDB. Data versions are migrated by the engine
 (`DATA_VERSION` in `src/core/learnerData.ts`); each platform's database has its own schema version.
 
+The reading library is content too, but too large to pass through the engine: `tools/reading/`
+builds it into one SQLite pack that the Mac app opens read-only, and the engine only says what the
+learner knows (`reading.profile`). See [READING.md](READING.md).
+
 ## Sync without an account
 
 Each device writes one file, `<device>.akarui-sync.json`, to a folder chosen by the learner and shared

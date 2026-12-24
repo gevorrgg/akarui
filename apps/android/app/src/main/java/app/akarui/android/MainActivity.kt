@@ -1,5 +1,6 @@
 package app.akarui.android
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,9 +18,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        // In debug builds, `--es AkaruiStartPage Reading` and `--es AkaruiOpenReadingText <uid>` open a
+        // page or a text at launch, so that they can be looked at in checks (as on the Mac and iPhone).
+        readCheckExtras(intent)
+
         lifecycleScope.launch {
             state.start(isSystemDark(resources.configuration))
-            runCatching { state.syncIfConfigured() }
+            state.syncInBackground()
         }
 
         setContent {
@@ -27,15 +32,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onConfigurationChanged(newConfiguration: Configuration) {
-        super.onConfigurationChanged(newConfiguration)
-        state.useDeviceDarkMode(isSystemDark(newConfiguration))
+    private fun readCheckExtras(intent: Intent) {
+        if (!BuildConfig.DEBUG) return
+        state.launchPage = intent.getStringExtra("AkaruiStartPage")
+        state.reading.pendingText = intent.getStringExtra("AkaruiOpenReadingText")
+        if (state.reading.pendingText != null && state.launchPage == null) state.launchPage = "Reading"
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readCheckExtras(intent)
+        if (BuildConfig.DEBUG && state.launchPage != null) recreate()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        state.useDeviceDarkMode(isSystemDark(newConfig))
     }
 
     override fun onStop() {
         super.onStop()
         // Leaving the app is a natural moment to hand progress to other devices.
-        lifecycleScope.launch { runCatching { state.syncIfConfigured() } }
+        lifecycleScope.launch { state.syncInBackground() }
     }
 
     private fun isSystemDark(configuration: Configuration): Boolean {

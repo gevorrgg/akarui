@@ -16,10 +16,13 @@ public sealed class TileGrid
     private readonly Dictionary<string, CharacterTile> tilesBySymbol = [];
     private readonly Gtk.GridView grid;
     private readonly Theme theme;
+    private readonly Action<Gtk.Widget, Func<string>>? attachPeek;
 
-    public TileGrid(Theme theme, Func<string, Task> openCharacter)
+    /// <param name="attachPeek">Lets a tile be held for a look at its character.</param>
+    public TileGrid(Theme theme, Func<string, Task> openCharacter, Action<Gtk.Widget, Func<string>>? attachPeek = null)
     {
         this.theme = theme;
+        this.attachPeek = attachPeek;
         grid = Gtk.GridView.New(Gtk.NoSelection.New(symbols), CreateTileFactory());
         grid.SetMaxColumns(20);
         grid.SetSingleClickActivate(true);
@@ -57,7 +60,7 @@ public sealed class TileGrid
         return factory;
     }
 
-    private static void SetUpTile(Gtk.ListItem listItem)
+    private void SetUpTile(Gtk.ListItem listItem)
     {
         var symbol = Gtk.Label.New("");
         var strength = Gtk.DrawingArea.New();
@@ -75,6 +78,8 @@ public sealed class TileGrid
         tile.SetMarginEnd(4);
         symbol.SetVexpand(true);
         listItem.SetChild(tile);
+        // The tile is reused while scrolling: the character is the one it shows when it is held.
+        attachPeek?.Invoke(tile, () => listItem.GetItem() is Gtk.StringObject shown ? shown.GetString() : "");
     }
 
     private void BindTile(Gtk.ListItem listItem)

@@ -14,7 +14,7 @@ struct FeedbackPanel: View {
 
         VStack(alignment: .leading, spacing: 6) {
             Text(feedback.headline)
-                .font(.system(size: 20, weight: .semibold))
+                .scaledFont(20, weight: .semibold)
                 .foregroundStyle(akarui.colors.tone(feedback.tone))
 
             Text("\(line.symbol)  \(line.meaning)  \(readingsText)")
@@ -42,11 +42,11 @@ struct FeedbackPanel: View {
                     }
                 } else if feedback.ratings.count > 1 {
                     Button("Rate it myself") { showsRatings = true }
-                        .buttonStyle(.link)
+                        .buttonStyle(.textAction)
                 }
 
                 Button("About \(line.symbol)") { openCharacter(line.symbol) }
-                    .buttonStyle(.link)
+                    .buttonStyle(.textAction)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 6)

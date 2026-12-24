@@ -6,31 +6,59 @@ struct CharacterSheet: View {
     @Environment(\.akarui) private var akarui
     @Environment(\.dismiss) private var dismiss
     let symbol: String
+    /// Beside the cards rather than over everything: no fixed window size of its own.
+    var isInInspector = false
+    /// A page pushed onto the page it was opened from, with Back instead of Close.
+    var isPage = false
     @State private var detail: CharacterDetail?
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let detail {
-                    CharacterDetailContent(detail: detail) { changed in self.detail = changed }
-                } else {
-                    CenteredMessage(text: "Getting ready…")
+        Group {
+            if isPage {
+                content
+                    .softWindowTop()
+                    .navigationTitle(symbol)
+                    .navigationBarBackButtonHidden(true)
+                    .toolbar {
+                        ToolbarItem(placement: .navigation) {
+                            Button {
+                                dismiss()
+                            } label: {
+                                Label("Back", systemImage: "chevron.left")
+                            }
+                            .keyboardShortcut("[", modifiers: .command)
+                            .help("Back (⌘[)")
+                        }
+                    }
+            } else {
+                NavigationStack {
+                    content
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                CloseButton { dismiss() }
+                            }
+                        }
                 }
-            }
-            .background(akarui.colors.page)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
-                }
+                #if os(macOS)
+                .frame(minWidth: isInInspector ? nil : 520, idealWidth: isInInspector ? nil : 620, minHeight: isInInspector ? nil : 640)
+                #endif
             }
         }
         .environment(\.akarui, akarui)
-        #if os(macOS)
-        .frame(minWidth: 520, idealWidth: 620, minHeight: 640)
-        #endif
         .task(id: symbol) {
-            detail = try? await state.engine.send("character", ["symbol": .string(symbol)], as: CharacterDetail.self)
+            detail = await state.attempt("Opening \(symbol)") { try await state.engine.send("character", ["symbol": .string(symbol)], as: CharacterDetail.self) }
         }
+    }
+
+    private var content: some View {
+        Group {
+            if let detail {
+                CharacterDetailContent(detail: detail, studiesFromToolbar: isPage) { changed in self.detail = changed }
+            } else {
+                CenteredMessage(text: "Getting ready…")
+            }
+        }
+        .background(akarui.colors.page)
     }
 }
 
@@ -39,14 +67,18 @@ private struct CharacterDetailContent: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.akarui) private var akarui
     let detail: CharacterDetail
+    /// On a page of its own the button sits in the window's toolbar, as a Mac app puts its main action.
+    var studiesFromToolbar = false
     let changed: (CharacterDetail) -> Void
 
     var body: some View {
         Page {
-            HStack {
-                Spacer()
-                Button("Study it now") { navigator.startSession(onlySymbols: [detail.card.symbol]) }
-                    .buttonStyle(.primary)
+            if !studiesFromToolbar {
+                HStack {
+                    Spacer()
+                    Button("Study it now", action: study)
+                        .buttonStyle(.primary)
+                }
             }
 
             CharacterCard(card: cardWithoutWords, speak: speakIfPossible)
@@ -83,6 +115,17 @@ private struct CharacterDetailContent: View {
 
             NoteField(detail: detail)
         }
+        .toolbar {
+            if studiesFromToolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    StudyNowButton(action: study)
+                }
+            }
+        }
+    }
+
+    private func study() {
+        navigator.startSession(onlySymbols: [detail.card.symbol])
     }
 
     /// The words are listed further down, with more room.
@@ -119,7 +162,7 @@ struct StrokeOrderView: View {
         VStack(spacing: 4) {
             StrokeCanvas(paths: paths, scene: scene, size: size)
             Button("Stroke order") { animation.play(paths, animates: akarui.usesAnimations) }
-                .buttonStyle(.link)
+                .buttonStyle(.textAction)
         }
         .onAppear { animation.play(paths, animates: akarui.usesAnimations) }
         .onDisappear { animation.stop() }
@@ -181,7 +224,7 @@ private struct ReadingChoices: View {
     private func prefer(_ choice: ReadingChoice) async {
         let request: [String: JSONValue] = ["symbol": .string(detail.card.symbol), "kind": .string(kind), "reading": .string(choice.storedForm)]
 
-        if let changedDetail = try? await state.engine.send("character.prefer-reading", request, as: CharacterDetail.self) {
+        if let changedDetail = await state.attempt("Choosing the reading", { try await state.engine.send("character.prefer-reading", request, as: CharacterDetail.self) }) {
             changed(changedDetail)
         }
     }
@@ -200,7 +243,7 @@ private struct PracticePad: View {
             }
         }
         .task(id: symbol) {
-            drawing = try? await state.engine.send("drawing.start", ["symbol": .string(symbol)], as: DrawingState.self)
+            drawing = await state.attempt("Opening the writing pad") { try await state.engine.send("drawing.start", ["symbol": .string(symbol)], as: DrawingState.self) }
         }
     }
 }
@@ -221,7 +264,7 @@ private struct NoteField: View {
         VStack(alignment: .leading, spacing: 6) {
             MutedText("Your note")
             TextEditor(text: $note)
-                .font(.system(size: 15))
+                .scaledFont(15)
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 64)
                 .padding(8)
@@ -246,6 +289,29 @@ private struct NoteField: View {
             return
         }
 
-        _ = try? await state.engine.send("character.note", ["symbol": .string(detail.card.symbol), "text": .string(note)])
+        await state.attempt("Saving your note") { _ = try await state.engine.send("character.note", ["symbol": .string(detail.card.symbol), "text": .string(note)]) }
+    }
+}
+
+/// The toolbar's main action: the system's prominent glass button where there is one.
+private struct StudyNowButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(macOS 26, iOS 26, *) {
+            Button(action: action) {
+                Label("Study it now", systemImage: "play.fill")
+                    .labelStyle(.titleAndIcon)
+            }
+            .buttonStyle(.glassProminent)
+            .help("Start a session with this character")
+        } else {
+            Button(action: action) {
+                Label("Study it now", systemImage: "play.fill")
+                    .labelStyle(.titleAndIcon)
+            }
+            .buttonStyle(.borderedProminent)
+            .help("Start a session with this character")
+        }
     }
 }

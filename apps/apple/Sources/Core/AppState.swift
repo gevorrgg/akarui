@@ -9,6 +9,13 @@ enum StartupState: Equatable {
     case ready
 }
 
+/// A failure the learner should know about: what they were doing, and what went wrong.
+struct AppProblem: Identifiable, Equatable {
+    let id = UUID()
+    let action: String
+    let reason: String
+}
+
 /// What every screen shares: the engine, the saved progress, the settings, speech and sync. One per
 /// app. Screens ask the engine through it and observe it.
 @MainActor
@@ -20,6 +27,14 @@ final class AppState {
 
     /// Goes up whenever progress changes outside a session (import, sync, erase), so pages reload.
     private(set) var progressVersion = 0
+    /// Counts changes of session types, so that Learn and Exercises show the one in use.
+    private(set) var sessionTypesVersion = 0
+
+    /// The failure being shown, if any. Nothing the learner asked for fails silently.
+    var problem: AppProblem?
+
+    /// Why the last automatic sync failed; shown with the sync settings rather than interrupting.
+    private(set) var syncProblem: String?
 
     let preferences = DevicePreferences()
     let speech = JapaneseSpeech()
@@ -61,7 +76,24 @@ final class AppState {
 
     private func useSettings(_ newSettings: Settings) {
         settings = newSettings
-        appearance = createAppearance(newSettings)
+        show(createAppearance(newSettings))
+    }
+
+    /// A new look fades in over the whole window on the Mac; other changes (sizes, spacing) apply
+    /// as they are.
+    private func show(_ newAppearance: AkaruiAppearance) {
+        guard newAppearance != appearance else {
+            return
+        }
+
+        #if os(macOS)
+        if let appearance, appearance.colors != newAppearance.colors || appearance.colorScheme != newAppearance.colorScheme,
+           appearance.usesAnimations && newAppearance.usesAnimations {
+            ThemeCrossfade.coverWindows()
+        }
+        #endif
+
+        appearance = newAppearance
     }
 
     private func createAppearance(_ settings: Settings) -> AkaruiAppearance {
@@ -98,7 +130,7 @@ final class AppState {
             return
         }
 
-        appearance = createAppearance(settings)
+        show(createAppearance(settings))
     }
 
     /// Changes one setting; the engine checks it and returns all values as they now are.
@@ -110,11 +142,35 @@ final class AppState {
         return result.values
     }
 
+    /// After a session type was changed, chosen, copied or deleted.
+    func sessionTypesChanged() {
+        sessionTypesVersion += 1
+    }
+
     /// After an import, an erase or a profile change, settings may differ and every page reloads.
     func reloadAfterProgressChange() async throws {
         let settingsState = try await engine.send("settings", as: SettingsValues.self)
         useSettings(try EngineCoding.decode(Settings.self, from: settingsState.values))
         progressVersion += 1
+    }
+
+    // Failures
+
+    /// Runs something the learner asked for; if it fails, says so instead of silently doing nothing.
+    @discardableResult
+    func attempt<Value>(_ action: String, _ work: () async throws -> Value) async -> Value? {
+        do {
+            return try await work()
+        } catch is CancellationError {
+            return nil
+        } catch {
+            report(error, while: action)
+            return nil
+        }
+    }
+
+    func report(_ error: Error, while action: String) {
+        problem = AppProblem(action: action, reason: error.localizedDescription)
     }
 
     func home() async throws -> HomeState {
@@ -148,6 +204,18 @@ final class AppState {
     func forgetSyncFolder() {
         preferences.syncFolderBookmark = nil
         preferences.lastSyncedAt = nil
+        syncProblem = nil
+    }
+
+    /// Syncs on opening and on leaving the app. A failure is kept for the sync settings to show,
+    /// as it is not something the learner did just now.
+    func syncInBackground() async {
+        do {
+            try await syncIfConfigured()
+            syncProblem = nil
+        } catch {
+            syncProblem = error.localizedDescription
+        }
     }
 
     @discardableResult

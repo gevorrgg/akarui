@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -20,30 +21,34 @@ import app.akarui.android.protocol.Choice
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.Radius
 
-/** A row of joined buttons of which exactly one is chosen, as for Kanji · Hiragana · Katakana. */
+/**
+ * A row of joined buttons of which exactly one is chosen, as for Kanji · Hiragana · Katakana. As on
+ * the web: a faint neutral track, and the chosen one raised, in the accent colour.
+ */
 @Composable
 fun SegmentedChoice(choices: List<Choice>, chosenValue: String, onChoose: (String) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .horizontalScroll(rememberScrollState())
-            .background(Akarui.colors.accentSoft, RoundedCornerShape(Radius.control + 3.dp))
+            .background(Akarui.colors.ink.copy(alpha = 0.06f), RoundedCornerShape(Radius.control + 3.dp))
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         for (choice in choices) {
             val isChosen = choice.valueText == chosenValue
-            val background = if (isChosen) Akarui.colors.surface else androidx.compose.ui.graphics.Color.Transparent
+            val chosenFill = if (Akarui.colors.isDark) Akarui.colors.accentSoft else Akarui.colors.surface
+            val shape = RoundedCornerShape(Radius.control)
 
             Box(
                 modifier = Modifier
-                    .background(background, RoundedCornerShape(Radius.control))
+                    .then(if (isChosen) Modifier.shadow(2.dp, shape).background(chosenFill, shape) else Modifier)
                     .clickable(role = Role.RadioButton) { onChoose(choice.valueText) }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Text(
                     choice.label,
                     fontSize = 14.sp,
-                    color = if (isChosen) Akarui.colors.ink else Akarui.colors.muted,
+                    color = if (isChosen) Akarui.colors.accent else Akarui.colors.muted,
                     fontWeight = if (isChosen) FontWeight.SemiBold else FontWeight.Normal,
                 )
             }

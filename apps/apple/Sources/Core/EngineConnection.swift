@@ -37,6 +37,21 @@ final class EngineConnection: @unchecked Sendable {
         return connection
     }
 
+    /// Loads the engine without opening it, for replaying recorded requests (spec/vectors) in tests.
+    static func load(progress: ProgressDatabase, bundle: Bundle = .main) async throws -> EngineConnection {
+        let connection = EngineConnection(progress: progress, bundle: bundle)
+        try await connection.onEngineQueue { try connection.load() }
+        return connection
+    }
+
+    /// Sends a whole request as the engine receives it and returns its whole response, after its
+    /// changes have been saved. The recorded scenario every platform replays goes through here.
+    func sendRaw(_ requestText: String) async throws -> JSONValue {
+        try await onEngineQueue {
+            try self.respond(to: requestText)
+        }
+    }
+
     /// Sends a request and returns its result, after its changes have been saved.
     func send(_ command: String, _ arguments: [String: JSONValue] = [:]) async throws -> JSONValue {
         try await onEngineQueue {
@@ -141,14 +156,7 @@ final class EngineConnection: @unchecked Sendable {
         request["command"] = .string(command)
         request["now"] = .number(Self.currentMilliseconds())
 
-        let requestText = try encodeAsText(.object(request))
-        let responseText = engine.invokeMethod("handle", withArguments: [requestText])?.toString() ?? ""
-        try throwIfJavaScriptFailed()
-
-        let response = try decodeText(responseText)
-        let changes = response["changes"]?.arrayValue ?? []
-        try saveChanges(changes)
-
+        let response = try respond(to: try encodeAsText(.object(request)))
         let isSuccessful = response["ok"]?.boolValue ?? false
 
         guard isSuccessful else {
@@ -156,6 +164,17 @@ final class EngineConnection: @unchecked Sendable {
         }
 
         return response["result"] ?? .null
+    }
+
+    /// Hands one request to the engine and saves the changes it reports, all or nothing.
+    private func respond(to requestText: String) throws -> JSONValue {
+        let responseText = engine.invokeMethod("handle", withArguments: [requestText])?.toString() ?? ""
+        try throwIfJavaScriptFailed()
+
+        let response = try decodeText(responseText)
+        try saveChanges(response["changes"]?.arrayValue ?? [])
+
+        return response
     }
 
     private func saveChanges(_ changes: [JSONValue]) throws {

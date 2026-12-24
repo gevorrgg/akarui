@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds Akarui as an AppImage: a self-contained .NET publish of the Linux app inside an AppDir.
 #
-#   packaging/linux/build-appimage.sh            # from the repository root, after npm run build:engine
+#   packaging/linux/build-appimage.sh            # from the repository root, after npm run engine
 #
 # Needs the .NET 10 SDK. Produces build-appimage/Akarui.AppDir, and Akarui-x86_64.AppImage when
 # appimagetool is on PATH (https://github.com/AppImage/appimagetool). The AppImage uses the host's

@@ -5,8 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.akarui.android.AppState
 import app.akarui.android.protocol.Feedback
+import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.protocol.SessionStep
 import app.akarui.android.protocol.arguments
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 
@@ -24,9 +26,15 @@ class SessionController(private val state: AppState) {
     var isBusy by mutableStateOf(false)
         private set
 
+    /** Why the last step could not be shown or judged; the session stays where it was. */
+    var failure by mutableStateOf<String?>(null)
+        private set
+
     private var questionShownAt = 0L
 
-    suspend fun start(onlySymbols: List<String>?) = show { state.engine.send("session.start", arguments("symbols" to onlySymbols), SessionStep.serializer()) }
+    suspend fun start(onlySymbols: List<String>?, focus: SessionFocus? = null) = show {
+        state.engine.send("session.start", (focus ?: SessionFocus()).request(onlySymbols), SessionStep.serializer())
+    }
 
     suspend fun goOn() = show { state.engine.send("session.continue", arguments(), SessionStep.serializer()) }
 
@@ -38,12 +46,30 @@ class SessionController(private val state: AppState) {
 
     suspend fun giveUp() = judge(JsonNull, hasGivenUp = true)
 
-    /** Ends the session early; the engine answers with a summary when there is something to sum up. */
+    /**
+     * Ends the session early. When there is something to sum up the engine answers with a summary,
+     * which is shown; otherwise null, and the session screen closes. Closing always works, even if
+     * the engine cannot sum up.
+     */
     suspend fun close(): SessionStep? {
         state.speech.stop()
-        val closingStep = state.engine.send("session.close", arguments(), SessionStep.serializer())
 
-        return if (closingStep.isSummary) closingStep else null
+        val closingStep = try {
+            state.engine.send("session.close", arguments(), SessionStep.serializer())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            null
+        }
+
+        if (closingStep == null || !closingStep.isSummary) {
+            return null
+        }
+
+        step = closingStep
+        feedback = null
+
+        return closingStep
     }
 
     fun stop() {
@@ -63,23 +89,38 @@ class SessionController(private val state: AppState) {
             val judged = state.engine.send("session.answer", request, Feedback.serializer())
 
             feedback = judged
+            failure = null
             state.playEffect(judged.soundEffect)
             judged.speakNow?.let(::speakIfAutomatic)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failure = error.message ?: error.toString()
         } finally {
             isBusy = false
         }
     }
 
     private suspend fun show(next: suspend () -> SessionStep) {
+        // A second tap while the next step is on its way would skip a step.
+        if (isBusy) {
+            return
+        }
+
         isBusy = true
 
         try {
             val nextStep = next()
             state.speech.stop()
             feedback = null
+            failure = null
             step = nextStep
             questionShownAt = System.currentTimeMillis()
             nextStep.speakNow?.let(::speakIfAutomatic)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failure = error.message ?: error.toString()
         } finally {
             isBusy = false
         }

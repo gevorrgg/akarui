@@ -1,0 +1,128 @@
+===
+id: katakana-001
+title: カフェ で
+title-en: At a café
+level: 6
+categories: kana-practice, food, dialogue
+tags: katakana, café, loanwords
+---
+「いらっしゃいませ。ごちゅうもん は?」
+「コーヒー を ひとつ ください。」
+「ホット と アイス が あります。」
+「ホット で おねがい します。それから、チーズケーキ も。」
+「ミルク と さとう は いりますか。」
+「ミルク だけ ください。」
+「はい、すこし おまち ください。」
+
+===
+id: katakana-002
+title: わたし の へや
+title-en: My room
+level: 6
+categories: kana-practice, daily-life
+tags: katakana, room, loanwords
+---
+わたし の へや に は ベッド と テーブル が あります。
+テーブル の うえ に パソコン と ノート が あります。
+まど の そば に ソファ が あります。
+カーテン は みどり です。
+よる は ラジオ で ジャズ を ききます。
+わたし は この へや が すき です。
+
+===
+id: katakana-003
+title: くに の なまえ
+title-en: Names of countries
+level: 6
+categories: kana-practice, travel
+tags: katakana, countries
+---
+わたし の クラス に は いろいろ な くに の ひと が います。
+アメリカ の トムさん。
+フランス の マリーさん。
+ブラジル の カルロスさん。
+インド の プリヤさん。
+ベトナム の グエンさん。
+みんな で にほんご を べんきょう して います。
+やすみ の ひ は いっしょ に サッカー を します。
+
+===
+id: katakana-004
+title: スーパー の チラシ
+title-en: A supermarket flyer
+level: 6
+categories: kana-practice, food, daily-life
+tags: katakana, shopping, food
+---
+きょう の おすすめ
+トマト ひとつ ごじゅうえん
+バナナ ひとふさ ひゃくえん
+パン ひとつ ひゃくにじゅうえん
+ヨーグルト みっつ で にひゃくえん
+アイスクリーム はんがく!
+ジュース は にほん で さんびゃくえん です。
+みなさん、ぜひ きて ください。
+
+===
+id: katakana-005
+title: スポーツ
+title-en: Sports
+level: 6
+categories: kana-practice, daily-life
+tags: katakana, sports
+---
+あに は テニス が すき です。
+あね は バスケットボール を して います。
+わたし は スキー が すき です。
+ふゆ に なる と、かぞく で スキー に いきます。
+ちち は ゴルフ を テレビ で みます。
+はは は まいあさ ジョギング を します。
+
+===
+id: katakana-006
+title: パーティー の じゅんび
+title-en: Getting ready for a party
+level: 6
+categories: kana-practice, food
+tags: katakana, party, food
+---
+あした は クリスマス パーティー です。
+ピザ と サラダ と チキン を よういします。
+テーブル に は キャンドル を おきます。
+プレゼント は きれい な リボン で つつみます。
+ゲーム も します。
+ミュージック は わたし が えらびます。
+はやく あした に なって ほしい です。
+
+===
+id: katakana-007
+title: レストラン の メニュー
+title-en: A restaurant menu
+level: 6
+categories: kana-practice, food
+tags: katakana, menu, food
+---
+メニュー
+ハンバーグ ステーキ
+オムライス
+カレーライス
+スパゲッティ
+サンドイッチ
+デザート: ケーキ、プリン、アイスクリーム
+ドリンク: コーヒー、こうちゃ、オレンジジュース
+わたし は オムライス と プリン に します。
+
+===
+id: katakana-008
+title: ホテル に とまる
+title-en: Staying at a hotel
+level: 6
+categories: kana-practice, travel, dialogue
+tags: katakana, hotel, travel
+---
+「こんばんは。よやく した スミス です。」
+「スミスさま、おまち して おりました。こちら が カードキー です。」
+「ありがとう。エレベーター は どこ ですか。」
+「あちら です。おへや は ごかい の ごまるに です。」
+「レストラン は なんじ まで ですか。」
+「じゅうじ まで です。ごゆっくり どうぞ。」

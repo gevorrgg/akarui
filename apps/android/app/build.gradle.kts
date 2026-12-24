@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -8,27 +7,93 @@ plugins {
 
 /** The repository root: the engine bundle, the content and the design tokens are shared with every app. */
 val repositoryRoot: File = rootDir.resolve("../..").canonicalFile
-val sharedAssets: Provider<Directory> = layout.buildDirectory.dir("generated/sharedAssets")
 
 /** Copies what all apps share into the APK's assets, so there is one source of truth. */
-val copySharedAssets by tasks.registering(Sync::class) {
-    from(repositoryRoot.resolve("engine-dist/akarui-engine.js")) { into("engine") }
-    from(repositoryRoot.resolve("public/content")) { into("content"); include("*.json") }
-    from(repositoryRoot.resolve("spec/design-tokens.json")) { into("tokens") }
-    from(repositoryRoot.resolve("apps/shared/fonts/klee-one.ttf")) { into("fonts") }
-    into(sharedAssets)
+abstract class CopySharedAssets : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val engine: ConfigurableFileCollection
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val content: ConfigurableFileCollection
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val tokens: ConfigurableFileCollection
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val font: ConfigurableFileCollection
+
+    /** The reading library (npm run reading), opened from a copy in the app's files. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val reading: ConfigurableFileCollection
+
+    /** The speech pack (npm run speech): the natural voice, read by RecordedSpeech. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val speech: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        val engineFile = engine.singleFile
+        check(engineFile.exists()) { "The engine bundle is missing: run `npm run engine` in the repository first." }
+
+        files.sync {
+            from(engine) { into("engine") }
+            from(content) { into("content") }
+            from(tokens) { into("tokens") }
+            from(font) { into("fonts") }
+            from(reading) { into("reading") }
+            from(speech) { into("speech") }
+            into(outputDirectory)
+        }
+    }
+}
+
+val copySharedAssets = tasks.register<CopySharedAssets>("copySharedAssets") {
+    engine.from(repositoryRoot.resolve("engine-dist/akarui-engine.js"))
+    content.from(fileTree(repositoryRoot.resolve("public/content")) { include("*.json") })
+    tokens.from(repositoryRoot.resolve("spec/design-tokens.json"))
+    font.from(repositoryRoot.resolve("apps/shared/fonts/klee-one.ttf"))
+    reading.from(repositoryRoot.resolve("content-packs/reading/akarui-reading.sqlite"))
+    speech.from(repositoryRoot.resolve("content-packs/speech/akarui-speech.caf"), repositoryRoot.resolve("content-packs/speech/akarui-speech-index.json"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copySharedAssets, CopySharedAssets::outputDirectory)
+
+        // The device tests replay the recorded engine exchanges that every platform is checked against.
+        variant.deviceTests.values.forEach { deviceTest ->
+            deviceTest.sources.assets?.addStaticSourceDirectory(repositoryRoot.resolve("spec/vectors").path)
+        }
+    }
 }
 
 android {
     namespace = "app.akarui.android"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "app.akarui.android"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 30000
         versionName = "3.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -44,27 +109,25 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
+        // For the version shown in Settings.
+        buildConfig = true
     }
-
-    sourceSets["main"].assets.srcDir(sharedAssets)
 
     // The content files are already compact JSON; compressing them again only slows reading.
     androidResources {
-        noCompress += listOf("json")
+        noCompress += listOf("json", "sqlite", "caf")
     }
+}
+
+kotlin {
+    jvmToolchain(17)
 }
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
-
-tasks.named("preBuild") { dependsOn(copySharedAssets) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
@@ -75,6 +138,8 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material3.navigation.suite)
+    implementation(libs.androidx.compose.material3.adaptive)
     implementation(libs.androidx.compose.material.icons)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
@@ -87,4 +152,10 @@ dependencies {
     implementation(libs.quickjs.android)
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.window.testing)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

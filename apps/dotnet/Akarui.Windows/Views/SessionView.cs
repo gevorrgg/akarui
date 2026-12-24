@@ -24,6 +24,7 @@ public sealed class SessionView : AppView
     private const double ContentWidth = 680;
 
     private readonly IReadOnlyList<string>? onlySymbols;
+    private readonly SessionFocus? focus;
     private readonly StudySession session;
     private readonly Grid layout = new();
     private readonly ProgressBar progressBar = new() { Minimum = 0, Maximum = 1, Height = 6, VerticalAlignment = VerticalAlignment.Center };
@@ -36,9 +37,10 @@ public sealed class SessionView : AppView
     private Button? giveUpButton;
     private bool isWorking;
 
-    public SessionView(AppState app, INavigator navigator, IReadOnlyList<string>? onlySymbols) : base(app, navigator)
+    public SessionView(AppState app, INavigator navigator, IReadOnlyList<string>? onlySymbols, SessionFocus? focus = null) : base(app, navigator)
     {
         this.onlySymbols = onlySymbols;
+        this.focus = focus;
         session = new StudySession(app.Engine);
         BuildLayout();
     }
@@ -86,7 +88,7 @@ public sealed class SessionView : AppView
     public override async Task LoadAsync()
     {
         ShowMessage("Getting ready…");
-        var step = await session.StartAsync(onlySymbols);
+        var step = await session.StartAsync(onlySymbols, focus);
         ShowStep(step);
     }
 
@@ -330,7 +332,8 @@ public sealed class SessionView : AppView
             return;
         }
 
-        Navigator.StartSession();
+        // Again, about the same: the same characters, session type, kind or exercise.
+        Navigator.StartSession(onlySymbols, focus);
     }
 
     private void AddSymbolGroup(StackPanel column, string title, IReadOnlyList<string> symbols)

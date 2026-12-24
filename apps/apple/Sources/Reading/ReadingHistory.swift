@@ -1,0 +1,146 @@
+import Foundation
+import SQLite3
+
+/// What the learner has read: when each text was opened, how far they got, and whether they finished
+/// it. Kept beside the progress (Application Support/Akarui/reading-history.sqlite) but in a file of
+/// its own, so that the progress tables every platform shares stay as they are. Texts are named by
+/// their uid, which stays the same when the library is rebuilt.
+actor ReadingHistory {
+    struct Entry: Sendable, Hashable {
+        let uid: String
+        let title: String
+        let firstOpenedAt: Date
+        let lastOpenedAt: Date
+        let openCount: Int
+        /// The paragraph the learner last had in view.
+        let paragraph: Int
+        let finishedAt: Date?
+    }
+
+    // Only the actor and its deinit, after the last use, touch the connection.
+    nonisolated(unsafe) private var connection: OpaquePointer?
+
+    init(url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+        guard sqlite3_open_v2(url.path, &connection, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK else {
+            throw DatabaseError(message: "The reading history cannot be opened.")
+        }
+
+        sqlite3_exec(connection, """
+            PRAGMA journal_mode = WAL;
+            CREATE TABLE IF NOT EXISTS history (
+                uid TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                first_opened_at REAL NOT NULL,
+                last_opened_at REAL NOT NULL,
+                open_count INTEGER NOT NULL,
+                paragraph INTEGER NOT NULL DEFAULT 0,
+                finished_at REAL
+            );
+            CREATE INDEX IF NOT EXISTS history_by_time ON history (last_opened_at);
+            """, nil, nil, nil)
+    }
+
+    deinit {
+        sqlite3_close(connection)
+    }
+
+    static func openDefault() throws -> ReadingHistory {
+        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-AkaruiFreshProgress") {
+            return try ReadingHistory(url: FileManager.default.temporaryDirectory.appendingPathComponent("AkaruiUITests-\(UUID().uuidString)/reading-history.sqlite"))
+        }
+        #endif
+        return try ReadingHistory(url: support.appendingPathComponent("Akarui").appendingPathComponent("reading-history.sqlite"))
+    }
+
+    func recordOpening(uid: String, title: String, at date: Date = Date()) {
+        run("""
+            INSERT INTO history (uid, title, first_opened_at, last_opened_at, open_count) VALUES (?1, ?2, ?3, ?3, 1)
+            ON CONFLICT (uid) DO UPDATE SET last_opened_at = ?3, open_count = open_count + 1, title = ?2
+            """, [.text(uid), .text(title), .real(date.timeIntervalSince1970)])
+    }
+
+    func recordPosition(uid: String, paragraph: Int) {
+        run("UPDATE history SET paragraph = ? WHERE uid = ?", [.integer(Int64(paragraph)), .text(uid)])
+    }
+
+    func setFinished(uid: String, _ isFinished: Bool, at date: Date = Date()) {
+        if isFinished {
+            run("UPDATE history SET finished_at = ? WHERE uid = ?", [.real(date.timeIntervalSince1970), .text(uid)])
+        } else {
+            run("UPDATE history SET finished_at = NULL WHERE uid = ?", [.text(uid)])
+        }
+    }
+
+    func entry(uid: String) -> Entry? {
+        entries(where: "WHERE uid = ?", [.text(uid)]).first
+    }
+
+    /// Every text ever opened, the most recent first.
+    func all() -> [Entry] {
+        entries(where: "ORDER BY last_opened_at DESC", [])
+    }
+
+    func recent(limit: Int) -> [Entry] {
+        entries(where: "ORDER BY last_opened_at DESC LIMIT ?", [.integer(Int64(limit))])
+    }
+
+    private enum Value {
+        case text(String)
+        case integer(Int64)
+        case real(Double)
+    }
+
+    private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+    private func prepare(_ sql: String, _ values: [Value]) -> OpaquePointer? {
+        var statement: OpaquePointer?
+
+        guard sqlite3_prepare_v2(connection, sql, -1, &statement, nil) == SQLITE_OK else {
+            return nil
+        }
+
+        for (index, value) in values.enumerated() {
+            let position = Int32(index + 1)
+
+            switch value {
+            case .text(let text): sqlite3_bind_text(statement, position, text, -1, Self.transient)
+            case .integer(let number): sqlite3_bind_int64(statement, position, number)
+            case .real(let number): sqlite3_bind_double(statement, position, number)
+            }
+        }
+
+        return statement
+    }
+
+    private func run(_ sql: String, _ values: [Value]) {
+        let statement = prepare(sql, values)
+        defer { sqlite3_finalize(statement) }
+        sqlite3_step(statement)
+    }
+
+    private func entries(where clause: String, _ values: [Value]) -> [Entry] {
+        let sql = "SELECT uid, title, first_opened_at, last_opened_at, open_count, paragraph, finished_at FROM history \(clause)"
+        guard let statement = prepare(sql, values) else { return [] }
+        defer { sqlite3_finalize(statement) }
+        var found: [Entry] = []
+
+        while sqlite3_step(statement) == SQLITE_ROW {
+            let finished = sqlite3_column_type(statement, 6) == SQLITE_NULL ? nil : Date(timeIntervalSince1970: sqlite3_column_double(statement, 6))
+            found.append(Entry(
+                uid: String(cString: sqlite3_column_text(statement, 0)),
+                title: String(cString: sqlite3_column_text(statement, 1)),
+                firstOpenedAt: Date(timeIntervalSince1970: sqlite3_column_double(statement, 2)),
+                lastOpenedAt: Date(timeIntervalSince1970: sqlite3_column_double(statement, 3)),
+                openCount: Int(sqlite3_column_int64(statement, 4)),
+                paragraph: Int(sqlite3_column_int64(statement, 5)),
+                finishedAt: finished
+            ))
+        }
+
+        return found
+    }
+}

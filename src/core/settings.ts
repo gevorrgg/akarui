@@ -51,8 +51,19 @@ export interface DrawingSettings {
   clearsAutomatically: boolean;
 }
 
+/** How the learner feels about single exercises. Shapes automatic sessions, never explicit choices. */
+export interface ExerciseSettings {
+  liked: string[];
+  disliked: string[];
+  /** "less": disliked exercises come up less often. "exclude": not at all, unless always included. */
+  dislikedHandling: 'less' | 'exclude';
+  /** Liked exercises come up more often. */
+  favorsLiked: boolean;
+}
+
 export interface Settings {
   study: StudySettings;
+  exercises: ExerciseSettings;
   appearance: AppearanceSettings;
   sound: SoundSettings;
   card: CardSettings;
@@ -70,6 +81,12 @@ export const DEFAULT_SETTINGS: Settings = {
     relearningMinutes: 0,
     longestIntervalDays: 365,
     questionsBeforeRetry: 3,
+  },
+  exercises: {
+    liked: [],
+    disliked: [],
+    dislikedHandling: 'less',
+    favorsLiked: true,
   },
   appearance: {
     colorMode: 'device',
@@ -107,6 +124,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export function completeSettings(saved: Partial<Settings> | undefined): Settings {
   return {
     study: { ...DEFAULT_SETTINGS.study, ...saved?.study },
+    exercises: { ...DEFAULT_SETTINGS.exercises, ...saved?.exercises },
     appearance: { ...DEFAULT_SETTINGS.appearance, ...saved?.appearance },
     sound: { ...DEFAULT_SETTINGS.sound, ...saved?.sound },
     card: { ...DEFAULT_SETTINGS.card, ...saved?.card },

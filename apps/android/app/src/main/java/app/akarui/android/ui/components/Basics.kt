@@ -16,7 +16,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -37,13 +42,52 @@ import app.akarui.android.ui.theme.Radius
 /** A scrolling page whose content stays at a readable width on tablets. */
 @Composable
 fun Page(maximumWidth: Dp = 680.dp, content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+    // What scrolls up fades out under the page's bar (within the page's top margin, so nothing at rest).
+    Box(Modifier.fillMaxSize().fadingTopEdge(16.dp).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier.widthIn(max = maximumWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(Akarui.appearance.gap),
             content = content,
         )
     }
+}
+
+/**
+ * A list at a readable width: on a phone the page's margin, on a tablet or an open foldable the list
+ * is centred, at most [maximumWidth] wide, as the Mac's pages are.
+ */
+@Composable
+fun readableListPadding(maximumWidth: Dp = 820.dp, margin: Dp = 16.dp, top: Dp = 12.dp, bottom: Dp = 24.dp): PaddingValues {
+    val screenWidth = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val width = with(density) { screenWidth.toDp() }
+    val side = maxOf(margin, (width - 80.dp - maximumWidth) / 2)
+    return PaddingValues(start = side, end = side, top = top, bottom = bottom)
+}
+
+/** A page's bar: its name at the start and its actions at the end, on the page's own colour. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PageTopBar(title: String, actions: @Composable RowScope.() -> Unit = {}) {
+    TopAppBar(
+        title = { Text(title, fontWeight = FontWeight.SemiBold) },
+        // A page shown over Learn on a phone goes back to it from here.
+        navigationIcon = { BackToLearnButton() },
+        actions = actions,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Akarui.colors.page,
+            titleContentColor = Akarui.colors.ink,
+            actionIconContentColor = Akarui.colors.ink,
+        ),
+        windowInsets = WindowInsets(0),
+    )
+}
+
+/** "312 of 2,136 learned", as Cards and Decks count it. Nothing when the counts are not known. */
+@Composable
+fun LearnedCountLine(learned: Int?, total: Int?, modifier: Modifier = Modifier) {
+    if (learned == null || total == null) return
+    MutedText("%,d of %,d learned".format(learned, total), modifier, fontSize = 13.sp)
 }
 
 @Composable

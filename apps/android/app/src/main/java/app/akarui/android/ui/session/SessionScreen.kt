@@ -1,5 +1,6 @@
 package app.akarui.android.ui.session
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -42,11 +43,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
 import app.akarui.android.protocol.SessionStep
+import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.protocol.SessionSummary
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.CharacterCard
+import app.akarui.android.ui.components.FoldSplit
 import app.akarui.android.ui.components.Heading
+import app.akarui.android.ui.components.currentFold
 import app.akarui.android.ui.components.JapaneseText
 import app.akarui.android.ui.components.LinkButton
 import app.akarui.android.ui.components.MutedText
@@ -64,11 +68,11 @@ private val ContentWidth = 680.dp
  * question scrolls; the answer buttons and the feedback stay in reach at the bottom.
  */
 @Composable
-fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<String>?) {
+fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<String>?, focus: SessionFocus? = null) {
     val session = remember { SessionController(state) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) { session.start(onlySymbols) }
+    LaunchedEffect(Unit) { session.start(onlySymbols, focus) }
     DisposableEffect(Unit) { onDispose { session.stop() } }
 
     fun close() {
@@ -81,43 +85,79 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
         }
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-        TopBar(session.step, onClose = ::close)
+    // Back ends the session the same way as the close button, so the engine can still sum it up;
+    // on a summary it goes back to Learn.
+    BackHandler {
+        if (session.step?.isSummary == true) navigator.showLearn() else close()
+    }
 
-        val step = session.step
+    val fold = currentFold()
+    val step = session.step
 
-        if (step == null) {
-            CenteredMessage("Getting ready…")
-            return@Column
-        }
+    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+        when {
+            step == null -> Column(Modifier.fillMaxSize()) {
+                TopBar(null, onClose = ::close)
+                CenteredMessage("Getting ready…")
+            }
 
-        val usesAnimations = Akarui.appearance.usesAnimations
+            // On a half-opened foldable the step takes one half and the answers the other, so
+            // nothing lies across the hinge.
+            fold != null -> FoldSplit(
+                fold = fold,
+                modifier = Modifier.fillMaxSize(),
+                first = {
+                    Column(Modifier.fillMaxSize()) {
+                        TopBar(step, onClose = ::close)
+                        StepArea(state, navigator, session, step, Modifier.weight(1f))
+                    }
+                },
+                second = {
+                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.widthIn(max = ContentWidth)) {
+                            AnswerBar(navigator, session, step)
+                        }
+                    }
+                },
+            )
 
-        AnimatedContent(
-            targetState = step,
-            transitionSpec = {
-                if (usesAnimations) {
-                    (slideInHorizontally(tween(220)) { it / 8 } + fadeIn(tween(220))) togetherWith fadeOut(tween(120))
-                } else {
-                    EnterTransition.None togetherWith ExitTransition.None
-                }
-            },
-            modifier = Modifier.weight(1f),
-            label = "step",
-        ) { shownStep ->
-            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-                Column(
-                    Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(Akarui.appearance.gap),
-                ) {
-                    StepContent(state, navigator, session, shownStep)
+            else -> Column(Modifier.fillMaxSize()) {
+                TopBar(step, onClose = ::close)
+                StepArea(state, navigator, session, step, Modifier.weight(1f))
+
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.widthIn(max = ContentWidth)) {
+                        AnswerBar(navigator, session, step)
+                    }
                 }
             }
         }
+    }
+}
 
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.widthIn(max = ContentWidth)) {
-                AnswerBar(navigator, session, step)
+/** The card or question, scrolling, with a short slide between steps. */
+@Composable
+private fun StepArea(state: AppState, navigator: Navigator, session: SessionController, step: SessionStep, modifier: Modifier) {
+    val usesAnimations = Akarui.appearance.usesAnimations
+
+    AnimatedContent(
+        targetState = step,
+        transitionSpec = {
+            if (usesAnimations) {
+                (slideInHorizontally(tween(220)) { it / 8 } + fadeIn(tween(220))) togetherWith fadeOut(tween(120))
+            } else {
+                EnterTransition.None togetherWith ExitTransition.None
+            }
+        },
+        modifier = modifier,
+        label = "step",
+    ) { shownStep ->
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(Akarui.appearance.gap),
+            ) {
+                StepContent(state, navigator, session, shownStep)
             }
         }
     }
@@ -184,11 +224,14 @@ private fun AnswerBar(navigator: Navigator, session: SessionController, step: Se
             onOpenCharacter = navigator::openCharacter,
         )
 
-        step.isIntroduction -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            Spacer(Modifier.weight(1f))
-            QuietButton("I know this already", onClick = { scope.launch { session.markAsKnown() } })
-            PrimaryButton("Got it", onClick = { scope.launch { session.goOn() } })
-            Spacer(Modifier.weight(1f))
+        // Wraps instead of squeezing when the system font is large.
+        step.isIntroduction -> FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            QuietButton("I know this already", onClick = { scope.launch { session.markAsKnown() } }, enabled = !session.isBusy)
+            PrimaryButton("Got it", onClick = { scope.launch { session.goOn() } }, enabled = !session.isBusy)
         }
 
         step.isQuestion -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -198,6 +241,10 @@ private fun AnswerBar(navigator: Navigator, session: SessionController, step: Se
         step.isSummary -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             PrimaryButton("Done", onClick = navigator::showLearn)
         }
+    }
+
+    session.failure?.let { failure ->
+        MutedText(failure, Modifier.fillMaxWidth().padding(top = 6.dp), fontSize = 13.sp, textAlign = TextAlign.Center)
     }
 }
 

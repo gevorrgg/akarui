@@ -33,8 +33,12 @@ struct DrawingPad: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            StrokeCanvas(paths: paths, scene: createScene(), size: akarui.canvasSize)
-                .gesture(writingGesture, including: isDisabled ? .none : .all)
+            FittingCanvas(preferredSize: akarui.canvasSize) { side in
+                StrokeCanvas(paths: paths, scene: createScene(), size: side)
+                    .gesture(writingGesture(side: side), including: isDisabled ? .none : .all)
+                    .accessibilityLabel("Writing pad")
+                    .accessibilityHint(drawing.isFreehand ? "Write the character, then check it." : "Write each stroke in order.")
+            }
 
             if !message.isEmpty {
                 MutedText(message).multilineTextAlignment(.center)
@@ -49,10 +53,10 @@ struct DrawingPad: View {
     // Writing
 
     /// Every point the finger passes, in the 109-unit box; a stroke ends when the finger lifts.
-    private var writingGesture: some Gesture {
+    private func writingGesture(side: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { gesture in
-                let point = toModelPoint(gesture.location)
+                let point = toModelPoint(gesture.location, side: side)
                 liveStroke.append(point)
             }
             .onEnded { _ in
@@ -75,8 +79,8 @@ struct DrawingPad: View {
         Task { await judgeStroke(points) }
     }
 
-    private func toModelPoint(_ location: CGPoint) -> StrokePoint {
-        let unit = DrawingMetrics.modelBox / akarui.canvasSize
+    private func toModelPoint(_ location: CGPoint, side: CGFloat) -> StrokePoint {
+        let unit = DrawingMetrics.modelBox / side
         return StrokePoint(x: location.x * unit, y: location.y * unit)
     }
 
@@ -86,7 +90,11 @@ struct DrawingPad: View {
         isBusy = true
         defer { isBusy = false }
 
-        guard let verdict = try? await state.engine.send("drawing.stroke", ["points": Self.pointsToJson(points)], as: StrokeVerdict.self) else {
+        let verdict = await state.attempt("Checking the stroke") {
+            try await state.engine.send("drawing.stroke", ["points": Self.pointsToJson(points)], as: StrokeVerdict.self)
+        }
+
+        guard let verdict else {
             return
         }
 
@@ -109,7 +117,11 @@ struct DrawingPad: View {
 
         let strokes = JSONValue.array(freehandStrokes.map(Self.pointsToJson))
 
-        guard let result = try? await state.engine.send("drawing.check", ["strokes": strokes], as: FreehandResult.self) else {
+        let result = await state.attempt("Checking the character") {
+            try await state.engine.send("drawing.check", ["strokes": strokes], as: FreehandResult.self)
+        }
+
+        guard let result else {
             return
         }
 
@@ -118,18 +130,23 @@ struct DrawingPad: View {
 
     private func showHint() async {
         let arguments: [String: JSONValue] = ["freehandStrokeCount": JSONValue(freehandStrokes.count)]
-        let hint = try? await state.engine.send("drawing.hint", arguments, as: HintResult.self)
+        let hint = await state.attempt("Showing a hint") { try await state.engine.send("drawing.hint", arguments, as: HintResult.self) }
         hintIndex = hint?.hintStrokeIndex
     }
 
     private func startOver() async {
-        let result = try? await state.engine.send("drawing.restart", as: RestartResult.self)
+        let restarted = await state.attempt("Starting over") { try await state.engine.send("drawing.restart", as: RestartResult.self) }
+
+        guard let result = restarted else {
+            return
+        }
+
         freehandStrokes = []
         drawnCount = 0
         hintIndex = nil
         message = ""
         isFinished = false
-        nextStrokeIndex = result?.nextStrokeIndex
+        nextStrokeIndex = result.nextStrokeIndex
     }
 
     private func finish(_ judgedDrawing: JSONValue) async {
@@ -146,20 +163,20 @@ struct DrawingPad: View {
         return HStack(spacing: 8) {
             if isWritingFreely {
                 Button("Undo") { _ = freehandStrokes.popLast() }
-                    .buttonStyle(.link)
+                    .buttonStyle(.textAction)
                     .keyboardShortcut("z", modifiers: .command)
                 Button("Clear") { freehandStrokes = [] }
-                    .buttonStyle(.link)
+                    .buttonStyle(.textAction)
             }
 
             if !isFinished {
                 Button("Hint") { Task { await showHint() } }
-                    .buttonStyle(.link)
+                    .buttonStyle(.textAction)
             }
 
             if canStartOver {
                 Button("Again") { Task { await startOver() } }
-                    .buttonStyle(.link)
+                    .buttonStyle(.textAction)
             }
 
             if isWritingFreely {

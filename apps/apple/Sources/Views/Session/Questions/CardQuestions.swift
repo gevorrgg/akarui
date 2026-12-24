@@ -31,7 +31,7 @@ struct DrawingQuestionView: View {
     /// Some questions show the character for a moment first, then ask for it from memory.
     private func prepare() async {
         isStudying = question.studyMilliseconds != nil
-        drawing = try? await context.state.engine.send("drawing.start", as: DrawingState.self)
+        drawing = await context.state.attempt("Opening the writing pad") { try await context.state.engine.send("drawing.start", as: DrawingState.self) }
 
         guard let studyMilliseconds = question.studyMilliseconds else {
             return
@@ -76,11 +76,13 @@ private struct StrokeOrderBoard: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            StrokeCanvas(paths: paths, scene: scene(), size: akarui.canvasSize)
-                .gesture(tapGesture, including: context.isAnswered ? .none : .all)
+            FittingCanvas(preferredSize: akarui.canvasSize) { side in
+                StrokeCanvas(paths: paths, scene: scene(), size: side)
+                    .gesture(tapGesture(side: side), including: context.isAnswered ? .none : .all)
+            }
 
             Button("Play again") { animation.play(pathsInPlayOrder, animates: akarui.usesAnimations) }
-                .buttonStyle(.link)
+                .buttonStyle(.textAction)
         }
         .frame(maxWidth: .infinity)
         .onAppear { animation.play(pathsInPlayOrder, animates: akarui.usesAnimations) }
@@ -102,9 +104,9 @@ private struct StrokeOrderBoard: View {
         return StrokeScene(strokes: shownStrokes)
     }
 
-    private var tapGesture: some Gesture {
+    private func tapGesture(side: CGFloat) -> some Gesture {
         SpatialTapGesture().onEnded { tap in
-            let unit = DrawingMetrics.modelBox / akarui.canvasSize
+            let unit = DrawingMetrics.modelBox / side
             let nearest = Self.findNearestStroke(strokes, x: tap.location.x * unit, y: tap.location.y * unit)
 
             if let nearest {
@@ -183,7 +185,7 @@ struct CardRecallView: View {
             toggle(row)
         } label: {
             Label(row, systemImage: isRemembered ? "checkmark" : "circle")
-                .font(.system(size: 15, weight: isRemembered ? .semibold : .regular))
+                .scaledFont(15, weight: isRemembered ? .semibold : .regular)
                 .foregroundStyle(akarui.colors.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)

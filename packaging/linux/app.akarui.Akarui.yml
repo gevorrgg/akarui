@@ -1,14 +1,16 @@
 # Flatpak manifest for Akarui on Linux.
 #
-# Build from the repository root after `npm run build:engine` (engine-dist/ must exist):
+# Build from the repository root after `npm run engine` (engine-dist/ must exist):
 #
 #   flatpak install flathub org.gnome.Sdk//49 org.gnome.Platform//49 org.freedesktop.Sdk.Extension.dotnet10//25.08
 #   flatpak-builder --user --install --force-clean build-flatpak packaging/linux/app.akarui.Akarui.yml
 #   flatpak run app.akarui.Akarui
 #
 # The build has no network access: NuGet packages come from nuget-sources.json (regenerate it with
-# generate-nuget-sources.py whenever a package version changes). Open JTalk, its dictionary and the
-# "mei" voice are built in, so Japanese speech works without anything installed on the host.
+# generate-nuget-sources.py whenever a package version changes). The reading library and the natural
+# voice come from content-packs/ (built by npm run reading and npm run speech) and are copied next to
+# the app by the build. Open JTalk, its dictionary and the "mei" voice are built in too, for phrases
+# the natural voice has not recorded.
 id: app.akarui.Akarui
 runtime: org.gnome.Platform
 runtime-version: '49'
@@ -93,7 +95,11 @@ modules:
       - type: dir
         path: ../..
         skip:
+          - .git
           - node_modules
+          - tools/.cache
+          - apps/android
+          - apps/apple
           - dist
           - e2e
           - build-flatpak

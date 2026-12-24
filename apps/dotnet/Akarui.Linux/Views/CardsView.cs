@@ -13,10 +13,14 @@ namespace Akarui.Linux.Views;
 /// </summary>
 public sealed class CardsView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
+    public override string Title => "Cards";
+
     private readonly Gtk.Box controls = Ui.Column(12);
     private readonly Gtk.Box choiceRow = Ui.Row(12);
     private readonly Gtk.Label countText = Ui.Muted("", "caption-text");
     private readonly Gtk.Stack slides = Gtk.Stack.New();
+    private readonly Gtk.SearchBar searchBar = Gtk.SearchBar.New();
+    private readonly Gtk.SearchEntry searchEntry = Gtk.SearchEntry.New();
     private TileGrid[] grids = [];
     private int shownGridIndex;
     private SegmentedChoice? levelChoice;
@@ -44,7 +48,8 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
 
     private void BuildLayout()
     {
-        grids = [new TileGrid(Theme, Navigator.OpenCharacterAsync), new TileGrid(Theme, Navigator.OpenCharacterAsync)];
+        void AttachPeek(Gtk.Widget tile, Func<string> symbol) => Navigator.Peek.AttachCharacter(tile, symbol, App.Engine, Theme);
+        grids = [new TileGrid(Theme, Navigator.OpenCharacterAsync, AttachPeek), new TileGrid(Theme, Navigator.OpenCharacterAsync, AttachPeek)];
         slides.AddNamed(grids[0].Scroller, "first");
         slides.AddNamed(grids[1].Scroller, "second");
         slides.SetTransitionDuration(Motion.SlideMilliseconds);
@@ -58,7 +63,51 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         var clamp = Adw.Clamp.New();
         clamp.SetMaximumSize(980);
         clamp.SetChild(column);
-        SetContent(clamp);
+
+        // Search as in Decks: a button at the end of the header bar, or Ctrl+F, brings a search bar under it.
+        var header = Navigator.CreateHeaderBar(Title);
+        var searchButton = Gtk.ToggleButton.New();
+        searchButton.SetIconName(Ui.Icons.Search);
+        searchButton.SetTooltipText("Search Cards (Ctrl+F)");
+        searchButton.BindProperty("active", searchBar, "search-mode-enabled", GObject.BindingFlags.Bidirectional | GObject.BindingFlags.SyncCreate);
+        header.PackEnd(searchButton);
+
+        searchEntry.SetPlaceholderText("Meaning, reading or character");
+        searchEntry.SetHexpand(true);
+        var searchClamp = Adw.Clamp.New();
+        searchClamp.SetMaximumSize(560);
+        searchClamp.SetChild(searchEntry);
+        searchBar.SetChild(searchClamp);
+        searchBar.ConnectEntry(searchEntry);
+        searchEntry.OnSearchChanged += async (_, _) => await SearchSoonAsync(searchEntry.GetText().Trim());
+        searchBar.OnNotify += (_, args) =>
+        {
+            if (args.Pspec.GetName() == "search-mode-enabled" && !searchBar.GetSearchMode())
+            {
+                searchEntry.SetText("");
+            }
+        };
+
+        var toolbar = Adw.ToolbarView.New();
+        toolbar.AddTopBar(header);
+        toolbar.AddTopBar(searchBar);
+        toolbar.SetContent(clamp);
+        SetContentWithoutHeader(toolbar);
+    }
+
+    public override bool HandleKey(uint key, Gdk.ModifierType modifiers)
+    {
+        var isControl = (modifiers & Gdk.ModifierType.ControlMask) != 0;
+
+        if (isControl && key == Gdk.Constants.KEY_f)
+        {
+            searchBar.SetSearchMode(true);
+            searchEntry.GrabFocus();
+
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -87,19 +136,11 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         scriptChoice.Changed += async value => await ChangeAsync(() => script = value, scripts, value);
         scriptChoice.Widget.SetHalign(Gtk.Align.Start);
 
-        var searchBox = Gtk.SearchEntry.New();
-        searchBox.SetPlaceholderText("Search: meaning, reading or character");
-        searchBox.SetText(search);
-        searchBox.SetHexpand(true);
-        searchBox.SetHalign(Gtk.Align.End);
-        searchBox.SetSizeRequest(260, -1);
-        searchBox.OnSearchChanged += async (_, _) => await SearchSoonAsync(searchBox.GetText());
-
         var filterChoice = new SegmentedChoice("Show", browse.Filters, browse.Filter);
         filterChoice.Changed += async value => await ChangeAsync(() => filter = value, browse.Filters, value);
         choiceRow.Append(filterChoice.Widget);
 
-        controls.Append(Ui.Row(12, scriptChoice.Widget, searchBox));
+        controls.Append(scriptChoice.Widget);
         controls.Append(choiceRow);
         ShowLevelChoiceFor(browse);
     }
@@ -174,6 +215,20 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         return previousValues.FirstOrDefault(values.Contains) ?? "";
     }
 
+    /// <summary>"12 of 79 learned", the learned number brighter, and how many are shown when a filter hides some.</summary>
+    private void ShowCount(BrowseState browse)
+    {
+        if (browse.LearnedCount is int learned && browse.TotalCount is int total && total > 0)
+        {
+            var shown = browse.Tiles.Count != total ? $" · {Ui.Escape(browse.CountText)} shown" : "";
+            countText.SetMarkup($"<b>{learned:N0}</b> of {total:N0} learned{shown}");
+
+            return;
+        }
+
+        countText.SetText(browse.CountText);
+    }
+
     /// <summary>
     /// Fills the hidden grid and slides over to it, or, without a slide (search, the first load),
     /// refills the grid on screen.
@@ -181,7 +236,7 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     private void ShowTiles(BrowseState browse, Gtk.StackTransitionType? slide)
     {
         state = browse;
-        countText.SetText(browse.CountText);
+        ShowCount(browse);
 
         var slidesIn = slide is not null && Theme.UsesAnimations;
 

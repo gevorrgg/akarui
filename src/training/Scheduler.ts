@@ -6,7 +6,7 @@
  *   chooseQuestion  the best character, skill and exercise for a slot, with some variety
  */
 import { ALL_LEVELS, type ContentLibrary } from '../content/ContentLibrary.ts';
-import type { Character, KanjiLevel } from '../content/types.ts';
+import type { Character, KanaGroup, KanjiLevel, Script } from '../content/types.ts';
 import { ALL_CATEGORIES, type Category } from '../core/categories.ts';
 import type { Learner } from '../core/Learner.ts';
 import { getRecallChance, isDue } from '../core/memory.ts';
@@ -26,6 +26,8 @@ export interface TrainingOptions {
   hasAudio: boolean;
   /** Practise only these characters. */
   onlySymbols?: string[];
+  /** Practise the kanji of this level only, whatever the learner studies otherwise. */
+  onlyLevel?: KanjiLevel;
   getNow?: () => number;
 }
 
@@ -72,6 +74,9 @@ const EARLIER_SKILL: Partial<Record<Skill, Skill>> = {
 
 const DIFFICULTY_OFFSET: Record<Difficulty, number> = { adaptive: 0, easy: -0.3, normal: 0.05, hard: 0.4 };
 const FREQUENCY_WEIGHT: Record<ExerciseFrequency, number> = { rarely: 0.35, normal: 1, often: 2.5 };
+/** Likes and dislikes nudge the choice; the session type's own frequencies still apply on top. */
+const LIKED_WEIGHT = 1.8;
+const DISLIKED_WEIGHT = 0.3;
 
 /** Looking closely at every character would be slow once thousands are known. */
 const CLOSELY_CONSIDERED_CHARACTERS = 40;
@@ -88,6 +93,7 @@ export class Scheduler {
   usableExercises: Exercise[];
   private readonly hasAudio: boolean;
   private readonly onlySymbols?: string[];
+  private readonly onlyLevel?: KanjiLevel;
   private readonly asked: AskedQuestion[] = [];
 
   constructor(options: TrainingOptions) {
@@ -97,14 +103,22 @@ export class Scheduler {
     this.random = options.random;
     this.hasAudio = options.hasAudio;
     this.onlySymbols = options.onlySymbols;
+    this.onlyLevel = options.onlyLevel;
     this.getNow = options.getNow ?? Date.now;
     this.usableExercises = ALL_EXERCISES.filter(exercise => this.isExerciseUsable(exercise));
     this.pool = this.collectKnownCharacters();
   }
 
+  /** What is studied: the learner's script and levels, or one level of kanji for a level session. */
+  private get studyScope(): { script: Script; levels: KanjiLevel[]; kanaGroups: KanaGroup[] } {
+    const { script, levels, kanaGroups } = this.learner.settings.study;
+
+    return this.onlyLevel === undefined ? { script, levels, kanaGroups } : { script: 'kanji', levels: [this.onlyLevel], kanaGroups };
+  }
+
   private isExerciseUsable(exercise: Exercise): boolean {
     const { disabledExerciseIds, enabledSkills, recallShare } = this.profile;
-    const { script } = this.learner.settings.study;
+    const { script } = this.studyScope;
     const isRecall = exercise.answerMode === 'recall';
 
     const suitsScript = exercise.scripts.includes(script);
@@ -112,15 +126,39 @@ export class Scheduler {
     const canBeHeard = this.hasAudio || !exercise.needsAudio;
     const trainsEnabledSkill = exercise.targetSkills.some(skill => enabledSkills.includes(skill));
     const suitsRecallShare = isRecall ? recallShare > 0 : recallShare < 100;
+    // An exercise the session type always includes was chosen explicitly, so a dislike cannot drop it.
+    const isAlwaysIncluded = (this.profile.exactQuestionCounts[exercise.id] ?? 0) > 0;
+    const isExcludedByDislike = this.getPreference(exercise.id) === 'disliked'
+      && this.learner.settings.exercises.dislikedHandling === 'exclude' && !isAlwaysIncluded;
 
-    return suitsScript && isEnabled && canBeHeard && trainsEnabledSkill && suitsRecallShare;
+    return suitsScript && isEnabled && canBeHeard && trainsEnabledSkill && suitsRecallShare && !isExcludedByDislike;
+  }
+
+  private getPreference(exerciseId: string): 'liked' | 'disliked' | 'neutral' {
+    const { liked, disliked } = this.learner.settings.exercises;
+
+    if (liked.includes(exerciseId)) {
+      return 'liked';
+    }
+
+    return disliked.includes(exerciseId) ? 'disliked' : 'neutral';
+  }
+
+  private getPreferenceWeight(exerciseId: string): number {
+    const preference = this.getPreference(exerciseId);
+
+    if (preference === 'liked') {
+      return this.learner.settings.exercises.favorsLiked ? LIKED_WEIGHT : 1;
+    }
+
+    return preference === 'disliked' ? DISLIKED_WEIGHT : 1;
   }
 
   // Which characters
 
   private isInScope(character: Character): boolean {
     const { source, customSymbols, maximumStrokes } = this.profile;
-    const { script, levels, kanaGroups } = this.learner.settings.study;
+    const { script, levels, kanaGroups } = this.studyScope;
 
     if (this.onlySymbols) {
       return this.onlySymbols.includes(character.symbol);
@@ -235,7 +273,7 @@ export class Scheduler {
 
   private listNewCandidates(): Character[] {
     const { source, customSymbols, order } = this.profile;
-    const { script, levels, kanaGroups } = this.learner.settings.study;
+    const { script, levels, kanaGroups } = this.studyScope;
     const { library } = this;
 
     function listCharacters(onlySymbols?: string[]): Character[] {
@@ -480,7 +518,7 @@ export class Scheduler {
       library,
       random,
       knownSymbols: new Set(knownSymbols),
-      levels: learner.settings.study.levels.length > 0 ? learner.settings.study.levels : [5],
+      levels: this.studyScope.levels.length > 0 ? this.studyScope.levels : [5],
       confusions: learner.confusions,
       traps: learner.traps,
       recentWordTexts: new Set(recentWordTexts),
@@ -541,7 +579,9 @@ export class Scheduler {
       const frequency = FREQUENCY_WEIGHT[this.profile.exerciseFrequencies[exercise.id] ?? 'normal'];
       const effectiveness = 1 + clamp(this.learner.getEffectiveness(exercise.id) * 2, -0.4, 0.4);
 
-      return [exercise, frequency * effectiveness * this.getVarietyFactor(exercise)];
+      const preference = this.getPreferenceWeight(exercise.id);
+
+      return [exercise, frequency * preference * effectiveness * this.getVarietyFactor(exercise)];
     }));
 
     const candidates: Candidate[] = [];

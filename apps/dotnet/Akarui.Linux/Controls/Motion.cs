@@ -16,6 +16,43 @@ public static class Motion
     }
 
     /// <summary>
+    /// Shows new content in a stack by sliding it in from the side it lies on (forward from the right),
+    /// then lets the old content go once the slide has finished.
+    /// </summary>
+    public static void SlideTo(Gtk.Stack stack, Gtk.Widget next, bool forward, bool animates)
+    {
+        var previous = stack.GetVisibleChild();
+        stack.AddChild(next);
+        stack.SetTransitionDuration(SlideMilliseconds);
+        stack.SetTransitionType(!animates || previous is null
+            ? Gtk.StackTransitionType.None
+            : forward ? Gtk.StackTransitionType.SlideLeft : Gtk.StackTransitionType.SlideRight);
+        stack.SetVisibleChild(next);
+
+        if (previous is null)
+        {
+            return;
+        }
+
+        if (!animates)
+        {
+            stack.Remove(previous);
+
+            return;
+        }
+
+        GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT, SlideMilliseconds + 60, () =>
+        {
+            if (previous.GetParent() == stack && stack.GetVisibleChild() != previous)
+            {
+                stack.Remove(previous);
+            }
+
+            return false;
+        });
+    }
+
+    /// <summary>
     /// Changes the colours of everything without a jump: a still picture of the window as it was
     /// lies over it while the change happens underneath, then fades away.
     /// </summary>

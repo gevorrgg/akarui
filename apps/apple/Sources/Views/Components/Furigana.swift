@@ -93,6 +93,8 @@ enum FuriganaMarkup {
 struct WrappingRow: Layout {
     var spacing: CGFloat = 8
     var lineSpacing: CGFloat = 8
+    /// Lines are centred, as under a character; lists of choices start at the leading edge.
+    var isLeading = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let lines = arrange(subviews, width: proposal.width ?? .infinity)
@@ -107,7 +109,7 @@ struct WrappingRow: Layout {
         var y = bounds.minY
 
         for line in lines {
-            var x = bounds.minX + (bounds.width - line.width) / 2
+            var x = isLeading ? bounds.minX : bounds.minX + (bounds.width - line.width) / 2
 
             for index in line.indices {
                 let size = subviews[index].sizeThatFits(.unspecified)

@@ -67,7 +67,7 @@ export function CardsPage() {
                 setLevel(newLevel);
                 setShownCount(TILES_AT_ONCE);
               }}
-              choices={ALL_LEVELS.map(value => ({ value, label: value === 0 ? 'More' : getLevelName(value) }))}
+              choices={ALL_LEVELS.map(value => ({ value, label: value === 0 ? 'Advanced' : getLevelName(value) }))}
             />
           )}
         </div>

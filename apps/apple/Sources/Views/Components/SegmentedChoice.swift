@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A row of joined buttons of which exactly one is chosen, as for Kanji · Hiragana · Katakana. The
-/// chosen mark slides between them.
+/// chosen mark slides between them. As on the web: a faint neutral track, and the chosen one raised,
+/// in the accent colour.
 struct SegmentedChoice: View {
     @Environment(\.akarui) private var akarui
     @Namespace private var chosenMark
@@ -17,7 +18,7 @@ struct SegmentedChoice: View {
                 }
             }
             .padding(3)
-            .background(RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous).fill(akarui.colors.accentSoft))
+            .background(RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous).fill(akarui.colors.ink.opacity(0.06)))
         }
         .scrollIndicators(.hidden)
     }
@@ -29,14 +30,15 @@ struct SegmentedChoice: View {
             choose(choice.valueText)
         } label: {
             Text(choice.label)
-                .font(.system(size: 14, weight: isChosen ? .semibold : .regular))
-                .foregroundStyle(isChosen ? akarui.colors.ink : akarui.colors.muted)
+                .scaledFont(14, weight: isChosen ? .semibold : .regular)
+                .foregroundStyle(isChosen ? akarui.colors.accent : akarui.colors.muted)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
                 .background {
                     if isChosen {
                         RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                            .fill(akarui.colors.surface)
+                            .fill(akarui.colors.isDark ? akarui.colors.accentSoft : akarui.colors.surface)
+                            .shadow(color: .black.opacity(0.16), radius: 2.5, y: 1)
                             .matchedGeometryEffect(id: "chosen", in: chosenMark)
                     }
                 }

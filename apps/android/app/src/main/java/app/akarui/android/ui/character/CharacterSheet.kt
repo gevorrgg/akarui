@@ -15,7 +15,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,12 +59,15 @@ fun CharacterSheet(state: AppState, navigator: Navigator, symbol: String, onDism
     var detail by remember(symbol) { mutableStateOf<CharacterDetail?>(null) }
 
     LaunchedEffect(symbol) {
-        detail = state.engine.send("character", arguments("symbol" to symbol), CharacterDetail.serializer())
+        detail = state.attempt("Opening $symbol") { state.engine.send("character", arguments("symbol" to symbol), CharacterDetail.serializer()) }
     }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
         containerColor = Akarui.colors.page,
     ) {
         val shown = detail
@@ -159,7 +163,9 @@ private fun ReadingChoices(state: AppState, title: String, kind: String, detail:
                     onClick = {
                         scope.launch {
                             val request = arguments("symbol" to detail.card.symbol, "kind" to kind, "reading" to choice.storedForm)
-                            onChanged(state.engine.send("character.prefer-reading", request, CharacterDetail.serializer()))
+                            state.attempt("Choosing the reading") {
+                                state.engine.send("character.prefer-reading", request, CharacterDetail.serializer())
+                            }?.let(onChanged)
                         }
                     },
                     label = { Text(choice.reading.stem + choice.reading.okurigana, fontFamily = Akarui.appearance.characterFont) },
@@ -175,7 +181,7 @@ private fun PracticePad(state: AppState, symbol: String) {
     var drawing by remember(symbol) { mutableStateOf<DrawingState?>(null) }
 
     LaunchedEffect(symbol) {
-        drawing = state.engine.send("drawing.start", arguments("symbol" to symbol), DrawingState.serializer())
+        drawing = state.attempt("Opening the writing pad") { state.engine.send("drawing.start", arguments("symbol" to symbol), DrawingState.serializer()) }
     }
 
     drawing?.let { shown ->
@@ -196,7 +202,7 @@ private fun NoteField(state: AppState, detail: CharacterDetail) {
         }
 
         delay(600)
-        state.engine.send("character.note", arguments("symbol" to detail.card.symbol, "text" to note))
+        state.attempt("Saving your note") { state.engine.send("character.note", arguments("symbol" to detail.card.symbol, "text" to note)) }
     }
 
     OutlinedTextField(
