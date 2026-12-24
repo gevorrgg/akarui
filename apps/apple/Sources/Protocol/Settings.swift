@@ -1,6 +1,6 @@
 import Foundation
 
-// The learner's settings as the engine keeps them. See src/core/settings.ts.
+// The learner's settings as the engine keeps them. See engine/core/settings.ts.
 
 struct StudySettings: Codable, Hashable, Sendable {
     let script: String

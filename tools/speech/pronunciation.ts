@@ -6,7 +6,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { toHiragana, toKatakana } from '../../src/core/kana.ts';
+import { toHiragana, toKatakana } from '../../engine/core/kana.ts';
 import { analyzeKana, analyzeText } from './voicevox.ts';
 import type { AccentPhrase } from './voicevox.ts';
 import type { SpokenPhrase } from './phrases.ts';

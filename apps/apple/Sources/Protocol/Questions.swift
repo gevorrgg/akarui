@@ -1,6 +1,6 @@
 import Foundation
 
-// Questions and prompts, as the exercises generate them. See src/questions/types.ts.
+// Questions and prompts, as the exercises generate them. See engine/questions/types.ts.
 
 /// What a question shows: a card, a word, a sentence, a sound…
 enum Prompt: Decodable, Hashable, Sendable {
@@ -279,7 +279,7 @@ struct Question: Decodable, Hashable, Sendable {
     }
 }
 
-// Session steps and feedback. See src/engine/Engine.ts.
+// Session steps and feedback. See engine/interface/Engine.ts.
 
 struct StepProgress: Decodable, Hashable, Sendable {
     let answeredCount: Int

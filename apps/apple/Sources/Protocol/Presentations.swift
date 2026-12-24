@@ -1,6 +1,6 @@
 import Foundation
 
-// What the engine sends to draw cards, readings, words and strokes. See src/engine/presentation.ts.
+// What the engine sends to draw cards, readings, words and strokes. See engine/interface/presentation.ts.
 
 struct Choice: Codable, Hashable, Sendable {
     let value: JSONValue

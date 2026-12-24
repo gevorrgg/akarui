@@ -1,5 +1,5 @@
-import type { WordClass } from '../../src/content/types.ts';
-import { isKanji, toHiragana } from '../../src/core/kana.ts';
+import type { WordClass } from '../../engine/content/types.ts';
+import { isKanji, toHiragana } from '../../engine/core/kana.ts';
 import { alignReading, type ReadingTable, type Segment } from './furigana.ts';
 import { readTags, splitElements, type SourceFiles } from './sources.ts';
 

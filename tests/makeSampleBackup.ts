@@ -1,6 +1,6 @@
 /** Writes a backup of a simulated learner, for looking at the app with some history in it. */
 import { writeFileSync } from 'node:fs';
-import { DAY, MINUTE, toDayKey } from '../src/core/dates.ts';
+import { DAY, MINUTE, toDayKey } from '../engine/core/dates.ts';
 import { createLearner, loadLibrary, simulateLearner, START } from './unit/helpers.ts';
 
 const DAY_COUNT = 80;

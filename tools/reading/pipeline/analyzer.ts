@@ -13,7 +13,7 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import kuromoji, { type IpadicFeatures, type Tokenizer } from 'kuromoji';
-import { toHiragana, toKatakana } from '../../../src/core/kana.ts';
+import { toHiragana, toKatakana } from '../../../engine/core/kana.ts';
 import { PROJECT_DIRECTORY } from '../paths.ts';
 import type { Jmdict } from './jmdict.ts';
 import type { AnalyzedText, FuriganaConfidence, Ruby, SourceText, Token, VocabularyKey } from './types.ts';

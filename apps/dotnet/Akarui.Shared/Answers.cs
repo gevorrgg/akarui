@@ -4,7 +4,7 @@ namespace Akarui.Shared;
 
 /// <summary>
 /// The answers the engine expects, one per kind of question, so that interfaces do not have to know
-/// the JSON. See AnswerByKind in src/questions/types.ts.
+/// the JSON. See AnswerByKind in engine/questions/types.ts.
 /// </summary>
 public static class Answers
 {

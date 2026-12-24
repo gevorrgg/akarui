@@ -1,4 +1,4 @@
-import type { Character, KanjiLevel } from '../../src/content/types.ts';
+import type { Character, KanjiLevel } from '../../engine/content/types.ts';
 import { readTags, splitElements, type SourceFiles } from './sources.ts';
 import { CLEARER_MEANINGS, MISSING_JLPT_LEVELS } from './curated.ts';
 

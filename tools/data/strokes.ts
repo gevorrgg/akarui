@@ -1,4 +1,4 @@
-import type { KanjiPart } from '../../src/content/types.ts';
+import type { KanjiPart } from '../../engine/content/types.ts';
 
 /** A group or stroke in a KanjiVG drawing. */
 interface DrawingGroup {

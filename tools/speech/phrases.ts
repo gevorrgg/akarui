@@ -5,8 +5,8 @@
  * every word. Sentences and the reading library's texts are left to the device's voice.
  */
 import { readFileSync } from 'node:fs';
-import { toKatakana, withoutOkuriganaDot } from '../../src/core/kana.ts';
-import type { KanjiLevelFile } from '../../src/content/types.ts';
+import { toKatakana, withoutOkuriganaDot } from '../../engine/core/kana.ts';
+import type { KanjiLevelFile } from '../../engine/content/types.ts';
 
 const CONTENT = 'public/content';
 /** The most common words come first: where words share a reading, the first one's accent is used. */

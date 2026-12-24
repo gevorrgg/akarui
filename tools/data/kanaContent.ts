@@ -1,5 +1,5 @@
-import type { Character, KanaFile, KanaGroup, Script, Word } from '../../src/content/types.ts';
-import { toKatakana, toRomaji } from '../../src/core/kana.ts';
+import type { Character, KanaFile, KanaGroup, Script, Word } from '../../engine/content/types.ts';
+import { toKatakana, toRomaji } from '../../engine/core/kana.ts';
 import { CONFUSABLE_KANA_GROUPS } from './curated.ts';
 import { findConfusable } from './similarity.ts';
 import { getDrawingFileName, readDrawing } from './strokes.ts';

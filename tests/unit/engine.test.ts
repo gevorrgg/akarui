@@ -7,8 +7,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { HarnessApp, loadEngineBundle } from '../../tools/engineHarness.ts';
 import { recordStandardScenario, VECTORS_PATH } from '../../tools/buildEngineVectors.ts';
 import { DAY, SCENARIO_START, studyOneSession, type ScenarioOptions } from '../../tools/studyScenario.ts';
-import { mergeChanges } from '../../src/engine/RecordingStorage.ts';
-import type { StorageChange } from '../../src/engine/protocol.ts';
+import { mergeChanges } from '../../engine/interface/RecordingStorage.ts';
+import type { StorageChange } from '../../engine/interface/protocol.ts';
 
 const STUDY: ScenarioOptions = { seed: 3, stepLimit: 50, givesUpEvery: 3, marksKnownEvery: 0, millisecondsPerAnswer: 5000 };
 
