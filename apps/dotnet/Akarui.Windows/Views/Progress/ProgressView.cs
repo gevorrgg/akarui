@@ -1,4 +1,5 @@
 using System.Globalization;
+using Akarui.Shared;
 using Akarui.Shared.Protocol;
 using Akarui.Windows.Controls;
 using Akarui.Windows.Services;
@@ -15,26 +16,24 @@ namespace Akarui.Windows.Views;
 /// <summary>
 /// How learning is going: totals, retention and accuracy, activity over time, progress per JLPT
 /// level, upcoming reviews, the strength of each skill, and the characters that are hardest.
-/// Every number comes from the saved review history.
+/// Every number comes from the saved review history. The activity chart is in ProgressView.ActivityChart.cs.
 /// </summary>
-public sealed class ProgressView(AppState app, INavigator navigator) : AppView(app, navigator)
+public sealed partial class ProgressView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
-    private const double ChartHeight = 160;
-
     // Kept while the app runs, so that coming back to Progress shows what was chosen.
     private static string metric = "time";
     private static string range = "week";
-    private static (DateOnly First, DateOnly Last)? chartDays;
+    private static ChartDays? chartDays;
     private static int? squaresYear;
 
     public override async Task LoadAsync()
     {
         var request = new Dictionary<string, object?> { ["metric"] = metric, ["range"] = range };
 
-        if (chartDays is var (first, last))
+        if (chartDays is ChartDays days)
         {
-            request["chartStart"] = first.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            request["chartEnd"] = last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            request["chartStart"] = days.First.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            request["chartEnd"] = days.Last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
         // A whole year of squares: a calendar year, or the last 53 weeks.
@@ -58,15 +57,13 @@ public sealed class ProgressView(AppState app, INavigator navigator) : AppView(a
 
         if (statistics.Coverage is StatisticsCoverage coverage)
         {
-            var rings = new WrapPanel { Spacing = 24, LineSpacing = 16 };
-            rings.Children.Add(CoverageRing("Characters", coverage.LearnedCharacterCount, coverage.CharacterCount, "learned, of every kanji and kana"));
-            rings.Children.Add(CoverageRing("Words You Can Read", coverage.ReadableWordCount, coverage.WordCount, "with every character learned"));
-            column.Children.Add(rings);
+            column.Children.Add(CoverageRings(coverage));
         }
 
         column.Children.Add(CreateStudyDays(statistics));
         column.Children.Add(CreateChartSection(statistics.Chart));
         column.Children.Add(CreateLevels(statistics.Levels));
+
         if (CreateTomorrow(statistics.Forecast) is { } tomorrow)
         {
             column.Children.Add(tomorrow);
@@ -123,6 +120,15 @@ public sealed class ProgressView(AppState app, INavigator navigator) : AppView(a
     }
 
     // Coverage
+
+    private WrapPanel CoverageRings(StatisticsCoverage coverage)
+    {
+        var rings = new WrapPanel { Spacing = 24, LineSpacing = 16 };
+        rings.Children.Add(CoverageRing("Characters", coverage.LearnedCharacterCount, coverage.CharacterCount, "learned, of every kanji and kana"));
+        rings.Children.Add(CoverageRing("Words You Can Read", coverage.ReadableWordCount, coverage.WordCount, "with every character learned"));
+
+        return rings;
+    }
 
     /// <summary>A share of what AKARUI teaches: a ring with the percentage in it, and how many of how many.</summary>
     private StackPanel CoverageRing(string title, int count, int total, string detail)
@@ -236,257 +242,6 @@ public sealed class ProgressView(AppState app, INavigator navigator) : AppView(a
         return section;
     }
 
-    // Activity chart
-
-    private Grid CreateChartSection(ActivityChart chart)
-    {
-        var metrics = new[] { CreateChoice("time", "Time"), CreateChoice("answers", "Answers"), CreateChoice("learned", "Learned") };
-        var ranges = new[] { CreateChoice("week", "Week"), CreateChoice("month", "Month"), CreateChoice("year", "Year") };
-
-        var metricChoice = new SegmentedChoice("Measure", metrics, metric, Theme);
-        metricChoice.Changed += async value => await ChangeChartAsync(() => metric = value);
-        var rangeChoice = new SegmentedChoice("Period", ranges, chartDays is null ? range : "", Theme);
-        // Chosen days take the place of the latest week, month or year until one is chosen again.
-        rangeChoice.Changed += async value => await ChangeChartAsync(() =>
-        {
-            range = value;
-            chartDays = null;
-        });
-
-        var choices = new WrapPanel { Spacing = 12, LineSpacing = 8 };
-        choices.Children.Add(metricChoice);
-        choices.Children.Add(rangeChoice);
-
-        var total = Ui.Text(chart.TotalText, Theme, Ui.TitleSize);
-        total.FontWeight = FontWeights.SemiBold;
-        var content = Ui.Column(12, choices, CreateChartDays(), Ui.Column(0, total, Ui.Muted(chart.Caption, Theme, Ui.CaptionSize)), CreateBars(chart));
-
-        return CreateSection("Activity", content, Theme);
-    }
-
-    private static Choice CreateChoice(string value, string label) => new(AkaruiJson.ToElement(value), label);
-
-    /// <summary>"17–23 Dec 2026", "24 Nov – 23 Dec 2026", "29 Dec 2025 – 4 Jan 2026", "Thu 10 Dec 2026"</summary>
-    private static string DaysText((DateOnly First, DateOnly Last) days)
-    {
-        var (first, last) = days;
-        var culture = CultureInfo.InvariantCulture;
-        var lastText = last.ToString("d MMM yyyy", culture);
-
-        if (first == last)
-        {
-            return last.ToString("ddd d MMM yyyy", culture);
-        }
-
-        if (first.Year == last.Year && first.Month == last.Month)
-        {
-            return $"{first.Day}–{lastText}";
-        }
-
-        return first.Year == last.Year ? $"{first.ToString("d MMM", culture)} – {lastText}" : $"{first.ToString("d MMM yyyy", culture)} – {lastText}";
-    }
-
-    /// <summary>
-    /// The chart's days: the latest ones, or a first and last day chosen on a calendar, with arrows that
-    /// move chosen days back or forward by their own length, never past today.
-    /// </summary>
-    private StackPanel CreateChartDays()
-    {
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        var latestName = range switch { "month" => "Last 30 Days", "year" => "Last 12 Months", _ => "Last 7 Days" };
-        var label = chartDays is { } shown ? DaysText(shown) : latestName;
-
-        var picker = new Button
-        {
-            Content = Ui.Row(8, Ui.Icon(Glyphs.Calendar, 14), new TextBlock { Text = label, FontSize = Ui.BodySize }),
-            Padding = new Thickness(12, 6, 12, 7),
-            CornerRadius = new CornerRadius(Theme.ControlRadius),
-        };
-        AutomationProperties.SetName(picker, $"Days for the Chart: {label}");
-        ToolTipService.SetToolTip(picker, "Days for the Chart");
-        picker.Flyout = CreateDaysFlyout(today);
-
-        var row = Ui.Row(4, picker);
-
-        if (chartDays is { } days)
-        {
-            void Move(int steps)
-            {
-                var length = (days.Last.DayNumber - days.First.DayNumber + 1) * steps;
-                var first = days.First.AddDays(length);
-                var last = days.Last.AddDays(length);
-
-                if (last > today)
-                {
-                    first = first.AddDays(-(last.DayNumber - today.DayNumber));
-                    last = today;
-                }
-
-                _ = ChangeChartAsync(() => chartDays = (first, last));
-            }
-
-            var earlier = Ui.IconButton(Glyphs.Previous, "The Same Number of Days Before", (_, _) => Move(-1), 34);
-            var later = Ui.IconButton(Glyphs.Next, "The Same Number of Days After", (_, _) => Move(1), 34);
-            later.IsEnabled = days.Last < today;
-            var latest = Ui.TextButton("Latest", (_, _) => _ = ChangeChartAsync(() => chartDays = null));
-            row.Children.Add(earlier);
-            row.Children.Add(later);
-            row.Children.Add(latest);
-        }
-
-        return row;
-    }
-
-    /// <summary>A month calendar: the first click chooses the first day, the second the last; Show applies them.</summary>
-    private Flyout CreateDaysFlyout(DateOnly today)
-    {
-        var flyout = new Flyout();
-        DateOnly? first = chartDays?.First;
-        DateOnly? last = chartDays?.Last;
-        var isMarking = false;
-
-        var calendar = new CalendarView
-        {
-            SelectionMode = CalendarViewSelectionMode.Multiple,
-            MaxDate = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue)),
-            FirstDayOfWeek = global::Windows.Globalization.DayOfWeek.Monday,
-        };
-        var hint = Ui.Muted("", Theme, Ui.CaptionSize);
-        var show = Ui.PrimaryButton("Show", (_, _) =>
-        {
-            if (first is DateOnly start)
-            {
-                var end = last ?? start;
-                flyout.Hide();
-                _ = ChangeChartAsync(() => chartDays = start <= end ? (start, end) : (end, start));
-            }
-        });
-        show.Padding = new Thickness(16, 6, 16, 7);
-
-        void Mark()
-        {
-            isMarking = true;
-            calendar.SelectedDates.Clear();
-
-            if (first is DateOnly start)
-            {
-                var end = last ?? start;
-                var (low, high) = start <= end ? (start, end) : (end, start);
-
-                for (var day = low; day <= high; day = day.AddDays(1))
-                {
-                    calendar.SelectedDates.Add(new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue)));
-                }
-            }
-
-            isMarking = false;
-            hint.Text = first is null ? "Click the first day." : last is null ? "Now click the last day." : DaysText(first.Value <= last.Value ? (first.Value, last.Value) : (last.Value, first.Value));
-            show.IsEnabled = first is not null;
-        }
-
-        calendar.SelectedDatesChanged += (_, args) =>
-        {
-            if (isMarking)
-            {
-                return;
-            }
-
-            // A click adds a day, or takes one away when it was already marked: either way, it is the day clicked.
-            var clicked = args.AddedDates.Concat(args.RemovedDates).Select(date => DateOnly.FromDateTime(date.Date)).FirstOrDefault();
-
-            if (clicked == default || clicked > today)
-            {
-                return;
-            }
-
-            if (first is null || last is not null)
-            {
-                first = clicked;
-                last = null;
-            }
-            else
-            {
-                last = clicked;
-            }
-
-            // Changing the selection while it is being changed is refused: mark the days just after.
-            DispatcherQueue.TryEnqueue(Mark);
-        };
-
-        flyout.Opened += (_, _) =>
-        {
-            Mark();
-
-            if (first is DateOnly shownDay)
-            {
-                calendar.SetDisplayDate(new DateTimeOffset(shownDay.ToDateTime(TimeOnly.MinValue)));
-            }
-        };
-
-        var cancel = Ui.QuietButton("Cancel", (_, _) => flyout.Hide());
-        cancel.Padding = new Thickness(16, 6, 16, 7);
-        var buttons = Ui.Row(8, cancel, show);
-        buttons.HorizontalAlignment = HorizontalAlignment.Right;
-        var heading = Ui.Text("Days for the Chart", Theme);
-        heading.FontWeight = FontWeights.SemiBold;
-        flyout.Content = Ui.Column(10, heading, calendar, hint, buttons);
-
-        return flyout;
-    }
-
-    private async Task ChangeChartAsync(Action change)
-    {
-        change();
-        await LoadAsync();
-    }
-
-    private Grid CreateBars(ActivityChart chart)
-    {
-        var bars = new Grid { ColumnSpacing = chart.Bars.Count > 12 ? 2 : 8, Height = ChartHeight + 24 };
-        var labelEvery = Math.Max(1, chart.Bars.Count / 8);
-        AutomationProperties.SetName(bars, $"{chart.Caption}: {chart.TotalText}");
-
-        for (var index = 0; index < chart.Bars.Count; index++)
-        {
-            var bar = chart.Bars[index];
-            bars.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            var share = chart.ScaleTop > 0 ? bar.Value / chart.ScaleTop : 0;
-            var barHeight = Math.Max(bar.Value > 0 ? 3 : 0, share * ChartHeight);
-            var rectangle = new Rectangle
-            {
-                Height = barHeight,
-                RadiusX = 3,
-                RadiusY = 3,
-                Fill = new SolidColorBrush(Theme.Accent),
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, 22),
-            };
-
-            ToolTipService.SetToolTip(rectangle, $"{bar.Title}: {bar.ValueText}");
-            Grid.SetColumn(rectangle, index);
-            bars.Children.Add(rectangle);
-
-            var showsLabel = index % labelEvery == 0;
-
-            if (showsLabel)
-            {
-                var axisLabel = Ui.Muted(bar.AxisLabel, Theme, 11);
-                axisLabel.VerticalAlignment = VerticalAlignment.Bottom;
-                axisLabel.HorizontalAlignment = HorizontalAlignment.Center;
-                axisLabel.TextWrapping = TextWrapping.NoWrap;
-                Grid.SetColumn(axisLabel, index);
-                bars.Children.Add(axisLabel);
-            }
-        }
-
-        var baseline = new Rectangle { Height = 1, Fill = new SolidColorBrush(Theme.Ghost), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 21) };
-        Grid.SetColumnSpan(baseline, Math.Max(1, chart.Bars.Count));
-        bars.Children.Add(baseline);
-
-        return bars;
-    }
-
     // Levels, forecast, skills
 
     private Grid CreateLevels(IReadOnlyList<LevelProgress> levels)
@@ -538,6 +293,7 @@ public sealed class ProgressView(AppState app, INavigator navigator) : AppView(a
     private TextBlock? CreateTomorrow(IReadOnlyList<ForecastDay> forecast)
     {
         var count = forecast.Count > 1 ? forecast[1].Count : 0;
+
         return count > 0 ? Ui.Text($"Tomorrow: {Format(count)} {(count == 1 ? "character" : "characters")} to review", Theme) : null;
     }
 
