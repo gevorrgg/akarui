@@ -1,5 +1,4 @@
 /** One learner's progress and preferences. Changes are kept in memory and handed to storage as they happen. */
-import { isKanji } from './kana.ts';
 import { clamp, sum } from './numbers.ts';
 import { DAY, toDayKey } from './dates.ts';
 import {
@@ -8,7 +7,7 @@ import {
   type ReviewRecord, type WordProgress,
 } from './learnerData.ts';
 import { getRecallChance, getStrength, isDue, MASTERED_STRENGTH, updateMemory, type Memory, type Rating, type ReviewPolicy } from './memory.ts';
-import { isWordLearned, LearnedWords, type WordReview, type WordStorage } from './LearnedWords.ts';
+import { LearnedWords, type WordReview, type WordStorage } from './LearnedWords.ts';
 import type { TrainingProfile } from './profiles.ts';
 import type { Settings } from './settings.ts';
 import type { Skill } from './skills.ts';
@@ -65,8 +64,6 @@ function strengthenMiss<Review extends { rating: Rating; evidence: number }>(rev
 
 /** The chance of recall wanted for characters marked "Repeat more often". At 95% intervals are 2.2 times shorter than at 90%. */
 export const MARKED_RETENTION = 0.95;
-
-export const LONGEST_WAIT_OF_UNLEARNED_WORD = 7;
 
 /** The memory of something the learner already knew before the app asked, so it need not prove itself tomorrow. */
 function createKnownMemory(now: number): Memory {
@@ -131,18 +128,6 @@ export class Learner {
     const isMarked = symbols.some(symbol => this.isRepeatedMoreOften(symbol));
 
     return isMarked ? { ...study, desiredRetention: Math.max(study.desiredRetention, MARKED_RETENTION) } : study;
-  }
-
-  /**
-   * Until a word has had enough right answers it comes back at least every week, so that they do not take
-   * years. Kana words that only serve to practise reading kana are not held to this.
-   */
-  getWordReviewPolicy(word: WordProgress): ReviewPolicy {
-    const policy = this.getReviewPolicy([...word.text]);
-
-    const isLearnedAsWord = word.meaning !== null || [...word.text].some(isKanji);
-
-    return !isLearnedAsWord || isWordLearned(word) ? policy : { ...policy, longestIntervalDays: Math.min(policy.longestIntervalDays, LONGEST_WAIT_OF_UNLEARNED_WORD) };
   }
 
   isRepeatedMoreOften(symbol: string): boolean {

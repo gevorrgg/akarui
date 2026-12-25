@@ -1,12 +1,9 @@
-/** Common words written in kana, and how many right answers it takes to learn a word. */
+/** Common words written in kana: when they come, how they are asked and what is accepted. */
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { ContentLibrary } from '../../engine/content/ContentLibrary.ts';
-import { DAY } from '../../engine/core/dates.ts';
 import { romajiToHiragana } from '../../engine/core/kana.ts';
-import { LONGEST_WAIT_OF_UNLEARNED_WORD, type Learner } from '../../engine/core/Learner.ts';
-import { isWordLearned } from '../../engine/core/LearnedWords.ts';
+import type { Learner } from '../../engine/core/Learner.ts';
 import { completeWordProgress, type WordProgress } from '../../engine/core/learnerData.ts';
-import { getNextReviewTime } from '../../engine/core/memory.ts';
 import { RandomSource } from '../../engine/core/random.ts';
 import { findExercise } from '../../engine/exercises/index.ts';
 import { evaluateAnswer, getPerfectAnswer } from '../../engine/questions/evaluateAnswer.ts';
@@ -26,10 +23,6 @@ beforeAll(async () => {
 
 function listEverydaySteps(asked: QuestionStep[]): QuestionStep[] {
   return asked.filter(({ exercise }) => exercise.isAboutEverydayWords);
-}
-
-function createWord(changes: Partial<WordProgress>): WordProgress {
-  return { text: '学校', shownAt: START, reading: null, meaning: null, rightAnswerCount: 0, unaidedDayCount: 0, lastUnaidedDay: '', ...changes };
 }
 
 describe('everyday words', () => {
@@ -107,39 +100,10 @@ describe('everyday words', () => {
   });
 });
 
-describe('a word', () => {
-  test('is learned after 20 right answers, or up to 30 when it was missed', () => {
-    const missedOften = { ...learner.shownWordTexts.map(text => learner.getWordProgress(text)!.reading).find(reading => reading !== null)!, lapseCount: 15 };
+describe('a word saved before meanings were remembered', () => {
+  test('keeps what it had', () => {
+    const saved = { text: '学校', shownAt: START, reading: null, unaidedDayCount: 1, lastUnaidedDay: '2026-01-05' };
 
-    expect(isWordLearned(createWord({ rightAnswerCount: 19 }))).toBe(false);
-    expect(isWordLearned(createWord({ rightAnswerCount: 20 }))).toBe(true);
-    expect(isWordLearned(createWord({ rightAnswerCount: 29, reading: missedOften }))).toBe(false);
-    expect(isWordLearned(createWord({ rightAnswerCount: 30, reading: missedOften }))).toBe(true);
-  });
-
-  test('comes back at least once a week until then, and later only when it is due', () => {
-    const reading = { stability: 60, difficulty: 5, lastReviewedAt: START, reviewCount: 8, lapseCount: 0, unaidedSuccessCount: 8, wasLastAnswerCorrect: true, lastExerciseId: 'type-word', rightDayCount: 8 };
-    const getWait = (word: WordProgress) => (getNextReviewTime(reading, learner.getWordReviewPolicy(word)) - START) / DAY;
-
-    expect(getWait(createWord({ reading, rightAnswerCount: 8 }))).toBe(LONGEST_WAIT_OF_UNLEARNED_WORD);
-    expect(getWait(createWord({ reading, rightAnswerCount: 20 }))).toBeGreaterThan(50);
-  });
-
-  test('counts right answers of every kind', () => {
-    const counts = new Map<string, number>();
-    steps.forEach(({ question }) => question.wordText && counts.set(question.wordText, (counts.get(question.wordText) ?? 0) + 1));
-    const words = learner.shownWordTexts.map(text => learner.getWordProgress(text)!);
-
-    expect(words.some(({ rightAnswerCount, reading }) => rightAnswerCount > (reading?.reviewCount ?? 0) && reading !== null)).toBe(true);
-    expect(words.every(({ text, rightAnswerCount }) => rightAnswerCount <= (counts.get(text) ?? 0))).toBe(true);
-  });
-
-  test('saved before answers were counted keeps its right readings, and one known from the start stays learned', () => {
-    const reading = { stability: 9, difficulty: 5, lastReviewedAt: START, reviewCount: 7, lapseCount: 2, unaidedSuccessCount: 3, wasLastAnswerCorrect: true, lastExerciseId: 'type-word' };
-    const { meaning, rightAnswerCount, ...savedEarlier } = createWord({ reading });
-    const upgrade = (saved: object) => completeWordProgress(saved as WordProgress);
-
-    expect(upgrade(savedEarlier)).toMatchObject({ meaning: null, rightAnswerCount: 5 });
-    expect(isWordLearned(upgrade({ ...savedEarlier, reading: { ...reading, lapseCount: 0, lastExerciseId: '' } }))).toBe(true);
+    expect(completeWordProgress(saved as unknown as WordProgress)).toEqual({ ...saved, meaning: null });
   });
 });

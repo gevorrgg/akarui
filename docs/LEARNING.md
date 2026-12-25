@@ -63,14 +63,6 @@ It is due from the morning of that day, whatever hour it was studied. A miss sta
 often", only the date changes: what FSRS stores stays the same. Characters marked as known are not held to these waits.
 For progress saved before days were counted, the count is filled in only for what was last asked on the day it was first shown.
 
-## When a word is learned
-
-A word counts as learned after 20 right answers, and each miss asks for one more, up to 30. Answers of every kind count:
-reading it, hearing it, meeting it in a sentence, writing its kanji. Until then it comes back at least once a week,
-also when FSRS would wait longer. Afterwards FSRS alone decides. Without the weekly limit the words of the first month
-had 17 to 34 right answers after 90 simulated days; with it, 22 to 36. A word marked as known counts as learned at once.
-Statistics shows how many words are learned.
-
 ## Everyday words written in kana
 
 これ, とても, もう: no kanji leads to such words, though every text is full of them. 300 of them, 200 in hiragana and 100
@@ -82,6 +74,7 @@ left out, because they are grammar.
   meaning or from a sentence with a gap.
 - One comes for every two characters met, so the two keep pace, and they take at most half of the day's new words.
 - A session brings characters, words with kanji or everyday words, never two of these, to stay within three kinds of exercise.
+- Statistics counts a word as learned once it was recalled without options on 2 different days and not missed since.
 - They are left out when the learner studies kana, one level, a list or chosen characters.
 
 ## When the next stage opens
@@ -158,23 +151,26 @@ Someone studies 90 days, at most 25 minutes a day, with N5 to N3 and 10 new char
 | Person | | Characters met | known | can write | Words known | Answers a day | Due at the end of days 26-30, 56-60, 86-90 | Asked before shown |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Weak | before | 133 | 17 | 56 | 78 | 206 | 66, 65, 68 | 667 |
-| | now | 112 | 48 | 66 | 167 | 122 | 9, 12, 14 | 0 |
+| | now | 112 | 46 | 69 | 161 | 122 | 11, 10, 12 | 0 |
 | Medium | before | 256 | 75 | 153 | 256 | 208 | 52, 65, 79 | 1254 |
-| | now | 211 | 140 | 176 | 333 | 132 | 9, 10, 13 | 0 |
+| | now | 229 | 141 | 189 | 341 | 131 | 6, 8, 8 | 0 |
 | Strong | before | 332 | 153 | 262 | 421 | 206 | 57, 73, 76 | 1612 |
-| | now | 287 | 227 | 273 | 459 | 138 | 9, 10, 14 | 0 |
+| | now | 320 | 256 | 301 | 508 | 134 | 6, 6, 6 | 0 |
 | Medium, writing very hard | before | 190 | 60 | 11 | 197 | 194 | 63, 80, 80 | 990 |
-| | now | 128 | 54 | 26 | 196 | 109 | 12, 17, 27 | 0 |
+| | now | 133 | 63 | 16 | 212 | 109 | 9, 14, 37 | 0 |
 
 "Due" counts characters with something overdue, by what each version schedules: the old engine also scheduled readings and
 vocabulary for each character, so the two numbers are not quite the same thing. For the learner who finds writing very hard the
-backlog is the largest, and it grows slowly: 27 after 90 days, 37 after 150 and 52 after 240, with 204 characters met by then.
+backlog is the largest, and it grows slowly: 37 after 90 days and 58 after 240, with 214 characters met by then.
 That is about half a day of practice.
 
 What the simulation led to: the 35% limit and the pause for writing. Without them that learner's writing backlog kept growing.
 
-Everyday words and the 20 answers for each word share the same 25 minutes a day with the kanji. Against the plan without them
-the medium learner knows 62 more words after 90 days and has met 38 fewer characters.
+Everyday words share the same 25 minutes a day with the kanji. Against the plan without them the medium learner knows 70 more
+words after 90 days and has met 20 fewer characters.
+
+A fixed number of answers for each word (20 to 30, with a review at least every week until then) was tried and taken out: it
+took time from new words, and the strong learner knew 49 fewer after 90 days, while the others gained nothing.
 
 Before that, the short first waits (a day, two days, a week) were compared with FSRS dates alone: weak, medium and strong learners
 remember more characters for the same number of answers a day, and less is overdue. The strong learner meets 25 fewer

@@ -3,23 +3,10 @@ import { toDayKey } from './dates.ts';
 import type { WordProgress } from './learnerData.ts';
 import { updateMemory, type Memory, type Rating } from './memory.ts';
 
-/** So many right answers make a word learned, and each miss asks for one more… */
-export const ANSWERS_TO_LEARN_WORD = 20;
-/** …up to this many. */
-export const MOST_ANSWERS_TO_LEARN_WORD = 30;
-
-/** Whether the word was answered right often enough, whatever kinds of question asked for it. */
-export function isWordLearned({ rightAnswerCount, reading, meaning }: WordProgress): boolean {
-  const missCount = (reading?.lapseCount ?? 0) + (meaning?.lapseCount ?? 0);
-
-  return rightAnswerCount >= Math.min(MOST_ANSWERS_TO_LEARN_WORD, ANSWERS_TO_LEARN_WORD + missCount);
-}
-
 /** What an answer to a question about a word showed. */
 export interface WordReview {
   text: string;
-  /** What the question tested. Null when it only used the word, for example to write one of its kanji. */
-  tested: 'reading' | 'meaning' | null;
+  tested: 'reading' | 'meaning';
   rating: Rating;
   evidence: number;
   isUnaided: boolean;
@@ -61,13 +48,13 @@ export class LearnedWords {
   }
 
   show(text: string, now: number): void {
-    this.save({ text, shownAt: now, reading: null, meaning: null, rightAnswerCount: 0, unaidedDayCount: 0, lastUnaidedDay: '' });
+    this.save({ text, shownAt: now, reading: null, meaning: null, unaidedDayCount: 0, lastUnaidedDay: '' });
   }
 
   markAsKnown(text: string, memory: Memory, now: number): void {
     const shownAt = this.find(text)?.shownAt ?? now;
     const memories = { reading: memory, meaning: memory };
-    this.save({ text, shownAt, ...memories, rightAnswerCount: ANSWERS_TO_LEARN_WORD, unaidedDayCount: 1, lastUnaidedDay: toDayKey(now) });
+    this.save({ text, shownAt, ...memories, unaidedDayCount: 1, lastUnaidedDay: toDayKey(now) });
   }
 
   /** @param review Its evidence is already adjusted for a miss. */
@@ -78,22 +65,12 @@ export class LearnedWords {
       return;
     }
 
-    const isRight = rating !== 'again';
-    const rightAnswerCount = progress.rightAnswerCount + (isRight ? 1 : 0);
-
-    if (tested === null) {
-      this.save({ ...progress, rightAnswerCount });
-
-      return;
-    }
-
     const memory = updateMemory(progress[tested] ?? undefined, { rating, reviewedAt: answeredAt, evidence, isUnaided, exerciseId });
     const today = toDayKey(answeredAt);
-    const isFirstUnaidedSuccessToday = isRight && isUnaided && progress.lastUnaidedDay !== today;
+    const isFirstUnaidedSuccessToday = rating !== 'again' && isUnaided && progress.lastUnaidedDay !== today;
 
     this.save({
       ...progress,
-      rightAnswerCount,
       [tested]: memory,
       unaidedDayCount: progress.unaidedDayCount + (isFirstUnaidedSuccessToday ? 1 : 0),
       lastUnaidedDay: isFirstUnaidedSuccessToday ? today : progress.lastUnaidedDay,

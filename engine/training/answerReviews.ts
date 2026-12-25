@@ -111,17 +111,11 @@ function getSkillUsedInWord(library: ContentLibrary, { symbol, wordText }: Quest
 }
 
 function createWordReview({ exercise, question, rating }: JudgedQuestion): WordReview | undefined {
-  if (question.wordText === undefined) {
+  const { testsWordReading, isAboutEverydayWords, evidence, answerMode } = exercise;
+
+  if (question.wordText === undefined || (!testsWordReading && !isAboutEverydayWords)) {
     return undefined;
   }
 
-  return { text: question.wordText, tested: getTestedSide(exercise), rating, evidence: exercise.evidence, isUnaided: exercise.answerMode === 'recall' };
-}
-
-function getTestedSide({ testsWordReading, isAboutEverydayWords }: Exercise): WordReview['tested'] {
-  if (isAboutEverydayWords) {
-    return 'meaning';
-  }
-
-  return testsWordReading ? 'reading' : null;
+  return { text: question.wordText, tested: isAboutEverydayWords ? 'meaning' : 'reading', rating, evidence, isUnaided: answerMode === 'recall' };
 }

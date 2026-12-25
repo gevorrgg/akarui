@@ -3,12 +3,12 @@ import { ALL_LEVELS, getLevelFileName, getLevelName } from '../../content/Conten
 import type { KanjiLevelFile, Word } from '../../content/types.ts';
 import { DAY, formatDuration } from '../../core/dates.ts';
 import type { Learner } from '../../core/Learner.ts';
-import { isWordLearned } from '../../core/LearnedWords.ts';
 import type { WordProgress } from '../../core/learnerData.ts';
 import { SKILL_NAMES } from '../../core/skills.ts';
 import {
   countLearned, getAccuracy, getAverageStrengthBySkill, getDifficultCharacters, getProgressByLevel, getRetentionRate, getReviewForecast, getTotalTime,
 } from '../../core/statistics.ts';
+import { isWordKnown } from '../../training/learningPlan.ts';
 import { getScript } from '../../training/progress.ts';
 import { getNextReviewOf } from '../../training/scheduledReviews.ts';
 import { describeActivitySquares, describeChart, describeRangeChart, describeYearSquares, formatWeekday, listActivityYears, type ChartMetric, type ChartRange } from '../activity.ts';
@@ -172,7 +172,7 @@ function describeLevels(context: EngineContext, learner: Learner): unknown[] {
   return [...levelProgress, ...kanaProgress, ...describeWordProgress(context, learner)];
 }
 
-/** How many words had the right answers it takes to learn one, of those met so far, and of all everyday words. */
+/** How many words were recalled on different days, of those met so far, and of all everyday words. */
 function describeWordProgress({ library }: EngineContext, learner: Learner): unknown[] {
   const isEveryday = ({ text }: WordProgress) => library.isEverydayWord(text);
   const shownWords = learner.shownWordTexts.map(text => learner.getWordProgress(text)!);
@@ -180,8 +180,8 @@ function describeWordProgress({ library }: EngineContext, learner: Learner): unk
   const otherWords = shownWords.filter(word => !isEveryday(word));
 
   return [
-    { name: 'Everyday words', learnedCount: everydayWords.filter(isWordLearned).length, startedCount: everydayWords.length, totalCount: library.everydayWords.length },
-    { name: 'Words with kanji', learnedCount: otherWords.filter(isWordLearned).length, startedCount: otherWords.length, totalCount: otherWords.length },
+    { name: 'Everyday words', learnedCount: everydayWords.filter(isWordKnown).length, startedCount: everydayWords.length, totalCount: library.everydayWords.length },
+    { name: 'Words with kanji', learnedCount: otherWords.filter(isWordKnown).length, startedCount: otherWords.length, totalCount: otherWords.length },
   ];
 }
 

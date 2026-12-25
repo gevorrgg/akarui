@@ -61,7 +61,7 @@ tables:
 | Table | Holds |
 | --- | --- |
 | `characters` | one row per character: the memory of each skill, readings chosen, notes |
-| `words` | one row per word that was shown: when, how well it is read or, for everyday kana words, understood, and how many right answers it had |
+| `words` | one row per word that was shown: when, how well it is read or, for everyday kana words, understood |
 | `general` | settings, session types, daily activity, characters marked "Repeat more often" |
 | `reviews` | every answer ever given, for statistics, backups and sync |
 

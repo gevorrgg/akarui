@@ -1,7 +1,6 @@
 /** What is saved about a learner, and how data from earlier versions is brought up to date. */
 import type { PreferredReadings } from '../content/ContentLibrary.ts';
 import type { KanjiLevel } from '../content/types.ts';
-import { ANSWERS_TO_LEARN_WORD } from './LearnedWords.ts';
 import { completeRightDayCount, type Memory } from './memory.ts';
 import { createBuiltInProfiles, createProfile, DEFAULT_PROFILE_ID, isBuiltInProfile, type TrainingProfile } from './profiles.ts';
 import { completeSettings, type Settings } from './settings.ts';
@@ -29,8 +28,6 @@ export interface WordProgress {
   reading: Memory | null;
   /** How well the meaning of an everyday kana word is known. Null until it has been asked, and for words with kanji. */
   meaning: Memory | null;
-  /** Right answers to questions of any kind about the word. It takes about 20 to learn one. */
-  rightAnswerCount: number;
   /** On how many different days it was read right with nothing to choose from. */
   unaidedDayCount: number;
   /** The last of those days ("2026-12-23"), or empty. */
@@ -181,18 +178,7 @@ export function completeCharacterProgress(saved: CharacterProgress): CharacterPr
 export function completeWordProgress(saved: WordProgress): WordProgress {
   const reading = saved.reading && completeRightDayCount(saved.reading, saved.shownAt);
 
-  return { ...saved, reading, meaning: saved.meaning ?? null, rightAnswerCount: saved.rightAnswerCount ?? countRightReadings(reading) };
-}
-
-/** For words saved before right answers were counted. */
-function countRightReadings(reading: Memory | null): number {
-  if (!reading) {
-    return 0;
-  }
-
-  const wasKnownFromTheStart = reading.lastExerciseId === '';
-
-  return wasKnownFromTheStart ? ANSWERS_TO_LEARN_WORD : reading.reviewCount - reading.lapseCount;
+  return { ...saved, reading, meaning: saved.meaning ?? null };
 }
 
 /** The format of the first version of the app, which kept everything in localStorage. */

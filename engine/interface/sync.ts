@@ -109,7 +109,6 @@ function mergeWord(local: WordProgress, other: WordProgress): WordProgress {
     shownAt: Math.min(local.shownAt, other.shownAt),
     reading: chooseMemory(local.reading ?? undefined, other.reading ?? undefined) ?? null,
     meaning: chooseMemory(local.meaning ?? undefined, other.meaning ?? undefined) ?? null,
-    rightAnswerCount: Math.max(local.rightAnswerCount, other.rightAnswerCount),
     unaidedDayCount: Math.max(local.unaidedDayCount, other.unaidedDayCount),
     lastUnaidedDay: local.lastUnaidedDay > other.lastUnaidedDay ? local.lastUnaidedDay : other.lastUnaidedDay,
   };

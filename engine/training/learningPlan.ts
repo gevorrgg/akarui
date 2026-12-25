@@ -84,3 +84,8 @@ export function isOnlyTraced(writing: Memory | undefined): boolean {
 export function isConfidentlyRead(word: WordProgress): boolean {
   return word.unaidedDayCount >= DAYS_UNTIL_CONFIDENT && isHeldInMemory(word.reading);
 }
+
+/** Recalled without options on different days and not missed since: the meaning of an everyday word, the reading of any other. */
+export function isWordKnown(word: WordProgress): boolean {
+  return isConfidentlyRead(word) || (word.unaidedDayCount >= DAYS_UNTIL_CONFIDENT && isHeldInMemory(word.meaning));
+}
