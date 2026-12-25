@@ -65,9 +65,11 @@ function strengthenMiss<Review extends { rating: Rating; evidence: number }>(rev
 /** The chance of recall wanted for characters marked "Repeat more often". At 95% intervals are 2.2 times shorter than at 90%. */
 export const MARKED_RETENTION = 0.95;
 
-/** The memory of something the learner already knew before the app asked. */
+/** The memory of something the learner already knew before the app asked, so it need not prove itself tomorrow. */
 function createKnownMemory(now: number): Memory {
-  return updateMemory(undefined, { rating: 'easy', reviewedAt: now, evidence: 1, isUnaided: true, exerciseId: '' });
+  const { rightDayCount, ...memory } = updateMemory(undefined, { rating: 'easy', reviewedAt: now, evidence: 1, isUnaided: true, exerciseId: '' });
+
+  return memory;
 }
 
 export class Learner {

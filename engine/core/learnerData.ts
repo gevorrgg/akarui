@@ -1,7 +1,7 @@
 /** What is saved about a learner, and how data from earlier versions is brought up to date. */
 import type { PreferredReadings } from '../content/ContentLibrary.ts';
 import type { KanjiLevel } from '../content/types.ts';
-import type { Memory } from './memory.ts';
+import { completeRightDayCount, type Memory } from './memory.ts';
 import { createBuiltInProfiles, createProfile, DEFAULT_PROFILE_ID, isBuiltInProfile, type TrainingProfile } from './profiles.ts';
 import { completeSettings, type Settings } from './settings.ts';
 import type { Skill } from './skills.ts';
@@ -165,6 +165,16 @@ export function completeGeneralData(saved: SavedGeneralData): GeneralData {
     activeProfileId: activeProfileExists ? saved.activeProfileId! : profiles[0].id,
     settings: upgradePalette(completeSettings(saved.settings), saved.version ?? DATA_VERSION),
   };
+}
+
+export function completeCharacterProgress(saved: CharacterProgress): CharacterProgress {
+  const memories = Object.entries(saved.memories).map(([skill, memory]) => [skill, completeRightDayCount(memory, saved.introducedAt)]);
+
+  return { ...saved, memories: Object.fromEntries(memories) };
+}
+
+export function completeWordProgress(saved: WordProgress): WordProgress {
+  return { ...saved, reading: saved.reading && completeRightDayCount(saved.reading, saved.shownAt) };
 }
 
 /** The format of the first version of the app, which kept everything in localStorage. */

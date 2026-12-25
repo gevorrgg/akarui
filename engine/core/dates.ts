@@ -19,6 +19,15 @@ export function getDaysBefore(timestamp: number, dayCount: number): Date {
   return date;
 }
 
+/** Midnight at the start of the local day this many days later, whatever the time was. */
+export function getStartOfDayAfter(timestamp: number, dayCount: number): number {
+  const date = new Date(timestamp);
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() + dayCount);
+
+  return date.getTime();
+}
+
 /** The last days, oldest first, ending today. */
 export function listRecentDays(timestamp: number, dayCount: number): Date[] {
   return Array.from({ length: dayCount }, (_, index) => getDaysBefore(timestamp, dayCount - 1 - index));

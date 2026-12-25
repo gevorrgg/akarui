@@ -7,7 +7,7 @@ moves a platform forward.
 
 | Part | Written | Built | Run and looked at | Automated tests |
 | --- | --- | --- | --- | --- |
-| Engine (`engine/interface`) | yes | yes | through every app below | 235 unit tests pass, including the built bundle |
+| Engine (`engine/interface`) | yes | yes | through every app below | 239 unit tests pass, including the built bundle |
 | Windows | yes | yes | yes: every page, a session, the title bar, the cards | `Akarui.Shared.Tests`: 53 pass |
 | Linux | yes | yes (WSL, Ubuntu 24.04) | yes: every page, a session, settings, a second launch | same shared tests |
 | Android | yes | yes: debug and release (R8) | yes, on an emulator (phone, and a tablet-sized display) | 7 unit tests and 16 of 18 device tests pass (the other two need the reading library) |

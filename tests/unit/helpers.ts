@@ -64,6 +64,8 @@ interface SimulationOptions {
   learner: Learner;
   profile?: Partial<TrainingProfile>;
   dayCount: number;
+  /** On which day after the start the studying begins. */
+  firstDay?: number;
   seed?: number;
   script?: Script;
   hasAudio?: boolean;
@@ -77,13 +79,13 @@ interface SimulationOptions {
 
 /** Studies one session a day, or more, and returns every question asked. */
 export function simulateLearner(options: SimulationOptions): QuestionStep[] {
-  const { library, learner, dayCount, seed = 1, hasAudio = true, sessionsPerDay = 1, getSuccessChance, includesExtraExercises, onStep } = options;
+  const { library, learner, dayCount, firstDay = 0, seed = 1, hasAudio = true, sessionsPerDay = 1, getSuccessChance, includesExtraExercises, onStep } = options;
   const random = new RandomSource(seed);
   const profile = createProfile(options.profile ?? {});
   const askedSteps: QuestionStep[] = [];
 
   for (let sessionIndex = 0; sessionIndex < dayCount * sessionsPerDay; sessionIndex++) {
-    const day = Math.floor(sessionIndex / sessionsPerDay);
+    const day = firstDay + Math.floor(sessionIndex / sessionsPerDay);
     let now = START + day * DAY + (sessionIndex % sessionsPerDay) * HOUR;
     const session = new Session({ library, learner, profile, random, hasAudio, includesExtraExercises, getNow: () => now });
 

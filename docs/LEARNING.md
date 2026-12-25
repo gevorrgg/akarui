@@ -47,6 +47,20 @@ FSRS-5 decides when each memory is due. It is neither replaced nor tuned. What i
 The readings of a kanji (on, kun) are learned through words. Their memories still grow with every word
 that uses them and are shown in statistics, but they are not asked on their own.
 
+FSRS counts every right answer, so five on one day could postpone a review by almost two weeks, though they say little
+about tomorrow. Until a memory has lasted overnight a few times, its next review therefore comes no later than:
+
+| Right on | Next review at the latest |
+| --- | --- |
+| 1 day, however many times | the next day |
+| 2 different days | 2 days later |
+| 3 different days | 7 days later |
+| 4 and more | when FSRS says |
+
+It is due from the morning of that day, whatever hour it was studied. A miss starts the count again. As with "Repeat more
+often", only the date changes: what FSRS stores stays the same. Characters marked as known are not held to these waits.
+For progress saved before days were counted, the count is filled in only for what was last asked on the day it was first shown.
+
 Reading and writing advance separately:
 
 | Next step | Opens when | Why |
@@ -119,19 +133,24 @@ Someone studies 90 days, at most 25 minutes a day, with N5 to N3 and 10 new char
 | Person | | Characters met | known | can write | Words known | Answers a day | Due at the end of days 26-30, 56-60, 86-90 | Asked before shown |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Weak | before | 133 | 17 | 56 | 78 | 206 | 66, 65, 68 | 667 |
-| | now | 126 | 43 | 57 | 111 | 119 | 17, 16, 18 | 0 |
+| | now | 127 | 51 | 70 | 126 | 118 | 7, 11, 15 | 0 |
 | Medium | before | 256 | 75 | 153 | 256 | 208 | 52, 65, 79 | 1254 |
-| | now | 255 | 142 | 194 | 269 | 127 | 8, 9, 10 | 0 |
+| | now | 249 | 159 | 202 | 271 | 125 | 6, 8, 8 | 0 |
 | Strong | before | 332 | 153 | 262 | 421 | 206 | 57, 73, 76 | 1612 |
-| | now | 380 | 269 | 320 | 429 | 131 | 5, 6, 7 | 0 |
+| | now | 354 | 283 | 331 | 400 | 130 | 5, 6, 6 | 0 |
 | Medium, writing very hard | before | 190 | 60 | 11 | 197 | 194 | 63, 80, 80 | 990 |
-| | now | 164 | 67 | 15 | 180 | 108 | 15, 29, 40 | 0 |
+| | now | 148 | 67 | 21 | 169 | 104 | 10, 18, 40 | 0 |
 
 "Due" counts characters with something overdue, by what each version schedules: the old engine also scheduled readings and
 vocabulary for each character, so the two numbers are not quite the same thing. For the learner who finds writing very hard the
-backlog levels off: after 240 days it is 49, all of it writing, which is about one day of practice.
+backlog grows ever more slowly: 40 after 90 days, 47 after 200 and 54 after 240, with 261 characters met by then. That is
+about half a day of practice.
 
 What the simulation led to: the 35% limit and the pause for writing. Without them that learner's writing backlog kept growing.
+
+The short first waits (a day, two days, a week) were compared with FSRS dates alone: weak, medium and strong learners
+remember more characters for the same number of answers a day, and less is overdue. The strong learner meets 25 fewer
+characters and 34 fewer words are known in 90 days, because young material returns sooner.
 
 The simulated memory (`tools/simulation/HumanMemory.ts`) forgets by a half-life, not by the curve of FSRS, and its numbers were
 set before the first run. It still is a guess about people: it finds piled-up reviews and gaps in the plan, but it does not

@@ -54,7 +54,7 @@ describe('a session', () => {
     simulateLearner({ library, learner, dayCount: 20, getSuccessChance: () => 0.9 });
 
     const categoryShares = createShares({ writing: 80, reading: 20 });
-    const steps = simulateLearner({ library, learner, profile: { categoryShares }, dayCount: 1, getSuccessChance: () => 1 });
+    const steps = simulateLearner({ library, learner, profile: { categoryShares }, firstDay: 20, dayCount: 1, getSuccessChance: () => 1 });
     const counts = countBy(steps, step => step.exercise.category);
 
     expect(Object.keys(counts).filter(category => category !== 'writing' && category !== 'reading')).toEqual([]);

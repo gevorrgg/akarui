@@ -3,7 +3,8 @@ import type { IndexFile, KanaFile, Script } from '../../content/types.ts';
 import { formatDuration } from '../../core/dates.ts';
 import { Learner } from '../../core/Learner.ts';
 import {
-  completeGeneralData, createGeneralData, DATA_VERSION, type CharacterProgress, type SavedGeneralData, type WordProgress,
+  completeCharacterProgress, completeGeneralData, completeWordProgress, createGeneralData, DATA_VERSION, type CharacterProgress,
+  type SavedGeneralData, type WordProgress,
 } from '../../core/learnerData.ts';
 import { getTodaysWork } from '../../training/progress.ts';
 import { describeActivitySquares } from '../activity.ts';
@@ -36,8 +37,8 @@ function open(context: EngineContext, request: EngineRequest): unknown {
   context.library.addBasics(kana, index);
 
   const general = savedGeneral ? completeGeneralData(savedGeneral) : createGeneralData();
-  const characters = new Map(savedCharacters.map(progress => [progress.symbol, progress]));
-  const words = new Map(savedWords.map(progress => [progress.text, progress]));
+  const characters = new Map(savedCharacters.map(progress => [progress.symbol, completeCharacterProgress(progress)]));
+  const words = new Map(savedWords.map(progress => [progress.text, completeWordProgress(progress)]));
   context.learner = new Learner(context.storage, { characters, words, general });
 
   // A first start, or data from an earlier version: save it in its current form.

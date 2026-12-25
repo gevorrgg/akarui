@@ -2,7 +2,7 @@
  * The memory model: FSRS-5 with its published default weights. Every character has one memory
  * per skill. An evidence value weakens an update when the answer could have been guessed.
  */
-import { DAY, MINUTE } from './dates.ts';
+import { DAY, getStartOfDayAfter, MINUTE, toDayKey } from './dates.ts';
 import { clamp } from './numbers.ts';
 import type { Skill } from './skills.ts';
 
@@ -20,6 +20,11 @@ export interface Memory {
   unaidedSuccessCount: number;
   wasLastAnswerCorrect: boolean;
   lastExerciseId: string;
+  /**
+   * On how many different days in a row of reviews it was answered right since the last miss. Missing
+   * for what the learner knew already, and for memories from before this was counted.
+   */
+  rightDayCount?: number;
 }
 
 export interface ReviewEvent {
@@ -42,6 +47,12 @@ const LAPSE = { scale: 1.9395, difficultyPower: 0.11, stabilityPower: 0.29605, f
 const HARD_PENALTY = 0.2315;
 const EASY_BONUS = 2.9898;
 const SAME_DAY = { scale: 0.51655, offset: 0.6621 };
+
+/**
+ * The longest wait after right answers on one, two and three different days. FSRS lets several right
+ * answers within one day add up to a wait of weeks, though they say little about tomorrow.
+ */
+const LONGEST_FIRST_WAITS_IN_DAYS = [1, 2, 7];
 
 const FORGETTING_FACTOR = 19 / 81;
 const SHORTEST_STABILITY = 0.1;
@@ -72,7 +83,14 @@ export function getNextReviewTime(memory: Memory, policy: ReviewPolicy): number 
   const daysUntilForgotten = (memory.stability / FORGETTING_FACTOR) * (Math.pow(policy.desiredRetention, -2) - 1);
   const intervalInDays = Math.min(daysUntilForgotten, policy.longestIntervalDays);
 
-  return memory.lastReviewedAt + intervalInDays * DAY;
+  return Math.min(memory.lastReviewedAt + intervalInDays * DAY, getLatestFirstReview(memory));
+}
+
+/** By when a young memory has to prove itself again: from the morning of that day, at any hour. */
+function getLatestFirstReview({ rightDayCount, lastReviewedAt }: Memory): number {
+  const longestWait = rightDayCount ? LONGEST_FIRST_WAITS_IN_DAYS[rightDayCount - 1] : undefined;
+
+  return longestWait === undefined ? Infinity : getStartOfDayAfter(lastReviewedAt, longestWait);
 }
 
 export function isDue(memory: Memory, policy: ReviewPolicy, now: number): boolean {
@@ -151,7 +169,39 @@ function createMemory(event: ReviewEvent): Memory {
     unaidedSuccessCount: isCorrect && event.isUnaided ? 1 : 0,
     wasLastAnswerCorrect: isCorrect,
     lastExerciseId: event.exerciseId,
+    rightDayCount: isCorrect ? 1 : 0,
   };
+}
+
+/** Several right answers on one day count once, and a miss starts the count again. */
+function countRightDays(memory: Memory, isCorrect: boolean, reviewedAt: number): number | undefined {
+  if (!isCorrect) {
+    return 0;
+  }
+
+  if (!memory.wasLastAnswerCorrect) {
+    return 1;
+  }
+
+  const wasRightToday = toDayKey(memory.lastReviewedAt) === toDayKey(reviewedAt);
+
+  return memory.rightDayCount === undefined || wasRightToday ? memory.rightDayCount : memory.rightDayCount + 1;
+}
+
+/**
+ * Fills in the count for a memory saved before days were counted, where it is certain: if the last
+ * answer was given on the day the material was first shown, it was right on one day at most.
+ */
+export function completeRightDayCount(memory: Memory, firstShownAt: number): Memory {
+  const wasPractised = memory.lastExerciseId !== '';
+  const isFromFirstDay = toDayKey(memory.lastReviewedAt) === toDayKey(firstShownAt);
+  const isCountMissing = memory.rightDayCount === undefined;
+
+  if (!isCountMissing || !wasPractised || !isFromFirstDay) {
+    return memory;
+  }
+
+  return { ...memory, rightDayCount: memory.wasLastAnswerCorrect ? 1 : 0 };
 }
 
 export function updateMemory(memory: Memory | undefined, event: ReviewEvent): Memory {
@@ -178,6 +228,7 @@ export function updateMemory(memory: Memory | undefined, event: ReviewEvent): Me
     unaidedSuccessCount: memory.unaidedSuccessCount + (isUnaidedSuccess ? 1 : 0),
     wasLastAnswerCorrect: isCorrect,
     lastExerciseId: event.exerciseId,
+    rightDayCount: countRightDays(memory, isCorrect, event.reviewedAt),
   };
 }
 

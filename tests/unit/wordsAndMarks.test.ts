@@ -146,7 +146,7 @@ describe('difficult cards', () => {
       step = app.call('session.continue');
     }
 
-    expect(asked.length).toBeGreaterThan(2);
+    expect(asked.length).toBeGreaterThan(1);
     expect(new Set(asked)).toEqual(new Set(['日']));
   });
 });

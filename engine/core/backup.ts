@@ -1,4 +1,7 @@
-import { completeGeneralData, DATA_VERSION, isExportFile, isVersionOneData, upgradeFromVersionOne, type ExportFile } from './learnerData.ts';
+import {
+  completeCharacterProgress, completeGeneralData, completeWordProgress, DATA_VERSION, isExportFile, isVersionOneData,
+  upgradeFromVersionOne, type ExportFile,
+} from './learnerData.ts';
 
 export function parseBackup(text: string): ExportFile {
   let content: unknown;
@@ -10,7 +13,9 @@ export function parseBackup(text: string): ExportFile {
   }
 
   if (isVersionOneData(content)) {
-    return upgradeFromVersionOne(content);
+    const upgraded = upgradeFromVersionOne(content);
+
+    return { ...upgraded, characters: upgraded.characters.map(completeCharacterProgress) };
   }
 
   if (isExportFile(content)) {
@@ -18,8 +23,9 @@ export function parseBackup(text: string): ExportFile {
       ...content,
       version: DATA_VERSION,
       general: completeGeneralData(content.general),
+      characters: content.characters.map(completeCharacterProgress),
       // Files from before version 4 know no words.
-      words: content.words ?? [],
+      words: (content.words ?? []).map(completeWordProgress),
       reviews: content.reviews ?? [],
     };
   }
