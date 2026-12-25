@@ -105,6 +105,10 @@ data class ActivitySquares(
     val streakText: String,
 )
 
+/** The offer to mark a whole alphabet as known, with the question to confirm it. */
+@Serializable
+data class KanaToConfirm(val script: String, val buttonLabel: String, val title: String, val question: String, val confirmLabel: String)
+
 @Serializable
 data class HomeState(
     val script: String,
@@ -119,6 +123,7 @@ data class HomeState(
     val today: TodaySummary,
     val activity: ActivitySquares,
     val hasStarted: Boolean,
+    val kanaToConfirm: KanaToConfirm? = null,
 )
 
 // One character
@@ -142,9 +147,19 @@ data class CharacterDetail(
     val words: List<WordPresentation> = emptyList(),
     val isIntroduced: Boolean,
     val isListed: Boolean,
+    /** Whether the learner marked it "Repeat more often". */
+    val isRepeatedOften: Boolean = false,
     val skills: List<SkillPresentation> = emptyList(),
     val note: String = "",
 )
+
+/** A card on the page of difficult cards. [missText] says how often it was missed, or nothing. */
+@Serializable
+data class DifficultCard(val symbol: String, val meaning: String, val missText: String = "")
+
+/** The cards marked "Repeat more often", and those the learner often misses without a mark. */
+@Serializable
+data class RepeatsState(val marked: List<DifficultCard>, val suggested: List<DifficultCard>)
 
 @Serializable
 data class CharacterTile(val symbol: String, val isIntroduced: Boolean, val strength: Double)
@@ -283,6 +298,8 @@ data class ExerciseInfo(
     val canBeHeard: Boolean = true,
     /** "like", "dislike" or "neutral": liked ones come more often in mixed sessions. */
     val preference: String = "neutral",
+    /** Whether it is part of the learning plan for the chosen script; the others are extra. */
+    val isCore: Boolean = false,
 )
 
 @Serializable

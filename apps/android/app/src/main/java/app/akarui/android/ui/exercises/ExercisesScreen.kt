@@ -22,6 +22,7 @@ import app.akarui.android.AppState
 import app.akarui.android.protocol.ExerciseInfo
 import app.akarui.android.protocol.NamedChoice
 import app.akarui.android.protocol.ProfilesState
+import app.akarui.android.protocol.RepeatsState
 import app.akarui.android.protocol.SessionTypeDetail
 import app.akarui.android.protocol.SettingsSection
 import app.akarui.android.protocol.SettingsState
@@ -41,6 +42,8 @@ internal data class ExercisesState(
     val settings: SettingsState,
     /** The kinds of exercise, in the engine's order, with what each trains. */
     val categories: List<NamedChoice>,
+    /** The cards marked "Repeat more often", and those often missed. */
+    val repeats: RepeatsState,
 ) {
     /** The settings sections that shape every session, shown at the end of Exercise Settings. */
     val learningSections: List<SettingsSection>
@@ -84,6 +87,11 @@ internal sealed interface ExercisesSubpage {
         override val savedName = "settings"
     }
 
+    /** The cards repeated more often, and those often missed. */
+    data object DifficultCards : ExercisesSubpage {
+        override val savedName = "difficult-cards"
+    }
+
     /** Which characters the session type takes, in which order, and which skills. */
     data object Characters : ExercisesSubpage {
         override val savedName = "characters"
@@ -98,6 +106,7 @@ internal sealed interface ExercisesSubpage {
         fun fromSavedName(savedName: String): ExercisesSubpage = when {
             savedName.startsWith("category:") -> Category(savedName.substringAfter(':'))
             savedName == Settings.savedName -> Settings
+            savedName == DifficultCards.savedName -> DifficultCards
             savedName == Characters.savedName -> Characters
             else -> ExerciseList
         }
@@ -128,8 +137,9 @@ private suspend fun loadExercisesState(state: AppState): ExercisesState {
     val exercises = state.engine.send("exercises", arguments(), ListSerializer(ExerciseInfo.serializer()))
     val settings = state.engine.send("settings", arguments(), SettingsState.serializer())
     val activeSessionType = state.engine.send("profile.get", arguments("id" to profiles.activeProfileId), SessionTypeDetail.serializer())
+    val repeats = state.engine.send("repeats", arguments(), RepeatsState.serializer())
 
-    return ExercisesState(profiles, exercises, settings, activeSessionType.categories)
+    return ExercisesState(profiles, exercises, settings, activeSessionType.categories, repeats)
 }
 
 /**
@@ -175,6 +185,8 @@ private fun ExercisesPages(state: AppState, navigator: Navigator, loaded: Exerci
             val category = shown.categories.firstOrNull { it.value == subpage.category } ?: NamedChoice(subpage.category, subpage.category)
             Subpage(category.label, ::back) { ExerciseCategoryPage(shown, category, navigator, ::changePreference) }
         }
+
+        ExercisesSubpage.DifficultCards -> Subpage("Difficult cards", ::back) { DifficultCardsPage(state, shown.repeats, navigator) }
 
         ExercisesSubpage.Settings -> Subpage("Exercise Settings", ::back) { ExerciseSettingsPage(state, shown, open = ::open) }
 

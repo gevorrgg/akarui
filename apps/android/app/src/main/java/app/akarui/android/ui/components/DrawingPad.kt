@@ -43,12 +43,15 @@ import kotlinx.serialization.json.buildJsonObject
  * Where the learner writes a character with a finger or a stylus. In guided modes the engine
  * judges every stroke as it is written (its order, direction and shape, from real stroke data);
  * in free mode the whole character is judged at the end. The pad never judges by pixels.
+ *
+ * @param isRight Whether the drawing was judged right: it is then shown in green.
  */
 @Composable
 fun DrawingPad(
     state: AppState,
     drawing: DrawingState,
     isLocked: Boolean = false,
+    isRight: Boolean = false,
     onFinished: (suspend (JsonElement) -> Unit)? = null,
 ) {
     val colors = Akarui.colors
@@ -123,7 +126,7 @@ fun DrawingPad(
         nextStrokeIndex = result.nextStrokeIndex
     }
 
-    val scene = createScene(drawing, drawnCount, freehandStrokes, liveStroke, hintIndex, nextStrokeIndex, isLocked || isFinished)
+    val scene = createScene(drawing, drawnCount, freehandStrokes, liveStroke, hintIndex, nextStrokeIndex, isRevealed = isLocked || isFinished, isRight = isRight)
     val canvasSize = Akarui.appearance.canvasSize.dp
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -172,7 +175,7 @@ fun DrawingPad(
             StrokeCanvas(paths, scene, canvasSize)
         }
 
-        if (message.isNotEmpty()) {
+        if (message.isNotEmpty() && !isLocked) {
             Text(message, color = colors.muted, fontSize = 14.sp, textAlign = TextAlign.Center)
         }
 
@@ -235,8 +238,10 @@ private fun createScene(
     hintIndex: Int?,
     nextStrokeIndex: Int?,
     isRevealed: Boolean,
+    isRight: Boolean,
 ): StrokeScene {
     val colors = Akarui.colors
+    val inkColor = if (isRight) colors.good else colors.ink
     val strokes = mutableListOf<ModelStroke>()
     val ghost = colors.ink.copy(alpha = Drawing.GHOST_OPACITY)
 
@@ -244,7 +249,7 @@ private fun createScene(
         val isDrawn = !drawing.isFreehand && position < drawnCount
 
         when {
-            isDrawn -> strokes.add(ModelStroke(strokeIndex, colors.ink, Drawing.INK_WIDTH))
+            isDrawn -> strokes.add(ModelStroke(strokeIndex, inkColor, Drawing.INK_WIDTH))
             isRevealed -> strokes.add(ModelStroke(strokeIndex, colors.ink.copy(alpha = 0.55f)))
             drawing.isTraced -> strokes.add(ModelStroke(strokeIndex, ghost))
         }
@@ -259,7 +264,7 @@ private fun createScene(
         showsGrid = drawing.showsGrid,
         strokes = strokes,
         ink = ink,
-        inkColor = colors.ink,
+        inkColor = inkColor,
         directionOf = if (showsDirection) drawing.strokes.points[nextStrokeIndex] else null,
         directionColor = colors.accent,
     )

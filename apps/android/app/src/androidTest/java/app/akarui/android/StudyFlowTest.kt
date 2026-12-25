@@ -1,5 +1,6 @@
 package app.akarui.android
 
+import android.accessibilityservice.AccessibilityService
 import android.os.SystemClock
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -184,6 +186,46 @@ class StudyFlowTest {
         compose.waitUntil(STEP_TIMEOUT) { !exists(hasText("Favorites")) }
     }
 
+    /** A character marked "Repeat more often" is listed under Difficult cards until it is removed there. */
+    @Test
+    fun aMarkedCardIsListedUntilItIsRemoved() {
+        // Only a character that has been met can be marked. The tests share one learner, who may have
+        // met it already: the session then opens with a question instead of its card.
+        tap(hasText("Start Learning"))
+        waitFor(hasText("Got it") or hasText("I don't know"), STEP_TIMEOUT)
+        tapIfShown(hasText("Got it"))
+        tap(hasContentDescription("End the session"))
+        waitFor(hasText("Start Learning"), STEP_TIMEOUT)
+        openPage("Cards")
+        val tile = hasContentDescription("$FIRST_KANJI, ", substring = true)
+        waitFor(tile, READING_TIMEOUT)
+        tap(tile)
+        tap(hasContentDescription("Repeat more often"))
+        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+
+        openPage("Exercises")
+        tap(hasText("Difficult cards") and hasClickAction())
+        waitFor(hasText("Practise these now"), STEP_TIMEOUT)
+        tap(hasContentDescription("Remove: $FIRST_KANJI"))
+        waitFor(hasText("No cards yet.", substring = true), STEP_TIMEOUT)
+    }
+
+    /** "I already know hiragana" asks first, and then has nothing left to offer. */
+    @Test
+    fun aKnownAlphabetIsMarkedOnceConfirmed() {
+        tap(hasText("Hiragana"))
+        val offer = hasText("I already know hiragana")
+        tap(offer)
+        waitFor(hasText("Cancel"), STEP_TIMEOUT)
+        compose.onAllNodes(hasText("know", substring = true) and hasClickAction()).onLast().performClick()
+        compose.waitUntil(STEP_TIMEOUT) { !exists(offer) }
+
+        // Back to as it was, for the other tests: they share the running app.
+        tap(hasText("Kanji"))
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AkaruiApplication
+        compose.waitUntil(STEP_TIMEOUT) { application.state.settings.value?.study?.script == "kanji" }
+    }
+
     /** Holding a card shows it over the page; letting go hides it, and nothing opens. */
     @Test
     fun holdingACardPeeksWithoutOpeningIt() {
@@ -258,6 +300,8 @@ class StudyFlowTest {
         /** The reading library is copied out of the app the first time it is opened. */
         const val READING_TIMEOUT = 60_000L
         const val MAX_STEPS = 120
+        /** The kanji a new learner meets first. */
+        const val FIRST_KANJI = "日"
         const val POLL_MILLIS = 200L
     }
 }

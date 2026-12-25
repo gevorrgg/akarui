@@ -13,16 +13,24 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /*
- * The learner's progress, in the same three tables as on the desktop (see ProgressDatabase.cs):
- * one row per character with its progress as the engine wrote it, one row of general progress,
- * and every review ever made. Content never lives here; it ships with the app.
+ * The learner's progress, in the same four tables as on the desktop (see ProgressDatabase.cs):
+ * one row per character and one per word with its progress as the engine wrote it, one row of
+ * general progress, and every review ever made. Content never lives here; it ships with the app.
  */
 
 @Entity(tableName = "characters")
 data class CharacterRow(
     @PrimaryKey val symbol: String,
+    val progress: String,
+)
+
+@Entity(tableName = "words")
+data class WordRow(
+    @PrimaryKey val text: String,
     val progress: String,
 )
 
@@ -47,6 +55,9 @@ interface ProgressDao {
     @Query("SELECT * FROM characters")
     fun allCharacters(): List<CharacterRow>
 
+    @Query("SELECT * FROM words")
+    fun allWords(): List<WordRow>
+
     @Query("SELECT * FROM general WHERE id = 1")
     fun general(): GeneralRow?
 
@@ -63,6 +74,12 @@ interface ProgressDao {
     fun deleteCharacter(symbol: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun saveWord(row: WordRow)
+
+    @Query("DELETE FROM words WHERE text = :text")
+    fun deleteWord(text: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun saveGeneral(row: GeneralRow)
 
     @Insert
@@ -70,6 +87,9 @@ interface ProgressDao {
 
     @Query("DELETE FROM characters")
     fun deleteAllCharacters()
+
+    @Query("DELETE FROM words")
+    fun deleteAllWords()
 
     @Query("DELETE FROM reviews")
     fun deleteAllReviews()
@@ -84,17 +104,26 @@ interface ProgressDao {
     }
 }
 
+/** Version 2 remembers words too. Nothing else changes, so everything saved before stays as it was. */
+internal val AddWordsTable = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `words` (`text` TEXT NOT NULL, `progress` TEXT NOT NULL, PRIMARY KEY(`text`))")
+    }
+}
+
 /**
- * Version 1 is the first schema. A later version adds a Migration here; Room refuses to open a
- * database from a newer app instead of guessing, as the desktop does.
+ * Each new version adds a Migration above; Room refuses to open a database from a newer app
+ * instead of guessing, as the desktop does.
  */
-@Database(entities = [CharacterRow::class, GeneralRow::class, ReviewRow::class], version = 1, exportSchema = true)
+@Database(entities = [CharacterRow::class, WordRow::class, GeneralRow::class, ReviewRow::class], version = 2, exportSchema = true)
 abstract class ProgressDatabase : RoomDatabase() {
     abstract fun progress(): ProgressDao
 
     companion object {
-        fun open(context: Context): ProgressDatabase {
-            return Room.databaseBuilder(context, ProgressDatabase::class.java, "progress.db")
+        /** @param fileName Another file than the learner's own, for the tests. */
+        fun open(context: Context, fileName: String = "progress.db"): ProgressDatabase {
+            return Room.databaseBuilder(context, ProgressDatabase::class.java, fileName)
+                .addMigrations(AddWordsTable)
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .build()
         }

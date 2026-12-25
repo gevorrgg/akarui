@@ -36,11 +36,13 @@ class SessionController(private val state: AppState) {
         state.engine.send("session.start", (focus ?: SessionFocus()).request(onlySymbols), SessionStep.serializer())
     }
 
-    suspend fun goOn() = show { state.engine.send("session.continue", arguments(), SessionStep.serializer()) }
+    /** Goes on after a new card or an answer. [wasRight] counts a typed answer the engine missed as right. */
+    suspend fun goOn(wasRight: Boolean = false) = show {
+        val request = if (wasRight) arguments("wasRight" to true) else arguments()
+        state.engine.send("session.continue", request, SessionStep.serializer())
+    }
 
     suspend fun markAsKnown() = show { state.engine.send("session.mark-known", arguments(), SessionStep.serializer()) }
-
-    suspend fun rate(rating: String) = show { state.engine.send("session.rate", arguments("rating" to rating), SessionStep.serializer()) }
 
     suspend fun answer(answer: JsonElement) = judge(answer, hasGivenUp = false)
 

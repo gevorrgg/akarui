@@ -32,6 +32,7 @@ internal fun ExercisesHome(loaded: ExercisesState, navigator: Navigator, open: (
     Page {
         ExercisesTitleBar(openSettings = { open(ExercisesSubpage.Settings) })
         SessionTypesSection(loaded.profiles, loaded.activeSessionTypeName, navigator)
+        DifficultCardsRow(loaded.repeats, open = { open(ExercisesSubpage.DifficultCards) })
         JLPTLevelsSection(loaded.activeSessionTypeName, navigator)
         FavoritesSection(loaded.exercisesForTheScript.filter { it.preference == "like" }, navigator, changePreference)
         LibrarySection(loaded, openCategory = { category -> open(ExercisesSubpage.Category(category)) })
@@ -105,7 +106,7 @@ private fun LibrarySection(loaded: ExercisesState, openCategory: (String) -> Uni
     }
 }
 
-/** One kind of exercise: a row that starts a session of all of them, then each exercise, liked ones first. */
+/** One kind of exercise: a row that starts a session of all of them, then the exercises of the learning plan and the extra ones. */
 @Composable
 internal fun ExerciseCategoryPage(loaded: ExercisesState, category: NamedChoice, navigator: Navigator, changePreference: ChangePreference) {
     SettingsGroup("") {
@@ -114,8 +115,21 @@ internal fun ExerciseCategoryPage(loaded: ExercisesState, category: NamedChoice,
         }
     }
 
-    SettingsGroup("Exercises", "Tap an exercise to practise only it. A heart brings it up more often in mixed sessions, a thumbs-down less often.") {
-        for (exercise in loaded.exercisesLikedFirst(category.value)) {
+    val (coreExercises, extraExercises) = loaded.exercisesLikedFirst(category.value).partition { it.isCore }
+
+    ExerciseGroup("Main exercises", "Your sessions are made of these. A heart brings one up more often, a thumbs-down less often.", coreExercises, navigator, changePreference)
+    ExerciseGroup("Extra exercises", "Tap one to practise only it. A heart brings it into your sessions too.", extraExercises, navigator, changePreference)
+}
+
+/** Exercises under a heading, each started with a tap. Nothing when there are none. */
+@Composable
+private fun ExerciseGroup(title: String, note: String, exercises: List<ExerciseInfo>, navigator: Navigator, changePreference: ChangePreference) {
+    if (exercises.isEmpty()) {
+        return
+    }
+
+    SettingsGroup(title, note) {
+        for (exercise in exercises) {
             ExerciseLaunchRow(exercise, navigator, changePreference)
         }
     }

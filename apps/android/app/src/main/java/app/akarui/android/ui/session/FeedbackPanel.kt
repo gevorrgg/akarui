@@ -2,88 +2,106 @@ package app.akarui.android.ui.session
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.akarui.android.protocol.CorrectAnswer
 import app.akarui.android.protocol.Feedback
-import app.akarui.android.protocol.RatingChoice
-import app.akarui.android.ui.components.LinkButton
-import app.akarui.android.ui.components.MutedText
+import app.akarui.android.ui.components.JapaneseText
 import app.akarui.android.ui.components.PrimaryButton
 import app.akarui.android.ui.components.QuietButton
+import app.akarui.android.ui.components.SpeakerButton
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.Radius
 
 /**
- * What the engine made of the answer: right or not, why, the character to remember, and when it
- * comes back. Continue accepts the suggested rating; the others are there for those who want them.
+ * What stands below an answered question. A right answer needs nothing but Continue: the question
+ * itself shows it in green. After a miss: the correct answer with its sound, one line of
+ * explanation, and for typed answers "I was right".
+ *
+ * @param speak Plays Japanese text, or null when the device has no voice for it.
+ * @param onContinue Goes on; true when the learner says the typed answer was right after all.
  */
+@Composable
+fun FeedbackPanel(feedback: Feedback, speak: ((String) -> Unit)?, onContinue: (wasRight: Boolean) -> Unit) {
+    if (feedback.isPassed) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            ContinueButton(onContinue)
+        }
+    } else {
+        MissPanel(feedback, speak, onContinue)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FeedbackPanel(feedback: Feedback, onRate: (String) -> Unit, onOpenCharacter: (String) -> Unit) {
-    val colors = Akarui.colors
-    var showsRatings by remember(feedback) { mutableStateOf(false) }
-    val suggested = feedback.ratings.firstOrNull { it.rating == feedback.suggestedRating }
-
+private fun MissPanel(feedback: Feedback, speak: ((String) -> Unit)?, onContinue: (wasRight: Boolean) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.toneSoft(feedback.tone), RoundedCornerShape(Radius.card))
-            .padding(horizontal = 22.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .background(Akarui.colors.surface, RoundedCornerShape(Radius.card))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(feedback.headline, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = colors.tone(feedback.tone))
+        CorrectAnswerRow(feedback.correctAnswer, speak)
 
-        val line = feedback.characterLine
-        val readings = line.readings.joinToString(" · ") { it.stem + it.okurigana }
-        Text(
-            "${line.symbol}  ${line.meaning}  $readings",
-            color = colors.ink,
-            fontFamily = Akarui.appearance.characterFont,
-            modifier = Modifier.padding(vertical = 2.dp),
-        )
-
-        listOf(feedback.note, feedback.confusionText, feedback.trapAdvice)
-            .filter { it.isNotEmpty() }
-            .forEach { MutedText(it) }
-
-        if (feedback.reason.isNotEmpty()) {
-            MutedText(feedback.reason, fontSize = 13.sp)
+        if (feedback.explanation.isNotEmpty()) {
+            Text(feedback.explanation, color = Akarui.colors.ink)
         }
 
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-            PrimaryButton(continueLabel(suggested), onClick = { onRate(feedback.suggestedRating) })
-
-            if (showsRatings) {
-                for (rating in feedback.ratings.filter { it.rating != feedback.suggestedRating }) {
-                    QuietButton("${rating.label} · ${rating.intervalText}", onClick = { onRate(rating.rating) })
-                }
-            } else if (feedback.ratings.size > 1) {
-                LinkButton("Rate it myself", onClick = { showsRatings = true })
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (feedback.canBeOverruled) {
+                QuietButton("I was right", onClick = { onContinue(true) })
             }
 
-            LinkButton("About ${line.symbol}", onClick = { onOpenCharacter(line.symbol) })
+            ContinueButton(onContinue)
         }
     }
 }
 
-private fun continueLabel(suggested: RatingChoice?): String {
-    if (suggested == null) {
-        return "Continue"
-    }
+/** The word or character, its reading and meaning, and a speaker. */
+@Composable
+private fun CorrectAnswerRow(answer: CorrectAnswer, speak: ((String) -> Unit)?) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        JapaneseText(answer.text, fontSize = 36.sp)
 
-    return "Continue · ${suggested.intervalText}"
+        Column(Modifier.weight(1f)) {
+            if (answer.reading.isNotEmpty()) {
+                Text(answer.reading, fontSize = 17.sp, fontFamily = Akarui.appearance.characterFont, color = Akarui.colors.ink)
+            }
+
+            Text(answer.meaning, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
+        }
+
+        SpeakerButton(answer.speech, speak)
+    }
+}
+
+/** Takes the focus, so that Enter on a connected keyboard goes on. */
+@Composable
+private fun ContinueButton(onContinue: (wasRight: Boolean) -> Unit) {
+    val focus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    PrimaryButton("Continue", onClick = { onContinue(false) }, modifier = Modifier.focusRequester(focus))
 }

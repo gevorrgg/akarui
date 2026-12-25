@@ -66,7 +66,7 @@ fun DrawingQuestionView(context: QuestionContext, question: Question.Drawing) {
         if (isStudying) {
             BigCharacter(shown.symbol)
         } else {
-            DrawingPad(context.state, shown, isLocked = context.isAnswered) { judgedDrawing ->
+            DrawingPad(context.state, shown, isLocked = context.isAnswered, isRight = context.isRight) { judgedDrawing ->
                 context.answer(Answers.drawing(judgedDrawing))
             }
         }
@@ -85,7 +85,8 @@ fun StrokeOrderQuestionView(context: QuestionContext, question: Question.StrokeO
 
     val shownStrokes = question.shownOrder.mapIndexed { position, strokeIndex ->
         val isSwapped = context.isAnswered && strokeIndex in question.swappedStrokes
-        ModelStroke(strokeIndex, if (isSwapped) colors.missed else colors.ink, Drawing.INK_WIDTH, progressInPlayOrder.getOrElse(position) { 1f })
+        val swappedColor = if (context.isRight) colors.good else colors.missed
+        ModelStroke(strokeIndex, if (isSwapped) swappedColor else colors.ink, Drawing.INK_WIDTH, progressInPlayOrder.getOrElse(position) { 1f })
     }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -205,7 +206,7 @@ fun ProofreadingView(context: QuestionContext, question: Question.Proofreading) 
         }
     }
 
-    if (context.isAnswered && question.falseRow != null) {
+    if (context.isMissed && question.falseRow != null) {
         MutedText("Right: ${question.correctText}")
     }
 }

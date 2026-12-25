@@ -57,6 +57,7 @@ import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.PrimaryButton
 import app.akarui.android.ui.components.QuietButton
 import app.akarui.android.ui.components.Title
+import app.akarui.android.ui.components.WordCard
 import app.akarui.android.ui.session.questions.QuestionHost
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
@@ -115,7 +116,7 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
                 second = {
                     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), contentAlignment = Alignment.Center) {
                         Box(Modifier.widthIn(max = ContentWidth)) {
-                            AnswerBar(navigator, session, step)
+                            AnswerBar(state, navigator, session, step)
                         }
                     }
                 },
@@ -127,7 +128,7 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
 
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.widthIn(max = ContentWidth)) {
-                        AnswerBar(navigator, session, step)
+                        AnswerBar(state, navigator, session, step)
                     }
                 }
             }
@@ -188,6 +189,7 @@ private fun TopBar(step: SessionStep?, onClose: () -> Unit) {
 private fun StepContent(state: AppState, navigator: Navigator, session: SessionController, step: SessionStep) {
     val label = step.label.orEmpty()
     val title = step.title.orEmpty()
+    val speak: ((String) -> Unit)? = if (state.speech.isAvailable) state::speak else null
 
     if (label.isNotEmpty()) {
         MutedText(label, Modifier.fillMaxWidth(), fontSize = 13.sp, textAlign = TextAlign.Center)
@@ -198,10 +200,9 @@ private fun StepContent(state: AppState, navigator: Navigator, session: SessionC
     }
 
     when {
-        step.isIntroduction && step.card != null -> {
-            val speak: ((String) -> Unit)? = if (state.speech.isAvailable) state::speak else null
-            CharacterCard(step.card, speak)
-        }
+        step.isIntroduction && step.card != null -> CharacterCard(step.card, speak)
+
+        step.isWordIntroduction && step.word != null -> WordCard(step.word, speak)
 
         step.isQuestion -> QuestionHost(state, step, session)
 
@@ -213,19 +214,19 @@ private fun StepContent(state: AppState, navigator: Navigator, session: SessionC
 
 /** The buttons under the step: they change with it, and give way to the feedback after an answer. */
 @Composable
-private fun AnswerBar(navigator: Navigator, session: SessionController, step: SessionStep) {
+private fun AnswerBar(state: AppState, navigator: Navigator, session: SessionController, step: SessionStep) {
     val scope = rememberCoroutineScope()
     val feedback = session.feedback
 
     when {
         feedback != null -> FeedbackPanel(
             feedback = feedback,
-            onRate = { rating -> scope.launch { session.rate(rating) } },
-            onOpenCharacter = navigator::openCharacter,
+            speak = if (state.speech.isAvailable) state::speak else null,
+            onContinue = { wasRight -> scope.launch { session.goOn(wasRight) } },
         )
 
         // Wraps instead of squeezing when the system font is large.
-        step.isIntroduction -> FlowRow(
+        step.isIntroduction || step.isWordIntroduction -> FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -256,6 +257,7 @@ private fun Summary(summary: SessionSummary, navigator: Navigator) {
         MutedText(summary.text, textAlign = TextAlign.Center)
 
         SymbolGroup("New", summary.newSymbols, navigator)
+        WordGroup(summary.newWords)
         SymbolGroup("To look at again", summary.missedSymbols, navigator)
 
         if (summary.categories.isNotEmpty()) {
@@ -264,6 +266,22 @@ private fun Summary(summary: SessionSummary, navigator: Navigator) {
             for (category in summary.categories) {
                 MutedText("${category.name}: ${category.rightCount} of ${category.answerCount}")
             }
+        }
+    }
+}
+
+/** The words met for the first time. Nothing when there are none. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WordGroup(words: List<String>) {
+    if (words.isEmpty()) {
+        return
+    }
+
+    Heading("New words")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)) {
+        for (word in words) {
+            JapaneseText(word, fontSize = 24.sp)
         }
     }
 }

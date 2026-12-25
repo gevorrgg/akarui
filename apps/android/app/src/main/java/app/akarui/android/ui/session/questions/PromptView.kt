@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.protocol.FuriganaSegment
 import app.akarui.android.protocol.Prompt
-import app.akarui.android.ui.components.CharacterCard
 import app.akarui.android.ui.components.Furigana
 import app.akarui.android.ui.components.JapaneseText
 import app.akarui.android.ui.components.ModelStroke
@@ -39,7 +38,8 @@ import kotlinx.coroutines.delay
 fun PromptView(context: QuestionContext, prompt: Prompt) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (prompt) {
-            is Prompt.Card -> CardPrompt(context, prompt)
+            // Only the character: its rows would give away what is asked.
+            is Prompt.Card -> BigCharacter(prompt.symbol)
             is Prompt.Text -> TextPrompt(prompt)
             is Prompt.Pair -> {
                 BigCharacter(prompt.symbol)
@@ -48,7 +48,7 @@ fun PromptView(context: QuestionContext, prompt: Prompt) {
             is Prompt.Flash -> FlashPrompt(prompt)
             is Prompt.Audio -> AudioPrompt(context, prompt)
             is Prompt.Word -> WordPrompt(context, prompt)
-            is Prompt.Sentence -> SentencePrompt(prompt, context.isAnswered)
+            is Prompt.Sentence -> SentencePrompt(prompt, context.isMissed)
             is Prompt.PartialKanji -> PartialKanjiPrompt(context, prompt)
             is Prompt.Family -> {
                 BigCharacter(prompt.symbol)
@@ -61,18 +61,6 @@ fun PromptView(context: QuestionContext, prompt: Prompt) {
 @Composable
 fun BigCharacter(symbol: String) {
     JapaneseText(symbol, fontSize = Akarui.appearance.characterSize.sp)
-}
-
-@Composable
-private fun CardPrompt(context: QuestionContext, prompt: Prompt.Card) {
-    val card = context.findCard(prompt.symbol)
-
-    if (card == null || !prompt.showsRows) {
-        BigCharacter(prompt.symbol)
-        return
-    }
-
-    CharacterCard(card.copy(words = emptyList()), context.speak)
 }
 
 @Composable
@@ -115,7 +103,7 @@ private fun AudioPrompt(context: QuestionContext, prompt: Prompt.Audio) {
 @Composable
 private fun WordPrompt(context: QuestionContext, prompt: Prompt.Word) {
     val word = context.findWord(prompt.wordText)
-    val showsReading = prompt.showsReading == true || context.isAnswered
+    val showsReading = prompt.showsReading == true || context.isMissed
 
     when {
         prompt.asKana != null -> JapaneseText(prompt.asKana, fontSize = 40.sp)
@@ -130,7 +118,7 @@ private fun WordPrompt(context: QuestionContext, prompt: Prompt.Word) {
 
             Furigana(segments, fontSize = 40.sp, showsReadings = showsReading)
 
-            if (context.isAnswered) {
+            if (context.isMissed) {
                 MutedText(word.meaning)
             }
         }
@@ -141,10 +129,10 @@ private fun WordPrompt(context: QuestionContext, prompt: Prompt.Word) {
 }
 
 @Composable
-private fun SentencePrompt(prompt: Prompt.Sentence, isAnswered: Boolean) {
-    Furigana(prompt.segments, fontSize = 26.sp, hidesTargetReading = !isAnswered, wraps = true)
+private fun SentencePrompt(prompt: Prompt.Sentence, isMissed: Boolean) {
+    Furigana(prompt.segments, fontSize = 26.sp, hidesTargetReading = !isMissed, wraps = true)
 
-    val showsTranslation = prompt.hidesTranslation != true || isAnswered
+    val showsTranslation = prompt.hidesTranslation != true || isMissed
 
     if (showsTranslation) {
         MutedText(prompt.translation, textAlign = TextAlign.Center)

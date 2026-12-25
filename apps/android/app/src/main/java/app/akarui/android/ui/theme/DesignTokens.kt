@@ -27,19 +27,7 @@ data class AkaruiColors(
     val missed: Color,
     val missedSoft: Color,
     val activityShades: List<Color>,
-) {
-    fun tone(tone: String): Color = when (tone) {
-        "good" -> good
-        "fair" -> fair
-        else -> missed
-    }
-
-    fun toneSoft(tone: String): Color = when (tone) {
-        "good" -> goodSoft
-        "fair" -> fairSoft
-        else -> missedSoft
-    }
-}
+)
 
 /**
  * The shared design tokens, read once from the assets (copied there from spec/ by the build), so

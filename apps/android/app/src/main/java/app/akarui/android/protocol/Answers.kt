@@ -19,6 +19,12 @@ object Answers {
 
     fun drawing(judgedDrawing: JsonElement): JsonElement = judgedDrawing
 
+    /** A word written by hand: the judged drawing of each of its kanji, in order. */
+    fun wordDrawing(judgedDrawings: List<JsonElement>, hasSeenReading: Boolean): JsonElement = buildJsonObject {
+        put("drawings", JsonArray(judgedDrawings))
+        put("hasSeenReading", hasSeenReading)
+    }
+
     fun strokeOrder(strokeIndex: Int): JsonElement = JsonPrimitive(strokeIndex)
 
     fun pairing(mistakenPairIds: Collection<String>): JsonElement = buildJsonObject {
