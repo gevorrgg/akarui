@@ -8,6 +8,7 @@
  * matcher can replace scoreDeck later without changing the protocol.
  */
 import type { KanjiLevel, Lesson, Word } from '../../content/types.ts';
+import { findEnglishStem } from '../../core/englishStem.ts';
 import { MASTERED_STRENGTH } from '../../core/memory.ts';
 import type { CustomDeck } from '../../core/learnerData.ts';
 import { isKanji } from '../../core/kana.ts';
@@ -201,7 +202,7 @@ function scoreDeck(deck: Deck, search: string, meanings: Record<string, string>)
   const searchedKanji = search.match(KANJI) ?? [];
   const name = deck.name.toLowerCase();
   const text = `${deck.description} ${deck.searchText}`.toLowerCase();
-  const matchesWord = (haystack: string) => words.every(word => new RegExp(`\\b${escape(word)}`, 'u').test(haystack));
+  const matchesWord = (haystack: string) => words.every(word => containsWord(haystack, word));
 
   if (searchedKanji.length > 0) {
     const found = searchedKanji.filter(kanji => deck.symbols.includes(kanji));
@@ -217,6 +218,20 @@ function scoreDeck(deck: Deck, search: string, meanings: Record<string, string>)
   const score = (matchesWord(name) ? 6 : 0) + (matchesWord(text) ? 3 : 0) + (matchingKanji.length > 0 ? 1 : 0);
 
   return { score, matches: matchingKanji.slice(0, PREVIEW_LENGTH).join('') };
+}
+
+/**
+ * A searched word is found as the start of a word, so that a lesson is found while the word is still being
+ * typed, or as another form of the same word: "hesitation" finds "hesitate".
+ */
+function containsWord(haystack: string, searchedWord: string): boolean {
+  if (new RegExp(`\\b${escape(searchedWord)}`, 'u').test(haystack)) {
+    return true;
+  }
+
+  const searchedStem = findEnglishStem(searchedWord);
+
+  return haystack.split(/[^a-z]+/u).some(word => findEnglishStem(word) === searchedStem);
 }
 
 function escape(text: string): string {

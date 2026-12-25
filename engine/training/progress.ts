@@ -1,6 +1,7 @@
 /** What to study today, and finding characters by what the learner knows about them. */
 import type { ContentLibrary } from '../content/ContentLibrary.ts';
 import type { Character, Script } from '../content/types.ts';
+import { findEnglishStem } from '../core/englishStem.ts';
 import { normalizeReading, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
 import { isDue, MASTERED_STRENGTH } from '../core/memory.ts';
@@ -110,25 +111,40 @@ export function matchesFilter(symbol: string, filter: CardFilter, learner: Learn
   return filter === 'strong' ? isStrong : !isStrong;
 }
 
+/** What was searched for, in the forms a character is compared with. */
+interface Search {
+  text: string;
+  /** The search read as kana, for readings. */
+  reading: string;
+  /** The search as an English stem, so that "hesitation" finds the meaning "hesitate". */
+  stem: string;
+}
+
 /** Finds by the character itself, its reading in kana or Latin letters, or its meaning. */
-function matchesSearch(character: Character, search: string, searchedReading: string): boolean {
+function matchesSearch(character: Character, search: Search): boolean {
   const { symbol, meanings, onReadings, kunReadings, romaji } = character;
 
-  if (search.includes(symbol) || romaji === search) {
+  if (search.text.includes(symbol) || romaji === search.text) {
     return true;
   }
 
-  const hasMeaning = meanings.some(meaning => meaning.toLowerCase().split(/[^a-z]+/).some(word => word === search) || meaning === search);
   const readings = [...onReadings, ...kunReadings.map(withoutOkuriganaDot)].map(normalizeReading);
 
-  return hasMeaning || readings.includes(searchedReading);
+  return meanings.some(meaning => hasMeaning(meaning, search)) || readings.includes(search.reading);
 }
 
-export function searchCharacters(library: ContentLibrary, search: string): string[] {
-  const normalizedSearch = search.trim().toLowerCase();
-  const searchedReading = normalizeReading(normalizedSearch);
+/** The whole meaning, or one of its words in any form: "hesitate" for "hesitation" or "hesitating". */
+function hasMeaning(meaning: string, search: Search): boolean {
+  const words = meaning.toLowerCase().split(/[^a-z]+/);
+
+  return meaning === search.text || words.some(word => word === search.text || findEnglishStem(word) === search.stem);
+}
+
+export function searchCharacters(library: ContentLibrary, searchText: string): string[] {
+  const text = searchText.trim().toLowerCase();
+  const search: Search = { text, reading: normalizeReading(text), stem: findEnglishStem(text) };
   const characters = [...library.getKana('hiragana'), ...library.getKana('katakana'), ...library.getLoadedKanji()];
-  const matches = characters.filter(character => matchesSearch(character, normalizedSearch, searchedReading));
+  const matches = characters.filter(character => matchesSearch(character, search));
 
   return matches.map(({ symbol }) => symbol);
 }
