@@ -57,10 +57,20 @@ data class CardPresentation(
     val facts: String = "",
     /** Only where the card is there to be learned from, and only for some simple kanji. */
     val picture: PicturePresentation? = null,
+    /** Only where the card is there to be learned from, and only for kanji made of simpler parts. */
+    val breakdown: KanjiBreakdown? = null,
 ) {
     val isKanji: Boolean
         get() = script == "kanji"
 }
+
+/** A simpler character or radical inside a kanji. The name may be empty. */
+@Serializable
+data class KanjiPartName(val symbol: String, val name: String)
+
+/** The simpler parts a kanji is made of, and a line that joins them, which may be empty. */
+@Serializable
+data class KanjiBreakdown(val parts: List<KanjiPartName>, val explanation: String)
 
 /** One shape of a picture, in the 109 by 109 box of KanjiVG: filled and outlined, or only a line. */
 @Serializable

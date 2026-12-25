@@ -42,6 +42,8 @@ fun CharacterCard(card: CardPresentation, speak: ((String) -> Unit)?, modifier: 
 
         card.picture?.let { picture -> MutedText(picture.hint, textAlign = TextAlign.Center) }
 
+        card.breakdown?.let { breakdown -> KanjiBreakdownView(breakdown) }
+
         card.kana?.let { kana ->
             MutedText("${kana.romaji} · ${kana.counterpartLabel} ${kana.counterpart}")
         }

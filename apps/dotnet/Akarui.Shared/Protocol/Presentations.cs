@@ -40,10 +40,18 @@ public sealed record CardPresentation(
     int StrokeCount,
     string Facts,
     /// <summary>Only where the card is there to be learned from, and only for some simple kanji.</summary>
-    PicturePresentation? Picture = null)
+    PicturePresentation? Picture = null,
+    /// <summary>Only where the card is there to be learned from, and only for kanji made of simpler parts.</summary>
+    KanjiBreakdown? Breakdown = null)
 {
     public bool IsKanji => Script == "kanji";
 }
+
+/// <summary>A simpler character or radical inside a kanji. The name may be empty.</summary>
+public sealed record KanjiPartName(string Symbol, string Name);
+
+/// <summary>The simpler parts a kanji is made of, and a line that joins them, which may be empty.</summary>
+public sealed record KanjiBreakdown(IReadOnlyList<KanjiPartName> Parts, string Explanation);
 
 /// <summary>One shape of a picture, in the 109 by 109 box of KanjiVG: filled and outlined, or only a line.</summary>
 public sealed record PictureShape(string Path, bool IsFilled);

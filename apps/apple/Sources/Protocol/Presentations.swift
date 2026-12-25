@@ -69,8 +69,22 @@ struct CardPresentation: Codable, Hashable, Sendable {
     @DefaultText var facts: String
     /// Only where the card is there to be learned from, and only for some simple kanji.
     let picture: PicturePresentation?
+    /// Only where the card is there to be learned from, and only for kanji made of simpler parts.
+    let breakdown: KanjiBreakdown?
 
     var isKanji: Bool { script == "kanji" }
+}
+
+/// A simpler character or radical inside a kanji. The name may be empty.
+struct KanjiPartName: Codable, Hashable, Sendable {
+    let symbol: String
+    let name: String
+}
+
+/// The simpler parts a kanji is made of, and a line that joins them, which may be empty.
+struct KanjiBreakdown: Codable, Hashable, Sendable {
+    let parts: [KanjiPartName]
+    let explanation: String
 }
 
 /// One shape of a picture, in the 109 by 109 box of KanjiVG: filled and outlined, or only a line.

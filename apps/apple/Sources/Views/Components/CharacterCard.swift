@@ -23,6 +23,10 @@ struct CharacterCard: View {
                     .multilineTextAlignment(.center)
             }
 
+            if let breakdown = card.breakdown {
+                KanjiBreakdownView(breakdown: breakdown)
+            }
+
             if let kana = card.kana {
                 MutedText("\(kana.romaji) · \(kana.counterpartLabel) \(kana.counterpart)")
             }

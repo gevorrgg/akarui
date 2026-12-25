@@ -70,6 +70,11 @@ public static class CharacterCardView
             column.Children.Add(Ui.Centered(Ui.Muted(hint, theme)));
         }
 
+        if (card.Breakdown is { } breakdown)
+        {
+            column.Children.Add(KanjiBreakdownView.Create(breakdown, theme));
+        }
+
         if (card.Kana is KanaPresentation kana)
         {
             column.Children.Add(CreateKanaLine(kana, card, app));
