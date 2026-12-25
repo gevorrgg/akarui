@@ -3,15 +3,20 @@ import { ALL_LEVELS } from '../content/ContentLibrary.ts';
 import type { Character, KanaGroup, KanjiLevel, Script } from '../content/types.ts';
 import type { Skill } from '../core/skills.ts';
 import { getStudiedSkills } from './progress.ts';
+import { listChosenSymbols } from './studyList.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
 
 export class SessionScope {
   private readonly options: TrainingOptions;
+  /** Kanji the learner put on their list. They are studied in ordinary sessions whatever their level, and come first. */
+  private readonly chosenSymbols: Set<string>;
   /** The characters the learner has met and this session may ask about. */
   readonly pool: Set<Character>;
 
   constructor(options: TrainingOptions) {
     this.options = options;
+    const isOrdinarySession = options.onlySymbols === undefined && options.onlyLevel === undefined && options.profile.source !== 'custom';
+    this.chosenSymbols = new Set(isOrdinarySession ? listChosenSymbols(options.learner) : []);
     this.pool = new Set(this.listKnownCharacters());
   }
 
@@ -67,6 +72,10 @@ export class SessionScope {
       return customSymbols.includes(character.symbol);
     }
 
+    if (this.chosenSymbols.has(character.symbol)) {
+      return true;
+    }
+
     const isWithinStrokeLimit = maximumStrokes === 0 || character.strokeCount <= maximumStrokes;
 
     return this.levels.includes(character.level) && isWithinStrokeLimit;
@@ -118,8 +127,15 @@ export class SessionScope {
     });
   }
 
-  /** Characters still to be met, in the order the learner wants them. */
+  /** Characters still to be met: those the learner chose, then the others in the order the learner wants them. */
   listNewCharacters(): Character[] {
+    const inOrder = this.listUnseenCharacters();
+    const chosen = [...this.chosenSymbols].flatMap(symbol => inOrder.find(character => character.symbol === symbol) ?? []);
+
+    return [...chosen, ...inOrder.filter(({ symbol }) => !this.chosenSymbols.has(symbol))];
+  }
+
+  private listUnseenCharacters(): Character[] {
     const { learner, profile } = this.options;
     const unseen = this.listAllCharacters().filter(character => !learner.isIntroduced(character.symbol) && this.includes(character));
 
@@ -151,6 +167,9 @@ export class SessionScope {
 
     const easiestLevelFirst = ALL_LEVELS.filter(level => this.levels.includes(level));
 
-    return easiestLevelFirst.flatMap(level => library.getKanjiOfLevel(level));
+    const inLevels = easiestLevelFirst.flatMap(level => library.getKanjiOfLevel(level));
+    const chosen = [...this.chosenSymbols].flatMap(symbol => library.find(symbol) ?? []);
+
+    return [...new Set([...inLevels, ...chosen])];
   }
 }

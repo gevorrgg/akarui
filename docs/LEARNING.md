@@ -84,6 +84,22 @@ left out, because they are grammar.
 - Statistics counts a word as learned once it was recalled without options on 2 different days and not missed since.
 - They are left out when the learner studies kana, one level, a list or chosen characters.
 
+## Lessons
+
+The page Lessons shows the whole plan for kanji. Every kanji of every level is in exactly one lesson, and new kanji come in
+the order of the lessons, easiest level first. The lesson the next kanji belongs to is marked "Up next".
+
+- N5 and N4 have 18 and 33 lessons of 3 to 6 kanji, put together by hand (`tools/data/curatedLessons.ts`): Count 1 to 5, Sun, Moon
+  and Land, The Elements. N3 and N2 are grouped by topic, and what fits no topic is in "More Kanji", up to 6 to a lesson. For
+  N1 and beyond, which hold thousands of kanji, a lesson has up to 12.
+- "Add to Study" puts a lesson next: its kanji go on My list, and ordinary sessions introduce those first, whatever their
+  level. The number of new kanji a day and the look-alike rule still hold.
+- "Start Lesson" studies only that lesson, at once and without the daily number.
+- A lesson also lists common words that use its kanji, compounds first.
+- Learners can make lessons of their own. They are not part of the plan until they are added to study.
+
+A kanji learned out of order simply counts as met; the plan goes on with the next one that is not.
+
 ## When the next stage opens
 
 Reading and writing advance separately:
@@ -169,27 +185,35 @@ Someone studies 90 days, at most 25 minutes a day, with N5 to N3 and 10 new char
 | Person | | Characters met | known | can write | Words known | Answers a day | Due at the end of days 26-30, 56-60, 86-90 | Asked before shown |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Weak | before | 133 | 17 | 56 | 78 | 206 | 66, 65, 68 | 667 |
-| | now | 103 | 76 | 78 | 209 | 147 | 8, 9, 9 | 0 |
+| | now | 98 | 64 | 61 | 203 | 141 | 8, 9, 9 | 0 |
 | Medium | before | 256 | 75 | 153 | 256 | 208 | 52, 65, 79 | 1254 |
-| | now | 181 | 160 | 159 | 412 | 147 | 6, 7, 7 | 0 |
+| | now | 182 | 158 | 156 | 426 | 146 | 6, 8, 7 | 0 |
 | Strong | before | 332 | 153 | 262 | 421 | 206 | 57, 73, 76 | 1612 |
-| | now | 238 | 218 | 226 | 581 | 142 | 6, 7, 6 | 0 |
+| | now | 246 | 235 | 234 | 604 | 145 | 5, 5, 6 | 0 |
 | Medium, writing very hard | before | 190 | 60 | 11 | 197 | 194 | 63, 80, 80 | 990 |
-| | now | 128 | 107 | 39 | 303 | 136 | 7, 9, 11 | 0 |
+| | now | 123 | 93 | 30 | 294 | 130 | 6, 11, 12 | 0 |
 
 "Due" counts characters with something overdue, by what each version schedules: the old engine also scheduled readings and
 vocabulary for each character, so the two numbers are not quite the same thing. For the learner who finds writing very hard the
-backlog is the largest, and it grows slowly: 11 after 90 days and 33 after 240, with 237 characters met by then.
-That is about a quarter of a day of practice.
+backlog is the largest, and it grows slowly: 12 after 90 days and 58 after 240, with 212 characters met by then.
+That is about half a day of practice.
+
+That learner's runs also fall into two groups. After 120 days some have met about 155 characters and know 130 of them, others
+have met about 115 and know 60. It was so before the lessons too (4 of 6 seeds in the slower group, and 3 of 6 with the lessons).
+In the slow run looked at closely, nearly all writing in words went through `write-in-japanese`, which asks for every kanji of
+the word and took about two thirds of the time; in the fast one it went through `kakitori`. The two are meant to take turns, but
+the session planner tends to stay with one of them. This is a known weakness, not solved yet.
 
 What the simulation led to: the 35% limit and the pause for writing. Without them that learner's writing backlog kept growing.
 
 Asking the on'yomi and the kun'yomi separately and putting compounds first changed the balance. Against the plan before it, every
-simulated learner knows more words after 90 days (weak 209 instead of 161, medium 412 instead of 341, strong 581 instead of 508)
-and has met fewer characters (medium 181 instead of 229), because questions about readings take time and 2 words come with each
+simulated learner knew more words after 90 days (weak 209 instead of 161, medium 412 instead of 341, strong 581 instead of 508)
+and had met fewer characters (medium 181 instead of 229), because questions about readings take time and 2 words come with each
 kanji. With the separate readings but without the rule of 2 words for each kanji, the medium learner knew only 283 words.
 
-The next three comparisons were made before that change.
+Putting the kanji in the order of the lessons changed little beside the spread between seeds.
+
+The next three comparisons were made before those changes.
 
 Everyday words share the same 25 minutes a day with the kanji. Against the plan without them the medium learner knows 70 more
 words after 90 days and has met 20 fewer characters.

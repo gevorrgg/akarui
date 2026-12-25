@@ -1,8 +1,8 @@
 /**
- * The topics built-in decks are made of. A kanji joins a topic's deck when one of its own English
+ * The topics the lessons of the harder levels are made of. A kanji joins a topic when one of its own English
  * meanings, as a whole, is among the topic's keywords: membership comes from the content, never
  * from a hand-made list. Tags and related words only help search find the topic; adding a topic, a
- * keyword or a related word here and running `npm run decks` is all it takes to extend the library.
+ * keyword or a related word here and running `npm run decks` is all it takes to change the lessons.
  */
 export interface DeckTopic {
   id: string;
@@ -149,8 +149,3 @@ export const DECK_TOPICS: DeckTopic[] = [
     related: ['colours', 'colors', 'appearance', 'design', 'size', 'geometry'],
   },
 ];
-
-/** Fewer kanji than this make no deck of their own in a level. */
-export const SMALLEST_DECK = 4;
-/** A topic with more kanji than this in a level is split into parts. */
-export const LARGEST_DECK = 24;

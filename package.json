@@ -7,7 +7,7 @@
     "build": "tsc --noEmit && npm run engine",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "data": "node tools/buildData.ts",
+    "data": "node tools/buildData.ts && node tools/buildDecks.ts",
     "data:everyday": "node tools/buildEverydayWords.ts",
     "font": "node tools/buildFont.ts",
     "decks": "node tools/buildDecks.ts",

@@ -88,8 +88,14 @@ export class ContentLibrary {
     }
 
     this.addContent(levelFile);
-    this.kanjiByLevel.set(level, levelFile.characters);
+    this.kanjiByLevel.set(level, this.sortByLessons(level, levelFile.characters));
     this.levelLoads.set(level, Promise.resolve());
+  }
+
+  private sortByLessons(level: KanjiLevel, characters: Character[]): Character[] {
+    const positions = new Map(this.getSymbolsOfLevel(level).map((symbol, position) => [symbol, position]));
+
+    return characters.toSorted((first, second) => (positions.get(first.symbol) ?? 0) - (positions.get(second.symbol) ?? 0));
   }
 
   async loadLevels(levels: KanjiLevel[]): Promise<void> {

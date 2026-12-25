@@ -79,8 +79,19 @@ export interface EverydayWordsFile {
   words: Word[];
 }
 
+/** A few kanji with something in common. The lessons in their order are the learning plan; each kanji is in exactly one. */
+export interface Lesson {
+  id: string;
+  level: KanjiLevel;
+  name: string;
+  /** In the order they are introduced. */
+  symbols: string;
+  /** The id of a topic in deckTopics.ts, when the lesson was made from one. */
+  topic: string | null;
+}
+
 export interface IndexFile {
   componentNames: Record<string, string>;
-  /** Every kanji of each level in recommended order, so that levels are known before their content is loaded. */
+  /** Every kanji of each level in the order of the lessons, so that levels are known before their content is loaded. */
   symbolsByLevel: Record<KanjiLevel, string>;
 }

@@ -14,8 +14,8 @@ import { getPathPoints, type Point } from '../core/strokePath.ts';
 import { SKILL_NAMES, type Skill } from '../core/skills.ts';
 import { getKanaSpeech } from '../exercises/readings.ts';
 import { listScheduledSkills } from '../training/scheduledReviews.ts';
+import { listChosenSymbols } from '../training/studyList.ts';
 
-export const MY_LIST_ID = 'my-list';
 const NO_FREQUENCY_RANK = 9999;
 const CARD_WORD_COUNT = 3;
 const DETAIL_WORD_COUNT = 10;
@@ -275,12 +275,6 @@ function presentSkill(learner: Learner, symbol: string, skill: Skill, now: numbe
   return { skill, name, strength, nextReview, nextReviewAt };
 }
 
-export function isInMyList(learner: Learner, symbol: string): boolean {
-  const myList = learner.profiles.find(profile => profile.id === MY_LIST_ID);
-
-  return myList?.customSymbols.includes(symbol) ?? false;
-}
-
 export function presentCharacterDetail(
   library: ContentLibrary, learner: Learner, character: Character, now: number, hasAudio: boolean,
 ): CharacterDetailPresentation {
@@ -298,7 +292,7 @@ export function presentCharacterDetail(
     kunReadingChoices: isKanji ? listReadingChoices(learner, character, 'kun') : [],
     words: words.map(presentWord),
     isIntroduced,
-    isListed: isInMyList(learner, symbol),
+    isListed: listChosenSymbols(learner).includes(symbol),
     isRepeatedOften: learner.isRepeatedMoreOften(symbol),
     skills: isIntroduced ? skills : [],
     note: learner.getNote(symbol),

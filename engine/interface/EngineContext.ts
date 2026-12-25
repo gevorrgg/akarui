@@ -10,6 +10,7 @@ import type { ReviewRecord } from '../core/learnerData.ts';
 import type { DrawingJudge, DrawingMode } from '../questions/drawingJudge.ts';
 import type { Answer, Evaluation } from '../questions/types.ts';
 import type { QuestionStep, Session, SessionStep } from '../training/Session.ts';
+import { listChosenSymbols } from '../training/studyList.ts';
 import { EngineFailure, type EngineHost, type EngineRequest } from './protocol.ts';
 import { RecordingStorage } from './RecordingStorage.ts';
 
@@ -115,8 +116,10 @@ export class EngineContext {
     }
   }
 
-  /** The levels the learner studies, and the next harder one: 火 is N5, but its everyday word 火力 needs an N4 kanji. */
+  /** The levels the learner studies and those of the kanji they chose, and the next harder one: 火 is N5, but its everyday word 火力 needs an N4 kanji. */
   ensureStudyLevelsLoaded(levels = this.requireLearner().settings.study.levels): void {
+    this.ensureSymbolsLoaded(listChosenSymbols(this.requireLearner()));
+
     if (levels.length === 0) {
       return;
     }

@@ -6,6 +6,7 @@ import type { Learner } from '../core/Learner.ts';
 import { isDue, MASTERED_STRENGTH } from '../core/memory.ts';
 import type { Skill } from '../core/skills.ts';
 import { getNextReviewOf } from './scheduledReviews.ts';
+import { listChosenSymbols } from './studyList.ts';
 
 export type CardFilter = 'all' | 'studying' | 'strong' | 'unseen';
 
@@ -45,13 +46,18 @@ export interface TodaysWork {
   dueEverydayWords: string[];
 }
 
+/** The learning plan: the kanji the learner chose, then every kanji of the levels, easiest first, in the order of the lessons. */
+export function listStudiedKanji(library: ContentLibrary, learner: Learner): string[] {
+  const easiestFirst = learner.settings.study.levels.toSorted((first, second) => second - first);
+
+  return [...new Set([...listChosenSymbols(learner), ...easiestFirst.flatMap(level => library.getSymbolsOfLevel(level))])];
+}
+
 function listStudiedSymbols(library: ContentLibrary, learner: Learner): string[] {
-  const { script, levels, kanaGroups } = learner.settings.study;
+  const { script, kanaGroups } = learner.settings.study;
 
   if (script === 'kanji') {
-    const easiestFirst = levels.toSorted((first, second) => second - first);
-
-    return easiestFirst.flatMap(level => library.getSymbolsOfLevel(level));
+    return listStudiedKanji(library, learner);
   }
 
   const kana: Character[] = library.getKana(script).filter(({ kanaGroup }) => kanaGroups.includes(kanaGroup));
