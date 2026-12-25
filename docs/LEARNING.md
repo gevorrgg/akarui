@@ -92,9 +92,9 @@ left out, because they are grammar.
 The page Lessons shows the whole plan for kanji. Every kanji of every level is in exactly one lesson, and new kanji come in
 the order of the lessons, easiest level first. The lesson the next kanji belongs to is marked "Up next".
 
-- N5 and N4 have 18 and 33 lessons of 3 to 6 kanji, put together by hand (`tools/data/curatedLessons.ts`): Count 1 to 5, Sun, Moon
-  and Land, The Elements. N3 and N2 are grouped by topic, and what fits no topic is in "More Kanji", up to 6 to a lesson. For
-  N1 and beyond, which hold thousands of kanji, a lesson has up to 12.
+- N5 to N2 have 18, 33, 77 and 84 lessons of 3 to 6 kanji, put together by hand (`tools/data/curatedLessons.ts`): Count 1 to 5,
+  The Elements, Joy and Love, Crime. N1 and beyond hold thousands of kanji, up to 12 to a lesson. They are grouped by topic, and what
+  fits no topic by its radical or another part it shares: "Hand 手". Only kanji without a common part are in "More Kanji".
 - "Add to Study" puts a lesson next: its kanji go on My list, and ordinary sessions introduce those first, whatever their
   level. The number of new kanji a day and the look-alike rule still hold.
 - "Start Lesson" studies only that lesson, at once and without the daily number.

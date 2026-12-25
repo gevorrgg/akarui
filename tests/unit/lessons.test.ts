@@ -40,6 +40,13 @@ describe('the lessons', () => {
     expect(Math.max(...lessons.filter(({ level }) => level >= 2).map(({ symbols }) => symbols.length))).toBeLessThanOrEqual(6);
   });
 
+  test('say what their kanji have in common, with few exceptions among the hardest', () => {
+    const unsorted = lessons.filter(({ name }) => name.startsWith('More Kanji'));
+
+    expect(unsorted.every(({ level }) => level <= 1)).toBe(true);
+    expect(unsorted.length / lessons.length).toBeLessThan(0.03);
+  });
+
   test('are met one after another', () => {
     const met = listFirstMet(createLearner({ newPerDay: 5 }), 4);
     const firstLessons = lessons.slice(0, 5).map(({ symbols }) => symbols).join('');
