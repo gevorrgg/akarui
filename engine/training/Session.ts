@@ -118,7 +118,7 @@ export class Session {
     this.confirmCardOnScreen();
     const step = this.cards.showNext() ?? this.takeWaitingQuestion() ?? this.chooseNextStep();
 
-    return step.kind === 'question' ? this.showUnpractisedCardsFirst(step) : step;
+    return step.kind === 'question' ? this.showUnlearnedCardsFirst(step) : step;
   }
 
   private chooseNextStep(): SessionStep {
@@ -144,8 +144,8 @@ export class Session {
     return question;
   }
 
-  private showUnpractisedCardsFirst(step: QuestionStep): SessionStep {
-    this.cards.addUnpractisedCardsFor(step.question);
+  private showUnlearnedCardsFirst(step: QuestionStep): SessionStep {
+    this.cards.addUnlearnedCardsFor(step.question);
     const card = this.cards.showNext();
 
     if (!card) {

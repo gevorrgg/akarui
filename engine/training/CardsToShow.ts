@@ -3,6 +3,7 @@ import type { ContentLibrary } from '../content/ContentLibrary.ts';
 import type { Character, Word } from '../content/types.ts';
 import type { Learner } from '../core/Learner.ts';
 import type { Question } from '../questions/types.ts';
+import { wasEverRight } from './learningPlan.ts';
 import { listSymbolsInWord } from './wordSymbols.ts';
 
 export interface IntroductionStep {
@@ -42,26 +43,28 @@ export class CardsToShow {
   }
 
   /**
-   * Adds the cards a question needs once more: of what counts as shown but was never asked since. The
-   * learner may have closed the session on that card, or before the first question about it.
+   * Adds the cards a question needs once more: of what counts as shown but was never answered right. The
+   * learner may have closed the session on that card, or has not taken it in yet.
    */
-  addUnpractisedCardsFor(question: Question): void {
+  addUnlearnedCardsFor(question: Question): void {
     const word = question.wordText === undefined ? undefined : this.library.findWord(question.wordText);
     const symbols = new Set([question.symbol, ...listOtherAnswerSymbols(question), ...(word ? listSymbolsInWord(this.library, word) : [])]);
-    const characters = [...symbols].filter(symbol => this.isUnpractisedCharacter(symbol)).map(symbol => this.library.get(symbol));
-    const words = word && this.isUnpractisedWord(word.text) ? [word] : [];
+    const characters = [...symbols].filter(symbol => this.isUnlearnedCharacter(symbol)).map(symbol => this.library.get(symbol));
+    const words = word && this.isUnlearnedWord(word.text) ? [word] : [];
 
     this.addNew(characters, words);
   }
 
-  private isUnpractisedCharacter(symbol: string): boolean {
+  private isUnlearnedCharacter(symbol: string): boolean {
     const progress = this.learner.getProgress(symbol);
 
-    return progress !== undefined && Object.keys(progress.memories).length === 0 && !this.seenSymbols.has(symbol);
+    return progress !== undefined && !Object.values(progress.memories).some(wasEverRight) && !this.seenSymbols.has(symbol);
   }
 
-  private isUnpractisedWord(text: string): boolean {
-    return this.learner.getWordProgress(text)?.reading === null && !this.seenWordTexts.has(text);
+  private isUnlearnedWord(text: string): boolean {
+    const progress = this.learner.getWordProgress(text);
+
+    return progress !== undefined && !wasEverRight(progress.reading) && !this.seenWordTexts.has(text);
   }
 
   showNext(): CardStep | null {

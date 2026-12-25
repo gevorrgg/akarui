@@ -19,13 +19,15 @@ beforeAll(async () => {
   library = await loadLibrary([5, 4]);
 });
 
-function listStepsOfOneSession(learner: Learner, now: number, seed = 1): { steps: QuestionStep[]; introducedCount: number } {
+function listStepsOfOneSession(learner: Learner, now: number, seed = 1, onStep?: (step: SessionStep) => void): { steps: QuestionStep[]; introducedCount: number } {
   const steps: QuestionStep[] = [];
   let introducedCount = 0;
   const random = new RandomSource(seed);
   const session = new Session({ library, learner, profile: createProfile({}), random, hasAudio: true, getNow: () => now });
 
   for (let step: SessionStep = session.getNextStep(); step.kind !== 'end'; step = session.getNextStep()) {
+    onStep?.(step);
+
     if (step.kind === 'question') {
       steps.push(step);
       session.recordAnswer(step, { score: 1, traps: [], confusions: [], note: '', characterResults: [] }, 'good', 5000);
@@ -93,6 +95,19 @@ describe('a card', () => {
     simulateLearner({ library, learner, dayCount: 3, getSuccessChance: () => 0.8, onStep: step => shown.check(step) });
 
     expect(shown.askedCount).toBeGreaterThan(0);
+    expect(shown.violations).toEqual([]);
+  });
+
+  test('of something only ever missed comes back before it is asked in the next session', () => {
+    const learner = createLearner({ newPerDay: 3 });
+    simulateLearner({ library, learner, dayCount: 1, getSuccessChance: () => 0 });
+    learner.changeSettings('study', { newPerDay: 0 });
+    const missedSymbols = learner.introducedSymbols;
+    const shown = new ShownMaterial(library);
+    const { steps } = listStepsOfOneSession(learner, START + DAY, 1, step => shown.check(step));
+
+    expect(missedSymbols.length).toBeGreaterThan(0);
+    expect(steps.length).toBeGreaterThan(0);
     expect(shown.violations).toEqual([]);
   });
 

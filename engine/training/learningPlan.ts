@@ -52,6 +52,11 @@ export function isCoreExercise(exerciseId: string, script: Script): boolean {
   return listCoreExerciseIds(script).includes(exerciseId);
 }
 
+/** Answered right at least once, in any way. */
+export function wasEverRight(memory: Memory | undefined | null): boolean {
+  return memory ? memory.reviewCount > memory.lapseCount : false;
+}
+
 /** Answered right at least once with nothing to choose from. */
 export function hasBeenRecalled(memory: Memory | undefined | null): boolean {
   return (memory?.unaidedSuccessCount ?? 0) > 0;
