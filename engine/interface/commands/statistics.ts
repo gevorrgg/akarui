@@ -3,6 +3,8 @@ import { ALL_LEVELS, getLevelFileName, getLevelName } from '../../content/Conten
 import type { KanjiLevelFile, Word } from '../../content/types.ts';
 import { DAY, formatDuration } from '../../core/dates.ts';
 import type { Learner } from '../../core/Learner.ts';
+import { isWordLearned } from '../../core/LearnedWords.ts';
+import type { WordProgress } from '../../core/learnerData.ts';
 import { SKILL_NAMES } from '../../core/skills.ts';
 import {
   countLearned, getAccuracy, getAverageStrengthBySkill, getDifficultCharacters, getProgressByLevel, getRetentionRate, getReviewForecast, getTotalTime,
@@ -167,7 +169,20 @@ function describeLevels(context: EngineContext, learner: Learner): unknown[] {
     return { name: capitalize(script), learnedCount: learnedKana.length, startedCount: 0, totalCount: kana.length };
   });
 
-  return [...levelProgress, ...kanaProgress];
+  return [...levelProgress, ...kanaProgress, ...describeWordProgress(context, learner)];
+}
+
+/** How many words had the right answers it takes to learn one, of those met so far, and of all everyday words. */
+function describeWordProgress({ library }: EngineContext, learner: Learner): unknown[] {
+  const isEveryday = ({ text }: WordProgress) => library.isEverydayWord(text);
+  const shownWords = learner.shownWordTexts.map(text => learner.getWordProgress(text)!);
+  const everydayWords = shownWords.filter(isEveryday);
+  const otherWords = shownWords.filter(word => !isEveryday(word));
+
+  return [
+    { name: 'Everyday words', learnedCount: everydayWords.filter(isWordLearned).length, startedCount: everydayWords.length, totalCount: library.everydayWords.length },
+    { name: 'Words with kanji', learnedCount: otherWords.filter(isWordLearned).length, startedCount: otherWords.length, totalCount: otherWords.length },
+  ];
 }
 
 /** How many reviews fall due on each of the next days. */

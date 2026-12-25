@@ -10,7 +10,7 @@ import type { KanjiLevelFile } from '../../engine/content/types.ts';
 
 const CONTENT = 'public/content';
 /** The most common words come first: where words share a reading, the first one's accent is used. */
-const CONTENT_FILES = ['kana.json', ...[5, 4, 3, 2, 1, 0].map(level => `kanji-level-${level}.json`)];
+const CONTENT_FILES = ['kana.json', 'kana-words.json', ...[5, 4, 3, 2, 1, 0].map(level => `kanji-level-${level}.json`)];
 
 export interface SpokenPhrase {
   /** The kana the app asks for. */
@@ -39,9 +39,9 @@ export function listSpokenPhrases(): SpokenPhrase[] {
   }
 
   for (const fileName of CONTENT_FILES) {
-    const file = JSON.parse(readFileSync(`${CONTENT}/${fileName}`, 'utf8')) as KanjiLevelFile;
+    const file = JSON.parse(readFileSync(`${CONTENT}/${fileName}`, 'utf8')) as Partial<KanjiLevelFile> & Pick<KanjiLevelFile, 'words'>;
 
-    for (const character of file.characters) {
+    for (const character of file.characters ?? []) {
       if (character.script !== 'kanji') {
         phrases.add(toKatakana(character.symbol));
         continue;

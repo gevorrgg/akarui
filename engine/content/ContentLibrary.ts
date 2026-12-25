@@ -1,6 +1,6 @@
 import { isKanji, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Skill } from '../core/skills.ts';
-import type { Character, IndexFile, KanaFile, KanjiLevel, KanjiLevelFile, Script, Word } from './types.ts';
+import type { Character, EverydayWordsFile, IndexFile, KanaFile, KanjiLevel, KanjiLevelFile, Script, Word } from './types.ts';
 
 /** Reads one content file by name. The browser fetches it; tests read it from disk. */
 export type ContentReader = (fileName: string) => Promise<unknown>;
@@ -39,6 +39,8 @@ export class ContentLibrary {
   private readonly kanjiByComponent = new Map<string, Character[]>();
   private readonly levelLoads = new Map<KanjiLevel, Promise<void>>();
   private readonly orderedWordsBySymbol = new Map<string, Word[]>();
+  /** Common words written in kana (これ, とても), in the order to learn them. */
+  everydayWords: Word[] = [];
   private readonly levelBySymbol = new Map<string, KanjiLevel>();
   private index: IndexFile = { componentNames: {}, symbolsByLevel: { 5: '', 4: '', 3: '', 2: '', 1: '', 0: '' } };
 
@@ -47,16 +49,17 @@ export class ContentLibrary {
   }
 
   async loadBasics(): Promise<void> {
-    const [kana, index] = await Promise.all([
+    const [kana, index, everydayWords] = await Promise.all([
       this.readContent('kana.json') as Promise<KanaFile>,
       this.readContent('index.json') as Promise<IndexFile>,
+      this.readContent('kana-words.json') as Promise<EverydayWordsFile>,
     ]);
 
-    this.addBasics(kana, index);
+    this.addBasics(kana, index, everydayWords);
   }
 
   /** For hosts that already have the files, such as the native apps. */
-  addBasics(kana: KanaFile, index: IndexFile): void {
+  addBasics(kana: KanaFile, index: IndexFile, everydayWords: EverydayWordsFile): void {
     this.index = index;
 
     for (const level of ALL_LEVELS) {
@@ -65,6 +68,13 @@ export class ContentLibrary {
     }
 
     this.addContent(kana);
+    this.everydayWords = everydayWords.words;
+    // A few also belong to the practice of single kana. Here they have sentences and their usual meaning.
+    this.everydayWords.forEach(word => this.words.set(word.text, word));
+  }
+
+  isEverydayWord(text: string): boolean {
+    return this.everydayWords.some(word => word.text === text);
   }
 
   isLevelLoaded(level: KanjiLevel): boolean {

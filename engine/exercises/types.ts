@@ -52,6 +52,8 @@ export interface Exercise {
   needsAudio?: boolean;
   /** Asks about a word, so it needs one that was shown. */
   needsWords?: boolean;
+  /** Asks about a common word written in kana, whatever character it is given. */
+  isAboutEverydayWords?: boolean;
   /** A right answer shows that the learner can read the word. */
   testsWordReading?: boolean;
   /** Pure. Returns null when this character does not suit the exercise. */

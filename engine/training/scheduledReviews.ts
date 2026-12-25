@@ -24,7 +24,7 @@ export function getNextReviewOf(learner: Learner, symbol: string, script: Script
   const memories = skills.flatMap(skill => learner.getMemory(symbol, skill) ?? []).filter(memory => !isOnlyTraced(memory));
   const characterTimes = memories.map((memory: Memory) => getNextReviewTime(memory, learner.getReviewPolicy([symbol])));
   const wordTimes = learner.shownWordsWith(symbol).filter(word => isCountedWith(learner, word, symbol)).flatMap(word => {
-    return word.reading ? [getNextReviewTime(word.reading, learner.getReviewPolicy([...word.text]))] : [];
+    return word.reading ? [getNextReviewTime(word.reading, learner.getWordReviewPolicy(word))] : [];
   });
   const times = [...characterTimes, ...wordTimes];
 

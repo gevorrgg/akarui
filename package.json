@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "data": "node tools/buildData.ts",
+    "data:everyday": "node tools/buildEverydayWords.ts",
     "font": "node tools/buildFont.ts",
     "decks": "node tools/buildDecks.ts",
     "reading:acquire": "node tools/reading/acquire.ts",

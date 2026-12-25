@@ -9,7 +9,7 @@ import type { Memory } from '../core/memory.ts';
 /** In the order of the stages: meet, strengthen, in words, confident. */
 const CORE_KANJI_EXERCISES = [
   'kanji-meaning', 'trace', 'type-meaning', 'write-meaning', 'reading-in-word', 'type-word', 'listen-type',
-  'read-sentence', 'kakitori', 'write-in-japanese',
+  'read-sentence', 'kakitori', 'write-in-japanese', 'everyday-word-meaning', 'everyday-word-recall',
 ];
 const CORE_KANA_EXERCISES = ['kana-romaji', 'trace', 'type-romaji', 'write-kana-sound', 'read-kana-word'];
 /** Takes the place of write-kana-sound when a kana cannot be asked by its sound. */
@@ -18,6 +18,9 @@ export const KANA_WRITING_WITHOUT_SOUND = 'write-meaning';
 export const MOST_EXERCISE_TYPES = 3;
 export const MOST_TRACES = 2;
 export const WORDS_PER_CHARACTER = 3;
+/** One everyday word written in kana for every two characters met, and at most half of a day's new words. */
+export const EVERYDAY_WORDS_PER_CHARACTER = 0.5;
+export const MOST_EVERYDAY_SHARE_OF_NEW_WORDS = 0.5;
 export const DAYS_UNTIL_CONFIDENT = 2;
 /** A kanji without a word made only of familiar kanji waits this long before it gets another one. */
 export const DAYS_BEFORE_UNFAMILIAR_KANJI = 3;

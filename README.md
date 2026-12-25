@@ -77,6 +77,7 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 ## Rebuild the content
 
     npm run data           downloads the datasets once, about 50 MB
+    npm run data:everyday  rebuilds only the everyday words written in kana
     npm run font           cuts the font down to the characters in use
     npm run vectors        regenerates spec/vectors after the engine or content changed
 

@@ -1,5 +1,5 @@
 /** Opening the engine with the saved progress, and the home page. */
-import type { IndexFile, KanaFile, Script } from '../../content/types.ts';
+import type { EverydayWordsFile, IndexFile, KanaFile, Script } from '../../content/types.ts';
 import { formatDuration } from '../../core/dates.ts';
 import { Learner } from '../../core/Learner.ts';
 import {
@@ -34,7 +34,8 @@ function open(context: EngineContext, request: EngineRequest): unknown {
 
   const kana = context.readContentFile<KanaFile>('kana.json');
   const index = context.readContentFile<IndexFile>('index.json');
-  context.library.addBasics(kana, index);
+  const everydayWords = context.readContentFile<EverydayWordsFile>('kana-words.json');
+  context.library.addBasics(kana, index, everydayWords);
 
   const general = savedGeneral ? completeGeneralData(savedGeneral) : createGeneralData();
   const characters = new Map(savedCharacters.map(progress => [progress.symbol, completeCharacterProgress(progress)]));
@@ -66,6 +67,7 @@ export function describeHome(context: EngineContext): unknown {
   const { script, questionsPerDay } = learner.settings.study;
   const profile = learner.activeProfile;
   const work = getTodaysWork(context.library, learner, now, context.hasAudio);
+  const dueCount = work.dueSymbols.length + work.dueEverydayWords.length;
   const today = learner.getDay(now);
   const firstLearnedSymbol = learner.introducedSymbols.find(symbol => context.library.find(symbol)?.script === script);
   const nextSymbol = work.dueSymbols[0] ?? work.newSymbols[0] ?? firstLearnedSymbol ?? FIRST_SYMBOL_EVER;
@@ -77,9 +79,9 @@ export function describeHome(context: EngineContext): unknown {
     script,
     scripts: ALL_SCRIPTS.map(value => ({ value, label: capitalize(value) })),
     nextSymbol,
-    dueCount: work.dueSymbols.length,
+    dueCount,
     newCount,
-    workText: describeWork(work.dueSymbols.length, work.newSymbols.length, isReviewOnly),
+    workText: describeWork(dueCount, work.newSymbols.length, isReviewOnly),
     profile: { id: profile.id, name: profile.name, description: profile.description },
     hasReachedLimit,
     limitText: describeLimit(hasReachedLimit, questionsPerDay),

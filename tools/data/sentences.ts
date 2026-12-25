@@ -1,4 +1,4 @@
-import type { ExampleSentence, Character } from '../../engine/content/types.ts';
+import type { ExampleSentence, Character, Word } from '../../engine/content/types.ts';
 import { isKanji, toHiragana } from '../../engine/core/kana.ts';
 import { alignInflectedForm, toMarkup } from './furigana.ts';
 import type { SourceFiles } from './sources.ts';
@@ -98,7 +98,44 @@ function getHardestLevel(text: string, kanji: Map<string, Character>): number {
   return levels.length > 0 ? Math.min(...levels) : 5;
 }
 
+/** Every word of the corpus as its index names it, with the form it has in the sentence. */
+export function listIndexedWords(sources: SourceFiles): { headword: string; reading: string | null; form: string }[] {
+  const indexLines = sources.readCompressedText('examples.utf.gz').split('\n').filter(line => line.startsWith('B: '));
+
+  return indexLines.flatMap(line => line.slice(3).split(/\s+/)).flatMap(indexedWord => {
+    const groups = indexedWord.match(INDEXED_WORD)?.groups;
+
+    if (!groups) {
+      return [];
+    }
+
+    const reading = groups.reading?.startsWith('#') ? null : groups.reading ?? null;
+
+    return [{ headword: groups.headword, reading, form: groups.form ?? groups.headword }];
+  });
+}
+
+/** Sentences for words with kanji. */
 export function findSentences(sources: SourceFiles, words: Map<string, DictionaryWord>, kanji: Map<string, Character>): Map<string, ExampleSentence[]> {
+  return findSentencesFor(sources, words, kanji, (token, rendered) => {
+    return token.headword !== null && words.has(token.headword) && rendered !== token.text ? token.headword : null;
+  });
+}
+
+/** Sentences for words written in kana, each exactly in its dictionary form. */
+export function findKanaWordSentences(
+  sources: SourceFiles, kanjiWords: Map<string, DictionaryWord>, kanaWords: Word[], kanji: Map<string, Character>,
+): Map<string, ExampleSentence[]> {
+  const texts = new Set(kanaWords.map(({ text }) => text));
+
+  return findSentencesFor(sources, kanjiWords, kanji, token => token.headword !== null && texts.has(token.text) ? token.text : null);
+}
+
+/** @param chooseTarget The word that a part of a sentence is an example of, or null. */
+function findSentencesFor(
+  sources: SourceFiles, words: Map<string, DictionaryWord>, kanji: Map<string, Character>,
+  chooseTarget: (token: SentenceToken, rendered: string | null) => string | null,
+): Map<string, ExampleSentence[]> {
   const lines = sources.readCompressedText('examples.utf.gz').split('\n');
   const candidates = new Map<string, RankedSentence[]>();
 
@@ -120,21 +157,21 @@ export function findSentences(sources: SourceFiles, words: Map<string, Dictionar
     const sentenceLevel = getHardestLevel(japanese, kanji);
 
     tokens.forEach((token, tokenIndex) => {
-      const isKanjiWord = token.headword !== null && words.has(token.headword) && renderedTokens[tokenIndex] !== token.text;
+      const target = chooseTarget(token, renderedTokens[tokenIndex]);
 
-      if (!isKanjiWord) {
+      if (target === null) {
         return;
       }
 
       const markup = renderedTokens.map((rendered, index) => (index === tokenIndex ? `[${rendered}]` : rendered)).join('');
-      const extraDifficulty = Math.max(0, getHardestLevel(token.headword!, kanji) - sentenceLevel);
+      const extraDifficulty = Math.max(0, getHardestLevel(target, kanji) - sentenceLevel);
       const checkedBonus = token.isChecked ? 3 : 0;
       const lengthPenalty = Math.abs(japanese.length - IDEAL_LENGTH) / 6;
       const penalty = extraDifficulty * 2 + lengthPenalty - checkedBonus;
 
-      const sentences = candidates.get(token.headword!) ?? [];
+      const sentences = candidates.get(target) ?? [];
       sentences.push({ markup, translation, penalty });
-      candidates.set(token.headword!, sentences);
+      candidates.set(target, sentences);
     });
   }
 

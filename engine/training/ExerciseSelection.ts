@@ -57,9 +57,19 @@ export class ExerciseSelection {
     return this.allCandidates.some(({ needsWords }) => needsWords === true);
   }
 
+  get asksAboutEverydayWords(): boolean {
+    return this.allCandidates.some(({ isAboutEverydayWords }) => isAboutEverydayWords === true);
+  }
+
+  get asksOnlyAboutEverydayWords(): boolean {
+    return this.allCandidates.length > 0 && this.allCandidates.every(({ isAboutEverydayWords }) => isAboutEverydayWords === true);
+  }
+
   /** Every kind of exercise here needs a word, so without words there is nothing to ask. */
   get asksOnlyAboutWords(): boolean {
-    return this.allCandidates.length > 0 && this.allCandidates.every(({ needsWords }) => needsWords === true);
+    const aboutCharacters = this.allCandidates.filter(({ isAboutEverydayWords }) => !isAboutEverydayWords);
+
+    return aboutCharacters.length > 0 && aboutCharacters.every(({ needsWords }) => needsWords === true);
   }
 
   private isPlanned({ id }: Exercise): boolean {

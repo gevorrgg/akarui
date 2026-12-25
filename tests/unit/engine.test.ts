@@ -148,14 +148,15 @@ describe('studying through the engine', () => {
 
   it('counts an answered question when the session is closed early', () => {
     const later = reopen(app);
-    const reviewCountBefore = later.saved.reviews.length;
+    const countAnswers = () => later.call('home').today.answerCount;
+    const answerCountBefore = countAnswers();
     skipCards(later, later.call('session.start', { seed: 12 }));
 
     later.call('session.answer', { answer: null, hasGivenUp: true, milliseconds: 3000 });
     const closed = later.call('session.close');
 
     expect(closed.kind).toBe('summary');
-    expect(later.saved.reviews.length).toBeGreaterThan(reviewCountBefore);
+    expect(countAnswers()).toBe(answerCountBefore + 1);
   });
 
   it('is deterministic for the same seed, time and answers', () => {

@@ -146,7 +146,9 @@ function presentCorrectAnswer(context: EngineContext, question: Question): Corre
   const word = question.wordText === undefined ? undefined : library.findWord(question.wordText);
 
   if (word) {
-    return { text: word.text, reading: word.reading, meaning: word.meanings.slice(0, 2).join(', '), speech: question.speech ?? word.reading };
+    const reading = word.reading === word.text ? '' : word.reading;
+
+    return { text: word.text, reading, meaning: word.meanings.slice(0, 2).join(', '), speech: question.speech ?? word.reading };
   }
 
   const character = library.get(question.symbol);
@@ -199,7 +201,8 @@ export function presentSummary(context: EngineContext, session: Session): unknow
   const firstAttempts = results.filter(result => !result.isRetry);
   const correctCount = firstAttempts.filter(result => result.isCorrect).length;
   const missedResults = results.filter(result => !result.isCorrect);
-  const missedSymbols = [...new Set(missedResults.map(result => result.symbol))];
+  // The kana an everyday word begins with was not what was missed.
+  const missedSymbols = [...new Set(missedResults.filter(({ exercise }) => !exercise.isAboutEverydayWords).map(result => result.symbol))];
 
   if (results.length === 0) {
     const wantsOnlyMissed = learner.activeProfile.source === 'missed';
@@ -215,7 +218,7 @@ export function presentSummary(context: EngineContext, session: Session): unknow
     };
   }
 
-  const hasMissedNothing = missedSymbols.length === 0;
+  const hasMissedNothing = missedResults.length === 0;
 
   return {
     isEmpty: false,

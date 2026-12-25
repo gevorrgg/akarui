@@ -4,11 +4,12 @@ import type { Character, Word } from '../content/types.ts';
 import { DAY, toDayKey } from '../core/dates.ts';
 import { isKanji } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
+import type { WordProgress } from '../core/learnerData.ts';
 import { clamp } from '../core/numbers.ts';
 import type { ExerciseSelection } from './ExerciseSelection.ts';
 import {
-  DAYS_BEFORE_UNFAMILIAR_KANJI, hasBeenRecalled, isConfidentlyRead, MOST_NEW_CHARACTERS_PER_SESSION, MOST_NEW_WORDS_PER_SESSION, MOST_WRITING_SHARE,
-  QUESTIONS_PER_NEW_CHARACTER, QUESTIONS_PER_NEW_WORD, WORDLESS_CHARACTERS_BEFORE_WORDS, WORDS_PER_CHARACTER,
+  DAYS_BEFORE_UNFAMILIAR_KANJI, EVERYDAY_WORDS_PER_CHARACTER, hasBeenRecalled, isConfidentlyRead, MOST_EVERYDAY_SHARE_OF_NEW_WORDS,
+  MOST_NEW_CHARACTERS_PER_SESSION, MOST_NEW_WORDS_PER_SESSION, MOST_WRITING_SHARE, QUESTIONS_PER_NEW_CHARACTER, QUESTIONS_PER_NEW_WORD, WORDLESS_CHARACTERS_BEFORE_WORDS, WORDS_PER_CHARACTER,
 } from './learningPlan.ts';
 import type { SessionScope } from './SessionScope.ts';
 import { isAboutWriting, type StudyAgenda } from './StudyAgenda.ts';
@@ -17,6 +18,8 @@ import { listSymbolsInWord } from './wordSymbols.ts';
 export interface NewMaterial {
   characters: Character[];
   words: Word[];
+  /** Common words written in kana. */
+  everydayWords: Word[];
 }
 
 export interface NewMaterialOptions {
@@ -29,7 +32,7 @@ export interface NewMaterialOptions {
   now: number;
 }
 
-const NOTHING_NEW: NewMaterial = { characters: [], words: [] };
+const NOTHING_NEW: NewMaterial = { characters: [], words: [], everydayWords: [] };
 const REPETITION_MARK = '々';
 
 export function chooseNewMaterial(options: NewMaterialOptions): NewMaterial {
@@ -39,6 +42,10 @@ export function chooseNewMaterial(options: NewMaterialOptions): NewMaterial {
     return NOTHING_NEW;
   }
 
+  if (selection.asksOnlyAboutEverydayWords) {
+    return { ...NOTHING_NEW, everydayWords: chooseEverydayWords(options) };
+  }
+
   if (selection.asksOnlyAboutWords) {
     return chooseForWordExercises(options);
   }
@@ -46,7 +53,7 @@ export function chooseNewMaterial(options: NewMaterialOptions): NewMaterial {
   if (scope.isAboutChosenSymbols) {
     const characters = scope.listNewCharacters();
 
-    return { characters, words: characters.length === 0 ? chooseWords(options) : [] };
+    return { ...NOTHING_NEW, characters, words: characters.length === 0 ? chooseWords(options) : [] };
   }
 
   const waitingForFirstWord = listCharactersReadyForWord(options).filter(character => countShownWords(options, character) === 0);
@@ -55,13 +62,27 @@ export function chooseNewMaterial(options: NewMaterialOptions): NewMaterial {
     const words = chooseWords(options);
 
     if (words.length > 0) {
-      return { characters: [], words };
+      return { ...NOTHING_NEW, words };
+    }
+  }
+
+  if (isTurnOfEverydayWords(options)) {
+    const everydayWords = chooseEverydayWords(options);
+
+    if (everydayWords.length > 0) {
+      return { ...NOTHING_NEW, everydayWords };
     }
   }
 
   const characters = chooseCharacters(options);
 
-  return { characters, words: characters.length === 0 ? chooseWords(options) : [] };
+  if (characters.length > 0) {
+    return { ...NOTHING_NEW, characters };
+  }
+
+  const words = chooseWords(options);
+
+  return words.length > 0 ? { ...NOTHING_NEW, words } : { ...NOTHING_NEW, everydayWords: chooseEverydayWords(options) };
 }
 
 /** The learner started an exercise about words. Without any character yet, it needs both: characters, and words with them. */
@@ -71,12 +92,12 @@ function chooseForWordExercises(options: NewMaterialOptions): NewMaterial {
   if (scope.isAboutChosenSymbols) {
     const characters = scope.listNewCharacters();
 
-    return { characters, words: chooseWords(options, characters) };
+    return { ...NOTHING_NEW, characters, words: chooseWords(options, characters) };
   }
 
   const characters = scope.pool.size === 0 ? chooseCharacters(options) : [];
 
-  return { characters, words: chooseWords(options, characters) };
+  return { ...NOTHING_NEW, characters, words: chooseWords(options, characters) };
 }
 
 /** The questions of this session that what is already waiting leaves free. Writing counts only up to its share, so it does not hold reading back. */
@@ -231,4 +252,35 @@ function findNextKanjiWord(
   const isAskedFor = selection.asksOnlyAboutWords || scope.isAboutChosenSymbols;
 
   return hasWaitedLongEnough || isAskedFor ? suitableWords[0] : undefined;
+}
+
+// Everyday words
+
+function countShownEverydayWords({ library, learner }: NewMaterialOptions, isCounted: (word: WordProgress) => boolean = () => true): number {
+  const shownWords = library.everydayWords.flatMap(({ text }) => learner.getWordProgress(text) ?? []);
+
+  return shownWords.filter(isCounted).length;
+}
+
+/** They keep pace with the characters, so that neither pushes the other out. */
+function isTurnOfEverydayWords(options: NewMaterialOptions): boolean {
+  return countShownEverydayWords(options) < options.scope.pool.size * EVERYDAY_WORDS_PER_CHARACTER;
+}
+
+function chooseEverydayWords(options: NewMaterialOptions): Word[] {
+  const { library, learner, scope, selection, now } = options;
+
+  if (!scope.includesEverydayWords || !selection.asksAboutEverydayWords) {
+    return [];
+  }
+
+  const { newPerDay } = learner.settings.study;
+  const shownToday = countShownEverydayWords(options, ({ shownAt }) => toDayKey(shownAt) === toDayKey(now));
+  const share = selection.asksOnlyAboutEverydayWords ? 1 : MOST_EVERYDAY_SHARE_OF_NEW_WORDS;
+  const remainingWordsToday = newPerDay - learner.getDay(now).introducedWordCount;
+  const allowedToday = Math.max(0, Math.min(remainingWordsToday, Math.ceil(newPerDay * share) - shownToday));
+  const spareCount = Math.floor(countSpareQuestions(options) / QUESTIONS_PER_NEW_WORD);
+  const count = Math.min(allowedToday, spareCount, MOST_NEW_WORDS_PER_SESSION);
+
+  return library.everydayWords.filter(({ text }) => !learner.isWordShown(text)).slice(0, count);
 }

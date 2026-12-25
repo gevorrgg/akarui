@@ -38,6 +38,8 @@ export interface StudyEntry {
   isDue: boolean;
   /** Below 1: can wait. From 1 to about 4: how urgent. */
   need: number;
+  /** Set when it is a common kana word, which is no character's. */
+  everydayWordText?: string;
   /** Writing from memory would begin with it. */
   startsWriting: boolean;
 }
@@ -52,6 +54,7 @@ export interface AgendaOptions {
   pool: ReadonlySet<Character>;
   canUse(exerciseId: string): boolean;
   isPractised(character: Character, skill: Skill): boolean;
+  includesEverydayWords: boolean;
   getNow(): number;
 }
 
@@ -123,7 +126,9 @@ export class StudyAgenda {
     const word = this.options.library.findWord(text);
 
     if (word) {
-      this.setEntry(`word ${text}`, this.describeWord(word, this.options.learner.getWordProgress(text)!));
+      const isEveryday = this.options.includesEverydayWords && this.options.library.isEverydayWord(text);
+      const describe = isEveryday ? this.describeEverydayWord : this.describeWord;
+      this.setEntry(`word ${text}`, describe.call(this, word, this.options.learner.getWordProgress(text)!));
     }
   }
 
@@ -277,7 +282,28 @@ export class StudyAgenda {
 
     const canRecall = choices.some(({ exerciseId }) => exerciseId !== 'reading-in-word');
 
-    return this.createEntry(`word ${word.text}`, character, progress.reading ?? undefined, choices, canRecall, symbols);
+    return this.createEntry(`word ${word.text}`, character, progress.reading ?? undefined, choices, canRecall, symbols, this.options.learner.getWordReviewPolicy(progress));
+  }
+
+  /** Reading kana is no test, so the meaning is what is remembered: first chosen, then recalled. */
+  private describeEverydayWord(word: Word, progress: WordProgress): StudyEntry | null {
+    const { library, learner, canUse } = this.options;
+    const { meaning } = progress;
+    const [firstSymbol] = listSymbolsInWord(library, word);
+    const canChoose = canUse('everyday-word-meaning');
+    const canRecall = canUse('everyday-word-recall');
+    const hasBeenMet = meaning?.wasLastAnswerCorrect || hasBeenRecalled(meaning) || !canChoose;
+
+    if (!canChoose && !canRecall) {
+      return null;
+    }
+
+    const exerciseId = hasBeenMet && canRecall ? 'everyday-word-recall' : 'everyday-word-meaning';
+    const choice: StudyChoice = { exerciseId, skill: 'vocabulary', wordText: word.text };
+    const policy = learner.getWordReviewPolicy(progress);
+    const entry = this.createEntry(`word ${word.text}`, library.get(firstSymbol), meaning ?? undefined, [choice], canRecall, [word.text], policy);
+
+    return { ...entry, everydayWordText: word.text };
   }
 
   /** A question about a word is asked through one of its characters, which must list the word or have a reading in it. */
@@ -328,8 +354,8 @@ export class StudyAgenda {
   /** @param needsProof The answer should be recalled without options once, soon after it was chosen right. */
   private createEntry(
     id: string, character: Character, memory: Memory | undefined, choices: StudyChoice[], needsProof = false, symbols = [character.symbol],
+    policy = this.options.learner.getReviewPolicy(symbols),
   ): StudyEntry {
-    const policy = this.options.learner.getReviewPolicy(symbols);
     const now = this.options.getNow();
     const isReviewDue = memory !== undefined && isDue(memory, policy, now);
     const isStageNew = memory === undefined || (needsProof && !hasBeenRecalled(memory));

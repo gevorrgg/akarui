@@ -3,7 +3,7 @@ import type { ContentLibrary } from '../content/ContentLibrary.ts';
 import type { Character, Script } from '../content/types.ts';
 import { normalizeReading, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
-import { MASTERED_STRENGTH } from '../core/memory.ts';
+import { isDue, MASTERED_STRENGTH } from '../core/memory.ts';
 import type { Skill } from '../core/skills.ts';
 import { getNextReviewOf } from './scheduledReviews.ts';
 
@@ -41,6 +41,8 @@ export function getOverallStrength(learner: Learner, library: ContentLibrary, sy
 export interface TodaysWork {
   dueSymbols: string[];
   newSymbols: string[];
+  /** Common kana words to review. Only while studying kanji. */
+  dueEverydayWords: string[];
 }
 
 function listStudiedSymbols(library: ContentLibrary, learner: Learner): string[] {
@@ -69,7 +71,17 @@ export function getTodaysWork(library: ContentLibrary, learner: Learner, now: nu
     return nextReviewAt !== null && nextReviewAt <= now;
   });
 
-  return { dueSymbols, newSymbols: unseenSymbols.slice(0, remainingNewCount) };
+  const dueEverydayWords = learner.settings.study.script === 'kanji' ? listDueEverydayWords(library, learner, now) : [];
+
+  return { dueSymbols, newSymbols: unseenSymbols.slice(0, remainingNewCount), dueEverydayWords };
+}
+
+function listDueEverydayWords(library: ContentLibrary, learner: Learner, now: number): string[] {
+  return library.everydayWords.map(({ text }) => text).filter(text => {
+    const progress = learner.getWordProgress(text);
+
+    return progress?.meaning ? isDue(progress.meaning, learner.getWordReviewPolicy(progress), now) : false;
+  });
 }
 
 export function matchesFilter(symbol: string, filter: CardFilter, learner: Learner, library: ContentLibrary, now: number): boolean {

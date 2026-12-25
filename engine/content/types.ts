@@ -74,6 +74,11 @@ export interface KanaFile {
   words: Word[];
 }
 
+/** Everyday words written in kana, in the order to learn them. */
+export interface EverydayWordsFile {
+  words: Word[];
+}
+
 export interface IndexFile {
   componentNames: Record<string, string>;
   /** Every kanji of each level in recommended order, so that levels are known before their content is loaded. */

@@ -19,6 +19,7 @@ export interface SessionBlock {
   questionCount: number;
   newCharacters: Character[];
   newWords: Word[];
+  newEverydayWords: Word[];
 }
 
 export interface SessionPlanOptions {
@@ -50,7 +51,7 @@ export function planSession(options: SessionPlanOptions): SessionBlock[] {
     : planByNeed(options, questionCount, MOST_EXERCISE_TYPES);
 
   const blocks = orderFromEasyToHard(options, plannedCounts.filter(({ count }) => count > 0)).map(({ exercise, count }): SessionBlock => {
-    return { exercise, questionCount: count, newCharacters: [], newWords: [] };
+    return { exercise, questionCount: count, newCharacters: [], newWords: [], newEverydayWords: [] };
   });
 
   return placeNewMaterial(blocks, options.newMaterial);
@@ -102,9 +103,17 @@ function chooseFavourite(options: SessionPlanOptions, excluded: Exercise[]): Exe
 }
 
 function canAskAnything({ picker, newMaterial }: SessionPlanOptions, exercise: Exercise): boolean {
-  const hasNewMaterial = exercise.needsWords ? newMaterial.words.length > 0 : newMaterial.characters.length > 0;
+  const hasNewMaterial = listNewMaterialFor(exercise, newMaterial).length > 0;
 
   return hasNewMaterial || picker.canAsk(exercise);
+}
+
+function listNewMaterialFor(exercise: Exercise, { characters, words, everydayWords }: NewMaterial): (Character | Word)[] {
+  if (exercise.isAboutEverydayWords) {
+    return everydayWords;
+  }
+
+  return exercise.needsWords ? words : characters;
 }
 
 // Which kinds of exercise
@@ -126,6 +135,10 @@ function chooseExercises(options: SessionPlanOptions, mostTypes: number, exclude
 function listExercisesForNewMaterial({ newMaterial, scope }: SessionPlanOptions): string[] {
   if (newMaterial.characters.length > 0) {
     return [scope.script === 'kanji' ? 'kanji-meaning' : 'kana-romaji', 'trace'];
+  }
+
+  if (newMaterial.everydayWords.length > 0) {
+    return ['everyday-word-meaning', 'everyday-word-recall'];
   }
 
   if (newMaterial.words.length > 0) {
@@ -171,6 +184,10 @@ function scoreExercise(options: SessionPlanOptions, exercise: Exercise, entries:
 function countExpectedQuestions({ newMaterial, scope, selection }: SessionPlanOptions, exercise: Exercise): number {
   const isExtra = selection.extras.includes(exercise);
   const characterExerciseIds = scope.script === 'kanji' ? ['kanji-meaning', 'trace', 'type-meaning'] : ['kana-romaji', 'trace', 'type-romaji'];
+
+  if (exercise.isAboutEverydayWords) {
+    return newMaterial.everydayWords.length;
+  }
 
   if (characterExerciseIds.includes(exercise.id) || (isExtra && !exercise.needsWords)) {
     return newMaterial.characters.length;
@@ -252,8 +269,8 @@ function orderFromEasyToHard({ scope }: SessionPlanOptions, plannedCounts: Plann
   });
 }
 
-function placeNewMaterial(blocks: SessionBlock[], { characters, words }: NewMaterial): SessionBlock[] {
-  const firstCharacterBlock = blocks.find(({ exercise }) => !exercise.needsWords) ?? blocks[0];
+function placeNewMaterial(blocks: SessionBlock[], { characters, words, everydayWords }: NewMaterial): SessionBlock[] {
+  const firstCharacterBlock = blocks.find(({ exercise }) => !exercise.needsWords && !exercise.isAboutEverydayWords) ?? blocks[0];
   const firstWordBlock = blocks.find(({ exercise }) => exercise.needsWords);
 
   if (firstCharacterBlock) {
@@ -262,6 +279,12 @@ function placeNewMaterial(blocks: SessionBlock[], { characters, words }: NewMate
 
   if (firstWordBlock) {
     firstWordBlock.newWords = words;
+  }
+
+  const firstEverydayBlock = blocks.find(({ exercise }) => exercise.isAboutEverydayWords);
+
+  if (firstEverydayBlock) {
+    firstEverydayBlock.newEverydayWords = everydayWords;
   }
 
   return blocks;

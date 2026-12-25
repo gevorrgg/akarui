@@ -52,7 +52,8 @@ export function createAnswerRecord(learner: Learner, library: ContentLibrary, ju
 
   return {
     exerciseId: exercise.id,
-    reviews: [...createTestedReviews(learner, judged), ...createSupportingReviews(library, judged)],
+    // An everyday word is no character's: its kana is only a place to hang the question on.
+    reviews: exercise.isAboutEverydayWords ? [] : [...createTestedReviews(learner, judged), ...createSupportingReviews(library, judged)],
     wordReview: createWordReview(judged),
     isCorrect,
     milliseconds,
@@ -110,9 +111,17 @@ function getSkillUsedInWord(library: ContentLibrary, { symbol, wordText }: Quest
 }
 
 function createWordReview({ exercise, question, rating }: JudgedQuestion): WordReview | undefined {
-  if (!exercise.testsWordReading || question.wordText === undefined) {
+  if (question.wordText === undefined) {
     return undefined;
   }
 
-  return { text: question.wordText, rating, evidence: exercise.evidence, isUnaided: exercise.answerMode === 'recall' };
+  return { text: question.wordText, tested: getTestedSide(exercise), rating, evidence: exercise.evidence, isUnaided: exercise.answerMode === 'recall' };
+}
+
+function getTestedSide({ testsWordReading, isAboutEverydayWords }: Exercise): WordReview['tested'] {
+  if (isAboutEverydayWords) {
+    return 'meaning';
+  }
+
+  return testsWordReading ? 'reading' : null;
 }

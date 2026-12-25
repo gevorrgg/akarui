@@ -34,7 +34,8 @@ export class ShownMaterial {
   }
 
   private listMissing(question: Question): string[] {
-    const symbols = [question.symbol, ...listAnswerSymbols(question)].filter(symbol => !this.symbols.has(symbol));
+    const askedSymbols = question.isAboutEverydayWord ? [] : [question.symbol];
+    const symbols = [...askedSymbols, ...listAnswerSymbols(question)].filter(symbol => !this.symbols.has(symbol));
     const words = question.wordText === undefined || this.words.has(question.wordText) ? [] : [question.wordText];
 
     return [...symbols.map(symbol => `character ${symbol}`), ...words.map(text => `word ${text}`), ...this.listMissingSprintWords(question), ...this.listUnseenReadings(question)];

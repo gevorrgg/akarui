@@ -76,6 +76,7 @@ export class Session {
       pool: this.scope.pool,
       canUse: exerciseId => this.selection.canPlan(exerciseId),
       isPractised: (character, skill) => this.scope.getPracticedSkills(character).includes(skill),
+      includesEverydayWords: this.scope.includesEverydayWords,
       getNow: () => this.now,
     });
     this.picker = new QuestionPicker(options, this.scope, this.agenda, questionCount);
@@ -191,7 +192,7 @@ export class Session {
     this.blockIndex += 1;
     const block = this.blocks[this.blockIndex];
     this.remainingInBlock += block.questionCount;
-    this.cards.addNew(block.newCharacters, block.newWords);
+    this.cards.addNew(block.newCharacters, [...block.newWords, ...block.newEverydayWords]);
   }
 
   /** The block has nothing more to ask, so the next one gets its questions. After the last one, extra practice does. */
@@ -275,8 +276,10 @@ export class Session {
     }
 
     // Repeating the answer that was on the screen a moment ago would test nothing.
-    const lastSymbol = this.picker.lastAsked?.symbol;
-    const retry = this.pendingRetries.find(({ symbol }) => symbol !== lastSymbol);
+    const { lastAsked } = this.picker;
+    const retry = this.pendingRetries.find(({ symbol, wordText }) => {
+      return symbol !== lastAsked?.symbol || (wordText !== undefined && wordText !== lastAsked.wordText);
+    });
 
     if (!retry) {
       this.pendingRetries = [];
@@ -297,7 +300,7 @@ export class Session {
     }
 
     const { symbol, skill } = missed;
-    const wordText = exercise.testsWordReading ? question.wordText : undefined;
+    const wordText = exercise.testsWordReading || exercise.isAboutEverydayWords ? question.wordText : undefined;
     const isAlreadyPlanned = this.pendingRetries.some(retry => {
       return retry.symbol === symbol && retry.skill === skill && retry.wordText === wordText;
     });

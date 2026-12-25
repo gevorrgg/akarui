@@ -41,6 +41,8 @@ interface QuestionBase {
   /** The sound gives nothing away, so it plays as soon as the question appears. */
   opensWithSpeech?: boolean;
   wordText?: string;
+  /** The question is about a common kana word, not about the character in `symbol`. */
+  isAboutEverydayWord?: boolean;
   /** Shown with the result. */
   note?: string;
 }

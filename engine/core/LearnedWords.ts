@@ -3,9 +3,23 @@ import { toDayKey } from './dates.ts';
 import type { WordProgress } from './learnerData.ts';
 import { updateMemory, type Memory, type Rating } from './memory.ts';
 
-/** How an answer showed that a word can be read. */
+/** So many right answers make a word learned, and each miss asks for one more… */
+export const ANSWERS_TO_LEARN_WORD = 20;
+/** …up to this many. */
+export const MOST_ANSWERS_TO_LEARN_WORD = 30;
+
+/** Whether the word was answered right often enough, whatever kinds of question asked for it. */
+export function isWordLearned({ rightAnswerCount, reading, meaning }: WordProgress): boolean {
+  const missCount = (reading?.lapseCount ?? 0) + (meaning?.lapseCount ?? 0);
+
+  return rightAnswerCount >= Math.min(MOST_ANSWERS_TO_LEARN_WORD, ANSWERS_TO_LEARN_WORD + missCount);
+}
+
+/** What an answer to a question about a word showed. */
 export interface WordReview {
   text: string;
+  /** What the question tested. Null when it only used the word, for example to write one of its kanji. */
+  tested: 'reading' | 'meaning' | null;
   rating: Rating;
   evidence: number;
   isUnaided: boolean;
@@ -47,29 +61,40 @@ export class LearnedWords {
   }
 
   show(text: string, now: number): void {
-    this.save({ text, shownAt: now, reading: null, unaidedDayCount: 0, lastUnaidedDay: '' });
+    this.save({ text, shownAt: now, reading: null, meaning: null, rightAnswerCount: 0, unaidedDayCount: 0, lastUnaidedDay: '' });
   }
 
-  markAsKnown(text: string, reading: Memory, now: number): void {
+  markAsKnown(text: string, memory: Memory, now: number): void {
     const shownAt = this.find(text)?.shownAt ?? now;
-    this.save({ text, shownAt, reading, unaidedDayCount: 1, lastUnaidedDay: toDayKey(now) });
+    const memories = { reading: memory, meaning: memory };
+    this.save({ text, shownAt, ...memories, rightAnswerCount: ANSWERS_TO_LEARN_WORD, unaidedDayCount: 1, lastUnaidedDay: toDayKey(now) });
   }
 
   /** @param review Its evidence is already adjusted for a miss. */
-  review({ text, rating, evidence, isUnaided }: WordReview, exerciseId: string, answeredAt: number): void {
+  review({ text, tested, rating, evidence, isUnaided }: WordReview, exerciseId: string, answeredAt: number): void {
     const progress = this.find(text);
 
     if (!progress) {
       return;
     }
 
-    const reading = updateMemory(progress.reading ?? undefined, { rating, reviewedAt: answeredAt, evidence, isUnaided, exerciseId });
+    const isRight = rating !== 'again';
+    const rightAnswerCount = progress.rightAnswerCount + (isRight ? 1 : 0);
+
+    if (tested === null) {
+      this.save({ ...progress, rightAnswerCount });
+
+      return;
+    }
+
+    const memory = updateMemory(progress[tested] ?? undefined, { rating, reviewedAt: answeredAt, evidence, isUnaided, exerciseId });
     const today = toDayKey(answeredAt);
-    const isFirstUnaidedSuccessToday = rating !== 'again' && isUnaided && progress.lastUnaidedDay !== today;
+    const isFirstUnaidedSuccessToday = isRight && isUnaided && progress.lastUnaidedDay !== today;
 
     this.save({
       ...progress,
-      reading,
+      rightAnswerCount,
+      [tested]: memory,
       unaidedDayCount: progress.unaidedDayCount + (isFirstUnaidedSuccessToday ? 1 : 0),
       lastUnaidedDay: isFirstUnaidedSuccessToday ? today : progress.lastUnaidedDay,
     });

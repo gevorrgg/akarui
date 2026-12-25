@@ -47,21 +47,32 @@ export function chooseSentence(context: ExerciseContext, character: Character, r
   const wordsWithSentences = rankWords(context, character, word => word.sentences.length > 0 && isWordAllowed(word));
 
   for (const word of wordsWithSentences) {
-    const easiestFirst = word.sentences.toSorted((first, second) => {
-      return countUnfamiliarKanji(context, first.markup) - countUnfamiliarKanji(context, second.markup);
-    });
-    const variedSentences = [...context.random.shuffle(easiestFirst.slice(0, CONSIDERED_SENTENCES)), ...easiestFirst.slice(CONSIDERED_SENTENCES)];
+    const sentence = chooseSentenceOf(context, word, isUninflected);
 
-    for (const sentence of variedSentences) {
-      const segments = parseFurigana(sentence.markup);
-      const targetSegments = segments.filter(segment => segment.isTarget);
-      const isDictionaryForm = getText(targetSegments) === word.text;
+    if (sentence) {
+      return sentence;
+    }
+  }
 
-      const isFormAllowed = isDictionaryForm || !isUninflected;
+  return null;
+}
 
-      if (isFormAllowed && keepsShownReading(word, targetSegments)) {
-        return { word, segments, targetSegments, text: getText(segments), translation: sentence.translation };
-      }
+/** @param isUninflected Only sentences where the word appears in its dictionary form. */
+export function chooseSentenceOf(context: ExerciseContext, word: Word, isUninflected: boolean): ChosenSentence | null {
+  const easiestFirst = word.sentences.toSorted((first, second) => {
+    return countUnfamiliarKanji(context, first.markup) - countUnfamiliarKanji(context, second.markup);
+  });
+  const variedSentences = [...context.random.shuffle(easiestFirst.slice(0, CONSIDERED_SENTENCES)), ...easiestFirst.slice(CONSIDERED_SENTENCES)];
+
+  for (const sentence of variedSentences) {
+    const segments = parseFurigana(sentence.markup);
+    const targetSegments = segments.filter(segment => segment.isTarget);
+    const isDictionaryForm = getText(targetSegments) === word.text;
+
+    const isFormAllowed = isDictionaryForm || !isUninflected;
+
+    if (isFormAllowed && keepsShownReading(word, targetSegments)) {
+      return { word, segments, targetSegments, text: getText(segments), translation: sentence.translation };
     }
   }
 

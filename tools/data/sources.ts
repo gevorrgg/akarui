@@ -24,10 +24,12 @@ export class SourceFiles {
     this.directory = directory;
   }
 
-  async downloadMissingFiles(): Promise<void> {
+  /** @param names Only these files. Without it, all of them. */
+  async downloadMissingFiles(names = Object.keys(SOURCE_URLS) as SourceName[]): Promise<void> {
     mkdirSync(this.directory, { recursive: true });
 
-    for (const [name, url] of Object.entries(SOURCE_URLS)) {
+    for (const name of names) {
+      const url = SOURCE_URLS[name];
       const path = join(this.directory, name);
 
       if (existsSync(path)) {

@@ -158,11 +158,12 @@ export function studyDays(engine: EngineModules, ability: PersonAbility, seed: n
       }
 
       const work = getWork();
-      hasWork = session.results.length > 0 && (work.dueSymbols.length > 0 || work.newSymbols.length > 0);
+      hasWork = session.results.length > 0 && (work.dueSymbols.length > 0 || work.dueEverydayWords?.length > 0 || work.newSymbols.length > 0);
     }
 
     record.minutes = (now - (START + day * DAY)) / MINUTE;
-    record.overdueCount = getWork().dueSymbols.length;
+    const remainingWork = getWork();
+    record.overdueCount = remainingWork.dueSymbols.length + (remainingWork.dueEverydayWords?.length ?? 0);
     days.push(record);
   }
 

@@ -18,11 +18,11 @@ interface RawWord extends Omit<DictionaryWord, 'segments'> {
   isWrittenInKana: boolean;
 }
 
-const UNSUITABLE_USAGE = /&(vulg|derog|arch|obs|rare|sl|X|hist|dated|sens);/;
+export const UNSUITABLE_USAGE = /&(vulg|derog|arch|obs|rare|sl|X|hist|dated|sens);/;
 export const UNSUITABLE_TOPIC = /\b(sex|sexual|rape|penis|vagina|intercourse|prostitut\w*|suicide|incest|masturbat\w*|semen)\b/i;
 const LEAST_COMMON_BAND = 48;
 const LONGEST_WORD = 6;
-const LONGEST_MEANING = 48;
+export const LONGEST_MEANING = 48;
 
 /** JMdict marks newspaper frequency in bands of 500 words (nf01…nf48) plus curated common-word lists. */
 function getRarity(priorityMarks: string[], text: string): number {
@@ -44,7 +44,7 @@ function getRarity(priorityMarks: string[], text: string): number {
   return band - everydayBonus - newspaperBonus - editorsBonus;
 }
 
-function getWordClass(sense: string): WordClass {
+export function getWordClass(sense: string): WordClass {
   const isVerb = /<pos>&v/.test(sense);
   const isAdjective = /<pos>&adj-(i|na|ix)/.test(sense);
 

@@ -1,5 +1,6 @@
 import type { Script } from '../content/types.ts';
 import type { Category } from '../core/categories.ts';
+import { everydayWordExercises } from './everydayWords.ts';
 import { kanaExercises } from './kana.ts';
 import { listeningExercises } from './listening.ts';
 import { readingExercises } from './reading.ts';
@@ -18,6 +19,7 @@ export const ALL_EXERCISES: Exercise[] = [
   ...wordWritingExercises,
   ...listeningExercises,
   ...vocabularyExercises,
+  ...everydayWordExercises,
   ...structureExercises,
   ...recallExercises,
   ...kanaExercises,

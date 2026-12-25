@@ -48,6 +48,14 @@ export class CardsToShow {
    */
   addUnlearnedCardsFor(question: Question): void {
     const word = question.wordText === undefined ? undefined : this.library.findWord(question.wordText);
+
+    if (word && question.isAboutEverydayWord) {
+      const wasEverKnown = wasEverRight(this.learner.getWordProgress(word.text)?.meaning);
+      this.addNew([], wasEverKnown || this.seenWordTexts.has(word.text) ? [] : [word]);
+
+      return;
+    }
+
     const symbols = new Set([question.symbol, ...listOtherAnswerSymbols(question), ...(word ? listSymbolsInWord(this.library, word) : [])]);
     const characters = [...symbols].filter(symbol => this.isUnlearnedCharacter(symbol)).map(symbol => this.library.get(symbol));
     const words = word && this.isUnlearnedWord(word.text) ? [word] : [];

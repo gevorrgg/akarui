@@ -2,7 +2,7 @@
 import type { Character } from '../content/types.ts';
 import { clamp } from '../core/numbers.ts';
 import type { Difficulty } from '../core/profiles.ts';
-import { isDue } from '../core/memory.ts';
+import { getStrength, isDue } from '../core/memory.ts';
 import type { Skill } from '../core/skills.ts';
 import type { Exercise, ExerciseContext } from '../exercises/types.ts';
 import type { Question } from '../questions/types.ts';
@@ -96,6 +96,10 @@ export class QuestionPicker {
 
   /** A question about anything the learner was shown, whatever its stage. For extra exercises and extra practice. */
   pickAnything(exercise: Exercise, mostTimes: number): ChosenQuestion | null {
+    if (exercise.isAboutEverydayWords) {
+      return this.pickFrom(exercise, this.listEverydayWords().filter(({ wordText }) => this.countAsked(exercise, '', wordText) < mostTimes));
+    }
+
     const candidates = this.listNeedyCharacters(exercise).flatMap(({ character, skill, need }): Candidate[] => {
       const { symbol } = character;
 
@@ -113,6 +117,10 @@ export class QuestionPicker {
   pickRetry({ symbol, skill, wordText, failedExercise }: RetryRequest, exercises: Exercise[]): ChosenQuestion | null {
     const character = this.options.library.get(symbol);
     const teachesTheSame = (exercise: Exercise) => {
+      if (failedExercise.isAboutEverydayWords || exercise.isAboutEverydayWords) {
+        return failedExercise.isAboutEverydayWords === exercise.isAboutEverydayWords;
+      }
+
       return wordText === undefined ? exercise.targetSkills.includes(skill) : exercise.testsWordReading === true;
     };
     const otherExercises = exercises.filter(exercise => exercise !== failedExercise && teachesTheSame(exercise));
@@ -130,6 +138,10 @@ export class QuestionPicker {
   }
 
   canAsk(exercise: Exercise): boolean {
+    if (exercise.isAboutEverydayWords) {
+      return this.listEverydayWords().length > 0;
+    }
+
     const context = this.createContext();
 
     return this.listNeedyCharacters(exercise).some(({ character, skill }) => {
@@ -146,11 +158,21 @@ export class QuestionPicker {
     const { symbol, wordText } = question;
     const word = wordText === undefined ? undefined : this.options.library.findWord(wordText);
     const symbolsInWord = word ? listSymbolsInWord(this.options.library, word) : [];
+    const symbols = question.isAboutEverydayWord ? [wordText!] : [...new Set([symbol, ...symbolsInWord])];
 
-    this.asked.push({ symbol, symbols: [...new Set([symbol, ...symbolsInWord])], wordText, exerciseId: exercise.id });
+    this.asked.push({ symbol, symbols, wordText, exerciseId: exercise.id });
   }
 
   // Candidates
+
+  /** Every common kana word the learner was shown, whatever its stage. */
+  private listEverydayWords(): Candidate[] {
+    return this.agenda.entries.flatMap(({ everydayWordText, character, symbols, need }) => {
+      const suitability = this.getSuitability(need, symbols, everydayWordText);
+
+      return everydayWordText === undefined ? [] : [{ character, symbols, skill: 'vocabulary', wordText: everydayWordText, suitability }];
+    });
+  }
 
   /** The skill of each known character that this exercise trains and that needs it most. */
   private listNeedyCharacters(exercise: Exercise): { character: Character; skill: Skill; need: number }[] {
@@ -274,15 +296,25 @@ export class QuestionPicker {
   }
 
   private generate(exercise: Exercise, { character, skill, wordText }: Candidate, context: ExerciseContext): Question | null {
-    const difficulty = this.getQuestionDifficulty(character.symbol, skill);
+    const difficulty = exercise.isAboutEverydayWords ? this.getWordDifficulty(wordText!) : this.getQuestionDifficulty(character.symbol, skill);
 
     return exercise.generate({ ...context, onlyWordText: wordText }, character, { skill, difficulty });
   }
 
+  private getWordDifficulty(wordText: string): number {
+    const { learner, profile, getNow = Date.now } = this.options;
+    const meaning = learner.getWordProgress(wordText)?.meaning ?? undefined;
+
+    return toDifficulty(getStrength(meaning, 'vocabulary', getNow()), profile.difficulty);
+  }
+
   private getQuestionDifficulty(symbol: string, skill: Skill): number {
     const { learner, profile, getNow = Date.now } = this.options;
-    const strength = learner.getStrength(symbol, skill, getNow());
 
-    return clamp(0.15 + 0.75 * strength + DIFFICULTY_OFFSET[profile.difficulty], 0, 1);
+    return toDifficulty(learner.getStrength(symbol, skill, getNow()), profile.difficulty);
   }
+}
+
+function toDifficulty(strength: number, wanted: Difficulty): number {
+  return clamp(0.15 + 0.75 * strength + DIFFICULTY_OFFSET[wanted], 0, 1);
 }

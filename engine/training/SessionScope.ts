@@ -40,6 +40,14 @@ export class SessionScope {
     return this.isAboutChosenSymbols || (source !== 'known' && source !== 'missed');
   }
 
+  /** Everyday words belong to studying kanji in general, not to a chosen list or a single level. */
+  get includesEverydayWords(): boolean {
+    const { onlyLevel, profile } = this.options;
+    const isGeneral = profile.source === 'new-and-known' || profile.source === 'known';
+
+    return this.script === 'kanji' && onlyLevel === undefined && !this.isAboutChosenSymbols && isGeneral;
+  }
+
   private includes(character: Character): boolean {
     const { source, customSymbols, maximumStrokes } = this.options.profile;
 
