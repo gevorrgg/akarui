@@ -102,7 +102,7 @@ internal fun DeckEditor(title: String, fields: DeckFields, dismiss: () -> Unit, 
                 maxLines = 8,
                 textStyle = TextStyle(fontSize = 20.sp, fontFamily = Akarui.appearance.characterFont),
             )
-            MutedText("Only kanji are kept, each once. Progress with them is shared with every other deck.", fontSize = 13.sp)
+            MutedText("Only kanji are kept, each once. Progress with them is shared with every other lesson.", fontSize = 13.sp)
         }
     }
 }

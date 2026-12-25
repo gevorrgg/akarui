@@ -52,10 +52,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.DeckDetail
+import app.akarui.android.protocol.WordPresentation
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.CenteredMessage
+import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.MutedText
+import app.akarui.android.ui.components.WordRow
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
 
@@ -73,11 +76,11 @@ internal fun DeckPage(state: AppState, navigator: Navigator, deckId: String, bac
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(deckId, progressVersion) {
-        state.attempt("Opening the deck") { state.engine.send("deck", arguments("id" to deckId), DeckDetail.serializer()) }?.let { deck = it }
+        state.attempt("Opening the lesson") { state.engine.send("deck", arguments("id" to deckId), DeckDetail.serializer()) }?.let { deck = it }
     }
 
     suspend fun saveFields(fields: DeckFields): Boolean {
-        val saved = state.attempt("Changing the deck") {
+        val saved = state.attempt("Changing the lesson") {
             state.engine.send("deck.save", arguments("id" to deckId, *fields.engineArguments()), DeckDetail.serializer())
         } ?: return false
 
@@ -114,7 +117,7 @@ internal fun DeckPage(state: AppState, navigator: Navigator, deckId: String, bac
 
     if (isEditing && shown != null) {
         val fields = DeckFields(shown.name, shown.description, shown.kanji.joinToString("") { it.symbol })
-        DeckEditor(title = "Edit deck", fields = fields, dismiss = { isEditing = false }, save = ::saveFields)
+        DeckEditor(title = "Edit lesson", fields = fields, dismiss = { isEditing = false }, save = ::saveFields)
     }
 
     if (isConfirmingDelete) {
@@ -142,7 +145,7 @@ private fun DeckTopBar(title: String, isOwnDeck: Boolean, back: () -> Unit, edit
     TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
-            IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to the decks") }
+            IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to the lessons") }
         },
         actions = {
             if (isOwnDeck) {
@@ -166,14 +169,14 @@ private fun EditOrDeleteMenu(edit: () -> Unit, delete: () -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
 
     Box {
-        IconButton(onClick = { isOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Edit or delete this deck") }
+        IconButton(onClick = { isOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Edit or delete this lesson") }
 
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            DropdownMenuItem(text = { Text("Edit deck") }, onClick = {
+            DropdownMenuItem(text = { Text("Edit lesson") }, onClick = {
                 isOpen = false
                 edit()
             })
-            DropdownMenuItem(text = { Text("Delete deck", color = Akarui.colors.missed) }, onClick = {
+            DropdownMenuItem(text = { Text("Delete lesson", color = Akarui.colors.missed) }, onClick = {
                 isOpen = false
                 delete()
             })
@@ -196,10 +199,11 @@ private fun DeckContent(state: AppState, navigator: Navigator, deck: DeckDetail,
         }
 
         if (deck.kanji.isEmpty()) {
-            MutedText("No kanji yet. Add kanji to this deck with Edit deck.")
+            MutedText("No kanji yet. Add kanji to this lesson with Edit lesson.")
         } else {
             DeckKanjiGrid(state, deck.kanji, open = { symbol -> navigator.openCharacter(symbol) })
             KnowledgeLegend()
+            LessonWords(state, deck.words)
         }
     }
 }
@@ -233,7 +237,7 @@ private fun DeckActions(deck: DeckDetail, start: () -> Unit, toggleStudy: () -> 
         ) {
             Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Start exercise")
+            Text("Start lesson")
         }
 
         FilledTonalButton(
@@ -245,6 +249,21 @@ private fun DeckActions(deck: DeckDetail, start: () -> Unit, toggleStudy: () -> 
             Spacer(Modifier.width(8.dp))
             Text(if (deck.isInStudy) "Remove from study" else "Add to study")
         }
+    }
+}
+
+/** Common words that use the kanji of the lesson, as on the sheet of a character. */
+@Composable
+private fun LessonWords(state: AppState, words: List<WordPresentation>) {
+    if (words.isEmpty()) {
+        return
+    }
+
+    val speak: ((String) -> Unit)? = if (state.speech.isAvailable) state::speak else null
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Heading("Words")
+        words.forEach { WordRow(it, speak) }
     }
 }
 
@@ -285,7 +304,7 @@ private fun DeleteDeckDialog(deckName: String, delete: () -> Unit, cancel: () ->
  */
 private suspend fun toggleDeckInStudy(state: AppState, deck: DeckDetail): DeckDetail? {
     val adds = !deck.isInStudy
-    val action = if (adds) "Adding the deck to study" else "Removing the deck from study"
+    val action = if (adds) "Adding the lesson to study" else "Removing the lesson from study"
 
     val updated = state.attempt(action) {
         state.engine.send("deck.study", arguments("id" to deck.id, "add" to adds), DeckDetail.serializer())
@@ -297,7 +316,7 @@ private suspend fun toggleDeckInStudy(state: AppState, deck: DeckDetail): DeckDe
 
 /** Deletes a deck of the learner's own; returns whether it is gone. */
 private suspend fun deleteDeck(state: AppState, deckId: String): Boolean {
-    val isDeleted = state.attempt("Deleting the deck") {
+    val isDeleted = state.attempt("Deleting the lesson") {
         state.engine.send("deck.delete", arguments("id" to deckId))
         true
     }

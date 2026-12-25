@@ -84,7 +84,7 @@ class StudyFlowTest {
     fun everyPageOpens() {
         val shows = listOf(
             "Cards" to null,
-            "Decks" to "JLPT N5",
+            "Lessons" to "JLPT N5",
             "Reading" to "Quick Reading",
             "Exercises" to "Sessions",
             "Progress" to "Study Days",
@@ -102,11 +102,11 @@ class StudyFlowTest {
     /** A deck opens as a page of its own, with its kanji, and Back returns to the library. */
     @Test
     fun aDeckOpensAndBackReturns() {
-        openPage("Decks")
-        tap(hasText("Nature") and hasClickAction())
-        waitFor(hasText("Start exercise"), STEP_TIMEOUT)
+        openPage("Lessons")
+        tap(hasText("Sun, Moon and Land") and hasClickAction())
+        waitFor(hasText("Start lesson"), STEP_TIMEOUT)
         waitFor(hasContentDescription("山, mountain", substring = true), STEP_TIMEOUT)
-        tap(hasContentDescription("Back to the decks"))
+        tap(hasContentDescription("Back to the lessons"))
         waitFor(hasText("JLPT N5"), STEP_TIMEOUT)
     }
 

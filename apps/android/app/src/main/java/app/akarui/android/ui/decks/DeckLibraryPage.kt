@@ -69,7 +69,7 @@ internal fun DeckLibraryPage(state: AppState, decksVersion: Int, open: (String) 
     val isSearching = trimmedQuery.isNotEmpty()
 
     LaunchedEffect(progressVersion, sessionTypesVersion, decksVersion) {
-        state.attempt("Loading the decks") { state.engine.send("decks", arguments(), DeckLibrary.serializer()) }?.let { library = it }
+        state.attempt("Loading the lessons") { state.engine.send("decks", arguments(), DeckLibrary.serializer()) }?.let { library = it }
     }
 
     LaunchedEffect(trimmedQuery, progressVersion, decksVersion) {
@@ -79,7 +79,7 @@ internal fun DeckLibraryPage(state: AppState, decksVersion: Int, open: (String) 
         }
 
         delay(SEARCH_PAUSE_MILLIS)
-        state.attempt("Searching the decks") {
+        state.attempt("Searching the lessons") {
             state.engine.send("decks", arguments("search" to trimmedQuery), DeckLibrary.serializer())
         }?.let { searchResults = it }
     }
@@ -92,9 +92,9 @@ internal fun DeckLibraryPage(state: AppState, decksVersion: Int, open: (String) 
     }
 
     ClosesSearchOnTapOrScroll {
-        SearchTitleLine("Decks", query, { query = it }, prompt = "Search decks") {
+        SearchTitleLine("Lessons", query, { query = it }, prompt = "Search lessons") {
             IconButton(onClick = { isMakingNewDeck = true }) {
-                Icon(Icons.Outlined.Add, contentDescription = "New deck", tint = Akarui.colors.ink)
+                Icon(Icons.Outlined.Add, contentDescription = "New lesson", tint = Akarui.colors.ink)
             }
         }
 
@@ -185,8 +185,8 @@ private fun LevelPicker(levels: List<DeckLevel>, chosenLevel: Int, isSearching: 
 /** The editor for a new deck of the learner's own; once the engine has made it, the deck opens. */
 @Composable
 private fun NewDeckSheet(state: AppState, dismiss: () -> Unit, created: (String) -> Unit) {
-    DeckEditor(title = "New deck", fields = DeckFields.EMPTY, dismiss = dismiss) { fields ->
-        val made = state.attempt("Making the deck") {
+    DeckEditor(title = "New lesson", fields = DeckFields.EMPTY, dismiss = dismiss) { fields ->
+        val made = state.attempt("Making the lesson") {
             state.engine.send("deck.create", arguments(*fields.engineArguments()), DeckDetail.serializer())
         }
 

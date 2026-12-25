@@ -9,7 +9,7 @@ struct DeckSummary: Decodable, Hashable, Sendable, Identifiable {
     let name: String
     @DefaultText var description: String
     @DefaultFalse var isCustom: Bool
-    /// "JLPT N4", or "My deck".
+    /// "JLPT N4", or "My lesson".
     @DefaultText var levelName: String
     let count: Int
     let learnedCount: Int
@@ -19,6 +19,8 @@ struct DeckSummary: Decodable, Hashable, Sendable, Identifiable {
     @DefaultText var preview: String
     /// In search results: the kanji whose meaning matched.
     @DefaultText var matches: String
+    /// The next new kanji of the learning plan is in this lesson.
+    @DefaultFalse var isNext: Bool
 
     var isInStudy: Bool { count > 0 && studyCount == count }
 }
@@ -67,6 +69,8 @@ struct DeckDetail: Decodable, Hashable, Sendable {
     let learningCount: Int
     let studyCount: Int
     let kanji: [DeckKanji]
+    /// Common words that use its kanji.
+    @DefaultList<WordPresentation> var words: [WordPresentation]
 
     var isInStudy: Bool { count > 0 && studyCount == count }
 }

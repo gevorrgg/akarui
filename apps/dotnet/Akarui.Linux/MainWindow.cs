@@ -49,7 +49,7 @@ public sealed partial class MainWindow : INavigator
     [
         ("learn", "Learn", Ui.Icons.Learn),
         ("cards", "Cards", Ui.Icons.Cards),
-        ("decks", "Decks", Ui.Icons.Decks),
+        ("decks", "Lessons", Ui.Icons.Decks),
         ("reading", "Reading", Ui.Icons.Reading),
         ("exercises", "Exercises", Ui.Icons.Exercises),
         ("progress", "Progress", Ui.Icons.Progress),

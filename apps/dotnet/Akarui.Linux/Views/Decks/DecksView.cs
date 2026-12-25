@@ -28,7 +28,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
     private int latestSearchNumber;
     private DeckPage? openDeck;
 
-    public override string Title => "Decks";
+    public override string Title => "Lessons";
 
     public override async Task LoadAsync()
     {
@@ -63,14 +63,14 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
     private Adw.NavigationPage CreateLibraryPage()
     {
-        var header = Navigator.CreateHeaderBar("Decks");
+        var header = Navigator.CreateHeaderBar("Lessons");
 
         var searchButton = Gtk.ToggleButton.New();
         searchButton.SetIconName(Ui.Icons.Search);
-        searchButton.SetTooltipText("Search Decks (Ctrl+F)");
+        searchButton.SetTooltipText("Search Lessons (Ctrl+F)");
         searchButton.BindProperty("active", searchBar, "search-mode-enabled", GObject.BindingFlags.Bidirectional | GObject.BindingFlags.SyncCreate);
 
-        var addButton = Ui.IconButton(Ui.Icons.Add, "New Deck", () => _ = CreateDeckAsync());
+        var addButton = Ui.IconButton(Ui.Icons.Add, "New Lesson", () => _ = CreateDeckAsync());
         header.PackEnd(addButton);
         header.PackEnd(searchButton);
 
@@ -106,7 +106,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         toolbar.AddTopBar(searchBar);
         toolbar.SetContent(contentStack);
 
-        var page = Adw.NavigationPage.New(toolbar, "Decks");
+        var page = Adw.NavigationPage.New(toolbar, "Lessons");
         page.SetTag("library");
 
         return page;
@@ -174,7 +174,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
         if (custom.Count > 0)
         {
-            column.Append(CreateDeckGroup("My Decks", custom, showsLevel: false));
+            column.Append(CreateDeckGroup("My Lessons", custom, showsLevel: false));
         }
 
         if (level is not null)
@@ -283,7 +283,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         }
         catch (Exception error)
         {
-            await Navigator.ShowErrorAsync("The decks could not be loaded", error);
+            await Navigator.ShowErrorAsync("The lessons could not be loaded", error);
         }
     }
 
@@ -329,13 +329,13 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         {
             var status = Adw.StatusPage.New();
             status.SetIconName(Ui.Icons.Search);
-            status.SetTitle("No Decks Found");
-            status.SetDescription("Searched in deck names, topics and related words, and in what each kanji means.");
+            status.SetTitle("No Lessons Found");
+            status.SetDescription("Searched in lesson names, topics and related words, and in what each kanji means.");
             searchResults.Append(status);
         }
         else
         {
-            searchResults.Append(CreateDeckGroup("Decks", results, showsLevel: true));
+            searchResults.Append(CreateDeckGroup("Lessons", results, showsLevel: true));
         }
 
         contentStack.SetVisibleChildName("search");
@@ -354,13 +354,13 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         }
         catch (Exception error)
         {
-            await Navigator.ShowErrorAsync("The deck could not be opened", error);
+            await Navigator.ShowErrorAsync("The lesson could not be opened", error);
         }
     }
 
     private async Task CreateDeckAsync()
     {
-        var made = await DeckEditor.EditAsync(Navigator.Window, Theme, "New Deck", "", "", "", async (name, description, symbols) =>
+        var made = await DeckEditor.EditAsync(Navigator.Window, Theme, "New Lesson", "", "", "", async (name, description, symbols) =>
             await App.Engine.SendAsync<DeckDetail>("deck.create", new { name, description, symbols }));
 
         if (made is not null)

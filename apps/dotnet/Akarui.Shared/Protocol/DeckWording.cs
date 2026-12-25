@@ -7,12 +7,17 @@ public static class DeckWording
     public static string KanjiCount(int count) => count == 1 ? "1 kanji" : $"{count} kanji";
 
     /// <summary>
-    /// The line under a deck in the library: its level (in search results, where levels are mixed),
+    /// The line under a deck in the library: whether it comes next, its level (in search results, where levels are mixed),
     /// its size, then why search found it or else its description.
     /// </summary>
     public static string RowDetail(DeckSummary deck, bool showsLevel)
     {
         var details = new List<string>();
+
+        if (deck.IsNext)
+        {
+            details.Add("Up next");
+        }
 
         if (showsLevel && deck.LevelName.Length > 0)
         {

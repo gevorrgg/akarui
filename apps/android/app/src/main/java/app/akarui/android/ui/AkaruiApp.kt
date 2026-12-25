@@ -40,7 +40,7 @@ import app.akarui.android.ui.theme.AkaruiTheme
 enum class Page(val title: String) {
     Learn("Learn"),
     Cards("Cards"),
-    Decks("Decks"),
+    Decks("Lessons"),
     Reading("Reading"),
     Exercises("Exercises"),
     Progress("Progress"),

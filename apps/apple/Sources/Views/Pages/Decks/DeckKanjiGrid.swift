@@ -36,14 +36,14 @@ struct DeckKanjiGrid: View {
         .onKeyPress(.return) { openFocusedKanji() }
         .onKeyPress(.space) { openFocusedKanji() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Kanji of the deck")
+        .accessibilityLabel("Kanji of the lesson")
     }
 
     @ViewBuilder
     private func contextMenu(for oneKanji: DeckKanji) -> some View {
         Button("Open \(oneKanji.symbol)") { open(oneKanji.symbol) }
         if let remove {
-            Button("Remove from Deck", role: .destructive) { remove(oneKanji.symbol) }
+            Button("Remove from Lesson", role: .destructive) { remove(oneKanji.symbol) }
         }
     }
 

@@ -12,7 +12,7 @@ data class DeckSummary(
     val name: String,
     val description: String = "",
     val isCustom: Boolean = false,
-    /** "JLPT N4", or "My deck". */
+    /** "JLPT N4", or "My lesson". */
     val levelName: String = "",
     val count: Int,
     val learnedCount: Int,
@@ -22,6 +22,8 @@ data class DeckSummary(
     val preview: String = "",
     /** In search results: the kanji whose meaning matched. */
     val matches: String = "",
+    /** The next new kanji of the learning plan is in this lesson. */
+    val isNext: Boolean = false,
 ) {
     val isInStudy: Boolean get() = count > 0 && studyCount == count
 }
@@ -70,6 +72,8 @@ data class DeckDetail(
     val learningCount: Int,
     val studyCount: Int,
     val kanji: List<DeckKanji>,
+    /** Common words that use its kanji. */
+    val words: List<WordPresentation> = emptyList(),
 ) {
     val isInStudy: Boolean get() = count > 0 && studyCount == count
 }

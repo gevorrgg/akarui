@@ -49,11 +49,14 @@ struct DeckRow: View {
             .accessibilityLabel("\(deck.learnedCount) of \(deck.count) learned")
     }
 
-    /// The level (in search results), the size, and why the deck was found or what it is about.
+    /// Whether it comes next, the level (in search results), the size, and why the deck was found or what it is about.
     private var detail: String {
         var parts = [deck.count == 1 ? "1 kanji" : "\(deck.count) kanji"]
         if showsLevel {
             parts.insert(deck.levelName, at: 0)
+        }
+        if deck.isNext {
+            parts.insert("Up next", at: 0)
         }
         if !deck.matches.isEmpty {
             parts.append(deck.matches)

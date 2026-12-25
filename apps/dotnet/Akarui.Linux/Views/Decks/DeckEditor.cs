@@ -54,7 +54,7 @@ public static class DeckEditor
         kanjiFrame.SetChild(kanjiText);
 
         var kanjiTitle = Ui.Text("Kanji", "heading");
-        var note = Ui.Muted("Type or paste kanji. Only kanji are kept, each once. Progress with them is shared with every other deck.", "caption-text");
+        var note = Ui.Muted("Type or paste kanji. Only kanji are kept, each once. Progress with them is shared with every other lesson.", "caption-text");
 
         var column = Ui.Column(12, fields, kanjiTitle, kanjiFrame, note);
         column.SetMarginTop(12);

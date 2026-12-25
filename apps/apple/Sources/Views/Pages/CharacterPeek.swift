@@ -389,7 +389,7 @@ private struct DeckPeekCard: View {
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(akarui.colors.ghost, lineWidth: 1))
         .shadow(color: .black.opacity(0.18), radius: 24, y: 10)
         .task(id: id) {
-            detail = await state.attempt("Opening the deck") {
+            detail = await state.attempt("Opening the lesson") {
                 try await state.engine.send("deck", ["id": .string(id)], as: DeckDetail.self)
             }
         }

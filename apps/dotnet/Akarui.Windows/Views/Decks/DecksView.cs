@@ -23,7 +23,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
     private readonly Grid levelHost = new();
     private readonly StackPanel searchResults = Ui.Column(12);
     private readonly StackPanel levelControls = Ui.Column(10);
-    private readonly SearchField searchField = new("Search Decks", "Names, topics, meanings or kanji", app.Theme);
+    private readonly SearchField searchField = new("Search Lessons", "Names, topics, meanings or kanji", app.Theme);
     private readonly Grid contentHost = new();
     private PageStack? stack;
     private ScrollViewer? libraryPage;
@@ -92,9 +92,9 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         Grid.SetRow(contentHost, 1);
         layout.Children.Add(contentHost);
 
-        var add = Ui.IconButton(Glyphs.Add, "New Deck", (_, _) => _ = CreateDeckAsync(), 36);
+        var add = Ui.IconButton(Glyphs.Add, "New Lesson", (_, _) => _ = CreateDeckAsync(), 36);
 
-        return stack!.CreatePage("Decks", layout, [add], showsBack: false);
+        return stack!.CreatePage("Lessons", layout, [add], showsBack: false);
     }
 
     private void ShowLibrary(SlideDirection? slide)
@@ -166,7 +166,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
         if (custom.Count > 0)
         {
-            column.Children.Add(CreateDeckGroup("My Decks", custom, showsLevel: false));
+            column.Children.Add(CreateDeckGroup("My Lessons", custom, showsLevel: false));
         }
 
         if (level is not null)
@@ -260,7 +260,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         }
         catch (Exception error)
         {
-            await Navigator.ShowErrorAsync("The decks could not be loaded", error);
+            await Navigator.ShowErrorAsync("The lessons could not be loaded", error);
         }
     }
 
@@ -296,7 +296,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         }
         catch (EngineException error)
         {
-            await Navigator.ShowErrorAsync("The decks could not be searched", error);
+            await Navigator.ShowErrorAsync("The lessons could not be searched", error);
         }
     }
 
@@ -316,14 +316,14 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
         if (results.Count == 0)
         {
-            var title = Ui.Centered(Ui.Heading("No Decks Found", Theme, Ui.BodyLargeSize));
-            var explanation = Ui.Centered(Ui.Muted("Searched in deck names, topics and related words, and in what each kanji means.", Theme));
+            var title = Ui.Centered(Ui.Heading("No Lessons Found", Theme, Ui.BodyLargeSize));
+            var explanation = Ui.Centered(Ui.Muted("Searched in lesson names, topics and related words, and in what each kanji means.", Theme));
             explanation.TextAlignment = TextAlignment.Center;
             searchResults.Children.Add(Ui.WithMargin(Ui.Column(6, title, explanation), 0, 40, 0, 0));
         }
         else
         {
-            searchResults.Children.Add(CreateDeckGroup("Decks", results, showsLevel: true));
+            searchResults.Children.Add(CreateDeckGroup("Lessons", results, showsLevel: true));
         }
 
         ShowContent(searchPage!);
@@ -353,13 +353,13 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         }
         catch (Exception error)
         {
-            await Navigator.ShowErrorAsync("The deck could not be opened", error);
+            await Navigator.ShowErrorAsync("The lesson could not be opened", error);
         }
     }
 
     private async Task CreateDeckAsync()
     {
-        var made = await DeckEditor.EditAsync(Navigator, Theme, "New Deck", "", "", "", async (name, description, symbols) =>
+        var made = await DeckEditor.EditAsync(Navigator, Theme, "New Lesson", "", "", "", async (name, description, symbols) =>
             await App.Engine.SendAsync<DeckDetail>("deck.create", new { name, description, symbols }));
 
         if (made is not null)
