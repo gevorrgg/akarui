@@ -9,6 +9,7 @@ import { recordStandardScenario, VECTORS_PATH } from '../../tools/buildEngineVec
 import { DAY, SCENARIO_START, studyOneSession, type ScenarioOptions } from '../../tools/studyScenario.ts';
 import { mergeChanges } from '../../engine/interface/RecordingStorage.ts';
 import type { StorageChange } from '../../engine/interface/protocol.ts';
+import { findJsonDifference } from './jsonComparison.ts';
 
 const STUDY: ScenarioOptions = { seed: 3, stepLimit: 50, givesUpEvery: 3, marksKnownEvery: 0, millisecondsPerAnswer: 5000 };
 
@@ -438,8 +439,9 @@ describe('the shared test vectors', () => {
     process.env.TZ = 'UTC';
 
     try {
-      const recorded = readFileSync(VECTORS_PATH, 'utf8');
-      expect(recordStandardScenario() === recorded).toBe(true);
+      const recorded = JSON.parse(readFileSync(VECTORS_PATH, 'utf8'));
+      const current = JSON.parse(recordStandardScenario());
+      expect(findJsonDifference(recorded, current, 'vectors')).toBeNull();
     } finally {
       process.env.TZ = previousTimeZone;
     }
