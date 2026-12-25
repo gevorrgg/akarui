@@ -1,4 +1,4 @@
-import type { FuriganaSegment } from '../content/furiganaMarkup.ts';
+import { hideTarget, type FuriganaSegment } from '../content/furiganaMarkup.ts';
 import type { Word } from '../content/types.ts';
 import { isKanji } from '../core/kana.ts';
 import type { WordPart } from '../questions/types.ts';
@@ -67,7 +67,7 @@ export const wordWritingExercises: Exercise[] = [
         skill,
         instruction: 'Write this word in Japanese.',
         meaning: describeMeaning(word.meanings, 1),
-        prompt: { kind: 'sentence', segments, translation, target: 'hidden' },
+        prompt: { kind: 'sentence', segments: hideTarget(segments), translation, target: 'hidden' },
         parts: splitIntoParts(targetSegments),
         reading: word.reading,
         difficulty,

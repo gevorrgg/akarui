@@ -28,6 +28,25 @@ export function parseFurigana(markup: string): FuriganaSegment[] {
   return segments;
 }
 
+const GAP = '＿＿';
+
+/** The sentence with a gap for the word it is about, so that no app can show the answer by mistake. */
+export function hideTarget(segments: FuriganaSegment[]): FuriganaSegment[] {
+  const withGap: FuriganaSegment[] = [];
+
+  for (const segment of segments) {
+    const isGapAlreadyOpen = segment.isTarget && withGap.at(-1)?.isTarget === true;
+
+    if (!segment.isTarget) {
+      withGap.push(segment);
+    } else if (!isGapAlreadyOpen) {
+      withGap.push({ text: GAP, reading: null, isTarget: true });
+    }
+  }
+
+  return withGap;
+}
+
 export function getText(segments: FuriganaSegment[]): string {
   return segments.map(segment => segment.text).join('');
 }

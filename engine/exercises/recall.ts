@@ -1,4 +1,4 @@
-import { getReading, getText } from '../content/furiganaMarkup.ts';
+import { getReading, getText, hideTarget } from '../content/furiganaMarkup.ts';
 import { isKanji } from '../core/kana.ts';
 import { meaningsOverlap } from '../questions/meanings.ts';
 import type { CardRow } from '../questions/types.ts';
@@ -186,7 +186,7 @@ export const recallExercises: Exercise[] = [
         symbol: character.symbol,
         skill,
         instruction: 'Type the missing word.',
-        prompt: { kind: 'sentence', segments, translation, target: 'hidden', note: word.meanings[0] },
+        prompt: { kind: 'sentence', segments: hideTarget(segments), translation, target: 'hidden', note: word.meanings[0] },
         input: 'kana',
         solution: getReading(targetSegments),
         alsoAccepted: [getText(targetSegments)],

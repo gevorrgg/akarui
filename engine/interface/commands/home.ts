@@ -66,7 +66,8 @@ export function describeHome(context: EngineContext): unknown {
   const profile = learner.activeProfile;
   const work = getTodaysWork(context.library, learner, now, context.hasAudio);
   const today = learner.getDay(now);
-  const nextSymbol = work.dueSymbols[0] ?? work.newSymbols[0] ?? learner.introducedSymbols[0] ?? FIRST_SYMBOL_EVER;
+  const firstLearnedSymbol = learner.introducedSymbols.find(symbol => context.library.find(symbol)?.script === script);
+  const nextSymbol = work.dueSymbols[0] ?? work.newSymbols[0] ?? firstLearnedSymbol ?? FIRST_SYMBOL_EVER;
   const hasReachedLimit = today.answerCount >= questionsPerDay;
   const isReviewOnly = profile.source === 'known' || profile.source === 'missed';
   const newCount = isReviewOnly ? 0 : work.newSymbols.length;

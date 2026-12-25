@@ -156,6 +156,10 @@ function presentCorrectAnswer(context: EngineContext, question: Question): Corre
     return { text: character.symbol, reading: '', meaning: character.romaji, speech };
   }
 
+  if (question.kind === 'typing' && question.input === 'number') {
+    return { text: character.symbol, reading: '', meaning: `${question.solution} strokes`, speech };
+  }
+
   const { on, kun } = getDisplayedReadings(character, learner.getPreferredReadings(character.symbol));
   const askedReading = { onyomi: on, kunyomi: kun }[question.skill as string] ?? null;
   const reading = askedReading ? withoutOkuriganaDot(askedReading) : '';

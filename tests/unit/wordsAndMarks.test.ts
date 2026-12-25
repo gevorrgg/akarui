@@ -183,6 +183,9 @@ describe('Write it in Japanese', () => {
 
     expect(question.kind).toBe('word-drawing');
     expect(question.prompt).toMatchObject({ kind: 'sentence', target: 'hidden' });
+    expect(question.prompt.segments.filter((segment: { isTarget: boolean }) => segment.isTarget)).toEqual([
+      { text: '＿＿', reading: null, isTarget: true },
+    ]);
     expect(question.prompt.translation.length).toBeGreaterThan(0);
     expect(Object.keys(resources.strokes)).toEqual(expect.arrayContaining(drawn));
     expect(app.saved.words.has(question.wordText)).toBe(true);

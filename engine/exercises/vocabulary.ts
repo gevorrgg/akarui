@@ -1,4 +1,4 @@
-import { parseFurigana } from '../content/furiganaMarkup.ts';
+import { hideTarget, parseFurigana } from '../content/furiganaMarkup.ts';
 import type { Character, Word } from '../content/types.ts';
 import { getNearMisses, readingStem, toHiragana } from '../core/kana.ts';
 import { meaningsOverlap } from '../questions/meanings.ts';
@@ -379,7 +379,7 @@ export const vocabularyExercises: Exercise[] = [
         symbol: character.symbol,
         skill,
         instruction: 'Which word fits the gap?',
-        prompt: { kind: 'sentence', segments, translation, target: 'hidden' },
+        prompt: { kind: 'sentence', segments: hideTarget(segments), translation, target: 'hidden' },
         revealedPrompt: { kind: 'sentence', segments, translation, target: 'marked' },
         options: context.random.shuffle([word, ...others]).map(createWordOption),
         solution: word.text,
