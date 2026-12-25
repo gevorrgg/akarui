@@ -14,7 +14,14 @@ export function parseBackup(text: string): ExportFile {
   }
 
   if (isExportFile(content)) {
-    return { ...content, version: DATA_VERSION, general: completeGeneralData(content.general), reviews: content.reviews ?? [] };
+    return {
+      ...content,
+      version: DATA_VERSION,
+      general: completeGeneralData(content.general),
+      // Files from before version 4 know no words.
+      words: content.words ?? [],
+      reviews: content.reviews ?? [],
+    };
   }
 
   throw new Error('This file is not a Akarui backup.');

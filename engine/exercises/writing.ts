@@ -176,6 +176,7 @@ export const writingExercises: Exercise[] = [
     targetSkills: ['writing'],
     supportingSkills: { listening: 0.6, vocabulary: 0.4 },
     needsAudio: true,
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const { symbol } = character;
       const word = chooseWord(context, character, candidate => candidate.kanjiReadings[symbol] !== undefined);
@@ -211,6 +212,7 @@ export const writingExercises: Exercise[] = [
     evidence: 1,
     targetSkills: ['writing', 'vocabulary'],
     supportingSkills: { recognition: 0.3 },
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const { symbol } = character;
       const word = chooseWord(context, character, candidate => {
@@ -300,7 +302,6 @@ export const writingExercises: Exercise[] = [
         input: 'number',
         solution: String(strokeCount),
         alsoAccepted: [],
-        canBeOverruled: false,
         speech: getMainSound(context, character),
         opensWithSpeech: true,
       };

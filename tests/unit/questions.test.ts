@@ -29,6 +29,7 @@ function createContext(script: Script, seed: number): ExerciseContext {
     confusions: {},
     traps: {},
     recentWordTexts: new Set(),
+    shownWordTexts: new Set(library.getAllWords().map(word => word.text)),
     preferredReadings: {},
   };
 }

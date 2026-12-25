@@ -18,6 +18,11 @@ const OTHER_SPELLINGS: Record<string, string[]> = {
   じゃ: ['ja', 'zya', 'jya'], じゅ: ['zyu', 'jyu'], じょ: ['zyo', 'jyo'],
 };
 
+/** ぢ, づ and を cannot be told from じ, ず and お by ear. */
+export function hasUniqueSound(character: Character): boolean {
+  return SAME_SOUND[toHiragana(character.symbol)] === undefined;
+}
+
 function getSound(character: Character): string {
   const hiragana = toHiragana(character.symbol);
 
@@ -168,9 +173,10 @@ export const kanaExercises: Exercise[] = [
       const others = chooseOtherSounds(context, character, pairCount - 1, difficulty);
       const chosen = [character, ...others];
       const counterparts = chosen.map(kana => getCounterpart(context, kana));
-      const isLearningCounterparts = context.knownSymbols.has(counterparts[0]?.symbol ?? '');
+      const isKnown = (kana: Character | undefined) => kana !== undefined && context.knownSymbols.has(kana.symbol);
+      const areAllKnown = [...chosen, ...counterparts].every(isKnown);
 
-      if (chosen.length < pairCount || counterparts.includes(undefined) || !isLearningCounterparts) {
+      if (chosen.length < pairCount || !areAllKnown) {
         return null;
       }
 
@@ -218,7 +224,6 @@ export const kanaExercises: Exercise[] = [
         input: 'romaji',
         solution: character.romaji,
         alsoAccepted: [...otherSpellings, character.symbol],
-        canBeOverruled: false,
         speech: getKanaSpeech(character.symbol),
       };
     },
@@ -252,9 +257,8 @@ export const kanaExercises: Exercise[] = [
     needsAudio: true,
     generate(context, character, { skill, difficulty }) {
       const hasStrokes = context.library.getStrokes(character.symbol).length > 0;
-      const hasUniqueSound = SAME_SOUND[toHiragana(character.symbol)] === undefined;
 
-      if (!hasStrokes || !hasUniqueSound) {
+      if (!hasStrokes || !hasUniqueSound(character)) {
         return null;
       }
 
@@ -284,6 +288,8 @@ export const kanaExercises: Exercise[] = [
     evidence: 0.9,
     targetSkills: ['vocabulary'],
     supportingSkills: { recognition: 0.5 },
+    needsWords: true,
+    testsWordReading: true,
     generate(context, character, { skill }) {
       const word = chooseWord(context, character, isReadable);
 
@@ -300,7 +306,6 @@ export const kanaExercises: Exercise[] = [
         input: 'romaji',
         solution: word.reading,
         alsoAccepted: [],
-        canBeOverruled: false,
         wordText: word.text,
         speech: word.reading,
       };
@@ -318,6 +323,7 @@ export const kanaExercises: Exercise[] = [
     evidence: 0.6,
     targetSkills: ['listening', 'vocabulary'],
     needsAudio: true,
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const isKatakana = character.script === 'katakana';
       const word = chooseWord(context, character, candidate => {
@@ -366,6 +372,7 @@ export const kanaExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['vocabulary'],
     supportingSkills: { recognition: 0.4 },
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const word = chooseWord(context, character, isReadable);
 

@@ -5,6 +5,7 @@ import { normalizeReading, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
 import { MASTERED_STRENGTH } from '../core/memory.ts';
 import type { Skill } from '../core/skills.ts';
+import { getNextReviewOf } from './scheduledReviews.ts';
 
 export type CardFilter = 'all' | 'studying' | 'strong' | 'unseen';
 
@@ -12,11 +13,27 @@ export function getScript(symbol: string, library: ContentLibrary): Script {
   return library.find(symbol)?.script ?? 'kanji';
 }
 
+/**
+ * The skills a character is judged by. Readings are learned through words, so a reading that none of
+ * its words has shown yet does not count against a character whose other reading is known.
+ */
+export function getStudiedSkills(learner: Learner, library: ContentLibrary, character: Character): Skill[] {
+  const isPractised = (skill: Skill) => learner.getMemory(character.symbol, skill) !== undefined;
+  const skills = library.getSkills(character);
+  const knowsOneReading = isPractised('onyomi') || isPractised('kunyomi');
+
+  return skills.filter(skill => {
+    const isReading = skill === 'onyomi' || skill === 'kunyomi';
+
+    return !isReading || !knowsOneReading || isPractised(skill);
+  });
+}
+
 /** Average strength from what has been practised. Works even before a kanji's details are loaded. */
 export function getOverallStrength(learner: Learner, library: ContentLibrary, symbol: string, now: number): number {
   const character = library.find(symbol);
   const practisedSkills = Object.keys(learner.getProgress(symbol)?.memories ?? {}) as Skill[];
-  const skills = character ? library.getSkills(character) : practisedSkills;
+  const skills = character ? getStudiedSkills(learner, library, character) : practisedSkills;
 
   return learner.summarize(symbol, skills, now).averageStrength;
 }
@@ -40,16 +57,16 @@ function listStudiedSymbols(library: ContentLibrary, learner: Learner): string[]
   return kana.map(({ symbol }) => symbol);
 }
 
-export function getTodaysWork(library: ContentLibrary, learner: Learner, now: number): TodaysWork {
+export function getTodaysWork(library: ContentLibrary, learner: Learner, now: number, hasAudio: boolean): TodaysWork {
   const studiedSymbols = listStudiedSymbols(library, learner);
   const remainingNewCount = Math.max(0, learner.settings.study.newPerDay - learner.getDay(now).introducedCount);
   const unseenSymbols = studiedSymbols.filter(symbol => !learner.isIntroduced(symbol));
   const introducedSymbols = studiedSymbols.filter(symbol => learner.isIntroduced(symbol));
 
   const dueSymbols = introducedSymbols.filter(symbol => {
-    const practisedSkills = Object.keys(learner.getProgress(symbol)!.memories) as Skill[];
+    const nextReviewAt = getNextReviewOf(learner, symbol, learner.settings.study.script, hasAudio);
 
-    return practisedSkills.some(skill => learner.isSkillDue(symbol, skill, now));
+    return nextReviewAt !== null && nextReviewAt <= now;
   });
 
   return { dueSymbols, newSymbols: unseenSymbols.slice(0, remainingNewCount) };

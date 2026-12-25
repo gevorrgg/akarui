@@ -3,15 +3,17 @@ import { clamp, sum } from './numbers.ts';
 import { DAY, toDayKey } from './dates.ts';
 import {
   APP_NAME, createDay, createExerciseStatistics, createGeneralData, SKILLS_TO_BE_LEARNED,
-  type CharacterProgress, type CustomDeck, type DayActivity, type ExerciseStatistics, type ExportFile, type GeneralData, type LearnerData, type ReviewRecord,
+  type CharacterProgress, type CustomDeck, type DayActivity, type ExerciseStatistics, type ExportFile, type GeneralData, type LearnerData,
+  type ReviewRecord, type WordProgress,
 } from './learnerData.ts';
 import { getRecallChance, getStrength, isDue, MASTERED_STRENGTH, updateMemory, type Memory, type Rating, type ReviewPolicy } from './memory.ts';
+import { LearnedWords, type WordReview, type WordStorage } from './LearnedWords.ts';
 import type { TrainingProfile } from './profiles.ts';
 import type { Settings } from './settings.ts';
 import type { Skill } from './skills.ts';
 import type { PreferredReadings } from '../content/ContentLibrary.ts';
 
-export interface LearnerStorage {
+export interface LearnerStorage extends WordStorage {
   load(): Promise<LearnerData>;
   saveCharacter(progress: CharacterProgress): void;
   deleteCharacter(symbol: string): void;
@@ -35,6 +37,8 @@ export interface SkillReview {
 export interface AnswerRecord {
   exerciseId: string;
   reviews: SkillReview[];
+  /** Set when the question asked for the reading of a word. */
+  wordReview?: WordReview;
   isCorrect: boolean;
   milliseconds: number;
   traps: string[];
@@ -52,10 +56,24 @@ const LONGEST_COUNTED_ANSWER = 90_000;
 const FEWEST_REVIEWS_TO_BE_LEARNED = 4;
 /** A failed answer tells more than its evidence suggests: nobody guesses wrong on purpose. */
 const LEAST_EVIDENCE_OF_A_MISS = 0.8;
+function strengthenMiss<Review extends { rating: Rating; evidence: number }>(review: Review): Review {
+  const wasMissed = review.rating === 'again';
+
+  return wasMissed ? { ...review, evidence: Math.max(review.evidence, LEAST_EVIDENCE_OF_A_MISS) } : review;
+}
+
+/** The chance of recall wanted for characters marked "Repeat more often". At 95% intervals are 2.2 times shorter than at 90%. */
+export const MARKED_RETENTION = 0.95;
+
+/** The memory of something the learner already knew before the app asked. */
+function createKnownMemory(now: number): Memory {
+  return updateMemory(undefined, { rating: 'easy', reviewedAt: now, evidence: 1, isUnaided: true, exerciseId: '' });
+}
 
 export class Learner {
   private readonly storage: LearnerStorage;
   private readonly characters: Map<string, CharacterProgress>;
+  private readonly words: LearnedWords;
   private general: GeneralData;
   private readonly listeners = new Set<() => void>();
   private changeCount = 0;
@@ -63,6 +81,7 @@ export class Learner {
   constructor(storage: LearnerStorage, data: LearnerData) {
     this.storage = storage;
     this.characters = data.characters;
+    this.words = new LearnedWords(storage, data.words);
     this.general = data.general;
   }
 
@@ -98,8 +117,31 @@ export class Learner {
     this.updateGeneralData({ settings });
   }
 
-  get reviewPolicy(): ReviewPolicy {
-    return this.settings.study;
+  /**
+   * When memories of a character, or of a word made of several, are due. A mark only raises the wanted
+   * chance of recall; the memories themselves stay as they are, so removing it restores the usual dates.
+   */
+  getReviewPolicy(symbols: string[]): ReviewPolicy {
+    const { study } = this.settings;
+    const isMarked = symbols.some(symbol => this.isRepeatedMoreOften(symbol));
+
+    return isMarked ? { ...study, desiredRetention: Math.max(study.desiredRetention, MARKED_RETENTION) } : study;
+  }
+
+  isRepeatedMoreOften(symbol: string): boolean {
+    return this.general.repeatMarks[symbol]?.isMarked ?? false;
+  }
+
+  get symbolsRepeatedMoreOften(): string[] {
+    return Object.keys(this.general.repeatMarks).filter(symbol => this.isRepeatedMoreOften(symbol));
+  }
+
+  repeatMoreOften(symbol: string, isMarked: boolean, now: number): void {
+    if (this.isRepeatedMoreOften(symbol) === isMarked) {
+      return;
+    }
+
+    this.updateGeneralData({ repeatMarks: { ...this.general.repeatMarks, [symbol]: { isMarked, changedAt: now } } });
   }
 
   get profiles(): TrainingProfile[] {
@@ -198,7 +240,7 @@ export class Learner {
   isSkillDue(symbol: string, skill: Skill, now: number): boolean {
     const memory = this.getMemory(symbol, skill);
 
-    return memory !== undefined && isDue(memory, this.reviewPolicy, now);
+    return memory !== undefined && isDue(memory, this.getReviewPolicy([symbol]), now);
   }
 
   /** Mastered means that every skill that applies to the character is strong. */
@@ -229,8 +271,7 @@ export class Learner {
     const memories: CharacterProgress['memories'] = {};
 
     for (const skill of skills) {
-      const event = { rating: 'easy', reviewedAt: now, evidence: 1, isUnaided: true, exerciseId: '' } as const;
-      memories[skill] = updateMemory(undefined, event);
+      memories[skill] = createKnownMemory(now);
     }
 
     const introducedAt = this.getProgress(symbol)?.introducedAt ?? now;
@@ -244,9 +285,74 @@ export class Learner {
     this.announceChange();
   }
 
+  /**
+   * For a whole alphabet the learner already knows. Unlike markAsKnown it only fills in what is missing:
+   * a memory from real practice stays as it is. It counts neither as today's new characters nor as learned today.
+   */
+  markMissingSkillsAsKnown(symbol: string, skills: Skill[], now: number): void {
+    const existing = this.getProgress(symbol);
+    const missingSkills = skills.filter(skill => existing?.memories[skill] === undefined);
+
+    if (existing && missingSkills.length === 0) {
+      return;
+    }
+
+    const missingMemories = Object.fromEntries(missingSkills.map(skill => [skill, createKnownMemory(now)]));
+    const progress: CharacterProgress = {
+      symbol,
+      introducedAt: existing?.introducedAt ?? now,
+      learnedAt: existing?.learnedAt ?? now,
+      memories: { ...existing?.memories, ...missingMemories },
+    };
+
+    this.characters.set(symbol, progress);
+    this.storage.saveCharacter(progress);
+    this.announceChange();
+  }
+
+  /** Forgets a character, and the words that no other character the learner has met still needs. */
   forget(symbol: string): void {
     this.characters.delete(symbol);
     this.storage.deleteCharacter(symbol);
+
+    this.words.forgetWordsWith(symbol, text => [...text].some(other => this.isIntroduced(other)));
+    this.announceChange();
+  }
+
+  // Words
+
+  get shownWordTexts(): string[] {
+    return this.words.texts;
+  }
+
+  isWordShown(text: string): boolean {
+    return this.words.find(text) !== undefined;
+  }
+
+  getWordProgress(text: string): WordProgress | undefined {
+    return this.words.find(text);
+  }
+
+  /** The shown words written with this character. */
+  shownWordsWith(symbol: string): WordProgress[] {
+    return this.words.listWith(symbol);
+  }
+
+  /** Called when the card of a new word is on the screen. From then on the word may be asked. */
+  showWord(text: string, now: number): void {
+    if (this.isWordShown(text)) {
+      return;
+    }
+
+    this.words.show(text, now);
+    this.changeDay(now, day => ({ introducedWordCount: day.introducedWordCount + 1 }));
+    this.announceChange();
+  }
+
+  /** For a word the learner could already read when it was shown. It no longer counts as one of today's new words. */
+  markWordAsKnown(text: string, now: number): void {
+    this.words.markAsKnown(text, createKnownMemory(now), now);
+    this.changeDay(now, day => ({ introducedWordCount: Math.max(0, day.introducedWordCount - 1) }));
     this.announceChange();
   }
 
@@ -271,7 +377,7 @@ export class Learner {
         continue;
       }
 
-      const evidence = wasMissed ? Math.max(review.evidence, LEAST_EVIDENCE_OF_A_MISS) : review.evidence;
+      const { evidence } = strengthenMiss(review);
 
       progress.memories[review.skill] = updateMemory(previousMemory, {
         rating: review.rating,
@@ -293,6 +399,10 @@ export class Learner {
       this.markLearnedWhenReady(progress, countApplicableSkills(symbol), answeredAt);
       this.storage.saveCharacter(progress);
     });
+
+    if (record.wordReview) {
+      this.words.review(strengthenMiss(record.wordReview), exerciseId, answeredAt);
+    }
 
     this.storage.addReviews(log);
     this.updateExerciseStatistics(record);
@@ -344,7 +454,8 @@ export class Learner {
   }
 
   getDay(timestamp: number): DayActivity {
-    return this.days[toDayKey(timestamp)] ?? createDay();
+    // Days saved by an earlier version lack the newer counts.
+    return { ...createDay(), ...this.days[toDayKey(timestamp)] };
   }
 
   private changeDay(timestamp: number, getChanges: (day: DayActivity) => Partial<DayActivity>): void {
@@ -448,6 +559,7 @@ export class Learner {
       version: this.general.version,
       exportedAt: new Date(now).toISOString(),
       characters: [...this.characters.values()],
+      words: this.words.all,
       general: this.general,
       reviews,
     };
@@ -462,6 +574,7 @@ export class Learner {
   adoptEverything(file: ExportFile): void {
     this.characters.clear();
     file.characters.forEach(progress => this.characters.set(progress.symbol, progress));
+    this.words.replaceAll(file.words);
     this.general = file.general;
     this.announceChange();
   }
@@ -479,6 +592,7 @@ export class Learner {
       version: this.general.version,
       exportedAt: new Date(now).toISOString(),
       characters: [],
+      words: [],
       general: { ...createGeneralData(), settings, profiles, activeProfileId },
       reviews: [],
     };

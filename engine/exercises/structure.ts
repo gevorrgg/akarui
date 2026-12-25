@@ -193,15 +193,12 @@ export const structureExercises: Exercise[] = [
     evidence: 0.5,
     targetSkills: ['recognition'],
     generate(context, character, { skill, difficulty }) {
-      const { library, random, knownSymbols, levels } = context;
-      const hardestLevel = Math.min(...levels);
+      const { library, random, knownSymbols } = context;
       const namedComponents = character.parts.map(part => part.component).filter(component => hasName(context, component));
 
       for (const component of random.shuffle(namedComponents)) {
         const relatives = library.getKanjiWithComponent(component).filter(candidate => {
-          const isFamiliar = knownSymbols.has(candidate.symbol) || candidate.level >= hardestLevel;
-
-          return isFamiliar && candidate.symbol !== character.symbol;
+          return knownSymbols.has(candidate.symbol) && candidate.symbol !== character.symbol;
         });
 
         const relativeCount = difficulty < 0.4 ? 2 : 3;

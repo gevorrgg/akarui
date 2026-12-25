@@ -6,7 +6,7 @@ import { createBuiltInProfiles, createProfile, DEFAULT_PROFILE_ID, isBuiltInProf
 import { completeSettings, type Settings } from './settings.ts';
 import type { Skill } from './skills.ts';
 
-export const DATA_VERSION = 3;
+export const DATA_VERSION = 4;
 const OLDEST_EXPORT_VERSION = 2;
 
 export interface CharacterProgress {
@@ -17,11 +17,33 @@ export interface CharacterProgress {
   memories: Partial<Record<Skill, Memory>>;
 }
 
+/**
+ * What the learner knows about one word. It exists once the word's card has been shown, so its
+ * presence alone says that the word may be asked.
+ */
+export interface WordProgress {
+  text: string;
+  shownAt: number;
+  /** How well the word is read. Null until it has been asked. */
+  reading: Memory | null;
+  /** On how many different days it was read right with nothing to choose from. */
+  unaidedDayCount: number;
+  /** The last of those days ("2026-12-23"), or empty. */
+  lastUnaidedDay: string;
+}
+
+/** The learner's own "Repeat more often" for a character. The time decides which device's choice is newer. */
+export interface RepeatMark {
+  isMarked: boolean;
+  changedAt: number;
+}
+
 export interface DayActivity {
   answerCount: number;
   correctCount: number;
   activeMilliseconds: number;
   introducedCount: number;
+  introducedWordCount: number;
   learnedCount: number;
 }
 
@@ -58,6 +80,8 @@ export interface GeneralData {
   settings: Settings;
   /** Decks the learner made. Built-in decks come with the content and are not saved. */
   decks: CustomDeck[];
+  /** By character. A removed mark stays as isMarked: false, so that other devices learn about it. */
+  repeatMarks: Record<string, RepeatMark>;
 }
 
 /** A deck of the learner's own: only symbols, so progress stays with each character. */
@@ -70,6 +94,7 @@ export interface CustomDeck {
 
 export interface LearnerData {
   characters: Map<string, CharacterProgress>;
+  words: Map<string, WordProgress>;
   general: GeneralData;
 }
 
@@ -82,12 +107,13 @@ export interface ExportFile {
   version: typeof DATA_VERSION;
   exportedAt: string;
   characters: CharacterProgress[];
+  words: WordProgress[];
   general: GeneralData;
   reviews: ReviewRecord[];
 }
 
 export function createDay(): DayActivity {
-  return { answerCount: 0, correctCount: 0, activeMilliseconds: 0, introducedCount: 0, learnedCount: 0 };
+  return { answerCount: 0, correctCount: 0, activeMilliseconds: 0, introducedCount: 0, introducedWordCount: 0, learnedCount: 0 };
 }
 
 export function createExerciseStatistics(): ExerciseStatistics {
@@ -107,6 +133,7 @@ export function createGeneralData(): GeneralData {
     activeProfileId: DEFAULT_PROFILE_ID,
     settings: completeSettings(undefined),
     decks: [],
+    repeatMarks: {},
   };
 }
 
@@ -210,6 +237,7 @@ export function upgradeFromVersionOne(old: VersionOneData): ExportFile {
       correctCount: activity.ok,
       activeMilliseconds: activity.ms,
       introducedCount: activity.fresh,
+      introducedWordCount: 0,
       learnedCount: 0,
     };
   }
@@ -246,7 +274,7 @@ export function upgradeFromVersionOne(old: VersionOneData): ExportFile {
     return { reviewedAt, symbol, skill, exerciseId, score };
   });
 
-  return { app: APP_NAME, version: DATA_VERSION, exportedAt: new Date().toISOString(), characters, general, reviews };
+  return { app: APP_NAME, version: DATA_VERSION, exportedAt: new Date().toISOString(), characters, words: [], general, reviews };
 }
 
 /** A character counts as learned after a correct answer in this many different skills. */

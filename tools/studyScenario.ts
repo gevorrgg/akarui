@@ -24,8 +24,8 @@ interface Point {
 }
 
 /** Draws a drawing question with the model strokes, through the engine's own judge. */
-function drawWithModelStrokes(app: HarnessApp): unknown {
-  const drawing = app.call('drawing.start');
+function drawWithModelStrokes(app: HarnessApp, position?: number): unknown {
+  const drawing = app.call('drawing.start', position === undefined ? {} : { position });
   const modelStrokes: Point[][] = drawing.strokes.points;
 
   if (drawing.mode === 'when-finished') {
@@ -48,6 +48,12 @@ function drawWithModelStrokes(app: HarnessApp): unknown {
 function createAnswer(app: HarnessApp, question: Question): unknown {
   if (question.kind === 'drawing') {
     return drawWithModelStrokes(app);
+  }
+
+  if (question.kind === 'word-drawing') {
+    const drawnParts = question.parts.filter(part => part.isDrawn);
+
+    return { drawings: drawnParts.map((_, position) => drawWithModelStrokes(app, position)), hasSeenReading: false };
   }
 
   return getPerfectAnswer(question);
@@ -73,13 +79,18 @@ export function studyOneSession(app: HarnessApp, options: ScenarioOptions): numb
       continue;
     }
 
+    if (step.kind === 'word-introduction') {
+      step = app.call('session.continue');
+      continue;
+    }
+
     questionCount += 1;
     const givesUp = options.givesUpEvery > 0 && questionCount % options.givesUpEvery === 0;
     const answer = givesUp ? null : createAnswer(app, step.question);
     app.now += options.millisecondsPerAnswer;
 
-    const feedback = app.call('session.answer', { answer, hasGivenUp: givesUp, milliseconds: options.millisecondsPerAnswer });
-    step = app.call('session.rate', { rating: feedback.suggestedRating });
+    app.call('session.answer', { answer, hasGivenUp: givesUp, milliseconds: options.millisecondsPerAnswer });
+    step = app.call('session.continue');
   }
 
   app.call('session.close');
@@ -90,7 +101,7 @@ export function studyOneSession(app: HarnessApp, options: ScenarioOptions): numb
 export const SCENARIO_START = Date.UTC(2026, 0, 5, 9);
 export const DAY = 24 * 60 * 60 * 1000;
 
-/** Three days of study, with a look at the progress screens in between. */
+/** Five days of study, with a look at the progress screens in between. */
 export function runStandardScenario(app: HarnessApp): void {
   const options: ScenarioOptions = { seed: 7, stepLimit: 60, givesUpEvery: 4, marksKnownEvery: 5, millisecondsPerAnswer: 6000 };
 
@@ -98,7 +109,7 @@ export function runStandardScenario(app: HarnessApp): void {
   app.open(true);
   app.call('settings');
 
-  for (let day = 0; day < 3; day++) {
+  for (let day = 0; day < 5; day++) {
     app.now = SCENARIO_START + day * DAY;
     app.call('home');
     studyOneSession(app, { ...options, seed: options.seed + day });
@@ -109,6 +120,8 @@ export function runStandardScenario(app: HarnessApp): void {
   app.call('character', { symbol: '日' });
   app.call('settings.change', { group: 'card', key: 'readingOrder', value: 'kun-first' });
   app.call('character', { symbol: '日' });
+  app.call('character.repeat-often', { symbol: '日', isRepeated: true });
+  app.call('repeats');
   app.send('settings.change', { group: 'card', key: 'readingOrder', value: 'sideways' });
   app.send('session.answer', { answer: null });
   app.call('text.to-kana', { text: 'shinbun', isFinished: false });

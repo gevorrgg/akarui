@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import type { CharacterProgress, GeneralData, ReviewRecord } from '../engine/core/learnerData.ts';
+import type { CharacterProgress, GeneralData, ReviewRecord, WordProgress } from '../engine/core/learnerData.ts';
 import type { EngineResponse, StorageChange } from '../engine/interface/protocol.ts';
 
 export const ENGINE_BUNDLE_PATH = 'engine-dist/akarui-engine.js';
@@ -28,6 +28,7 @@ export interface RecordedExchange {
 /** A stand-in for the database of a native app. */
 export class SavedProgress {
   characters = new Map<string, CharacterProgress>();
+  words = new Map<string, WordProgress>();
   general: GeneralData | null = null;
   reviews: ReviewRecord[] = [];
 
@@ -45,6 +46,12 @@ export class SavedProgress {
       case 'delete-character':
         this.characters.delete(change.symbol);
         break;
+      case 'save-word':
+        this.words.set(change.progress.text, change.progress);
+        break;
+      case 'delete-word':
+        this.words.delete(change.text);
+        break;
       case 'save-general':
         this.general = change.general;
         break;
@@ -53,6 +60,7 @@ export class SavedProgress {
         break;
       case 'replace-everything':
         this.characters = new Map(change.file.characters.map(progress => [progress.symbol, progress]));
+        this.words = new Map(change.file.words.map(progress => [progress.text, progress]));
         this.general = change.file.general;
         this.reviews = [...change.file.reviews];
         break;
@@ -109,6 +117,7 @@ export class HarnessApp {
   open(hasAudio = true): any {
     return this.call('open', {
       characters: [...this.saved.characters.values()],
+      words: [...this.saved.words.values()],
       general: this.saved.general,
       hasAudio,
     });

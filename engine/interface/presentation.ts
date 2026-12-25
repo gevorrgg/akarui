@@ -6,14 +6,14 @@ import { getDisplayedReadings, getLevelName, getMainPronunciation, type ContentL
 import { parseFurigana, type FuriganaSegment } from '../content/furiganaMarkup.ts';
 import type { Character, ReadingKind, Word } from '../content/types.ts';
 import { formatInterval } from '../core/dates.ts';
-import { isKanji, toHiragana, toKatakana, toRomaji, withoutOkuriganaDot } from '../core/kana.ts';
+import { toHiragana, toKatakana, toRomaji, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
 import { getNextReviewTime } from '../core/memory.ts';
 import { placeStrokeNumbers } from '../core/strokeNumbers.ts';
 import { getPathPoints, type Point } from '../core/strokePath.ts';
 import { SKILL_NAMES, type Skill } from '../core/skills.ts';
 import { getKanaSpeech } from '../exercises/readings.ts';
-import type { Prompt, Question } from '../questions/types.ts';
+import { listScheduledSkills } from '../training/scheduledReviews.ts';
 
 export const MY_LIST_ID = 'my-list';
 const NO_FREQUENCY_RANK = 9999;
@@ -215,7 +215,7 @@ export interface SkillPresentation {
   skill: Skill;
   name: string;
   strength: number;
-  /** "due now", "in 4 days" or "not practised yet". */
+  /** "due now", "in 4 days", "not practised yet", or how a skill is practised that is not asked on its own. */
   nextReview: string;
   nextReviewAt: number | null;
 }
@@ -228,6 +228,8 @@ export interface CharacterDetailPresentation {
   words: WordPresentation[];
   isIntroduced: boolean;
   isListed: boolean;
+  /** The learner marked it "Repeat more often". */
+  isRepeatedOften: boolean;
   skills: SkillPresentation[];
   note: string;
 }
@@ -249,7 +251,9 @@ function listReadingChoices(learner: Learner, character: Character, kind: Readin
   return [...commonChoices, ...rareChoices];
 }
 
-function presentSkill(learner: Learner, symbol: string, skill: Skill, now: number): SkillPresentation {
+const SKILLS_PRACTISED_IN_WORDS: Skill[] = ['onyomi', 'kunyomi', 'vocabulary'];
+
+function presentSkill(learner: Learner, symbol: string, skill: Skill, now: number, isScheduled: boolean): SkillPresentation {
   const memory = learner.getMemory(symbol, skill);
   const strength = learner.getStrength(symbol, skill, now);
   const name = SKILL_NAMES[skill];
@@ -258,7 +262,13 @@ function presentSkill(learner: Learner, symbol: string, skill: Skill, now: numbe
     return { skill, name, strength, nextReview: 'not practised yet', nextReviewAt: null };
   }
 
-  const nextReviewAt = getNextReviewTime(memory, learner.reviewPolicy);
+  if (!isScheduled) {
+    const nextReview = SKILLS_PRACTISED_IN_WORDS.includes(skill) ? 'practised in words' : 'practised with other questions';
+
+    return { skill, name, strength, nextReview, nextReviewAt: null };
+  }
+
+  const nextReviewAt = getNextReviewTime(memory, learner.getReviewPolicy([symbol]));
   const timeLeft = nextReviewAt - now;
   const nextReview = timeLeft <= 0 ? 'due now' : formatInterval(timeLeft);
 
@@ -271,12 +281,15 @@ export function isInMyList(learner: Learner, symbol: string): boolean {
   return myList?.customSymbols.includes(symbol) ?? false;
 }
 
-export function presentCharacterDetail(library: ContentLibrary, learner: Learner, character: Character, now: number): CharacterDetailPresentation {
+export function presentCharacterDetail(
+  library: ContentLibrary, learner: Learner, character: Character, now: number, hasAudio: boolean,
+): CharacterDetailPresentation {
   const { symbol } = character;
   const isKanji = character.script === 'kanji';
   const words = library.getWordsFor(symbol).slice(0, DETAIL_WORD_COUNT);
   const isIntroduced = learner.isIntroduced(symbol);
-  const skills = library.getSkills(character).map(skill => presentSkill(learner, symbol, skill, now));
+  const scheduledSkills = listScheduledSkills(learner, symbol, character.script, hasAudio);
+  const skills = library.getSkills(character).map(skill => presentSkill(learner, symbol, skill, now, scheduledSkills.includes(skill)));
 
   return {
     card: presentCard(library, learner, character),
@@ -286,131 +299,8 @@ export function presentCharacterDetail(library: ContentLibrary, learner: Learner
     words: words.map(presentWord),
     isIntroduced,
     isListed: isInMyList(learner, symbol),
+    isRepeatedOften: learner.isRepeatedMoreOften(symbol),
     skills: isIntroduced ? skills : [],
     note: learner.getNote(symbol),
   };
-}
-
-// What a question needs besides itself
-
-export interface QuestionResources {
-  cards: Record<string, CardPresentation>;
-  words: Record<string, WordPresentation>;
-  strokes: Record<string, StrokePresentation>;
-  /** Names of kanji components, for tile questions that show them. */
-  componentNames: Record<string, string>;
-}
-
-function listPromptSymbols(prompt: Prompt): string[] {
-  switch (prompt.kind) {
-    case 'card':
-    case 'pair':
-    case 'flash':
-    case 'partial-kanji':
-      return [prompt.symbol];
-    case 'family':
-      return [prompt.symbol, ...prompt.relatives];
-    case 'word':
-      return prompt.showsKanjiMeanings ? [...prompt.wordText].filter(isKanji) : [];
-    default:
-      return [];
-  }
-}
-
-function listPromptWords(prompt: Prompt): string[] {
-  if (prompt.kind === 'word') {
-    return [prompt.wordText];
-  }
-
-  if (prompt.kind === 'audio' && prompt.wordText) {
-    return [prompt.wordText];
-  }
-
-  return [];
-}
-
-function listPrompts(question: Question): Prompt[] {
-  const prompts: Prompt[] = [];
-
-  if ('prompt' in question) {
-    prompts.push(question.prompt);
-  }
-
-  if (question.kind === 'choice' && question.revealedPrompt) {
-    prompts.push(question.revealedPrompt);
-  }
-
-  return prompts;
-}
-
-function listQuestionSymbols(question: Question): string[] {
-  const promptSymbols = listPrompts(question).flatMap(listPromptSymbols);
-  const optionSymbols: string[] = [];
-
-  if (question.kind === 'choice' || question.kind === 'selection') {
-    for (const option of question.options) {
-      if (option.symbol) {
-        optionSymbols.push(option.symbol);
-      }
-    }
-  }
-
-  if (question.kind === 'pairing') {
-    optionSymbols.push(...question.pairs.map(pair => pair.symbol));
-  }
-
-  if (question.kind === 'passage') {
-    optionSymbols.push(...question.goals.map(goal => goal.symbol));
-  }
-
-  return [question.symbol, ...promptSymbols, ...optionSymbols];
-}
-
-function needsStrokes(question: Question): boolean {
-  const isDrawingQuestion = question.kind === 'drawing' || question.kind === 'stroke-order';
-  const showsPartialKanji = listPrompts(question).some(prompt => prompt.kind === 'partial-kanji');
-
-  return isDrawingQuestion || showsPartialKanji;
-}
-
-/** Cards for every character, and every word, that the question or its result mentions. */
-export function collectQuestionResources(library: ContentLibrary, learner: Learner, question: Question): QuestionResources {
-  const resources: QuestionResources = { cards: {}, words: {}, strokes: {}, componentNames: {} };
-  const symbols = new Set(listQuestionSymbols(question));
-
-  for (const symbol of symbols) {
-    const character = library.find(symbol);
-
-    if (character) {
-      resources.cards[symbol] = presentCard(library, learner, character);
-    }
-  }
-
-  const wordTexts = new Set(listPrompts(question).flatMap(listPromptWords));
-
-  if (question.wordText) {
-    wordTexts.add(question.wordText);
-  }
-
-  for (const text of wordTexts) {
-    const word = library.findWord(text);
-
-    if (word) {
-      resources.words[text] = presentWord(word);
-    }
-  }
-
-  if (needsStrokes(question)) {
-    resources.strokes[question.symbol] = presentStrokes(library, question.symbol);
-  }
-
-  const showsComponentNames = question.kind === 'tiles' && question.showsComponentNames;
-
-  if (showsComponentNames) {
-    for (const tile of question.tiles) {
-      resources.componentNames[tile] = library.getComponentName(tile);
-    }
-  }
-
-  return resources;
 }

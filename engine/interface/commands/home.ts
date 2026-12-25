@@ -1,14 +1,14 @@
 /** Opening the engine with the saved progress, and the home page. */
-import type { IndexFile, KanaFile } from '../../content/types.ts';
+import type { IndexFile, KanaFile, Script } from '../../content/types.ts';
 import { formatDuration } from '../../core/dates.ts';
 import { Learner } from '../../core/Learner.ts';
 import {
-  completeGeneralData, createGeneralData, DATA_VERSION, type CharacterProgress, type SavedGeneralData,
+  completeGeneralData, createGeneralData, DATA_VERSION, type CharacterProgress, type SavedGeneralData, type WordProgress,
 } from '../../core/learnerData.ts';
 import { getTodaysWork } from '../../training/progress.ts';
 import { describeActivitySquares } from '../activity.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
-import { PROTOCOL_VERSION, type EngineRequest } from '../protocol.ts';
+import { EngineFailure, PROTOCOL_VERSION, type EngineRequest } from '../protocol.ts';
 import { ALL_SCRIPTS, readArray } from '../requests.ts';
 import { capitalize, describeWork } from '../wording.ts';
 
@@ -21,11 +21,13 @@ export function createHomeCommands(context: EngineContext): CommandTable {
     open: request => open(context, request),
     'audio.set': request => setAudio(context, request),
     home: () => describeHome(context),
+    'kana.mark-known': request => markKanaAsKnown(context, request),
   };
 }
 
 function open(context: EngineContext, request: EngineRequest): unknown {
   const savedCharacters = readArray<CharacterProgress>(request, 'characters');
+  const savedWords = readArray<WordProgress>(request, 'words');
   const savedGeneral = (request.general ?? null) as SavedGeneralData | null;
   context.hasAudio = request.hasAudio === true;
 
@@ -35,7 +37,8 @@ function open(context: EngineContext, request: EngineRequest): unknown {
 
   const general = savedGeneral ? completeGeneralData(savedGeneral) : createGeneralData();
   const characters = new Map(savedCharacters.map(progress => [progress.symbol, progress]));
-  context.learner = new Learner(context.storage, { characters, general });
+  const words = new Map(savedWords.map(progress => [progress.text, progress]));
+  context.learner = new Learner(context.storage, { characters, words, general });
 
   // A first start, or data from an earlier version: save it in its current form.
   const isFirstStart = savedGeneral === null;
@@ -61,7 +64,7 @@ export function describeHome(context: EngineContext): unknown {
   const { now } = context;
   const { script, questionsPerDay } = learner.settings.study;
   const profile = learner.activeProfile;
-  const work = getTodaysWork(context.library, learner, now);
+  const work = getTodaysWork(context.library, learner, now, context.hasAudio);
   const today = learner.getDay(now);
   const nextSymbol = work.dueSymbols[0] ?? work.newSymbols[0] ?? learner.introducedSymbols[0] ?? FIRST_SYMBOL_EVER;
   const hasReachedLimit = today.answerCount >= questionsPerDay;
@@ -86,7 +89,40 @@ export function describeHome(context: EngineContext): unknown {
     },
     activity: describeActivitySquares(learner.days, now, HOME_WEEK_COUNT),
     hasStarted: learner.introducedSymbols.length > 0,
+    kanaToConfirm: describeKanaToConfirm(context, script),
   };
+}
+
+/** The offer to skip an alphabet the learner can already read, while some of it is still unseen. */
+function describeKanaToConfirm(context: EngineContext, script: Script): unknown {
+  const learner = context.requireLearner();
+
+  if (script === 'kanji' || context.library.getKana(script).every(({ symbol }) => learner.isIntroduced(symbol))) {
+    return null;
+  }
+
+  return {
+    script,
+    buttonLabel: `I already know ${script}`,
+    title: `Mark all ${script} as known?`,
+    question: 'They will come back only for review. What you have practised so far stays as it is.',
+    confirmLabel: 'Mark as known',
+  };
+}
+
+function markKanaAsKnown(context: EngineContext, request: EngineRequest): unknown {
+  const learner = context.requireLearner();
+  const { script } = request;
+
+  if (script !== 'hiragana' && script !== 'katakana') {
+    throw new EngineFailure('invalid-request', 'Only hiragana or katakana can be marked as known as a whole.');
+  }
+
+  for (const character of context.library.getKana(script)) {
+    learner.markMissingSkillsAsKnown(character.symbol, context.library.getSkills(character), context.now);
+  }
+
+  return describeHome(context);
 }
 
 function describeLimit(hasReachedLimit: boolean, questionsPerDay: number): string {

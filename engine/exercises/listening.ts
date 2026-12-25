@@ -12,7 +12,7 @@ function usesKnownReading(character: Character): (word: Word) => boolean {
   return word => word.kanjiReadings[character.symbol] !== undefined;
 }
 
-function isWrittenInKana(reading: string): boolean {
+export function isWrittenInKana(reading: string): boolean {
   return /^[ぁ-んー]+$/.test(reading);
 }
 
@@ -30,6 +30,7 @@ export const listeningExercises: Exercise[] = [
     targetSkills: ['listening'],
     supportingSkills: { vocabulary: 0.3 },
     needsAudio: true,
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const word = chooseWord(context, character, usesKnownReading(character));
 
@@ -72,6 +73,7 @@ export const listeningExercises: Exercise[] = [
     targetSkills: ['listening'],
     supportingSkills: { vocabulary: 0.35 },
     needsAudio: true,
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const word = chooseWord(context, character, usesKnownReading(character));
 
@@ -111,6 +113,7 @@ export const listeningExercises: Exercise[] = [
     evidence: 0.6,
     targetSkills: ['listening'],
     needsAudio: true,
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const isSuitable = usesKnownReading(character);
       const word = chooseWord(context, character, candidate => {
@@ -163,6 +166,7 @@ export const listeningExercises: Exercise[] = [
     targetSkills: ['listening'],
     supportingSkills: { vocabulary: 0.3 },
     needsAudio: true,
+    needsWords: true,
     generate(context, character, { skill }) {
       const isSuitable = usesKnownReading(character);
       const word = chooseWord(context, character, candidate => isSuitable(candidate) && isWrittenInKana(candidate.reading));
@@ -180,7 +184,6 @@ export const listeningExercises: Exercise[] = [
         input: 'kana',
         solution: word.reading,
         alsoAccepted: [],
-        canBeOverruled: false,
         wordText: word.text,
         speech: word.reading,
         note: describeWord(word),
@@ -200,6 +203,7 @@ export const listeningExercises: Exercise[] = [
     targetSkills: ['listening'],
     supportingSkills: { vocabulary: 0.4 },
     needsAudio: true,
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const sentence = chooseSentence(context, character, { isUninflected: true });
 

@@ -71,7 +71,6 @@ export interface TypingQuestion extends QuestionBase {
   /** Right for the character, but not what was asked. */
   wrongKind?: { answers: string[]; note: string };
   synonyms?: string[];
-  canBeOverruled: boolean;
 }
 
 export interface DrawingQuestion extends QuestionBase {
@@ -80,6 +79,26 @@ export interface DrawingQuestion extends QuestionBase {
   guidance: 'trace' | 'none';
   studyMilliseconds?: number;
   strokesToDraw?: number[];
+  /** 0 to 1: how demanding to be. */
+  difficulty: number;
+}
+
+/** A part of a word to write: a kanji to draw, or kana that already stand in their place. */
+export interface WordPart {
+  text: string;
+  isDrawn: boolean;
+}
+
+/** A whole word written by hand, one kanji after another. */
+export interface WordDrawingQuestion extends QuestionBase {
+  kind: 'word-drawing';
+  /** What the word means in English. */
+  meaning: string;
+  /** A sentence with a gap for the word, and its translation. */
+  prompt: Prompt;
+  parts: WordPart[];
+  /** Shown on request, for less credit. */
+  reading: string;
   /** 0 to 1: how demanding to be. */
   difficulty: number;
 }
@@ -135,7 +154,7 @@ export interface WordSprintQuestion extends QuestionBase {
 }
 
 export type Question =
-  | ChoiceQuestion | SelectionQuestion | TypingQuestion | DrawingQuestion | StrokeOrderQuestion | PairingQuestion
+  | ChoiceQuestion | SelectionQuestion | TypingQuestion | DrawingQuestion | WordDrawingQuestion | StrokeOrderQuestion | PairingQuestion
   | TilesQuestion | CardRecallQuestion | ProofreadingQuestion | PassageQuestion | WordSprintQuestion;
 
 /** The result of drawing stroke by stroke, with feedback along the way. */
@@ -159,6 +178,8 @@ export interface AnswerByKind {
   selection: string[];
   typing: string;
   drawing: GuidedDrawing | UnguidedDrawing;
+  /** One drawing for each drawn part, in order. */
+  'word-drawing': { drawings: (GuidedDrawing | UnguidedDrawing)[]; hasSeenReading: boolean };
   'stroke-order': number;
   pairing: { mistakenIds: string[] };
   tiles: string[];

@@ -59,8 +59,11 @@ function getStrokeTolerance(tolerance: number, isTraced: boolean): number {
   return Math.max(13, tolerance - 3);
 }
 
+/** What decides how a drawing is judged. */
+export type DrawingDemands = Pick<DrawingQuestion, 'guidance' | 'strokesToDraw' | 'studyMilliseconds' | 'difficulty'>;
+
 /** Guided questions are always judged stroke by stroke; otherwise the learner's setting decides. */
-export function chooseDrawingMode(question: DrawingQuestion, judging: DrawingSettings['judging']): DrawingMode {
+export function chooseDrawingMode(question: DrawingDemands, judging: DrawingSettings['judging']): DrawingMode {
   const needsGuidance = question.guidance === 'trace' || question.strokesToDraw !== undefined;
 
   if (needsGuidance || judging === 'each-stroke') {

@@ -12,6 +12,7 @@ import { createDataCommands } from './commands/data.ts';
 import { createDrawingCommands } from './commands/drawing.ts';
 import { createHomeCommands } from './commands/home.ts';
 import { createReadingCommands } from './commands/reading.ts';
+import { createRepeatCommands } from './commands/repeats.ts';
 import { createSessionCommands } from './commands/session.ts';
 import { createSettingsCommands } from './commands/settings.ts';
 import { createStatisticsCommands } from './commands/statistics.ts';
@@ -67,6 +68,7 @@ function createAllCommands(context: EngineContext): CommandTable {
     ...createDrawingCommands(context),
     ...createCharacterCommands(context),
     ...createDeckCommands(context),
+    ...createRepeatCommands(context),
     ...createStatisticsCommands(context),
     ...createSettingsCommands(context),
     ...createDataCommands(context),

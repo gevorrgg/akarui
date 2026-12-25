@@ -8,12 +8,14 @@ import { recognitionExercises } from './recognition.ts';
 import { structureExercises } from './structure.ts';
 import type { Exercise } from './types.ts';
 import { vocabularyExercises } from './vocabulary.ts';
+import { wordWritingExercises } from './wordWriting.ts';
 import { writingExercises } from './writing.ts';
 
 export const ALL_EXERCISES: Exercise[] = [
   ...recognitionExercises,
   ...readingExercises,
   ...writingExercises,
+  ...wordWritingExercises,
   ...listeningExercises,
   ...vocabularyExercises,
   ...structureExercises,

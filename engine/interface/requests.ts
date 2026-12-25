@@ -1,13 +1,11 @@
 /** Reading the arguments of a request, with a clear failure for anything malformed. */
 import { ALL_LEVELS } from '../content/ContentLibrary.ts';
 import type { KanjiLevel, Script } from '../content/types.ts';
-import type { Rating } from '../core/memory.ts';
 import type { Point } from '../core/strokePath.ts';
 import type { CardFilter } from '../training/progress.ts';
 import { EngineFailure, type EngineRequest } from './protocol.ts';
 
 export const ALL_SCRIPTS: Script[] = ['kanji', 'hiragana', 'katakana'];
-export const ALL_RATINGS: Rating[] = ['again', 'hard', 'good', 'easy'];
 
 export function parseRequest(requestJson: string): EngineRequest {
   let request: unknown;
@@ -79,16 +77,6 @@ export function readArray<Item>(request: EngineRequest, name: string): Item[] {
   }
 
   return value as Item[];
-}
-
-export function readRating(request: EngineRequest): Rating {
-  const rating = request.rating as Rating;
-
-  if (!ALL_RATINGS.includes(rating)) {
-    throw new EngineFailure('invalid-request', '"rating" must be again, hard, good or easy.');
-  }
-
-  return rating;
 }
 
 export function readChoice<Value extends string>(value: unknown, choices: Value[], fallback: Value): Value {

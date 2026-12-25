@@ -85,6 +85,7 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 0.6,
     targetSkills: ['vocabulary'],
     supportingSkills: { meaning: 0.3 },
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const word = chooseWord(context, character, isKanjiCompound);
 
@@ -125,6 +126,7 @@ export const vocabularyExercises: Exercise[] = [
     cognitiveLoad: 2,
     evidence: 0.45,
     targetSkills: ['vocabulary'],
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const pairCount = difficulty < 0.4 ? 4 : 5;
       const word = chooseWord(context, character);
@@ -173,6 +175,7 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['vocabulary'],
     supportingSkills: { recognition: 0.4 },
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const { symbol } = character;
       const word = chooseWord(context, character, candidate => {
@@ -221,6 +224,8 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['vocabulary'],
     supportingSkills: { onyomi: 0.4 },
+    needsWords: true,
+    testsWordReading: true,
     generate(context, character, { skill, difficulty }) {
       const word = chooseWord(context, character, isKanjiCompound);
 
@@ -270,6 +275,8 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 1,
     targetSkills: ['vocabulary'],
     supportingSkills: { onyomi: 0.3, recognition: 0.3 },
+    needsWords: true,
+    testsWordReading: true,
     generate(context, character, { skill }) {
       const word = chooseWord(context, character, candidate => candidate.kanjiReadings[character.symbol] !== undefined);
 
@@ -286,7 +293,6 @@ export const vocabularyExercises: Exercise[] = [
         input: 'kana',
         solution: word.reading,
         alsoAccepted: [],
-        canBeOverruled: false,
         wordText: word.text,
         speech: word.reading,
       };
@@ -304,6 +310,7 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 0.8,
     targetSkills: ['vocabulary'],
     supportingSkills: { recognition: 0.3 },
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const { library, random } = context;
       const word = chooseWord(context, character, candidate => {
@@ -349,6 +356,7 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['vocabulary'],
     supportingSkills: { meaning: 0.25 },
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const sentence = chooseSentence(context, character, { isUninflected: true });
 

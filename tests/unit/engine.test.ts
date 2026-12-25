@@ -23,11 +23,25 @@ function createOpenedApp(startTime = SCENARIO_START): HarnessApp {
 function reopen(app: HarnessApp): HarnessApp {
   const reopened = new HarnessApp(app.now);
   reopened.saved.characters = new Map(app.saved.characters);
+  reopened.saved.words = new Map(app.saved.words);
   reopened.saved.general = app.saved.general;
   reopened.saved.reviews = [...app.saved.reviews];
   reopened.open(true);
 
   return reopened;
+}
+
+/** Goes past the cards of new characters and words to the next question. */
+function skipCards(app: HarnessApp, firstStep: any): any {
+  let step = firstStep;
+
+  while (step.kind === 'introduction' || step.kind === 'word-introduction') {
+    step = app.call('session.continue');
+  }
+
+  expect(step.kind).toBe('question');
+
+  return step;
 }
 
 describe('typed text', () => {
@@ -48,7 +62,7 @@ describe('typed text', () => {
 describe('the engine bundle', () => {
   it('runs with nothing but standard JavaScript', () => {
     const { AkaruiEngine } = loadEngineBundle();
-    expect(AkaruiEngine.protocolVersion).toBe(1);
+    expect(AkaruiEngine.protocolVersion).toBe(2);
   });
 
   it('saves the defaults on the very first start', () => {
@@ -57,7 +71,7 @@ describe('the engine bundle', () => {
 
     expect(home.hasStarted).toBe(false);
     expect(home.script).toBe('kanji');
-    expect(app.saved.general?.version).toBe(3);
+    expect(app.saved.general?.version).toBe(4);
   });
 
   it('answers every failure with a code instead of throwing', () => {
@@ -66,7 +80,7 @@ describe('the engine bundle', () => {
     expect(app.send('home')).toMatchObject({ ok: false, error: { code: 'not-open' } });
     app.open(true);
     expect(app.send('no.such.command')).toMatchObject({ ok: false, error: { code: 'unknown-command' } });
-    expect(app.send('session.rate', { rating: 'good' })).toMatchObject({ ok: false, error: { code: 'no-session' } });
+    expect(app.send('session.continue')).toMatchObject({ ok: false, error: { code: 'no-session' } });
 
     const badChange = app.send('settings.change', { group: 'study', key: 'newPerDay', value: 5000 });
     expect(badChange).toMatchObject({ ok: false, error: { code: 'invalid-request' } });
@@ -110,38 +124,32 @@ describe('studying through the engine', () => {
     expect(statistics.totals.reviewCount).toBe(app.saved.reviews.length);
   });
 
-  it('explains why a question was asked and when it comes back', () => {
+  it('answers with one right answer, one line of explanation and no ratings', () => {
     const later = reopen(app);
     later.now += DAY;
-    let step = later.call('session.start', { seed: 11 });
+    const step = skipCards(later, later.call('session.start', { seed: 11 }));
+    const feedback = later.call('session.answer', { answer: null, hasGivenUp: true, milliseconds: 4000 });
 
-    while (step.kind === 'introduction') {
-      step = later.call('session.continue');
-    }
+    expect(step.reason).toBeUndefined();
+    expect(feedback.ratings).toBeUndefined();
+    expect(feedback).toMatchObject({ isPassed: false, canBeOverruled: false });
+    expect(feedback.correctAnswer.text.length).toBeGreaterThan(0);
+    expect(feedback.speakNow).toBe(feedback.correctAnswer.speech);
+    expect(feedback.explanation).not.toContain('\n');
+  });
 
-    expect(step.kind).toBe('question');
-    expect(step.reason.length).toBeGreaterThan(10);
+  it('stays silent after an answer when automatic sound is off', () => {
+    const later = reopen(app);
+    later.call('settings.change', { group: 'sound', key: 'playsAutomatically', value: false });
+    skipCards(later, later.call('session.start', { seed: 11 }));
 
-    const answer = step.question.kind === 'choice' ? step.question.solution : null;
-    const feedback = later.call('session.answer', { answer, hasGivenUp: answer === null, milliseconds: 4000 });
-
-    if (feedback.isPassed) {
-      const intervals = feedback.ratings.map((rating: { intervalMilliseconds: number }) => rating.intervalMilliseconds);
-      const sortedIntervals = [...intervals].sort((first, second) => first - second);
-      expect(intervals).toEqual(sortedIntervals);
-    } else {
-      expect(feedback.ratings).toEqual([]);
-    }
+    expect(later.call('session.answer', { answer: null, hasGivenUp: true }).speakNow).toBeNull();
   });
 
   it('counts an answered question when the session is closed early', () => {
     const later = reopen(app);
     const reviewCountBefore = later.saved.reviews.length;
-    let step = later.call('session.start', { seed: 12 });
-
-    while (step.kind === 'introduction') {
-      step = later.call('session.continue');
-    }
+    skipCards(later, later.call('session.start', { seed: 12 }));
 
     later.call('session.answer', { answer: null, hasGivenUp: true, milliseconds: 3000 });
     const closed = later.call('session.close');
@@ -300,14 +308,14 @@ describe('session types', () => {
     let step = app.call('session.start', { seed: 4 });
 
     for (let count = 0; count < 40 && step.kind !== 'summary'; count += 1) {
-      if (step.kind === 'introduction') {
+      if (step.kind !== 'question') {
         step = app.call('session.continue');
         continue;
       }
 
       asked.add(step.exercise.id);
       app.call('session.answer', { answer: null, hasGivenUp: true, milliseconds: 3000 });
-      step = app.call('session.rate', { rating: 'again' });
+      step = app.call('session.continue');
     }
 
     expect(switchedOff.length).toBeGreaterThan(0);

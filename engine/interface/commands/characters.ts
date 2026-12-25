@@ -38,7 +38,7 @@ function findRequestedCharacter(context: EngineContext, request: EngineRequest):
 function presentDetail(context: EngineContext, character: Character): unknown {
   const learner = context.requireLearner();
 
-  return presentCharacterDetail(context.library, learner, character, context.now);
+  return presentCharacterDetail(context.library, learner, character, context.now, context.hasAudio);
 }
 
 function describeCharacter(context: EngineContext, request: EngineRequest): unknown {

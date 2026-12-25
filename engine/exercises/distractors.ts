@@ -6,6 +6,8 @@ import { getAllReadings } from './readings.ts';
 import type { ExerciseContext } from './types.ts';
 
 export const FEWEST_WRONG_OPTIONS = 2;
+/** Enough to find a few that differ. A learner may have been shown thousands. */
+const CONSIDERED_SHOWN_WORDS = 60;
 
 export function getWrongOptionCount(difficulty: number): number {
   if (difficulty < 0.25) {
@@ -56,7 +58,10 @@ function getKnownOfSameScript(context: ExerciseContext, character: Character): s
   return [...context.knownSymbols].filter(symbol => context.library.find(symbol)?.script === character.script);
 }
 
-/** Characters this learner has mixed up before, then look-alikes, then others from the same level. */
+/**
+ * Characters the learner has met: the ones mixed up before, then look-alikes, then others. Only when
+ * there are too few, characters not met yet fill in, look-alikes first.
+ */
 export function chooseOtherCharacters(
   context: ExerciseContext,
   character: Character,
@@ -64,15 +69,19 @@ export function chooseOtherCharacters(
   difficulty: number,
   isAllowed: CharacterFilter = () => true,
 ): Character[] {
-  const { library, random } = context;
+  const { library, random, knownSymbols } = context;
   const lookAlikeCount = Math.round(count * (0.25 + difficulty * 0.75));
-  const closestLookAlikes = getLookAlikes(context, character).slice(0, 7);
+  const isKnown = (symbol: string) => knownSymbols.has(symbol);
+  const lookAlikes = random.shuffle(getLookAlikes(context, character).slice(0, 7));
+  const knownLookAlikes = random.shuffle(character.similar.filter(isKnown));
   const peerSymbols = library.getPeers(character).map(peer => peer.symbol);
 
   const candidates = new Set([
-    ...getPastConfusions(context, character.symbol),
-    ...random.shuffle(closestLookAlikes).slice(0, lookAlikeCount),
-    ...random.shuffle([...getKnownOfSameScript(context, character), ...peerSymbols]),
+    ...getPastConfusions(context, character.symbol).filter(isKnown),
+    ...knownLookAlikes,
+    ...random.shuffle(getKnownOfSameScript(context, character)),
+    ...lookAlikes.slice(0, lookAlikeCount),
+    ...random.shuffle(peerSymbols),
   ]);
   candidates.delete(character.symbol);
 
@@ -114,11 +123,14 @@ export function chooseOtherReadings(context: ExerciseContext, character: Charact
     return (readings ?? []).slice(0, 1).map(reading => toHiragana(withoutOkuriganaDot(reading)));
   }
 
+  const isKnown = (symbol: string) => context.knownSymbols.has(symbol);
   const nearMisses = random.shuffle([...getNearMisses(correctReading).keys()]);
   const nearMissCount = difficulty < 0.25 ? 0 : Math.round(count * difficulty * 0.7);
-  const readingsOfLookAlikes = character.similar.flatMap(getFirstReading).slice(0, Math.ceil(count / 2));
+  const readingsOfLookAlikes = character.similar.filter(isKnown).flatMap(getFirstReading).slice(0, Math.ceil(count / 2));
   const peerSymbols = library.getPeers(character).map(peer => peer.symbol);
-  const readingsOfPeers = random.shuffle([...context.knownSymbols, ...peerSymbols]).slice(0, 60).flatMap(getFirstReading);
+  const knownPeers = random.shuffle(getKnownOfSameScript(context, character));
+  const knownPeersFirst = [...knownPeers, ...random.shuffle(peerSymbols)].slice(0, 60);
+  const readingsOfPeers = knownPeersFirst.flatMap(getFirstReading);
 
   const candidates = new Set([
     ...nearMisses.slice(0, nearMissCount),
@@ -142,9 +154,12 @@ export function chooseOtherReadings(context: ExerciseContext, character: Charact
 
 type WordFilter = (word: Word) => boolean;
 
-/** Words for a character, most suitable first: made of known characters, common, not just used. */
+/**
+ * The words of a character that may be asked, most suitable first: made of known characters, common,
+ * not just used. A word whose card the learner has not seen is never among them.
+ */
 export function rankWords(context: ExerciseContext, character: Character, isAllowed: WordFilter = () => true): Word[] {
-  const { library, random, knownSymbols, recentWordTexts } = context;
+  const { library, random, knownSymbols, recentWordTexts, shownWordTexts, onlyWordText } = context;
   const chosenTexts = character.wordTexts;
   const isKana = character.script !== 'kanji';
 
@@ -162,7 +177,11 @@ export function rankWords(context: ExerciseContext, character: Character, isAllo
     return unknownCost + positionCost + repetitionCost + variation;
   }
 
-  const allowedWords = library.getWordsFor(character.symbol).filter(isAllowed);
+  const allowedWords = library.getWordsFor(character.symbol).filter(word => {
+    const isRequested = onlyWordText === undefined || word.text === onlyWordText;
+
+    return isRequested && shownWordTexts.has(word.text) && isAllowed(word);
+  });
   const rankedWords = allowedWords.map(word => ({ word, unsuitability: getUnsuitability(word) }));
   rankedWords.sort((first, second) => first.unsuitability - second.unsuitability);
 
@@ -173,7 +192,26 @@ export function chooseWord(context: ExerciseContext, character: Character, isAll
   return rankWords(context, character, isAllowed)[0];
 }
 
-/** Other words with different meanings and readings, preferring those that share a kanji. */
+/** Shown words that could be mixed up with this one come first: those that share a kanji with it or have a look-alike. */
+function listShownWordsLike(context: ExerciseContext, word: Word): Word[] {
+  const { library, random, shownWordTexts } = context;
+  const kanjiInWord = [...word.text].filter(isKanji);
+  const confusableKanji = new Set([...kanjiInWord, ...kanjiInWord.flatMap(symbol => library.find(symbol)?.similar ?? [])]);
+  const hasKanji = kanjiInWord.length > 0;
+
+  const confusableWords = [...confusableKanji].flatMap(symbol => library.getWordsFor(symbol)).filter(({ text }) => shownWordTexts.has(text));
+  const allShownTexts = [...shownWordTexts];
+  const someShownTexts = Array.from({ length: Math.min(CONSIDERED_SHOWN_WORDS, allShownTexts.length) }, () => random.pick(allShownTexts));
+  const someShownWords = someShownTexts.flatMap(text => library.findWord(text) ?? []);
+  const isSameKind = (shown: Word) => [...shown.text].some(isKanji) === hasKanji;
+
+  return [...random.shuffle(confusableWords), ...someShownWords.filter(isSameKind)];
+}
+
+/**
+ * Other words with different meanings and readings, from those the learner has been shown. Only when
+ * there are too few, other words fill in, preferring those that share a kanji.
+ */
 export function chooseOtherWords(
   context: ExerciseContext,
   character: Character,
@@ -192,7 +230,9 @@ export function chooseOtherWords(
   const peers = random.shuffle([...new Set([...knownPeers, ...somePeers])]).slice(0, 40);
   const peerWords = peers.flatMap(symbol => library.getWordsFor(symbol).slice(0, 4));
 
-  const candidates = new Set([...relatedWords.slice(0, relatedCount), ...peerWords, ...relatedWords]);
+  const candidates = new Set([
+    ...listShownWordsLike(context, word), ...relatedWords.slice(0, relatedCount), ...peerWords, ...relatedWords,
+  ]);
   const chosen: Word[] = [];
 
   for (const candidate of candidates) {

@@ -1,17 +1,27 @@
-/** A running session: follows the plan, introduces new characters and asks missed ones again. */
-import type { Character } from '../content/types.ts';
-import { formatInterval } from '../core/dates.ts';
-import type { AnswerRecord, SkillReview } from '../core/Learner.ts';
-import { getNextReviewTime, getRecallChance, isDue, updateMemory, type Rating } from '../core/memory.ts';
-import { SKILL_NAMES, type Skill } from '../core/skills.ts';
+/** A running session: shows new characters and words, asks block after block, and asks missed questions again. */
+import type { Character, Word } from '../content/types.ts';
+import type { Rating } from '../core/memory.ts';
+import { sum } from '../core/numbers.ts';
+import type { Skill } from '../core/skills.ts';
 import type { Exercise } from '../exercises/types.ts';
-import { isPassed } from '../questions/evaluateAnswer.ts';
-import { PASSING_SCORE, type Evaluation, type Question } from '../questions/types.ts';
-import { Scheduler, type ChosenQuestion, type RetryRequest, type Slot, type TrainingOptions } from './Scheduler.ts';
+import type { Evaluation, Question } from '../questions/types.ts';
+import { createAnswerRecord } from './answerReviews.ts';
+import { ExerciseSelection } from './ExerciseSelection.ts';
+import { chooseNewMaterial } from './NewMaterial.ts';
+import { QuestionPicker, type ChosenQuestion, type RetryRequest } from './QuestionPicker.ts';
+import { planSession, type SessionBlock } from './SessionPlan.ts';
+import { SessionScope } from './SessionScope.ts';
+import { StudyAgenda } from './StudyAgenda.ts';
+import type { TrainingOptions } from './trainingOptions.ts';
 
 export interface IntroductionStep {
   kind: 'introduction';
   character: Character;
+}
+
+export interface WordIntroductionStep {
+  kind: 'word-introduction';
+  word: Word;
 }
 
 export interface QuestionStep {
@@ -19,11 +29,9 @@ export interface QuestionStep {
   exercise: Exercise;
   question: Question;
   isRetry: boolean;
-  /** Why this character came up now, in plain words. */
-  reason: string;
 }
 
-export type SessionStep = IntroductionStep | QuestionStep | { kind: 'end' };
+export type SessionStep = IntroductionStep | WordIntroductionStep | QuestionStep | { kind: 'end' };
 
 export interface SessionResult {
   symbol: string;
@@ -42,112 +50,166 @@ interface PendingRetry extends RetryRequest {
   afterAnswerCount: number;
 }
 
-const QUESTIONS_BETWEEN_INTRODUCTIONS = 3;
+/** In an exercise the learner started on its own, one character may come up this often. */
+const MOST_TIMES_IN_CHOSEN_EXERCISE = 3;
 
 export class Session {
-  readonly scheduler: Scheduler;
   readonly results: SessionResult[] = [];
   readonly introducedCharacters: Character[] = [];
-  private readonly waitingCharacters: Character[];
-  private readonly plan: Slot[];
+  readonly introducedWords: Word[] = [];
+  private readonly options: TrainingOptions;
+  private readonly scope: SessionScope;
+  private readonly selection: ExerciseSelection;
+  private readonly agenda: StudyAgenda;
+  private readonly picker: QuestionPicker;
+  private readonly blocks: SessionBlock[];
   private readonly plannedCount: number;
-  private position = 0;
+  private readonly waitingCharacters: Character[] = [];
+  private readonly waitingWords: Word[] = [];
+  private blockIndex = -1;
+  private remainingInBlock = 0;
   private skippedCount = 0;
+  /** Questions beyond the plan: retries, and others asked to keep a retry apart from its miss. */
+  private additionalCount = 0;
   private askedRetryCount = 0;
-  private questionsSinceIntroduction = QUESTIONS_BETWEEN_INTRODUCTIONS;
   private pendingRetries: PendingRetry[] = [];
 
   constructor(options: TrainingOptions, questionCount: number = options.profile.questionCount) {
-    this.scheduler = new Scheduler(options);
-    this.waitingCharacters = this.scheduler.chooseNewCharacters();
-    this.plan = this.scheduler.createPlan(questionCount);
-    this.plannedCount = this.plan.length;
+    const { library, learner, profile, random } = options;
+    this.options = options;
+    this.scope = new SessionScope(options);
+    this.selection = new ExerciseSelection(options, this.scope.script);
+    this.agenda = new StudyAgenda({
+      library,
+      learner,
+      pool: this.scope.pool,
+      canUse: exerciseId => this.selection.canPlan(exerciseId),
+      isPractised: (character, skill) => this.scope.getPracticedSkills(character).includes(skill),
+      getNow: () => this.now,
+    });
+    this.picker = new QuestionPicker(options, this.scope, this.agenda, questionCount);
+
+    const { scope, selection, agenda, picker } = this;
+    const newMaterial = chooseNewMaterial({ library, learner, scope, selection, agenda, questionCount, now: this.now });
+    const { favorsLiked } = learner.settings.exercises;
+    this.blocks = planSession({ profile, scope, selection, agenda, picker, newMaterial, random, favorsLiked, questionCount });
+    this.plannedCount = sum(this.blocks.map(block => block.questionCount));
+  }
+
+  private get now(): number {
+    return (this.options.getNow ?? Date.now)();
   }
 
   get progress(): SessionProgress {
-    const retryCount = this.askedRetryCount + this.pendingRetries.length;
-
     return {
       answeredCount: this.results.length,
-      totalCount: this.plannedCount - this.skippedCount + retryCount,
+      totalCount: this.plannedCount - this.skippedCount + this.additionalCount + this.pendingRetries.length,
     };
   }
 
-  private get isPlanFinished(): boolean {
-    return this.position >= this.plan.length;
+  /** The kinds of exercise in this session, easiest first. */
+  get exercises(): Exercise[] {
+    return this.blocks.map(({ exercise }) => exercise);
   }
+
+  // Steps
 
   getNextStep(): SessionStep {
-    if (this.shouldIntroduceCharacter()) {
-      return this.introduceNextCharacter();
+    return this.introduceNext() ?? this.askDueRetry() ?? this.askPlannedQuestion() ?? this.finishRetries() ?? { kind: 'end' };
+  }
+
+  private introduceNext(): SessionStep | null {
+    const character = this.waitingCharacters.shift();
+
+    if (character) {
+      this.options.learner.introduce(character.symbol, this.now);
+      this.scope.pool.add(character);
+      this.noteShown(character.symbol, [character.symbol]);
+      this.introducedCharacters.push(character);
+
+      return { kind: 'introduction', character };
     }
 
-    return this.askDueRetry() ?? this.askNextPlannedQuestion() ?? this.askDueRetry() ?? { kind: 'end' };
-  }
+    const word = this.waitingWords.shift();
 
-  private shouldIntroduceCharacter(): boolean {
-    const hasWaitingCharacter = this.waitingCharacters.length > 0;
-    const hasHadEnoughPractice = this.questionsSinceIntroduction >= QUESTIONS_BETWEEN_INTRODUCTIONS;
-    const hasTooFewCharacters = this.scheduler.pool.length < 2;
+    if (word) {
+      this.options.learner.showWord(word.text, this.now);
+      this.noteShown(word.text, [], word.text);
+      this.introducedWords.push(word);
 
-    return hasWaitingCharacter && !this.isPlanFinished && (hasHadEnoughPractice || hasTooFewCharacters);
-  }
-
-  private introduceNextCharacter(): IntroductionStep {
-    const character = this.waitingCharacters.shift()!;
-    this.scheduler.learner.introduce(character.symbol, this.scheduler.getNow());
-    this.scheduler.addToPool(character);
-    this.introducedCharacters.push(character);
-    this.questionsSinceIntroduction = 0;
-
-    return { kind: 'introduction', character };
-  }
-
-  private askDueRetry(): QuestionStep | null {
-    const dueRetry = this.pendingRetries.find(retry => {
-      return retry.afterAnswerCount <= this.results.length || this.isPlanFinished;
-    });
-
-    if (!dueRetry) {
-      return null;
-    }
-
-    this.pendingRetries = this.pendingRetries.filter(retry => retry !== dueRetry);
-    const chosen = this.scheduler.chooseRetry(dueRetry);
-
-    if (!chosen) {
-      return this.askDueRetry();
-    }
-
-    this.askedRetryCount += 1;
-
-    return this.createQuestionStep(chosen, true);
-  }
-
-  private askNextPlannedQuestion(): QuestionStep | null {
-    while (!this.isPlanFinished) {
-      const slot = this.plan[this.position];
-      this.position += 1;
-      const chosen = this.scheduler.chooseQuestion(slot) ?? this.chooseFromAnotherCategory(slot);
-
-      if (chosen) {
-        return this.createQuestionStep(chosen, false);
-      }
-
-      this.skippedCount += 1;
+      return { kind: 'word-introduction', word };
     }
 
     return null;
   }
 
-  private chooseFromAnotherCategory(slot: Slot): ChosenQuestion | null {
-    const weights = this.scheduler.getCategoryWeights();
-    const otherCategories = [...weights.keys()].filter(category => {
-      return category !== slot.category && weights.get(category)! > 0;
-    });
+  private noteShown(shown: string, changedSymbols: string[], changedWordText?: string): void {
+    this.picker.noteShown(shown);
+    this.agenda.refresh(changedSymbols, changedWordText);
+  }
 
-    for (const category of this.scheduler.random.shuffle(otherCategories)) {
-      const chosen = this.scheduler.chooseQuestion({ category });
+  private askPlannedQuestion(): SessionStep | null {
+    while (this.remainingInBlock > 0 || this.blockIndex < this.blocks.length - 1) {
+      if (this.remainingInBlock === 0) {
+        this.startNextBlock();
+        const introduction = this.introduceNext();
+
+        if (introduction) {
+          return introduction;
+        }
+      }
+
+      const chosen = this.pickForBlock(this.blocks[this.blockIndex].exercise);
+
+      if (chosen) {
+        this.remainingInBlock -= 1;
+
+        return this.createQuestionStep(chosen, false);
+      }
+
+      this.passRemainingOn();
+    }
+
+    return null;
+  }
+
+  private startNextBlock(): void {
+    this.blockIndex += 1;
+    const block = this.blocks[this.blockIndex];
+    this.remainingInBlock += block.questionCount;
+    this.waitingCharacters.push(...block.newCharacters);
+    this.waitingWords.push(...block.newWords);
+  }
+
+  /** The block has nothing more to ask, so the next one gets its questions. After the last one, extra practice does. */
+  private passRemainingOn(): void {
+    const nextBlock = this.blocks[this.blockIndex + 1];
+
+    if (nextBlock) {
+      nextBlock.questionCount += this.remainingInBlock;
+    } else {
+      this.skippedCount += this.remainingInBlock;
+    }
+
+    this.remainingInBlock = 0;
+  }
+
+  private pickForBlock(exercise: Exercise): ChosenQuestion | null {
+    const isPlanned = this.selection.canPlan(exercise.id);
+    const isChosenByLearner = this.selection.exactCounts.some(exact => exact.exercise === exercise);
+    const isLastBlock = this.blockIndex === this.blocks.length - 1;
+    const mostTimes = isChosenByLearner ? MOST_TIMES_IN_CHOSEN_EXERCISE : 1;
+    const mayIgnoreStage = !isPlanned || isChosenByLearner;
+
+    return (isPlanned ? this.picker.pickByStage(exercise) : null)
+      ?? (mayIgnoreStage ? this.picker.pickAnything(exercise, mostTimes) : null)
+      ?? (isLastBlock ? this.pickExtraPractice() : null);
+  }
+
+  /** Something from this session's kinds of exercise that was not asked yet. Tracing again would teach nothing new. */
+  private pickExtraPractice(): ChosenQuestion | null {
+    for (const exercise of this.exercises.toReversed()) {
+      const chosen = exercise.id === 'trace' ? null : this.picker.pickAnything(exercise, 1);
 
       if (chosen) {
         return chosen;
@@ -158,222 +220,109 @@ export class Session {
   }
 
   private createQuestionStep(chosen: ChosenQuestion, isRetry: boolean): QuestionStep {
-    this.scheduler.noteAsked(chosen);
-    this.questionsSinceIntroduction += 1;
-    const { exercise, question } = chosen;
-    const reason = isRetry ? 'You missed this a moment ago.' : this.explainChoice(question);
+    this.picker.noteAsked(chosen);
 
-    return { kind: 'question', exercise, question, isRetry, reason };
+    return { kind: 'question', ...chosen, isRetry };
   }
 
-  private explainChoice({ symbol, skill }: Question): string {
-    const { learner, getNow } = this.scheduler;
-    const memory = learner.getMemory(symbol, skill);
-    const skillName = SKILL_NAMES[skill];
-    const now = getNow();
+  // Asking again
 
-    if (!memory) {
-      return `${skillName} of ${symbol} has not been practised yet.`;
+  private askDueRetry(): QuestionStep | null {
+    const dueRetry = this.pendingRetries.find(retry => retry.afterAnswerCount <= this.results.length);
+
+    return dueRetry ? this.askRetry(dueRetry) : null;
+  }
+
+  private askRetry(retry: PendingRetry): QuestionStep | null {
+    this.pendingRetries = this.pendingRetries.filter(other => other !== retry);
+    const chosen = this.picker.pickRetry(retry, this.exercises);
+
+    if (!chosen) {
+      return null;
     }
 
-    if (!memory.wasLastAnswerCorrect) {
-      return `${skillName} of ${symbol} was missed last time.`;
+    this.askedRetryCount += 1;
+    this.additionalCount += 1;
+
+    return this.createQuestionStep(chosen, true);
+  }
+
+  /** The plan is done but misses are still waiting. Other questions keep them apart; if there are none, they come now. */
+  private finishRetries(): QuestionStep | null {
+    if (this.pendingRetries.length === 0) {
+      return null;
     }
 
-    if (isDue(memory, learner.reviewPolicy, now)) {
-      const recallPercentage = Math.round(getRecallChance(memory, now) * 100);
+    const practice = this.pickExtraPractice();
 
-      return `Due for review: about ${recallPercentage}% likely to be remembered now.`;
+    if (practice) {
+      this.additionalCount += 1;
+
+      return this.createQuestionStep(practice, false);
     }
 
-    const timeUntilDue = getNextReviewTime(memory, learner.reviewPolicy) - now;
+    // Repeating the answer that was on the screen a moment ago would test nothing.
+    const lastSymbol = this.picker.lastAsked?.symbol;
+    const retry = this.pendingRetries.find(({ symbol }) => symbol !== lastSymbol);
 
-    return `Extra practice of a weaker skill. Its review is due ${formatInterval(timeUntilDue)}.`;
+    if (!retry) {
+      this.pendingRetries = [];
+
+      return null;
+    }
+
+    return this.askRetry(retry) ?? this.finishRetries();
+  }
+
+  private planRetry({ exercise, question }: QuestionStep, missed: { symbol: string; skill: Skill }): void {
+    const { questionsBeforeRetry } = this.options.learner.settings.study;
+    const retryCount = this.askedRetryCount + this.pendingRetries.length;
+    const mostRetries = Math.ceil(this.plannedCount / 2);
+
+    if (questionsBeforeRetry === 0 || retryCount >= mostRetries) {
+      return;
+    }
+
+    const { symbol, skill } = missed;
+    const wordText = exercise.testsWordReading ? question.wordText : undefined;
+    const isAlreadyPlanned = this.pendingRetries.some(retry => {
+      return retry.symbol === symbol && retry.skill === skill && retry.wordText === wordText;
+    });
+
+    if (!isAlreadyPlanned) {
+      const afterAnswerCount = this.results.length + questionsBeforeRetry;
+      this.pendingRetries.push({ symbol, skill, wordText, failedExercise: exercise, afterAnswerCount });
+    }
   }
 
   // Answers
 
-  /** What the memory model takes from an answer unless the learner decides otherwise. */
-  suggestRating(step: QuestionStep, evaluation: Evaluation, milliseconds: number): Rating {
-    return this.rateScore(step.exercise, evaluation.score, milliseconds);
-  }
-
-  private rateScore(exercise: Exercise, score: number, milliseconds: number): Rating {
-    if (score < PASSING_SCORE) {
-      return 'again';
-    }
-
-    if (score < 0.85) {
-      return 'hard';
-    }
-
-    const { answerCount, totalMilliseconds } = this.scheduler.learner.getExerciseStatistics(exercise.id);
-    const usualMilliseconds = totalMilliseconds / Math.max(1, answerCount);
-    const isWellMeasured = answerCount > 5;
-    const isUnaided = exercise.answerMode === 'recall';
-    const isQuick = isUnaided && isWellMeasured && milliseconds < usualMilliseconds * 0.6;
-
-    return isQuick ? 'easy' : 'good';
-  }
-
-  /** How long until the tested skill would be due again after this rating. */
-  predictNextInterval(step: QuestionStep, rating: Rating): number {
-    const { learner, getNow } = this.scheduler;
-    const { question, exercise } = step;
-    const now = getNow();
-    const memory = learner.getMemory(question.symbol, question.skill);
-    const isUnaided = exercise.answerMode === 'recall';
-    const event = { rating, reviewedAt: now, evidence: exercise.evidence, isUnaided, exerciseId: exercise.id };
-    const updatedMemory = updateMemory(memory, event);
-
-    return getNextReviewTime(updatedMemory, learner.reviewPolicy) - now;
-  }
-
-  /** Called when the learner moves on, so that a changed rating is taken into account. */
   recordAnswer(step: QuestionStep, evaluation: Evaluation, rating: Rating, milliseconds: number): void {
     const { exercise, question } = step;
-    const { learner, library, getNow } = this.scheduler;
-    const isCorrect = rating !== 'again';
-    const wasOverruled = isCorrect && !isPassed(evaluation);
-    const score = wasOverruled ? 1 : evaluation.score;
-    const reviews = [
-      ...this.createTestedReviews(step, evaluation, rating, milliseconds),
-      ...this.createSupportingReviews(step, score, rating),
-    ];
+    const { learner, library } = this.options;
+    const record = createAnswerRecord(learner, library, { exercise, question, evaluation, rating, milliseconds, answeredAt: this.now });
 
-    const record: AnswerRecord = {
-      exerciseId: exercise.id,
-      reviews,
-      isCorrect,
-      milliseconds,
-      traps: isCorrect ? [] : evaluation.traps,
-      confusions: isCorrect ? [] : evaluation.confusions,
-      answeredAt: getNow(),
-    };
-
-    learner.recordAnswer(record, symbol => this.scheduler.getPracticedSkills(library.get(symbol)).length);
+    learner.recordAnswer(record, symbol => this.scope.getPracticedSkills(library.get(symbol)).length);
+    this.agenda.refresh(new Set([question.symbol, ...record.reviews.map(({ symbol }) => symbol)]), question.wordText);
 
     const { symbol, skill } = question;
-    this.results.push({ symbol, skill, exercise, isCorrect, isRetry: step.isRetry });
+    this.results.push({ symbol, skill, exercise, isCorrect: record.isCorrect, isRetry: step.isRetry });
 
-    if (!isCorrect) {
-      this.planRetry(step, reviews);
+    if (!record.isCorrect) {
+      const missedReview = record.reviews.find(review => review.rating === 'again' && learner.isIntroduced(review.symbol));
+      this.planRetry(step, missedReview ?? question);
     }
   }
 
-  private createTestedReviews(step: QuestionStep, evaluation: Evaluation, rating: Rating, milliseconds: number): SkillReview[] {
-    const { exercise, question } = step;
-    const { evidence } = exercise;
-    const isUnaided = exercise.answerMode === 'recall';
-    const mainReview: SkillReview = {
-      symbol: question.symbol,
-      skill: question.skill,
-      score: evaluation.score,
-      rating,
-      evidence,
-      isUnaided,
-      isSupporting: false,
-    };
-
-    if (evaluation.characterResults.length === 0) {
-      return [mainReview];
-    }
-
-    const reviews = evaluation.characterResults.map((result): SkillReview => {
-      return { ...result, rating: this.rateScore(exercise, result.score, milliseconds), evidence, isUnaided, isSupporting: false };
-    });
-
-    // The learner's own rating is about the character in question.
-    return reviews.map(review => {
-      const isMainReview = review.symbol === question.symbol && review.skill === question.skill;
-      const isRemembered = review.score >= PASSING_SCORE;
-
-      return isMainReview && isRemembered && rating !== 'again' ? { ...review, rating } : review;
-    });
-  }
-
-  private createSupportingReviews(step: QuestionStep, score: number, rating: Rating): SkillReview[] {
-    const { exercise, question } = step;
-
-    if (rating === 'again') {
-      return [];
-    }
-
-    const { library } = this.scheduler;
-    const applicableSkills = library.getSkills(library.get(question.symbol));
-    const supportingSkills = Object.entries(exercise.supportingSkills ?? {}) as [Skill, number][];
-    const relevantSkills = supportingSkills.filter(([skill]) => {
-      return skill !== question.skill && applicableSkills.includes(skill);
-    });
-
-    return relevantSkills.map(([skill, weight]) => ({
-      symbol: question.symbol,
-      skill,
-      score,
-      rating,
-      evidence: weight * exercise.evidence,
-      isUnaided: false,
-      isSupporting: true,
-    }));
-  }
-
-  private planRetry({ exercise, question }: QuestionStep, reviews: SkillReview[]): void {
-    const { questionsBeforeRetry } = this.scheduler.learner.settings.study;
-    const retryCount = this.askedRetryCount + this.pendingRetries.length;
-    const mostRetries = Math.ceil(this.plannedCount / 2);
-    const canRetry = questionsBeforeRetry > 0 && retryCount < mostRetries;
-
-    if (!canRetry) {
-      return;
-    }
-
-    const missedReview = reviews.find(review => review.rating === 'again' && this.scheduler.learner.isIntroduced(review.symbol));
-    const { symbol, skill } = missedReview ?? question;
-    const isAlreadyPlanned = this.pendingRetries.some(retry => retry.symbol === symbol && retry.skill === skill);
-
-    if (!isAlreadyPlanned) {
-      const afterAnswerCount = this.results.length + questionsBeforeRetry;
-      this.pendingRetries.push({ symbol, skill, failedExerciseId: exercise.id, afterAnswerCount });
-    }
-  }
-
-  /** Follows up a new character the learner already knew. */
+  /** The learner already knew the character that was just shown. */
   markAsKnown(character: Character): void {
-    const { learner, library, getNow } = this.scheduler;
-    learner.markAsKnown(character.symbol, library.getSkills(character), getNow());
-    this.questionsSinceIntroduction = QUESTIONS_BETWEEN_INTRODUCTIONS;
+    const { learner, library } = this.options;
+    learner.markAsKnown(character.symbol, library.getSkills(character), this.now);
+    this.agenda.refresh([character.symbol]);
   }
-}
 
-/** Questions of one kind, for trying out an exercise. Every kana counts as known. Nothing is recorded. */
-export function createTrial(options: TrainingOptions, exercise: Exercise): () => ChosenQuestion | null {
-  const scheduler = new Scheduler(options);
-  const { script } = options.learner.settings.study;
-  const trialScript = exercise.scripts.includes(script) ? script : exercise.scripts[0];
-  const { library, random } = scheduler;
-  const allCharacters = trialScript === 'kanji' ? library.getLoadedKanji() : library.getKana(trialScript);
-  const knownCharacters = scheduler.pool.filter(character => character.script === trialScript);
-  const easiestCharacters = random.shuffle(allCharacters.slice(0, 80));
-  const kana = [...library.getKana('hiragana'), ...library.getKana('katakana')];
-  const kanaSymbols = kana.map(({ symbol }) => symbol);
-  const candidates = [...new Set([...random.shuffle(knownCharacters), ...easiestCharacters])];
-
-  return () => {
-    for (const character of candidates) {
-      const skill = random.pick(exercise.targetSkills);
-      const context = scheduler.createContext();
-      kanaSymbols.forEach(symbol => context.knownSymbols.add(symbol));
-      const question = exercise.generate(context, character, { skill, difficulty: 0.4 });
-
-      if (question) {
-        // Move this character to the back, so that the next question is about another one.
-        candidates.splice(candidates.indexOf(character), 1);
-        candidates.push(character);
-
-        return { exercise, question };
-      }
-    }
-
-    return null;
-  };
+  markWordAsKnown(word: Word): void {
+    this.options.learner.markWordAsKnown(word.text, this.now);
+    this.agenda.refresh([], word.text);
+  }
 }
