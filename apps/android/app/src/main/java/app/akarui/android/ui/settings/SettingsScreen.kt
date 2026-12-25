@@ -82,6 +82,6 @@ private fun AboutSection() {
             MutedText(version)
         }
 
-        MutedText("Natural voice: VOICEVOX:四国めたん, with pitch accents from Kanjium (CC BY-SA 4.0).", fontSize = 13.sp)
+        MutedText("Natural voices: VOICEVOX:四国めたん and VOICEVOX:青山龍星, with pitch accents from Kanjium (CC BY-SA 4.0).", fontSize = 13.sp)
     }
 }

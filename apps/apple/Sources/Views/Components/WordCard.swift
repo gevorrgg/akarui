@@ -11,7 +11,7 @@ struct WordCard: View {
     var body: some View {
         VStack(spacing: 10) {
             Furigana(segments: word.shownSegments, size: 48)
-            SpeakerButton(text: word.reading, speak: speak)
+            SpeakerButton(text: word.speech, speak: speak)
 
             Text(word.meaning)
                 .scaledFont(22, weight: .semibold)

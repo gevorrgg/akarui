@@ -44,14 +44,18 @@ class RecordedSpeech private constructor(
     @Volatile private var decodedRate = sampleRate
     @Volatile private var request = 0
 
-    fun canSay(text: String): Boolean = clips.containsKey(text)
+    fun canSay(speech: String): Boolean = findClipName(speech) != null
+
+    /** The recording of this very word where it has one of its own, else the one of its reading. */
+    private fun findClipName(speech: String): String? = listOf(speech, readingOfSpeech(speech)).firstOrNull(clips::containsKey)
 
     /**
      * Plays the phrase's clip a number of times with a pause between, replacing whatever was playing.
      * False when the phrase is not in the pack, for the phone's voice to say it.
      */
-    fun say(text: String, speed: Double, repetitions: Int, pauseMillis: Long): Boolean {
-        val clip = clips[text] ?: return false
+    fun say(speech: String, speed: Double, repetitions: Int, pauseMillis: Long): Boolean {
+        val text = findClipName(speech) ?: return false
+        val clip = clips.getValue(text)
         val thisRequest = ++request
         stopTrack()
 
@@ -188,16 +192,17 @@ class RecordedSpeech private constructor(
     }
 
     companion object {
-        private const val PACK = "speech/akarui-speech.caf"
-        private const val INDEX = "speech/akarui-speech-index.json"
+        private fun packOf(voice: String) = "speech/akarui-speech-$voice.caf"
+        private fun indexOf(voice: String) = "speech/akarui-speech-$voice-index.json"
+
         /** Opus needs a few packets before a clip to settle; 4 × 20 ms is what its seeking advice asks. */
         private const val PRE_ROLL_PACKETS = 4
 
-        fun isBundled(context: Context): Boolean = runCatching { context.assets.openFd(PACK).close() }.isSuccess
+        fun isBundled(context: Context, voice: String): Boolean = runCatching { context.assets.openFd(packOf(voice)).close() }.isSuccess
 
         /** Null when the pack is not in the app (a build without npm run speech) or cannot be read. */
-        fun open(context: Context): RecordedSpeech? = runCatching {
-            val file = context.assets.openFd(PACK)
+        fun open(context: Context, voice: String): RecordedSpeech? = runCatching {
+            val file = context.assets.openFd(packOf(voice))
             val channel = FileInputStream(file.fileDescriptor).channel
             val base = file.startOffset
             var position = base + 8
@@ -259,7 +264,7 @@ class RecordedSpeech private constructor(
                 offsets[packet + 1] = offsets[packet] + value
             }
 
-            val index = JSONObject(context.assets.open(INDEX).bufferedReader().use { it.readText() })
+            val index = JSONObject(context.assets.open(indexOf(voice)).bufferedReader().use { it.readText() })
             val indexRate = index.getDouble("sampleRate")
             val scale = sampleRate / indexRate
             val clipsJson = index.getJSONObject("clips")

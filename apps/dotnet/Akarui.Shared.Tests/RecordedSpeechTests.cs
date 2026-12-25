@@ -7,7 +7,7 @@ namespace Akarui.Shared.Tests;
 /// <summary>The speech pack next to the app: read, decoded at the right places, paced and written out.</summary>
 public sealed class RecordedSpeechTests
 {
-    private static string IndexPath => Path.Combine(AppContext.BaseDirectory, "Speech", "akarui-speech-index.json");
+    private static string IndexPath => Path.Combine(AppContext.BaseDirectory, "Speech", "akarui-speech-female-index.json");
 
     private static (long Start, long Length) IndexEntry(string phrase)
     {
@@ -20,7 +20,7 @@ public sealed class RecordedSpeechTests
     [Fact]
     public void ThePackHasEveryPhraseOfItsIndex()
     {
-        using var speech = RecordedSpeech.OpenBundled();
+        using var speech = RecordedSpeech.OpenBundled("female");
         Assert.NotNull(speech);
 
         using var index = JsonDocument.Parse(File.ReadAllBytes(IndexPath));
@@ -37,7 +37,7 @@ public sealed class RecordedSpeechTests
     [InlineData("にほんご")]
     public void AClipDecodesToItsLengthAtFullVolume(string phrase)
     {
-        using var speech = RecordedSpeech.OpenBundled()!;
+        using var speech = RecordedSpeech.OpenBundled("female")!;
         var (_, length) = IndexEntry(phrase);
 
         var samples = speech.Samples(phrase);
@@ -53,7 +53,7 @@ public sealed class RecordedSpeechTests
     [Fact]
     public void APhraseAskedForAgainIsTheSameSound()
     {
-        using var speech = RecordedSpeech.OpenBundled()!;
+        using var speech = RecordedSpeech.OpenBundled("female")!;
 
         var first = speech.Samples("あいさつ");
         var again = speech.Samples("あいさつ");
@@ -62,12 +62,41 @@ public sealed class RecordedSpeechTests
         Assert.Null(speech.Samples("not in the pack"));
     }
 
+    [Fact]
+    public void BothVoicesSayTheSamePhrasesInTheirOwnWay()
+    {
+        using var voices = new RecordedVoices();
+
+        var female = voices.FindFor("female", "あいさつ");
+        var male = voices.FindFor("male", "あいさつ");
+
+        Assert.True(voices.IsAny);
+        Assert.NotNull(female);
+        Assert.NotNull(male);
+        Assert.Equal(female.PhraseCount, male.PhraseCount);
+        Assert.NotEqual(female.Samples("あいさつ"), male.Samples("あいさつ"));
+        Assert.Null(voices.FindFor("male", "not in the pack"));
+        Assert.Null(voices.FindFor("no such voice", "あいさつ"));
+    }
+
+    [Fact]
+    public void AWordHasItsOwnRecordingOrThatOfItsReading()
+    {
+        using var speech = RecordedSpeech.OpenBundled("female")!;
+
+        Assert.NotEqual(speech.Samples("かみ"), speech.Samples("かみ|神"));
+        Assert.Same(speech.Samples("かみ"), speech.Samples("かみ|紙"));
+        Assert.False(speech.CanSay("not in the pack|紙"));
+        Assert.Equal("かみ", SpeechName.ReadingOf("かみ|神"));
+        Assert.Equal("かみ", SpeechName.ReadingOf("かみ"));
+    }
+
     [Theory]
     [InlineData(0.7)]
     [InlineData(1.5)]
     public void AnotherPaceChangesTheLength(double speed)
     {
-        using var speech = RecordedSpeech.OpenBundled()!;
+        using var speech = RecordedSpeech.OpenBundled("female")!;
         var samples = speech.Samples("あいさつ")!;
 
         var paced = SpeechAudio.ChangePace(samples, speech.SampleRate, speed);

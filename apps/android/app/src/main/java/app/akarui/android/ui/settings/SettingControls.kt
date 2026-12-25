@@ -213,14 +213,15 @@ private fun VoiceMenu(state: AppState, value: JsonElement, change: (JsonElement)
     }
 
     var isOpen by remember { mutableStateOf(false) }
-    // An empty name is the system's default voice.
-    val chosenName = value.jsonPrimitive.content.ifEmpty { "Default" }
+    // An empty name is the app's own voice, or the system's default one in a build without it.
+    val defaultName = if (state.speech.hasRecordedVoice) "Akarui’s voice" else "Default"
+    val chosenName = value.jsonPrimitive.content.ifEmpty { defaultName }
 
     Box {
         MenuButtonText(chosenName, open = { isOpen = true })
 
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            DropdownMenuItem(text = { Text("Default") }, onClick = {
+            DropdownMenuItem(text = { Text(defaultName) }, onClick = {
                 isOpen = false
                 change(JsonPrimitive(""))
             })

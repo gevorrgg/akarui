@@ -27,7 +27,7 @@ public static class WordCardView
     {
         var written = Furigana.Create(word.Segments, app.Theme, Ui.DisplaySize);
         written.CentersLines = true;
-        var speaker = CharacterCardView.SpeakerButton(word.Reading, $"Play {word.Text}", app);
+        var speaker = CharacterCardView.SpeakerButton(word.Speech, $"Play {word.Text}", app);
 
         return Ui.Column(6, Ui.Centered(written), Ui.Centered(speaker));
     }

@@ -178,7 +178,7 @@ public sealed partial class SettingsView
         var voiceNames = App.Speech.VoiceNames;
         var currentVoice = ReadValue(setting).GetString() ?? "";
         // The first choice is the app's own natural voice when it has one, else the first voice found.
-        var defaultName = App.Speech.HasRecordedVoice ? "Akarui Natural Voice" : "Automatic";
+        var defaultName = App.Speech.HasRecordedVoice ? "Akarui’s voice" : "Automatic";
         string[] labels = [defaultName, .. voiceNames];
         var currentIndex = voiceNames.ToList().IndexOf(currentVoice) + 1;
 

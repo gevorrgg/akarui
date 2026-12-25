@@ -33,6 +33,8 @@ data class ExampleSentence(val segments: List<FuriganaSegment>, val translation:
 data class WordPresentation(
     val text: String,
     val reading: String,
+    /** What to say aloud: the reading and the spelling, "かみ|神". */
+    val speech: String,
     val meaning: String,
     val segments: List<FuriganaSegment> = emptyList(),
     val example: ExampleSentence? = null,

@@ -117,7 +117,7 @@ struct WordRow: View {
         HStack(spacing: 14) {
             Furigana(segments: word.shownSegments, size: 22)
             MutedText(word.meaning).frame(maxWidth: .infinity, alignment: .leading)
-            SpeakerButton(text: word.reading, speak: speak)
+            SpeakerButton(text: word.speech, speak: speak)
         }
         .padding(.vertical, 4)
     }
@@ -141,7 +141,7 @@ struct SpeakerButton: View {
                     .hoverHighlight(radius: 20)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Listen to \(text)")
+            .accessibilityLabel("Listen to \(SpeechName.reading(of: text))")
         }
     }
 }

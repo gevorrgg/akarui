@@ -34,6 +34,8 @@ struct ExampleSentence: Codable, Hashable, Sendable {
 struct WordPresentation: Codable, Hashable, Sendable {
     let text: String
     let reading: String
+    /// What to say aloud: the reading and the spelling, "かみ|神".
+    let speech: String
     let meaning: String
     @DefaultList<FuriganaSegment> var segments: [FuriganaSegment]
     let example: ExampleSentence?

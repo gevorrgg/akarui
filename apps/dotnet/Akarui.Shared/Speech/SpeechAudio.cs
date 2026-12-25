@@ -51,13 +51,7 @@ public static class SpeechAudio
 
                 for (var candidate = low; candidate <= high; candidate++)
                 {
-                    double score = 0;
-
-                    for (var i = 0; i < hop; i += 2)
-                    {
-                        var expected = continuation + i < samples.Length ? samples[continuation + i] : 0;
-                        score += expected * samples[candidate + i];
-                    }
+                    var score = MeasureLikeness(samples, continuation, candidate, hop);
 
                     if (score > bestScore)
                     {
@@ -85,6 +79,29 @@ public static class SpeechAudio
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// How much the sound at the candidate resembles the expected sound, from −1 to 1. It is measured
+    /// against the candidate's own loudness: otherwise the loudest place would win over the most alike
+    /// one, which roughens the voice.
+    /// </summary>
+    private static double MeasureLikeness(short[] samples, int expectedStart, int candidateStart, int length)
+    {
+        double product = 0;
+        double expectedEnergy = 1;
+        double candidateEnergy = 1;
+
+        for (var i = 0; i < length; i += 2)
+        {
+            double expected = expectedStart + i < samples.Length ? samples[expectedStart + i] : 0;
+            double candidate = samples[candidateStart + i];
+            product += expected * candidate;
+            expectedEnergy += expected * expected;
+            candidateEnergy += candidate * candidate;
+        }
+
+        return product / Math.Sqrt(expectedEnergy * candidateEnergy);
     }
 
     /// <summary>The samples said a number of times with a pause between.</summary>

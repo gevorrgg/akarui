@@ -20,6 +20,7 @@ public sealed record ExampleSentence(IReadOnlyList<FuriganaSegment> Segments, st
 public sealed record WordPresentation(
     string Text,
     string Reading,
+    string Speech,
     string Meaning,
     IReadOnlyList<FuriganaSegment> Segments,
     ExampleSentence? Example);

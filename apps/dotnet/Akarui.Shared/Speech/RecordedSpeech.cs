@@ -49,6 +49,7 @@ public sealed class RecordedSpeech : IDisposable
         this.primingFrames = primingFrames;
         this.clips = clips;
         streamRate = sampleRate;
+        Edition = $"{file.Length}-{File.GetLastWriteTimeUtc(file.Name).Ticks}";
     }
 
     /// <summary>The rate of the decoded samples.</summary>
@@ -56,14 +57,31 @@ public sealed class RecordedSpeech : IDisposable
 
     public int PhraseCount => clips.Count;
 
-    public bool CanSay(string text) => clips.ContainsKey(text);
+    /// <summary>Changes when the pack is recorded again, for clips that an app keeps on disk.</summary>
+    public string Edition { get; }
 
-    /// <summary>The pack next to the app, in its Speech folder: null when it is not there.</summary>
-    public static RecordedSpeech? OpenBundled()
+    public bool CanSay(string speech) => FindClipName(speech) is not null;
+
+    /// <summary>The recording of this very word where it has one of its own, else the one of its reading.</summary>
+    private string? FindClipName(string speech)
+    {
+        if (clips.ContainsKey(speech))
+        {
+            return speech;
+        }
+
+        var reading = SpeechName.ReadingOf(speech);
+
+        return clips.ContainsKey(reading) ? reading : null;
+    }
+
+    /// <summary>The voice's pack next to the app, in its Speech folder: null when it is not there.</summary>
+    /// <param name="voice">"female" or "male", as in the settings.</param>
+    public static RecordedSpeech? OpenBundled(string voice)
     {
         var folder = Path.Combine(AppContext.BaseDirectory, "Speech");
 
-        return Open(Path.Combine(folder, "akarui-speech.caf"), Path.Combine(folder, "akarui-speech-index.json"));
+        return Open(Path.Combine(folder, $"akarui-speech-{voice}.caf"), Path.Combine(folder, $"akarui-speech-{voice}-index.json"));
     }
 
     /// <summary>Null when the pack is missing or cannot be read.</summary>
@@ -199,12 +217,14 @@ public sealed class RecordedSpeech : IDisposable
     }
 
     /// <summary>The phrase's samples, mono at <see cref="SampleRate"/>; null when it is not in the pack.</summary>
-    public short[]? Samples(string text)
+    public short[]? Samples(string speech)
     {
-        if (!clips.TryGetValue(text, out var clip))
+        if (FindClipName(speech) is not { } text)
         {
             return null;
         }
+
+        var clip = clips[text];
 
         lock (gate)
         {

@@ -65,7 +65,7 @@ val copySharedAssets = tasks.register<CopySharedAssets>("copySharedAssets") {
     tokens.from(repositoryRoot.resolve("spec/design-tokens.json"))
     font.from(repositoryRoot.resolve("apps/shared/fonts/klee-one.ttf"))
     reading.from(repositoryRoot.resolve("content-packs/reading/akarui-reading.sqlite"))
-    speech.from(repositoryRoot.resolve("content-packs/speech/akarui-speech.caf"), repositoryRoot.resolve("content-packs/speech/akarui-speech-index.json"))
+    speech.from(fileTree(repositoryRoot.resolve("content-packs/speech")) { include("akarui-speech-*") })
 }
 
 androidComponents {

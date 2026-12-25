@@ -193,7 +193,7 @@ final class AppState {
             return
         }
 
-        speech.speak(text, speed: sound.speed, repetitions: sound.repetitions, voiceName: sound.voiceName)
+        speech.speak(text, speed: sound.speed, repetitions: sound.repetitions, recordedVoice: sound.voice, voiceName: sound.voiceName)
     }
 
     /// Plays Japanese text for a speaker button; nil when the device has no Japanese voice, and the

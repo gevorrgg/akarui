@@ -135,7 +135,7 @@ public sealed partial class SettingsView
         var currentVoice = ReadValue(setting).GetString() ?? "";
         var comboBox = new ComboBox { MinWidth = 220 };
         // The first choice is the app's own natural voice when it has one, else the first voice found.
-        var defaultName = App.Speech.HasRecordedVoice ? "Akarui Natural Voice" : "Automatic";
+        var defaultName = App.Speech.HasRecordedVoice ? "Akarui’s voice" : "Automatic";
         comboBox.Items.Add(new ComboBoxItem { Content = defaultName, Tag = "" });
 
         foreach (var voiceName in App.Speech.VoiceNames)

@@ -27,6 +27,8 @@ struct SoundSettings: Codable, Hashable, Sendable {
     let playsAutomatically: Bool
     let speed: Double
     let repetitions: Int
+    /// Which of the app's own voices speaks: "female" or "male".
+    let voice: String
     @DefaultText var voiceName: String
     let playsEffects: Bool
 }

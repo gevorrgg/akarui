@@ -209,7 +209,7 @@ class AppState(context: Context) {
 
     fun speak(text: String) {
         val sound = settingsFlow.value?.sound ?: return
-        speech.speak(text, sound.speed, sound.repetitions, sound.voiceName)
+        speech.speak(text, sound.speed, sound.repetitions, sound.voice, sound.voiceName)
     }
 
     fun playEffect(effectName: String?) {

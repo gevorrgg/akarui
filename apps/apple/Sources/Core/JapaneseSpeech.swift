@@ -3,18 +3,21 @@ import AVFoundation
 /// Japanese pronunciation through the system's own voices (Kyoko, Otoya and the enhanced ones),
 /// which speak offline. Speed and repetitions follow the settings.
 ///
-/// The app also carries its own natural voice (RecordedSpeech): the default voice says every phrase
-/// that it has recorded, and the device's voice says the rest. A device voice chosen in the settings
-/// says everything.
+/// The app also carries two natural voices of its own (RecordedSpeech): the one chosen in the settings
+/// says every phrase that it has recorded, and the device's voice says the rest. A device voice chosen
+/// there says everything.
 @MainActor
 final class JapaneseSpeech {
     private let synthesizer = AVSpeechSynthesizer()
     private static let pauseBetweenRepetitions: TimeInterval = 0.45
 
-    private let recorded = RecordedSpeech()
+    /// By the values of the setting "sound.voice"; empty in a build without npm run speech.
+    private let recordedVoices: [String: RecordedSpeech] = ["female", "male"].reduce(into: [:]) { voices, name in
+        voices[name] = RecordedSpeech(voice: name)
+    }
 
-    /// Whether the app has a natural voice of its own; it is then the default voice.
-    var hasRecordedVoice: Bool { recorded != nil }
+    /// Whether the app has natural voices of its own; they then speak unless a device voice is chosen.
+    var hasRecordedVoice: Bool { !recordedVoices.isEmpty }
 
     /// Whether a Japanese voice can be used; without one, speaker buttons are not offered.
     var isAvailable: Bool { hasRecordedVoice || !japaneseVoices().isEmpty }
@@ -49,7 +52,9 @@ final class JapaneseSpeech {
     }
 
     /// Says the text a number of times with a short pause between, replacing whatever was playing.
-    func speak(_ text: String, speed: Double, repetitions: Int, voiceName: String) {
+    /// - Parameter recordedVoice: Which of the app's own voices speaks, "female" or "male".
+    /// - Parameter voiceName: A voice of the device that speaks instead, or empty.
+    func speak(_ text: String, speed: Double, repetitions: Int, recordedVoice: String, voiceName: String) {
         let hasSomethingToSay = !text.trimmingCharacters(in: .whitespaces).isEmpty
 
         guard hasSomethingToSay, isAvailable else {
@@ -60,7 +65,7 @@ final class JapaneseSpeech {
         prepareAudioSession()
 
         let usesRecordedVoice = voiceName.isEmpty || chooseVoice(named: voiceName)?.name != voiceName
-        if usesRecordedVoice, let recorded,
+        if usesRecordedVoice, let recorded = recordedVoices[recordedVoice],
            recorded.say(text, speed: speed, repetitions: repetitions, pause: Self.pauseBetweenRepetitions) {
             return
         }
@@ -73,7 +78,7 @@ final class JapaneseSpeech {
         let repetitionCount = max(1, repetitions)
 
         for repetition in 0..<repetitionCount {
-            let utterance = AVSpeechUtterance(string: text)
+            let utterance = AVSpeechUtterance(string: SpeechName.reading(of: text))
             utterance.voice = voice
             utterance.rate = Self.systemRate(for: speed)
 
@@ -113,6 +118,6 @@ final class JapaneseSpeech {
 
     func stop() {
         synthesizer.stopSpeaking(at: .immediate)
-        recorded?.stop()
+        recordedVoices.values.forEach { voice in voice.stop() }
     }
 }

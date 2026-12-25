@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.akarui.android.audio.readingOfSpeech
 import app.akarui.android.protocol.CardPresentation
 import app.akarui.android.protocol.ReadingPresentation
 import app.akarui.android.protocol.WordPresentation
@@ -111,18 +112,18 @@ fun WordRow(word: WordPresentation, speak: ((String) -> Unit)?) {
         Furigana(word.segments, fontSize = 22.sp)
         Spacer(Modifier.width(14.dp))
         MutedText(word.meaning, Modifier.weight(1f))
-        SpeakerButton(word.reading, speak)
+        SpeakerButton(word.speech, speak)
     }
 }
 
 /** A speaker for one reading; hidden when the phone has no Japanese voice. */
 @Composable
-fun SpeakerButton(text: String, speak: ((String) -> Unit)?) {
+fun SpeakerButton(speech: String, speak: ((String) -> Unit)?) {
     if (speak == null) {
         return
     }
 
-    IconButton(onClick = { speak(text) }) {
-        Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Listen to $text", tint = Akarui.colors.accent)
+    IconButton(onClick = { speak(speech) }) {
+        Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Listen to ${readingOfSpeech(speech)}", tint = Akarui.colors.accent)
     }
 }

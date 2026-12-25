@@ -340,7 +340,7 @@ struct VoiceChoice<Label: View>: View {
         if state.speech.isAvailable {
             Picker(selection: Binding(get: { value.text }, set: { change(.string($0)) })) {
                 if state.speech.hasRecordedVoice {
-                    Text("Natural (built in)").tag("")
+                    Text("Akarui’s voice").tag("")
 
                     if !state.speech.voiceNames.isEmpty {
                         Section("Device voices") {

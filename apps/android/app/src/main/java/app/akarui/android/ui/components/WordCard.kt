@@ -20,7 +20,7 @@ import app.akarui.android.ui.theme.Akarui
 fun WordCard(word: WordPresentation, speak: ((String) -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Furigana(word.segments, fontSize = 48.sp)
-        SpeakerButton(word.reading, speak)
+        SpeakerButton(word.speech, speak)
         Text(word.meaning, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink, textAlign = TextAlign.Center)
 
         word.example?.let { example ->

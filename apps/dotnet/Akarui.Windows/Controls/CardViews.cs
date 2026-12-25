@@ -214,7 +214,7 @@ public static class CharacterCardView
         var meaning = Ui.Muted(word.Meaning, theme);
         meaning.VerticalAlignment = VerticalAlignment.Center;
 
-        var speaker = SpeakerButton(word.Reading, $"Play {word.Text}", app);
+        var speaker = SpeakerButton(word.Speech, $"Play {word.Text}", app);
         speaker.VerticalAlignment = VerticalAlignment.Center;
 
         Grid.SetColumn(meaning, 1);

@@ -1,5 +1,16 @@
 import AVFoundation
 
+/// The engine names a word it wants said by its reading and its spelling, "かみ|神", because words read
+/// alike may differ in pitch (engine/core/speech.ts).
+enum SpeechName {
+    private static let spellingMark: Character = "|"
+
+    /// What a voice of the device is given to read: "かみ".
+    static func reading(of speech: String) -> String {
+        String(speech.prefix { character in character != spellingMark })
+    }
+}
+
 /// The speech pack (npm run speech): every kana, reading and word the app says, recorded in advance
 /// with a natural neural voice and shipped with the app, so that it speaks well from the first launch
 /// with nothing to download. Each phrase is a clip of one long recording, found by its exact text;
@@ -19,9 +30,9 @@ final class RecordedSpeech {
     private let speedChange = AVAudioUnitTimePitch()
 
     /// Nil when the pack is not in the app (a build without npm run speech).
-    init?(bundle: Bundle = .main) {
-        guard let recordingURL = bundle.url(forResource: "akarui-speech", withExtension: "caf", subdirectory: "speech"),
-              let indexURL = bundle.url(forResource: "akarui-speech-index", withExtension: "json", subdirectory: "speech"),
+    init?(voice: String, bundle: Bundle = .main) {
+        guard let recordingURL = bundle.url(forResource: "akarui-speech-\(voice)", withExtension: "caf", subdirectory: "speech"),
+              let indexURL = bundle.url(forResource: "akarui-speech-\(voice)-index", withExtension: "json", subdirectory: "speech"),
               let recording = try? AVAudioFile(forReading: recordingURL),
               let indexData = try? Data(contentsOf: indexURL),
               let index = try? JSONDecoder().decode(Index.self, from: indexData) else {
@@ -45,14 +56,19 @@ final class RecordedSpeech {
         engine.connect(speedChange, to: engine.mainMixerNode, format: recording.processingFormat)
     }
 
-    func canSay(_ text: String) -> Bool {
-        clips[text] != nil
+    func canSay(_ speech: String) -> Bool {
+        findClip(speech) != nil
+    }
+
+    /// The recording of this very word where it has one of its own, else the one of its reading.
+    private func findClip(_ speech: String) -> (start: AVAudioFramePosition, length: AVAudioFrameCount)? {
+        clips[speech] ?? clips[SpeechName.reading(of: speech)]
     }
 
     /// Plays the phrase's clip a number of times with a pause between, replacing whatever was playing.
     /// False when the phrase is not in the pack or cannot be played, for the device's voice to say it.
-    func say(_ text: String, speed: Double, repetitions: Int, pause: TimeInterval) -> Bool {
-        guard let clip = clips[text], let sound = readClip(clip) else {
+    func say(_ speech: String, speed: Double, repetitions: Int, pause: TimeInterval) -> Bool {
+        guard let clip = findClip(speech), let sound = readClip(clip) else {
             return false
         }
 

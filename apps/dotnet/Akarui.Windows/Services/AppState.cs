@@ -163,14 +163,15 @@ public sealed class AppState : IDisposable
     public void Say(string text)
     {
         var sound = Settings.Sound;
-        _ = Speech.SpeakAsync(text, sound.Speed, sound.Repetitions, sound.VoiceName);
+        _ = Speech.SpeakAsync(text, sound.Speed, sound.Repetitions, sound.Voice, sound.VoiceName);
     }
 
     /// <summary>Slower than usual, once, for "listen again slowly".</summary>
     public void SaySlowly(string text)
     {
-        var slowSpeed = Settings.Sound.Speed * 0.7;
-        _ = Speech.SpeakAsync(text, slowSpeed, 1, Settings.Sound.VoiceName);
+        var sound = Settings.Sound;
+        var slowSpeed = sound.Speed * 0.7;
+        _ = Speech.SpeakAsync(text, slowSpeed, 1, sound.Voice, sound.VoiceName);
     }
 
     /// <summary>For speech the engine asks for: only when the learner wants it to play by itself.</summary>

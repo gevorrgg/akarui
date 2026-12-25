@@ -25,6 +25,7 @@ public sealed record SoundSettings(
     bool PlaysAutomatically,
     double Speed,
     int Repetitions,
+    string Voice,
     string VoiceName,
     bool PlaysEffects);
 

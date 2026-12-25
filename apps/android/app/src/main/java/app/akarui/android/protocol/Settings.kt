@@ -33,6 +33,7 @@ data class SoundSettings(
     val playsAutomatically: Boolean,
     val speed: Double,
     val repetitions: Int,
+    val voice: String = "female",
     val voiceName: String = "",
     val playsEffects: Boolean,
 )

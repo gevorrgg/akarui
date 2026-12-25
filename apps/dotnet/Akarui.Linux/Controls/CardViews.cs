@@ -191,7 +191,7 @@ public static class CharacterCardView
         meaning.SetHexpand(true);
         meaning.SetValign(Gtk.Align.Center);
 
-        var speaker = SpeakerButton(word.Reading, $"Play {word.Text}", app);
+        var speaker = SpeakerButton(word.Speech, $"Play {word.Text}", app);
 
         return Ui.Row(14, japanese, meaning, speaker);
     }
