@@ -15,6 +15,8 @@ reading, its meaning, its sound). The engine remembers both, so it never has to 
 - A question about a word uses only words that were shown. If none fits, the engine shows a new one or
   asks something else.
 - A word in a sentence is asked only where its kanji are read as on its card: 来る does not lead to 来た.
+- A card counts as shown once the learner goes on from it. Closing the session on a card leaves it new.
+- What was shown but never asked since gets its card once more, right before its first question.
 - Wrong options come from what was shown too. Others fill in only when there are too few.
 - The rule holds for every exercise, also for the extra ones and for one started on its own.
 

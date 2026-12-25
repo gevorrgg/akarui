@@ -71,6 +71,70 @@ describe('shown before asked', () => {
   });
 });
 
+describe('a card', () => {
+  function startSession(learner: Learner, now = START): Session {
+    return new Session({ library, learner, profile: createProfile({}), random: new RandomSource(3), hasAudio: true, getNow: () => now });
+  }
+
+  test('the session was closed on is still new, and is shown again', () => {
+    const learner = createLearner();
+    const card = startSession(learner).getNextStep();
+
+    expect(card.kind).toBe('introduction');
+    expect(learner.introducedSymbols).toEqual([]);
+    expect(startSession(learner).getNextStep()).toEqual(card);
+  });
+
+  test('of something shown but never asked comes back before the first question about it', () => {
+    const learner = createLearner({ newPerDay: 0 });
+    ['一', '二', '三', '四'].forEach(symbol => learner.introduce(symbol, START));
+    learner.showWord('一', START);
+    const shown = new ShownMaterial(library);
+    simulateLearner({ library, learner, dayCount: 3, getSuccessChance: () => 0.8, onStep: step => shown.check(step) });
+
+    expect(shown.askedCount).toBeGreaterThan(0);
+    expect(shown.violations).toEqual([]);
+  });
+
+  test('marked as known at once does not use up a new word of the day', () => {
+    const learner = createLearner();
+    learner.markWordAsKnown('山', START);
+
+    expect(learner.getDay(START).introducedWordCount).toBe(0);
+  });
+
+  test('is never skipped, however many sessions are closed early', () => {
+    const learner = createLearner();
+    const shown = new ShownMaterial(library);
+    const random = new RandomSource(5);
+
+    for (let round = 0; round < 60; round++) {
+      const session = startSession(learner, START + round * DAY / 2);
+      const stepCount = random.pick([1, 2, 4, 9, 40]);
+
+      for (let count = 0; count < stepCount; count++) {
+        const step = session.getNextStep();
+
+        if (step.kind === 'end') {
+          break;
+        }
+
+        const isClosedHere = count === stepCount - 1;
+
+        if (step.kind === 'question') {
+          shown.check(step);
+          session.recordAnswer(step, { score: 1, traps: [], confusions: [], note: '', characterResults: [] }, 'good', 5000);
+        } else if (!isClosedHere) {
+          shown.check(step);
+        }
+      }
+    }
+
+    expect(shown.askedCount).toBeGreaterThan(100);
+    expect(shown.violations).toEqual([]);
+  });
+});
+
 describe('a session', () => {
   test('has at most three kinds of exercise, in blocks from easy to hard', () => {
     const learner = createLearner();

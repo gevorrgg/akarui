@@ -38,11 +38,13 @@ describe('a session', () => {
     let step = session.getNextStep();
 
     expect(step.kind).toBe('introduction');
-    expect(learner.introducedSymbols).toHaveLength(1);
+    expect(learner.introducedSymbols).toEqual([]);
 
     while (step.kind === 'introduction') {
       step = session.getNextStep();
     }
+
+    expect(learner.introducedSymbols).toEqual(session.introducedCharacters.map(({ symbol }) => symbol));
 
     expect(step).toMatchObject({ kind: 'question', exercise: { id: 'kanji-meaning' } });
   });

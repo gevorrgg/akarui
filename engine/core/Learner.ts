@@ -338,7 +338,7 @@ export class Learner {
     return this.words.listWith(symbol);
   }
 
-  /** Called when the card of a new word is on the screen. From then on the word may be asked. */
+  /** Called when the learner goes on from the card of a new word. From then on the word may be asked. */
   showWord(text: string, now: number): void {
     if (this.isWordShown(text)) {
       return;
@@ -349,10 +349,11 @@ export class Learner {
     this.announceChange();
   }
 
-  /** For a word the learner could already read when it was shown. It no longer counts as one of today's new words. */
+  /** For a word the learner could already read when it was shown. It does not count as one of today's new words. */
   markWordAsKnown(text: string, now: number): void {
+    const wasShown = this.isWordShown(text);
     this.words.markAsKnown(text, createKnownMemory(now), now);
-    this.changeDay(now, day => ({ introducedWordCount: Math.max(0, day.introducedWordCount - 1) }));
+    this.changeDay(now, day => ({ introducedWordCount: Math.max(0, day.introducedWordCount - (wasShown ? 1 : 0)) }));
     this.announceChange();
   }
 

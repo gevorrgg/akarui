@@ -60,7 +60,7 @@ data from an earlier version brought up to date.
 | Command | Arguments | Result |
 | --- | --- | --- |
 | `session.start` | `symbols` (optional: only these), `seed` (optional), `profileId` (optional: another session type than the active one), `level` (optional: 5 to 1, or 0, only the kanji of that level, new and known, in the session type's mix), `category` or `exerciseId` (optional: only that kind of exercise, or only that exercise, even if it is switched off) | a step |
-| `session.continue` | `wasRight` (optional, after an answer with `canBeOverruled`: the typed answer was right after all) | the next step, after a card or after an answer. The engine rates the answer |
+| `session.continue` | `wasRight` (optional, after an answer with `canBeOverruled`: the typed answer was right after all) | the next step, after a card or after an answer. The engine rates the answer. A card counts as shown only now, or with `session.mark-known`; closing the session on it leaves it new |
 | `session.mark-known` | | the next step, the character or word on the card counted as known |
 | `session.answer` | `answer`, `hasGivenUp`, `milliseconds` | feedback |
 | `session.close` | | `{ kind: "summary" }` or `{ kind: "closed" }` |

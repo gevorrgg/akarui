@@ -6,6 +6,7 @@ import type { Skill } from '../core/skills.ts';
 import type { Exercise } from '../exercises/types.ts';
 import type { Evaluation, Question } from '../questions/types.ts';
 import { createAnswerRecord } from './answerReviews.ts';
+import { CardsToShow, type CardStep } from './CardsToShow.ts';
 import { ExerciseSelection } from './ExerciseSelection.ts';
 import { chooseNewMaterial } from './NewMaterial.ts';
 import { QuestionPicker, type ChosenQuestion, type RetryRequest } from './QuestionPicker.ts';
@@ -14,16 +15,6 @@ import { SessionScope } from './SessionScope.ts';
 import { StudyAgenda } from './StudyAgenda.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
 
-export interface IntroductionStep {
-  kind: 'introduction';
-  character: Character;
-}
-
-export interface WordIntroductionStep {
-  kind: 'word-introduction';
-  word: Word;
-}
-
 export interface QuestionStep {
   kind: 'question';
   exercise: Exercise;
@@ -31,7 +22,7 @@ export interface QuestionStep {
   isRetry: boolean;
 }
 
-export type SessionStep = IntroductionStep | WordIntroductionStep | QuestionStep | { kind: 'end' };
+export type SessionStep = CardStep | QuestionStep | { kind: 'end' };
 
 export interface SessionResult {
   symbol: string;
@@ -55,8 +46,6 @@ const MOST_TIMES_IN_CHOSEN_EXERCISE = 3;
 
 export class Session {
   readonly results: SessionResult[] = [];
-  readonly introducedCharacters: Character[] = [];
-  readonly introducedWords: Word[] = [];
   private readonly options: TrainingOptions;
   private readonly scope: SessionScope;
   private readonly selection: ExerciseSelection;
@@ -64,8 +53,9 @@ export class Session {
   private readonly picker: QuestionPicker;
   private readonly blocks: SessionBlock[];
   private readonly plannedCount: number;
-  private readonly waitingCharacters: Character[] = [];
-  private readonly waitingWords: Word[] = [];
+  private readonly cards: CardsToShow;
+  /** Chosen already, but waiting until the cards it needs have been shown. */
+  private waitingQuestion: QuestionStep | null = null;
   private blockIndex = -1;
   private remainingInBlock = 0;
   private skippedCount = 0;
@@ -77,6 +67,7 @@ export class Session {
   constructor(options: TrainingOptions, questionCount: number = options.profile.questionCount) {
     const { library, learner, profile, random } = options;
     this.options = options;
+    this.cards = new CardsToShow(library, learner);
     this.scope = new SessionScope(options);
     this.selection = new ExerciseSelection(options, this.scope.script);
     this.agenda = new StudyAgenda({
@@ -112,35 +103,58 @@ export class Session {
     return this.blocks.map(({ exercise }) => exercise);
   }
 
-  // Steps
-
-  getNextStep(): SessionStep {
-    return this.introduceNext() ?? this.askDueRetry() ?? this.askPlannedQuestion() ?? this.finishRetries() ?? { kind: 'end' };
+  get introducedCharacters(): Character[] {
+    return this.cards.introducedCharacters;
   }
 
-  private introduceNext(): SessionStep | null {
-    const character = this.waitingCharacters.shift();
+  get introducedWords(): Word[] {
+    return this.cards.introducedWords;
+  }
 
-    if (character) {
-      this.options.learner.introduce(character.symbol, this.now);
+  // Steps
+
+  /** Asking for the next step also says that the learner went on from the card before it. */
+  getNextStep(): SessionStep {
+    this.confirmCardOnScreen();
+    const step = this.cards.showNext() ?? this.takeWaitingQuestion() ?? this.chooseNextStep();
+
+    return step.kind === 'question' ? this.showUnpractisedCardsFirst(step) : step;
+  }
+
+  private chooseNextStep(): SessionStep {
+    return this.askDueRetry() ?? this.askPlannedQuestion() ?? this.finishRetries() ?? { kind: 'end' };
+  }
+
+  private confirmCardOnScreen(): void {
+    const card = this.cards.confirmCardOnScreen(this.now);
+
+    if (card?.kind === 'introduction') {
+      const { character } = card;
       this.scope.pool.add(character);
       this.noteShown(character.symbol, [character.symbol]);
-      this.introducedCharacters.push(character);
+    } else if (card?.kind === 'word-introduction') {
+      this.noteShown(card.word.text, [], card.word.text);
+    }
+  }
 
-      return { kind: 'introduction', character };
+  private takeWaitingQuestion(): QuestionStep | null {
+    const question = this.waitingQuestion;
+    this.waitingQuestion = null;
+
+    return question;
+  }
+
+  private showUnpractisedCardsFirst(step: QuestionStep): SessionStep {
+    this.cards.addUnpractisedCardsFor(step.question);
+    const card = this.cards.showNext();
+
+    if (!card) {
+      return step;
     }
 
-    const word = this.waitingWords.shift();
+    this.waitingQuestion = step;
 
-    if (word) {
-      this.options.learner.showWord(word.text, this.now);
-      this.noteShown(word.text, [], word.text);
-      this.introducedWords.push(word);
-
-      return { kind: 'word-introduction', word };
-    }
-
-    return null;
+    return card;
   }
 
   private noteShown(shown: string, changedSymbols: string[], changedWordText?: string): void {
@@ -152,10 +166,10 @@ export class Session {
     while (this.remainingInBlock > 0 || this.blockIndex < this.blocks.length - 1) {
       if (this.remainingInBlock === 0) {
         this.startNextBlock();
-        const introduction = this.introduceNext();
+        const card = this.cards.showNext();
 
-        if (introduction) {
-          return introduction;
+        if (card) {
+          return card;
         }
       }
 
@@ -177,8 +191,7 @@ export class Session {
     this.blockIndex += 1;
     const block = this.blocks[this.blockIndex];
     this.remainingInBlock += block.questionCount;
-    this.waitingCharacters.push(...block.newCharacters);
-    this.waitingWords.push(...block.newWords);
+    this.cards.addNew(block.newCharacters, block.newWords);
   }
 
   /** The block has nothing more to ask, so the next one gets its questions. After the last one, extra practice does. */
