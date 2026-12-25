@@ -120,7 +120,11 @@ export function describeSettings(): SettingsSection[] {
         setting('sound', 'playsAutomatically', 'Play automatically', TOGGLE, 'Says the most important reading when a card appears'),
         setting('sound', 'speed', 'Speed', { type: 'slider', minimum: 0.5, maximum: 1.3, step: 0.1, format: 'speed' }),
         setting('sound', 'repetitions', 'Repetitions', { type: 'slider', minimum: 1, maximum: 4, step: 1, format: 'count' }),
-        setting('sound', 'voiceName', 'Voice', { type: 'voice' }),
+        setting('sound', 'voice', 'Voice', {
+          type: 'choice',
+          choices: [{ value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }],
+        }),
+        setting('sound', 'voiceName', 'Speak with', { type: 'voice' }, 'A voice of this device can speak instead of the voice above'),
         setting('sound', 'playsEffects', 'Sound effects', TOGGLE, 'A soft tone after each answer'),
       ],
     },

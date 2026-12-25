@@ -1,6 +1,7 @@
 import { getDisplayedReadings, getMainPronunciation } from '../content/ContentLibrary.ts';
 import type { Character, Word } from '../content/types.ts';
 import { readingStem, toHiragana, toKatakana, withoutOkuriganaDot } from '../core/kana.ts';
+import { getMainSoundSpeech } from '../core/speech.ts';
 import type { ExerciseContext } from './types.ts';
 
 export function getAllOnReadings(character: Character): string[] {
@@ -49,7 +50,9 @@ export function getMainSound(context: ExerciseContext, character: Character): st
     return getKanaSpeech(character.symbol);
   }
 
-  return getMainPronunciation(context.library, character, context.preferredReadings[character.symbol]);
+  const mainSound = getMainPronunciation(context.library, character, context.preferredReadings[character.symbol]);
+
+  return getMainSoundSpeech(character, mainSound);
 }
 
 /** In katakana, は and へ are never mistaken for the particles "wa" and "e". */

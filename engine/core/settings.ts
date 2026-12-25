@@ -15,6 +15,8 @@ export interface StudySettings extends ReviewPolicy {
   questionsBeforeRetry: number;
 }
 
+export type RecordedVoiceName = 'female' | 'male';
+
 export interface AppearanceSettings {
   colorMode: ColorMode;
   palette: Palette;
@@ -28,6 +30,9 @@ export interface SoundSettings {
   playsAutomatically: boolean;
   speed: number;
   repetitions: number;
+  /** Which of the app's two recorded voices speaks. */
+  voice: RecordedVoiceName;
+  /** A Japanese voice of the device that speaks instead of the recorded ones, or empty. */
   voiceName: string;
   playsEffects: boolean;
 }
@@ -98,8 +103,9 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   sound: {
     playsAutomatically: true,
-    speed: 0.9,
+    speed: 1,
     repetitions: 1,
+    voice: 'female',
     voiceName: '',
     playsEffects: false,
   },
@@ -120,13 +126,25 @@ export const DEFAULT_SETTINGS: Settings = {
   },
 };
 
+/** The usual speed while the only recorded voice spoke fast, before there were two calm ones. */
+const FORMER_USUAL_SPEED = 0.9;
+
+/** Whoever never changed the speed hears the calm voices as they were recorded, not slowed down once more. */
+function completeSoundSettings(saved: Partial<SoundSettings> | undefined): SoundSettings {
+  const settings = { ...DEFAULT_SETTINGS.sound, ...saved };
+  const isFromOneVoice = saved !== undefined && saved.voice === undefined;
+  const hadUsualSpeed = isFromOneVoice && saved.speed === FORMER_USUAL_SPEED;
+
+  return hadUsualSpeed ? { ...settings, speed: DEFAULT_SETTINGS.sound.speed } : settings;
+}
+
 /** Fills in anything a file from an earlier version does not have yet. */
 export function completeSettings(saved: Partial<Settings> | undefined): Settings {
   return {
     study: { ...DEFAULT_SETTINGS.study, ...saved?.study },
     exercises: { ...DEFAULT_SETTINGS.exercises, ...saved?.exercises },
     appearance: { ...DEFAULT_SETTINGS.appearance, ...saved?.appearance },
-    sound: { ...DEFAULT_SETTINGS.sound, ...saved?.sound },
+    sound: completeSoundSettings(saved?.sound),
     card: { ...DEFAULT_SETTINGS.card, ...saved?.card },
     drawing: { ...DEFAULT_SETTINGS.drawing, ...saved?.drawing },
   };

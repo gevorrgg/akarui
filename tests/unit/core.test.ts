@@ -316,6 +316,12 @@ describe('saved data', () => {
   test('settings missing from older data get their defaults', () => {
     const completed = completeGeneralData({ settings: { sound: { speed: 0.5 } } } as never);
     expect(completed.settings.sound).toEqual({ ...DEFAULT_SETTINGS.sound, speed: 0.5 });
+
+    // The former usual speed gives way to the new one, unless it was chosen since there are two voices.
+    const withFormerSpeed = completeGeneralData({ settings: { sound: { speed: 0.9 } } } as never);
+    expect(withFormerSpeed.settings.sound).toMatchObject({ speed: 1, voice: 'female' });
+    const withChosenSpeed = completeGeneralData({ settings: { sound: { speed: 0.9, voice: 'male' } } } as never);
+    expect(withChosenSpeed.settings.sound).toMatchObject({ speed: 0.9, voice: 'male' });
     expect(completed.settings.drawing).toEqual(DEFAULT_SETTINGS.drawing);
   });
 

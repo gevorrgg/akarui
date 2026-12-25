@@ -1,5 +1,6 @@
 import type { Character, Word } from '../content/types.ts';
 import { getNearMisses, toHiragana, toKatakana } from '../core/kana.ts';
+import { getWordSpeech } from '../core/speech.ts';
 import type { AnswerOption } from '../questions/types.ts';
 import {
   chooseOtherCharacters, chooseOtherWords, chooseWord, FEWEST_WRONG_OPTIONS, getWrongOptionCount,
@@ -307,7 +308,7 @@ export const kanaExercises: Exercise[] = [
         solution: word.reading,
         alsoAccepted: [],
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
       };
     },
   },
@@ -350,12 +351,12 @@ export const kanaExercises: Exercise[] = [
         symbol: character.symbol,
         skill,
         instruction: 'Which word did you hear?',
-        prompt: { kind: 'audio', speech: word.reading },
+        prompt: { kind: 'audio', speech: getWordSpeech(word) },
         options: context.random.shuffle([correctOption, ...wrongOptions]),
         solution: word.text,
         layout: 'list',
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
         note: `${word.text} means “${word.meanings[0]}”.`,
       };
     },
@@ -396,7 +397,7 @@ export const kanaExercises: Exercise[] = [
         solution: word.text,
         layout: 'list',
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
       };
     },
   },

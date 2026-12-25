@@ -2,6 +2,7 @@ import type { Character } from '../content/types.ts';
 import type { Prompt } from '../questions/types.ts';
 import { chooseWord } from './distractors.ts';
 import { describeMeaning } from './options.ts';
+import { getWordSpeech } from '../core/speech.ts';
 import { describeCardReadings, getMainSound } from './readings.ts';
 import { EVERY_SCRIPT, KANJI_ONLY, type Exercise, type ExerciseContext } from './types.ts';
 
@@ -192,11 +193,11 @@ export const writingExercises: Exercise[] = [
         symbol,
         skill,
         instruction: 'Listen, then write the missing kanji.',
-        prompt: { kind: 'audio', speech: word.reading, wordText: word.text, hiddenKanji: symbol, note: hint },
+        prompt: { kind: 'audio', speech: getWordSpeech(word), wordText: word.text, hiddenKanji: symbol, note: hint },
         guidance: 'none',
         difficulty,
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
       };
     },
   },
@@ -232,7 +233,7 @@ export const writingExercises: Exercise[] = [
         guidance: 'none',
         difficulty,
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
         opensWithSpeech: true,
       };
     },

@@ -84,6 +84,14 @@ A `word-drawing` question has `meaning`, a sentence with a gap as `prompt`, `rea
 `parts` `[{ text, isDrawn }]`: kanji to draw one by one and kana already in place. Send `drawing.start` with `position`
 for each drawn part in turn, and answer `{ drawings, hasSeenReading }`.
 
+### Speech
+
+What to say aloud (`speech`, `speakNow`, `mainSound`, `spoken` of a reading) is a sentence, a reading, or for a word its reading
+and its spelling, `かみ|神`, because words read alike may differ in pitch. Play the recording of that very name from the
+speech pack; if there is none, the one of the reading before `|`; if there is none either, give the reading to the device's voice.
+There is one speech pack for each value of the setting `sound.voice` (`female`, `male`): `akarui-speech-<voice>`. A device voice
+named in `sound.voiceName` says everything instead.
+
 ### Drawing
 
 | Command | Arguments | Result |

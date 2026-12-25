@@ -3,6 +3,7 @@ import { getDisplayedReadings } from '../../content/ContentLibrary.ts';
 import { ALL_CATEGORIES, CATEGORY_NAMES } from '../../core/categories.ts';
 import { withoutOkuriganaDot } from '../../core/kana.ts';
 import type { Settings } from '../../core/settings.ts';
+import { getWordSpeech } from '../../core/speech.ts';
 import { chooseDrawingMode, getTolerance } from '../../questions/drawingJudge.ts';
 import { isPassed } from '../../questions/evaluateAnswer.ts';
 import type { DrawingQuestion, Evaluation, Question } from '../../questions/types.ts';
@@ -148,7 +149,7 @@ function presentCorrectAnswer(context: EngineContext, question: Question): Corre
   if (word) {
     const reading = word.reading === word.text ? '' : word.reading;
 
-    return { text: word.text, reading, meaning: word.meanings.slice(0, 2).join(', '), speech: question.speech ?? word.reading };
+    return { text: word.text, reading, meaning: word.meanings.slice(0, 2).join(', '), speech: question.speech ?? getWordSpeech(word) };
   }
 
   const character = library.get(question.symbol);

@@ -1,6 +1,7 @@
 import { hideTarget, type FuriganaSegment } from '../content/furiganaMarkup.ts';
 import type { Word } from '../content/types.ts';
 import { isKanji } from '../core/kana.ts';
+import { getWordSpeech } from '../core/speech.ts';
 import type { WordPart } from '../questions/types.ts';
 import { describeMeaning } from './options.ts';
 import { chooseSentence } from './sentences.ts';
@@ -72,7 +73,7 @@ export const wordWritingExercises: Exercise[] = [
         reading: word.reading,
         difficulty,
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
       };
     },
   },

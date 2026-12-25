@@ -12,6 +12,7 @@ import { getNextReviewTime } from '../core/memory.ts';
 import { placeStrokeNumbers } from '../core/strokeNumbers.ts';
 import { getPathPoints, type Point } from '../core/strokePath.ts';
 import { SKILL_NAMES, type Skill } from '../core/skills.ts';
+import { getMainSoundSpeech, getReadingSpeech, getWordSpeech } from '../core/speech.ts';
 import { getKanaSpeech } from '../exercises/readings.ts';
 import { getMastery, type Mastery } from '../training/mastery.ts';
 import { listScheduledSkills } from '../training/scheduledReviews.ts';
@@ -28,7 +29,7 @@ export interface ReadingPresentation {
   stem: string;
   /** The kana tail, shown set back: "べる". Empty for most readings. */
   okurigana: string;
-  /** What to say aloud: "たべる". */
+  /** What to say aloud, as engine/core/speech.ts names it: "たべる|食べる". */
   spoken: string;
   romaji: string;
   /** Real, but not found in common words. */
@@ -38,6 +39,8 @@ export interface ReadingPresentation {
 export interface WordPresentation {
   text: string;
   reading: string;
+  /** What to say aloud, as engine/core/speech.ts names it: "かみ|神". */
+  speech: string;
   meaning: string;
   /** Each part of the word with its reading, for furigana. */
   segments: FuriganaSegment[];
@@ -109,12 +112,14 @@ export function presentStrokes(library: ContentLibrary, symbol: string): StrokeP
   return { symbol, paths, points, numberPositions };
 }
 
-export function presentReading(reading: string, kind: ReadingKind, isRare: boolean): ReadingPresentation {
+export function presentReading(symbol: string, reading: string, kind: ReadingKind, isRare: boolean): ReadingPresentation {
   const [stem, okurigana = ''] = reading.split('.');
-  const spoken = withoutOkuriganaDot(reading);
   const label = kind === 'on' ? 'On’yomi' : 'Kun’yomi';
 
-  return { kind, label, stem, okurigana, spoken, romaji: toRomaji(spoken), isRare };
+  const spoken = getReadingSpeech(symbol, reading, kind);
+  const romaji = toRomaji(withoutOkuriganaDot(reading));
+
+  return { kind, label, stem, okurigana, spoken, romaji, isRare };
 }
 
 export function presentWord(word: Word): WordPresentation {
@@ -126,7 +131,14 @@ export function presentWord(word: Word): WordPresentation {
     example = { segments: parseFurigana(firstSentence.markup), translation: firstSentence.translation };
   }
 
-  return { text: word.text, reading: word.reading, meaning, segments: parseFurigana(word.markup), example };
+  return {
+    text: word.text,
+    reading: word.reading,
+    speech: getWordSpeech(word),
+    meaning,
+    segments: parseFurigana(word.markup),
+    example,
+  };
 }
 
 /** The one reading of each kind the card shows. A rare reading stands in only when there is no common one. */
@@ -139,15 +151,15 @@ function chooseCardReadings(learner: Learner, character: Character): ReadingPres
   const rareKun = character.rareKunReadings[0];
 
   if (on) {
-    readings.push(presentReading(on, 'on', false));
+    readings.push(presentReading(character.symbol, on, 'on', false));
   } else if (rareOn) {
-    readings.push(presentReading(rareOn, 'on', true));
+    readings.push(presentReading(character.symbol, rareOn, 'on', true));
   }
 
   if (kun) {
-    readings.push(presentReading(kun, 'kun', false));
+    readings.push(presentReading(character.symbol, kun, 'kun', false));
   } else if (rareKun) {
-    readings.push(presentReading(rareKun, 'kun', true));
+    readings.push(presentReading(character.symbol, rareKun, 'kun', true));
   }
 
   const wantsKunFirst = learner.settings.card.readingOrder === 'kun-first';
@@ -168,7 +180,9 @@ export function getMainSoundOf(library: ContentLibrary, learner: Learner, charac
     return getKanaSpeech(character.symbol);
   }
 
-  return getMainPronunciation(library, character, learner.getPreferredReadings(character.symbol));
+  const mainSound = getMainPronunciation(library, character, learner.getPreferredReadings(character.symbol));
+
+  return getMainSoundSpeech(character, mainSound);
 }
 
 export function describeFacts(character: Character): string {
@@ -268,11 +282,11 @@ function listReadingChoices(learner: Learner, character: Character, kind: Readin
   const shownReading = getDisplayedReadings(character, learner.getPreferredReadings(character.symbol))[kind];
 
   const commonChoices = commonReadings.map(reading => {
-    return { reading: presentReading(reading, kind, false), isChosen: reading === shownReading };
+    return { reading: presentReading(character.symbol, reading, kind, false), isChosen: reading === shownReading };
   });
 
   const rareChoices = rareReadings.map(reading => {
-    return { reading: presentReading(reading, kind, true), isChosen: reading === shownReading };
+    return { reading: presentReading(character.symbol, reading, kind, true), isChosen: reading === shownReading };
   });
 
   return [...commonChoices, ...rareChoices];

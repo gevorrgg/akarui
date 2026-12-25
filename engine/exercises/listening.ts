@@ -1,6 +1,7 @@
 import { getReading } from '../content/furiganaMarkup.ts';
 import type { Character, Word } from '../content/types.ts';
 import { getNearMisses, toHiragana } from '../core/kana.ts';
+import { getWordSpeech } from '../core/speech.ts';
 import type { AnswerOption } from '../questions/types.ts';
 import { chooseOtherWords, chooseWord, FEWEST_WRONG_OPTIONS, getWrongOptionCount } from './distractors.ts';
 import { createWordMeaningOption, createWordOption } from './options.ts';
@@ -50,12 +51,12 @@ export const listeningExercises: Exercise[] = [
         symbol: character.symbol,
         skill,
         instruction: 'Which word did you hear?',
-        prompt: { kind: 'audio', speech: word.reading },
+        prompt: { kind: 'audio', speech: getWordSpeech(word) },
         options: context.random.shuffle([word, ...others]).map(createWordOption),
         solution: word.text,
         layout: 'list',
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
         note: describeWord(word),
       };
     },
@@ -92,12 +93,12 @@ export const listeningExercises: Exercise[] = [
         symbol: character.symbol,
         skill,
         instruction: 'What does it mean?',
-        prompt: { kind: 'audio', speech: word.reading },
+        prompt: { kind: 'audio', speech: getWordSpeech(word) },
         options: context.random.shuffle([word, ...others]).map(createWordMeaningOption),
         solution: word.text,
         layout: 'list',
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
       };
     },
   },
@@ -143,12 +144,12 @@ export const listeningExercises: Exercise[] = [
         symbol: character.symbol,
         skill,
         instruction: 'Exactly which one did you hear?',
-        prompt: { kind: 'audio', speech: word.reading },
+        prompt: { kind: 'audio', speech: getWordSpeech(word) },
         options: context.random.shuffle([correctOption, ...wrongOptions]),
         solution: word.reading,
         layout: 'list',
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
         note: describeWord(word),
       };
     },
@@ -180,12 +181,12 @@ export const listeningExercises: Exercise[] = [
         symbol: character.symbol,
         skill,
         instruction: 'Type what you hear.',
-        prompt: { kind: 'audio', speech: word.reading },
+        prompt: { kind: 'audio', speech: getWordSpeech(word) },
         input: 'kana',
         solution: word.reading,
         alsoAccepted: [],
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
         note: describeWord(word),
       };
     },

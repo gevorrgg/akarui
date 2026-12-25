@@ -5,6 +5,7 @@
 import { hideTarget } from '../content/furiganaMarkup.ts';
 import type { Word } from '../content/types.ts';
 import { spellOutLongVowels, toHiragana } from '../core/kana.ts';
+import { getWordSpeech } from '../core/speech.ts';
 import { meaningsOverlap } from '../questions/meanings.ts';
 import type { Prompt } from '../questions/types.ts';
 import { FEWEST_WRONG_OPTIONS, getWrongOptionCount } from './distractors.ts';
@@ -90,7 +91,7 @@ export const everydayWordExercises: Exercise[] = [
         layout: 'list',
         wordText: word.text,
         isAboutEverydayWord: true,
-        speech: word.reading,
+        speech: getWordSpeech(word),
         opensWithSpeech: true,
       };
     },
@@ -129,7 +130,7 @@ export const everydayWordExercises: Exercise[] = [
         synonyms: wordsWithSameMeaning.map(({ text }) => text),
         wordText: word.text,
         isAboutEverydayWord: true,
-        speech: word.reading,
+        speech: getWordSpeech(word),
       };
     },
   },

@@ -1,6 +1,7 @@
 import { hideTarget, parseFurigana } from '../content/furiganaMarkup.ts';
 import type { Character, Word } from '../content/types.ts';
 import { getNearMisses, readingStem, toHiragana } from '../core/kana.ts';
+import { getWordSpeech } from '../core/speech.ts';
 import { meaningsOverlap } from '../questions/meanings.ts';
 import type { AnswerOption, Trap } from '../questions/types.ts';
 import { chooseOtherCharacters, chooseOtherWords, chooseWord, FEWEST_WRONG_OPTIONS, getWrongOptionCount, rankWords } from './distractors.ts';
@@ -109,7 +110,7 @@ export const vocabularyExercises: Exercise[] = [
         solution: word.text,
         layout: 'list',
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
         opensWithSpeech: true,
         note: `Read ${word.reading}.`,
       };
@@ -213,7 +214,7 @@ export const vocabularyExercises: Exercise[] = [
         solution: symbol,
         layout: 'list',
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
       };
     },
   },
@@ -264,7 +265,7 @@ export const vocabularyExercises: Exercise[] = [
         solution: word.reading,
         layout: 'list',
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
       };
     },
   },
@@ -300,7 +301,7 @@ export const vocabularyExercises: Exercise[] = [
         alsoAccepted: [],
         synonyms: listReadingsOfLoneKanji(character, word),
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
       };
     },
   },
@@ -345,7 +346,7 @@ export const vocabularyExercises: Exercise[] = [
         orderMatters: true,
         showsComponentNames: false,
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
         opensWithSpeech: true,
       };
     },

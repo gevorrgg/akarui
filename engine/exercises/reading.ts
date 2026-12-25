@@ -1,6 +1,7 @@
 import type { Character, ReadingKind, Word } from '../content/types.ts';
 import { isKanji, readingStem, toHiragana, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Skill } from '../core/skills.ts';
+import { getReadingSpeech, getWordSpeech } from '../core/speech.ts';
 import {
   chooseOtherCharacters, chooseOtherReadings, chooseWord, FEWEST_WRONG_OPTIONS, getWordReadingStem, getWrongOptionCount,
 } from './distractors.ts';
@@ -52,7 +53,7 @@ function createReadingChoice(kind: ReadingKind, description: string, trains: str
         options: readings.map(reading => createReadingOption(reading, correctReading)),
         solution: correctReading,
         layout: 'list',
-        speech: correctReading,
+        speech: getReadingSpeech(character.symbol, cardReading, kind),
       };
     },
   };
@@ -133,7 +134,7 @@ export const readingExercises: Exercise[] = [
           answers: readings[otherKind].flatMap(getAcceptedForms),
           note: `That is a ${otherName}. This question asked for the ${askedName}.`,
         },
-        speech: withoutOkuriganaDot(cardReading),
+        speech: getReadingSpeech(character.symbol, cardReading, askedKind),
         note: describeReadingAtWork(context, character, cardReading),
       };
     },
@@ -243,7 +244,7 @@ export const readingExercises: Exercise[] = [
         solution: correctReading,
         layout: 'list',
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
         note: `${word.text} is read ${word.reading}.`,
       };
     },
@@ -301,7 +302,7 @@ export const readingExercises: Exercise[] = [
         solution: word.text,
         layout: 'list',
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
         opensWithSpeech: true,
       };
     },

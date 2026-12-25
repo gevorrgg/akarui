@@ -1,5 +1,6 @@
 import { getReading, getText, hideTarget } from '../content/furiganaMarkup.ts';
 import { isKanji } from '../core/kana.ts';
+import { getWordSpeech } from '../core/speech.ts';
 import { meaningsOverlap } from '../questions/meanings.ts';
 import type { CardRow } from '../questions/types.ts';
 import { chooseWord } from './distractors.ts';
@@ -114,7 +115,7 @@ export const recallExercises: Exercise[] = [
         alsoAccepted: [word.text],
         synonyms: [...wordsWithSameMeaning.flatMap(({ text, reading }) => [text, reading]), ...listReadingsOfLoneKanji(character, word)],
         wordText: word.text,
-        speech: word.reading,
+        speech: getWordSpeech(word),
         note: `${word.text}（${word.reading}）`,
       };
     },
