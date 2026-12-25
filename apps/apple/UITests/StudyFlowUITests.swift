@@ -22,7 +22,7 @@ final class StudyFlowUITests: XCTestCase {
 
         var seenKinds: Set<String> = []
 
-        for _ in 0..<80 {
+        for _ in 0..<120 {
             if app.buttons["Done"].exists && app.staticTexts["By kind of question"].exists || isShowingSummary {
                 break
             }

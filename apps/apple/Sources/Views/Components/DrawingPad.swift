@@ -9,6 +9,8 @@ struct DrawingPad: View {
 
     let drawing: DrawingState
     var isLocked = false
+    /// Whether the drawing was judged right: it is then shown in green.
+    var isRight = false
     var finished: ((JSONValue) async -> Void)?
 
     @State private var paths: StrokePaths
@@ -21,9 +23,10 @@ struct DrawingPad: View {
     @State private var freehandStrokes: [[StrokePoint]] = []
     @State private var liveStroke: [StrokePoint] = []
 
-    init(drawing: DrawingState, isLocked: Bool = false, finished: ((JSONValue) async -> Void)? = nil) {
+    init(drawing: DrawingState, isLocked: Bool = false, isRight: Bool = false, finished: ((JSONValue) async -> Void)? = nil) {
         self.drawing = drawing
         self.isLocked = isLocked
+        self.isRight = isRight
         self.finished = finished
         _paths = State(initialValue: StrokePaths(drawing.strokes.paths))
         _nextStrokeIndex = State(initialValue: drawing.nextStrokeIndex)
@@ -40,7 +43,7 @@ struct DrawingPad: View {
                     .accessibilityHint(drawing.isFreehand ? "Write the character, then check it." : "Write each stroke in order.")
             }
 
-            if !message.isEmpty {
+            if !message.isEmpty, !isLocked {
                 MutedText(message).multilineTextAlignment(.center)
             }
 
@@ -192,6 +195,7 @@ struct DrawingPad: View {
     /// Ghosts to trace, what was written, a hint, and the model once judged.
     private func createScene() -> StrokeScene {
         let isRevealed = isLocked || isFinished
+        let inkColor = isRight ? akarui.colors.good : akarui.colors.ink
         let ghost = akarui.colors.ink.opacity(DrawingMetrics.ghostOpacity)
         var strokes: [ModelStroke] = []
 
@@ -199,7 +203,7 @@ struct DrawingPad: View {
             let isDrawn = !drawing.isFreehand && position < drawnCount
 
             if isDrawn {
-                strokes.append(ModelStroke(index: strokeIndex, color: akarui.colors.ink, width: DrawingMetrics.inkWidth))
+                strokes.append(ModelStroke(index: strokeIndex, color: inkColor, width: DrawingMetrics.inkWidth))
             } else if isRevealed {
                 strokes.append(ModelStroke(index: strokeIndex, color: akarui.colors.ink.opacity(0.55)))
             } else if drawing.isTraced {
@@ -217,7 +221,7 @@ struct DrawingPad: View {
             showsGrid: drawing.showsGrid,
             strokes: strokes,
             ink: ink,
-            inkColor: akarui.colors.ink,
+            inkColor: inkColor,
             directionOf: directionToShow(isRevealed: isRevealed),
             directionColor: akarui.colors.accent
         )

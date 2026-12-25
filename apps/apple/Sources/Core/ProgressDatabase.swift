@@ -14,10 +14,10 @@ struct DatabaseError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// The learner's progress, in the same three tables as every other Akarui: one row per character, one
-/// row of general progress, and every review ever made. Content never lives here.
+/// The learner's progress, in the same four tables as every other Akarui: one row per character, one
+/// per word, one row of general progress, and every review ever made. Content never lives here.
 final class ProgressDatabase: @unchecked Sendable {
-    private static let schemaVersion: Int32 = 1
+    private static let schemaVersion: Int32 = 2
     private let lock = NSLock()
     private var connection: OpaquePointer?
 
@@ -90,6 +90,11 @@ final class ProgressDatabase: @unchecked Sendable {
                 """)
         }
 
+        // The learning plan also remembers words. Progress from before it opens with none.
+        if savedVersion < 2 {
+            try execute("CREATE TABLE IF NOT EXISTS words (text TEXT PRIMARY KEY, progress TEXT NOT NULL)")
+        }
+
         try execute("PRAGMA user_version = \(Self.schemaVersion)")
     }
 
@@ -106,9 +111,17 @@ final class ProgressDatabase: @unchecked Sendable {
     // Reading
 
     func allCharacterTexts() throws -> [String] {
+        try progressTexts("SELECT progress FROM characters")
+    }
+
+    func allWordTexts() throws -> [String] {
+        try progressTexts("SELECT progress FROM words")
+    }
+
+    private func progressTexts(_ sql: String) throws -> [String] {
         var texts: [String] = []
 
-        try query("SELECT progress FROM characters") { statement in
+        try query(sql) { statement in
             texts.append(Self.readText(statement, column: 0))
         }
 
@@ -171,6 +184,14 @@ final class ProgressDatabase: @unchecked Sendable {
         try run("DELETE FROM characters WHERE symbol = ?", [.text(symbol)])
     }
 
+    func saveWord(_ word: String, progressText: String) throws {
+        try run("INSERT OR REPLACE INTO words (text, progress) VALUES (?, ?)", [.text(word), .text(progressText)])
+    }
+
+    func deleteWord(_ word: String) throws {
+        try run("DELETE FROM words WHERE text = ?", [.text(word)])
+    }
+
     func saveGeneral(_ text: String) throws {
         try run("INSERT OR REPLACE INTO general (id, data) VALUES (1, ?)", [.text(text)])
     }
@@ -185,7 +206,7 @@ final class ProgressDatabase: @unchecked Sendable {
     }
 
     func deleteEverything() throws {
-        try execute("DELETE FROM characters; DELETE FROM general; DELETE FROM reviews;")
+        try execute("DELETE FROM characters; DELETE FROM words; DELETE FROM general; DELETE FROM reviews;")
     }
 
     // SQLite plumbing

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Exercises page, the same on the Mac, iPad and iPhone. It lists what can be started — session
-/// types, the JLPT levels, liked exercises, then the library of exercises by kind — and every row
+/// types, the JLPT levels, difficult cards, liked exercises, then the library of exercises by kind — and every row
 /// starts its session at once. The gear opens Exercise Settings as a page of its own; Back returns
 /// here. On the Mac it is one column beside the app's own sidebar, never a second sidebar.
 struct ExercisesHome: View {
@@ -35,6 +35,7 @@ struct ExercisesHome: View {
         Form {
             SessionTypesSection(profiles: loaded.profiles)
             JLPTLevelsSection(activeSessionTypeName: activeSessionTypeName)
+            DifficultCardsSection(repeats: loaded.repeats)
             FavoritesSection(favorites: likedExercises, sessionType: activeSessionType, prefer: prefer)
             LibrarySection(categories: categoriesWithExercises, exerciseCount: { exercises(in: $0).count })
         }
@@ -53,6 +54,8 @@ struct ExercisesHome: View {
                 sessionType: activeSessionType,
                 prefer: prefer
             )
+        case .difficultCards:
+            DifficultCardsPage(repeats: loaded.repeats)
         case .settings:
             ExerciseSettingsPage(loaded: loaded, exercises: exercises)
         case .characters(let id):
@@ -128,6 +131,8 @@ struct ExercisesHome: View {
 enum ExercisesRoute: Hashable {
     /// One kind of exercise, such as reading or writing.
     case category(String)
+    /// The cards repeated more often, and those often missed.
+    case difficultCards
     case settings
     /// Which characters a session type takes, by the session type's id.
     case characters(String)

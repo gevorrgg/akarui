@@ -9,7 +9,8 @@ struct PromptView: View {
     var body: some View {
         VStack(spacing: 10) {
             switch prompt {
-            case .card(let card): CardPrompt(context: context, prompt: card)
+            // Only the character: its rows would give away what is asked.
+            case .card(let card): BigCharacter(symbol: card.symbol)
             case .text(let text): TextPrompt(prompt: text)
             case .pair(let pair):
                 BigCharacter(symbol: pair.symbol)
@@ -17,7 +18,7 @@ struct PromptView: View {
             case .flash(let flash): FlashPrompt(prompt: flash)
             case .audio(let audio): AudioPrompt(context: context, prompt: audio)
             case .word(let word): WordPrompt(context: context, prompt: word)
-            case .sentence(let sentence): SentencePrompt(prompt: sentence, isAnswered: context.isAnswered)
+            case .sentence(let sentence): SentencePrompt(prompt: sentence, isMissed: context.isMissed)
             case .partialKanji(let partial): PartialKanjiPrompt(context: context, prompt: partial)
             case .family(let family):
                 BigCharacter(symbol: family.symbol)
@@ -44,25 +45,6 @@ private struct NoteText: View {
         if let note, !note.isEmpty {
             MutedText(note).multilineTextAlignment(.center)
         }
-    }
-}
-
-private struct CardPrompt: View {
-    let context: QuestionContext
-    let prompt: Prompt.Card
-
-    var body: some View {
-        if let card = context.findCard(prompt.symbol), prompt.showsRows {
-            CharacterCard(card: withoutWords(card), speak: context.speak)
-        } else {
-            BigCharacter(symbol: prompt.symbol)
-        }
-    }
-
-    private func withoutWords(_ card: CardPresentation) -> CardPresentation {
-        var shownCard = card
-        shownCard.words = []
-        return shownCard
     }
 }
 
@@ -145,11 +127,11 @@ private struct WordPrompt: View {
         if let asKana = prompt.asKana {
             JapaneseText(asKana, size: 40)
         } else if let word = context.findWord(prompt.wordText) {
-            let showsReading = (prompt.showsReading ?? false) || context.isAnswered
+            let showsReading = (prompt.showsReading ?? false) || context.isMissed
 
             Furigana(segments: shownSegments(of: word), size: 40, showsReadings: showsReading)
 
-            if context.isAnswered {
+            if context.isMissed {
                 MutedText(word.meaning)
             }
         } else {
@@ -174,12 +156,12 @@ private struct WordPrompt: View {
 
 private struct SentencePrompt: View {
     let prompt: Prompt.Sentence
-    let isAnswered: Bool
+    let isMissed: Bool
 
     var body: some View {
-        Furigana(segments: prompt.segments, size: 26, hidesTargetReading: !isAnswered, wraps: true)
+        Furigana(segments: prompt.segments, size: 26, hidesTargetReading: !isMissed, wraps: true)
 
-        let showsTranslation = !(prompt.hidesTranslation ?? false) || isAnswered
+        let showsTranslation = !(prompt.hidesTranslation ?? false) || isMissed
 
         if showsTranslation {
             MutedText(prompt.translation).multilineTextAlignment(.center)

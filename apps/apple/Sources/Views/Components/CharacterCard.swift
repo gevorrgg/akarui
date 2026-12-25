@@ -96,19 +96,11 @@ struct WordRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Furigana(segments: segments, size: 22)
+            Furigana(segments: word.shownSegments, size: 22)
             MutedText(word.meaning).frame(maxWidth: .infinity, alignment: .leading)
             SpeakerButton(text: word.reading, speak: speak)
         }
         .padding(.vertical, 4)
-    }
-
-    private var segments: [FuriganaSegment] {
-        if word.segments.isEmpty {
-            return [FuriganaSegment(text: word.text, reading: word.reading, isTarget: false)]
-        }
-
-        return word.segments
     }
 }
 

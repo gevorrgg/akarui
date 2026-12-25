@@ -90,6 +90,10 @@ private struct CharacterDetailContent: View {
             ReadingChoices(title: "On'yomi to show", kind: "on", detail: detail, choices: detail.onReadingChoices, changed: changed)
             ReadingChoices(title: "Kun'yomi to show", kind: "kun", detail: detail, choices: detail.kunReadingChoices, changed: changed)
 
+            if detail.isIntroduced {
+                RepeatSwitch(detail: detail, changed: changed)
+            }
+
             if !detail.words.isEmpty {
                 Heading("Words")
 
@@ -135,12 +139,37 @@ private struct CharacterDetailContent: View {
         return card
     }
 
-    private var speakIfPossible: ((String) -> Void)? {
-        guard state.speech.isAvailable else {
-            return nil
-        }
+    private var speakIfPossible: ((String) -> Void)? { state.speakIfAvailable }
+}
 
-        return { text in state.speak(text) }
+/// "Repeat more often", for a character that has been met: only those are repeated at all.
+private struct RepeatSwitch: View {
+    @Environment(AppState.self) private var state
+    let detail: CharacterDetail
+    let changed: (CharacterDetail) -> Void
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { detail.isRepeatedOften }, set: repeatMoreOften)) {
+            RowLabel(title: "Repeat more often", detail: "For a difficult card: it comes back about twice as often")
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .akaruiSwitch()
+    }
+
+    private func repeatMoreOften(_ isRepeated: Bool) {
+        let request: [String: JSONValue] = ["symbol": .string(detail.card.symbol), "isRepeated": .bool(isRepeated)]
+
+        Task {
+            let changedDetail = await state.attempt("Changing how often it is repeated") {
+                let changedDetail = try await state.engine.send("character.repeat-often", request, as: CharacterDetail.self)
+                try await state.reloadAfterProgressChange()
+                return changedDetail
+            }
+
+            if let changedDetail {
+                changed(changedDetail)
+            }
+        }
     }
 }
 

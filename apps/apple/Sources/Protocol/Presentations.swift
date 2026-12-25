@@ -37,6 +37,15 @@ struct WordPresentation: Codable, Hashable, Sendable {
     let meaning: String
     @DefaultList<FuriganaSegment> var segments: [FuriganaSegment]
     let example: ExampleSentence?
+
+    /// The word in pieces with their readings; as one piece when the engine sends none.
+    var shownSegments: [FuriganaSegment] {
+        if segments.isEmpty {
+            return [FuriganaSegment(text: text, reading: reading, isTarget: false)]
+        }
+
+        return segments
+    }
 }
 
 struct KanaPresentation: Codable, Hashable, Sendable {
@@ -115,6 +124,15 @@ struct ActivitySquares: Codable, Hashable, Sendable {
     let streakText: String
 }
 
+/// The offer to mark a whole alphabet as known, with the question to confirm it.
+struct KanaToConfirm: Codable, Hashable, Sendable {
+    let script: String
+    let buttonLabel: String
+    let title: String
+    let question: String
+    let confirmLabel: String
+}
+
 struct HomeState: Codable, Hashable, Sendable {
     let script: String
     let scripts: [Choice]
@@ -128,6 +146,7 @@ struct HomeState: Codable, Hashable, Sendable {
     let today: TodaySummary
     let activity: ActivitySquares
     let hasStarted: Bool
+    let kanaToConfirm: KanaToConfirm?
 }
 
 // One character
@@ -164,8 +183,25 @@ struct CharacterDetail: Codable, Hashable, Sendable {
     @DefaultList<WordPresentation> var words: [WordPresentation]
     let isIntroduced: Bool
     let isListed: Bool
+    /// Whether the learner marked it "Repeat more often".
+    @DefaultFalse var isRepeatedOften: Bool
     @DefaultList<SkillPresentation> var skills: [SkillPresentation]
     @DefaultText var note: String
+}
+
+/// A card on the page of difficult cards. `missText` says how often it was missed, or nothing.
+struct DifficultCard: Codable, Hashable, Sendable, Identifiable {
+    let symbol: String
+    let meaning: String
+    @DefaultText var missText: String
+
+    var id: String { symbol }
+}
+
+/// The cards marked "Repeat more often", and those the learner often misses without a mark.
+struct RepeatsState: Codable, Hashable, Sendable {
+    let marked: [DifficultCard]
+    let suggested: [DifficultCard]
 }
 
 struct CharacterTile: Codable, Hashable, Sendable, Identifiable {
@@ -332,6 +368,8 @@ struct ExerciseInfo: Codable, Hashable, Sendable {
     @DefaultTrue var suitsScript: Bool
     /// Needs no sound, or this device can speak Japanese.
     @DefaultTrue var canBeHeard: Bool
+    /// Whether it is part of the learning plan for the chosen script; the others are extra.
+    @DefaultFalse var isCore: Bool
     /// "like", "dislike", or "neutral" (also when an older engine says nothing).
     @DefaultText var preference: String
 }

@@ -10,6 +10,12 @@ struct QuestionContext {
 
     var isAnswered: Bool { feedback != nil }
 
+    /// The answer was judged right: it turns green, and nothing else appears.
+    var isRight: Bool { feedback?.isPassed ?? false }
+
+    /// The answer was judged wrong: only then does the question explain itself.
+    var isMissed: Bool { isAnswered && !isRight }
+
     func answer(_ answer: JSONValue) {
         if !isAnswered {
             submit(answer)
@@ -25,14 +31,7 @@ struct QuestionContext {
     func findComponentName(_ component: String) -> String { step.resources?.componentNames[component] ?? "" }
 
     @MainActor
-    var speak: ((String) -> Void)? {
-        guard state.speech.isAvailable else {
-            return nil
-        }
-
-        let state = state
-        return { text in state.speak(text) }
-    }
+    var speak: ((String) -> Void)? { state.speakIfAvailable }
 }
 
 /// Shows the question in the view for its kind.
@@ -62,6 +61,7 @@ struct QuestionHost: View {
         case .typing(let typing): TypingQuestionView(context: context, question: typing)
         case .wordSprint(let sprint): WordSprintView(context: context, question: sprint)
         case .drawing(let drawing): DrawingQuestionView(context: context, question: drawing)
+        case .wordDrawing(let wordDrawing): WordDrawingView(context: context, question: wordDrawing)
         case .strokeOrder(let strokeOrder): StrokeOrderQuestionView(context: context, basics: question.basics, question: strokeOrder)
         case .cardRecall(let recall): CardRecallView(context: context, basics: question.basics, question: recall)
         case .proofreading(let proofreading): ProofreadingView(context: context, question: proofreading)

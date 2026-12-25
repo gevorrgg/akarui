@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One kind of exercise: a row that starts a session of all of them, then each exercise, liked
-/// ones first.
+/// One kind of exercise: a row that starts a session of all of them, then the exercises of the
+/// learning plan and the extra ones, liked ones first.
 struct ExerciseCategoryPage: View {
     #if os(macOS)
     private static let pressWord = "Click"
@@ -23,15 +23,24 @@ struct ExerciseCategoryPage: View {
                 }
             }
 
-            FormSection(title: "Exercises", footer: "\(Self.pressWord) an exercise to practise only it. A heart brings it up more often in mixed sessions, a thumbs-down less often.") {
+            exerciseSection("Main exercises", footer: "Your sessions are made of these. A heart brings one up more often, a thumbs-down less often.", exercises.filter(\.isCore))
+            exerciseSection("Extra exercises", footer: "\(Self.pressWord) one to practise only it. A heart brings it into your sessions too.", exercises.filter { !$0.isCore })
+        }
+        .akaruiForm()
+        .toolbarHaze()
+        .pageTitle(category.label)
+    }
+
+    /// Exercises under a heading, each started with a press. Nothing when there are none.
+    @ViewBuilder
+    private func exerciseSection(_ title: String, footer: String, _ exercises: [ExerciseInfo]) -> some View {
+        if !exercises.isEmpty {
+            FormSection(title: title, footer: footer) {
                 ForEach(exercises, id: \.id) { exercise in
                     ExerciseLaunchRow(exercise: exercise, sessionType: sessionType, prefer: prefer)
                 }
             }
         }
-        .akaruiForm()
-        .toolbarHaze()
-        .pageTitle(category.label)
     }
 }
 
@@ -225,6 +234,8 @@ struct ExerciseIcon: View {
             }
             .accessibilityHidden(true)
     }
+
+    static var difficultCards: ExerciseIcon { ExerciseIcon(symbol: "arrow.triangle.2.circlepath", color: .blue) }
 
     static func forSessionType(_ id: String) -> ExerciseIcon {
         switch id {

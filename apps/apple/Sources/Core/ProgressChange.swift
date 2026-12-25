@@ -5,6 +5,8 @@ import Foundation
 enum ProgressChange {
     case saveCharacter(JSONValue)
     case deleteCharacter(String)
+    case saveWord(JSONValue)
+    case deleteWord(String)
     case saveGeneral(JSONValue)
     case addReviews([JSONValue])
     /// An import or an erase: everything is replaced by the file the engine made.
@@ -16,6 +18,8 @@ enum ProgressChange {
         switch kind {
         case "save-character": return .saveCharacter(change["progress"] ?? .null)
         case "delete-character": return .deleteCharacter(change["symbol"]?.text ?? "")
+        case "save-word": return .saveWord(change["progress"] ?? .null)
+        case "delete-word": return .deleteWord(change["text"]?.text ?? "")
         case "save-general": return .saveGeneral(change["general"] ?? .null)
         case "add-reviews": return .addReviews(change["reviews"]?.arrayValue ?? [])
         case "replace-everything": return .replaceEverything(change["file"] ?? .null)
@@ -32,6 +36,13 @@ enum ProgressChange {
         case .deleteCharacter(let symbol):
             try database.deleteCharacter(symbol: symbol)
 
+        case .saveWord(let progress):
+            let word = progress["text"]?.text ?? ""
+            try database.saveWord(word, progressText: try Self.text(of: progress))
+
+        case .deleteWord(let word):
+            try database.deleteWord(word)
+
         case .saveGeneral(let general):
             try database.saveGeneral(try Self.text(of: general))
 
@@ -45,6 +56,10 @@ enum ProgressChange {
 
             for progress in file["characters"]?.arrayValue ?? [] {
                 try ProgressChange.saveCharacter(progress).apply(to: database)
+            }
+
+            for progress in file["words"]?.arrayValue ?? [] {
+                try ProgressChange.saveWord(progress).apply(to: database)
             }
         }
     }

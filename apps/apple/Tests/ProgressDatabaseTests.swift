@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 @testable import Akarui_macOS
 
@@ -48,6 +49,68 @@ final class ProgressDatabaseTests: XCTestCase {
 
         XCTAssertTrue(try database.allCharacterTexts().isEmpty, "Half of a response must never be saved.")
         XCTAssertTrue(try database.allReviews().isEmpty)
+    }
+
+    func testWordsAreKeptReplacedAndDeleted() throws {
+        let database = try ProgressDatabase.open(at: fileUrl)
+        try database.applyTogether([.saveWord(["text": "学校", "version": 1]), .saveWord(["text": "先生"])])
+        try database.applyTogether([.saveWord(["text": "学校", "version": 2]), .deleteWord("先生")])
+
+        let texts = try ProgressDatabase.open(at: fileUrl).allWordTexts()
+
+        XCTAssertEqual(texts.count, 1)
+        XCTAssertTrue(texts[0].contains("学校"))
+        XCTAssertTrue(texts[0].contains("2"))
+    }
+
+    func testAnImportReplacesTheWordsToo() throws {
+        let database = try ProgressDatabase.open(at: fileUrl)
+        try database.applyTogether([.saveWord(["text": "学校"])])
+        try database.applyTogether([.replaceEverything(["general": [:], "characters": [], "words": [["text": "先生"]], "reviews": []])])
+
+        let texts = try database.allWordTexts()
+
+        XCTAssertEqual(texts.count, 1)
+        XCTAssertTrue(texts[0].contains("先生"))
+    }
+
+    /// Progress saved before the app remembered words opens with everything in it, and can hold words.
+    func testProgressFromTheFirstVersionIsMigrated() throws {
+        try createProgressOfTheFirstVersion()
+
+        let database = try ProgressDatabase.open(at: fileUrl)
+
+        XCTAssertEqual(try database.allCharacterTexts().count, 1)
+        XCTAssertEqual(try database.generalText(), "{}")
+        XCTAssertEqual(try database.allReviews().map(\.symbol), ["日"])
+        XCTAssertTrue(try database.allWordTexts().isEmpty)
+
+        try database.applyTogether([.saveWord(["text": "学校"])])
+        XCTAssertEqual(try database.allWordTexts().count, 1)
+    }
+
+    private func createProgressOfTheFirstVersion() throws {
+        var connection: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(fileUrl.path, &connection), SQLITE_OK)
+        defer { sqlite3_close(connection) }
+
+        let firstVersion = """
+            CREATE TABLE characters (symbol TEXT PRIMARY KEY, progress TEXT NOT NULL);
+            CREATE TABLE general (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL);
+            CREATE TABLE reviews (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                symbol TEXT NOT NULL,
+                skill TEXT NOT NULL,
+                exercise_id TEXT NOT NULL,
+                score REAL NOT NULL,
+                reviewed_at INTEGER NOT NULL
+            );
+            INSERT INTO characters VALUES ('日', '{"symbol":"日"}');
+            INSERT INTO general VALUES (1, '{}');
+            INSERT INTO reviews (symbol, skill, exercise_id, score, reviewed_at) VALUES ('日', 'meaning', 'choice', 1, 1000);
+            PRAGMA user_version = 1;
+            """
+        XCTAssertEqual(sqlite3_exec(connection, firstVersion, nil, nil, nil), SQLITE_OK)
     }
 
     func testUnknownChangesAreRefused() {

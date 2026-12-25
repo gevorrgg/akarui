@@ -49,7 +49,7 @@ private struct HomeContent: View {
     private var fitted: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            let isTall = size.height >= Self.heightForFullLayout
+            let isTall = size.height >= heightForFullLayout
             // Only a phone on its side is this short; an iPad on its side keeps one centred column.
             let isWide = size.width > size.height && size.height < Self.heightForOneColumn
 
@@ -73,7 +73,11 @@ private struct HomeContent: View {
     }
 
     /// The height the page takes as it is, with the usual text size: less, and it is laid out tighter.
-    private static let heightForFullLayout: CGFloat = 660
+    private var heightForFullLayout: CGFloat {
+        let heightForKnownAlphabetButton: CGFloat = home.kanaToConfirm == nil ? 0 : 56
+        return 660 + heightForKnownAlphabetButton
+    }
+
     /// Below this the tighter column does not fit either, and the parts go side by side.
     private static let heightForOneColumn: CGFloat = 480
 
@@ -129,6 +133,10 @@ private struct HomeContent: View {
                     .padding(.top, 8)
 
                 ProfileChooser(home: home)
+
+                if let kana = home.kanaToConfirm {
+                    KnownAlphabetButton(kana: kana)
+                }
             }
             .padding(.vertical, isCompact ? 4 : 24)
         }
@@ -151,6 +159,31 @@ private struct HomeContent: View {
             await state.attempt("Changing the script") {
                 try await state.changeSetting(group: "study", key: "script", value: .string(script))
             }
+        }
+    }
+}
+
+/// "I already know hiragana": marks the whole alphabet as known, once the learner has confirmed it.
+private struct KnownAlphabetButton: View {
+    @Environment(AppState.self) private var state
+    let kana: KanaToConfirm
+    @State private var isAsking = false
+
+    var body: some View {
+        Button(kana.buttonLabel) { isAsking = true }
+            .buttonStyle(.quiet)
+            .alert(kana.title, isPresented: $isAsking) {
+                Button(kana.confirmLabel) { Task { await markAlphabetAsKnown() } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(kana.question)
+            }
+    }
+
+    private func markAlphabetAsKnown() async {
+        await state.attempt("Marking the alphabet as known") {
+            _ = try await state.engine.send("kana.mark-known", ["script": .string(kana.script)])
+            try await state.reloadAfterProgressChange()
         }
     }
 }

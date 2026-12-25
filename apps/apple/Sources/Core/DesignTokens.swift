@@ -50,22 +50,6 @@ struct AkaruiColors: Equatable {
     let missedSoft: Color
     let activityShades: [Color]
 
-    func tone(_ tone: String) -> Color {
-        switch tone {
-        case "good": return good
-        case "fair": return fair
-        default: return missed
-        }
-    }
-
-    func toneSoft(_ tone: String) -> Color {
-        switch tone {
-        case "good": return goodSoft
-        case "fair": return fairSoft
-        default: return missedSoft
-        }
-    }
-
     /// The surface with a touch of ink, for hovered and pressed controls.
     func surfaceTinted(by share: Double) -> Color {
         surface.mix(with: ink, by: share)

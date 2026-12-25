@@ -24,16 +24,16 @@ final class SessionController {
         await show { try await self.state.engine.send("session.start", request, as: SessionStep.self) }
     }
 
-    func goOn() async {
-        await show { try await self.state.engine.send("session.continue", as: SessionStep.self) }
+    /// Goes on after a new card or an answer.
+    ///
+    /// - Parameter wasRight: The learner says that a typed answer judged wrong was right after all.
+    func goOn(wasRight: Bool = false) async {
+        let request: [String: JSONValue] = wasRight ? ["wasRight": true] : [:]
+        await show { try await self.state.engine.send("session.continue", request, as: SessionStep.self) }
     }
 
     func markAsKnown() async {
         await show { try await self.state.engine.send("session.mark-known", as: SessionStep.self) }
-    }
-
-    func rate(_ rating: String) async {
-        await show { try await self.state.engine.send("session.rate", ["rating": .string(rating)], as: SessionStep.self) }
     }
 
     func answer(_ answer: JSONValue) async {
