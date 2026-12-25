@@ -8,7 +8,7 @@ public static class KanjiPictureView
 {
     private const double OutlineWidth = 1.4;
 
-    public static Gtk.DrawingArea Create(PicturePresentation picture, Theme theme, double size)
+    public static Gtk.DrawingArea Create(string symbol, PicturePresentation picture, Theme theme, double size)
     {
         var canvas = new StrokeCanvas(size);
 
@@ -22,7 +22,7 @@ public static class KanjiPictureView
             canvas.AddShape(stroke, theme.Ink, fill: null, Theme.ModelStrokeWidth);
         }
 
-        canvas.Area.SetTooltipText(picture.Hint);
+        canvas.Area.SetTooltipText($"{symbol}. {picture.Hint}");
 
         return canvas.Area;
     }

@@ -3,6 +3,7 @@ import SwiftUI
 /// A drawing that helps to remember a kanji, with the strokes of the kanji on top of it.
 struct KanjiPictureView: View {
     @Environment(\.akarui) private var akarui
+    let symbol: String
     let picture: PicturePresentation
     let size: CGFloat
 
@@ -17,7 +18,7 @@ struct KanjiPictureView: View {
         }
         .frame(width: size, height: size)
         .accessibilityElement()
-        .accessibilityLabel("Picture: \(picture.hint)")
+        .accessibilityLabel("\(symbol). Picture: \(picture.hint)")
     }
 
     private func drawShapes(in context: inout GraphicsContext) {

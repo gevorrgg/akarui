@@ -24,12 +24,12 @@ private const val OUTLINE_WIDTH = 1.4f
 
 /** A drawing that helps to remember a kanji, with the strokes of the kanji on top of it. */
 @Composable
-fun KanjiPicture(picture: PicturePresentation, size: Dp, modifier: Modifier = Modifier) {
+fun KanjiPicture(symbol: String, picture: PicturePresentation, size: Dp, modifier: Modifier = Modifier) {
     val colors = Akarui.colors
     val shapes = remember(picture) { picture.shapes.map { shape -> parsePath(shape.path) to shape.isFilled } }
     val strokes = remember(picture) { picture.strokes.map(::parsePath) }
 
-    Canvas(modifier.size(size).semantics { contentDescription = "Picture: ${picture.hint}" }) {
+    Canvas(modifier.size(size).semantics { contentDescription = "$symbol. Picture: ${picture.hint}" }) {
         val unit = this.size.minDimension / Drawing.MODEL_BOX
 
         scale(unit, unit, pivot = Offset.Zero) {

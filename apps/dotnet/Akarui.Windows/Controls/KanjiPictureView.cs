@@ -9,7 +9,7 @@ public static class KanjiPictureView
 {
     private const double OutlineWidth = 1.4;
 
-    public static StrokeCanvas Create(PicturePresentation picture, Theme theme, double size)
+    public static StrokeCanvas Create(string symbol, PicturePresentation picture, Theme theme, double size)
     {
         var canvas = new StrokeCanvas(theme, size);
 
@@ -23,7 +23,7 @@ public static class KanjiPictureView
             canvas.AddStroke(stroke, theme.Ink);
         }
 
-        AutomationProperties.SetName(canvas, $"Picture: {picture.Hint}");
+        AutomationProperties.SetName(canvas, $"{symbol}. Picture: {picture.Hint}");
 
         return canvas;
     }

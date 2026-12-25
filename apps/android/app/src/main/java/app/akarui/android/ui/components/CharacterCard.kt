@@ -27,9 +27,6 @@ import app.akarui.android.protocol.ReadingPresentation
 import app.akarui.android.protocol.WordPresentation
 import app.akarui.android.ui.theme.Akarui
 
-/** Fits beside the largest character on a narrow phone. */
-private val PICTURE_SIZE = 120.dp
-
 /**
  * The card of one character: the character large, its meaning, one on'yomi and one kun'yomi (or
  * the kana's sound), each with a speaker, and real words that use it.
@@ -37,7 +34,7 @@ private val PICTURE_SIZE = 120.dp
 @Composable
 fun CharacterCard(card: CardPresentation, speak: ((String) -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SymbolWithPicture(card)
+        SymbolOrPicture(card)
 
         if (card.showsMeaning && card.meaning.isNotEmpty()) {
             Text(card.meaning, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
@@ -67,12 +64,15 @@ fun CharacterCard(card: CardPresentation, speak: ((String) -> Unit)?, modifier: 
     }
 }
 
-/** The character large, and beside it the picture that helps to remember it, if it has one. */
+/** The character large. A picture already has the character drawn on it, so it takes the place of the plain one. */
 @Composable
-private fun SymbolWithPicture(card: CardPresentation) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        JapaneseText(card.symbol, fontSize = Akarui.appearance.characterSize.sp)
-        card.picture?.let { picture -> KanjiPicture(picture, size = PICTURE_SIZE) }
+private fun SymbolOrPicture(card: CardPresentation) {
+    val characterSize = Akarui.appearance.characterSize
+
+    if (card.picture != null) {
+        KanjiPicture(card.symbol, card.picture, size = characterSize.dp)
+    } else {
+        JapaneseText(card.symbol, fontSize = characterSize.sp)
     }
 }
 

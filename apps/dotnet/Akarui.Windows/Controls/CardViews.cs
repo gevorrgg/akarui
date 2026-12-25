@@ -54,10 +54,7 @@ public static class CharacterCardView
         var theme = app.Theme;
         var column = Ui.Column(theme.Gap);
 
-        var symbol = Ui.Japanese(card.Symbol, theme, theme.CharacterSize);
-        symbol.HorizontalAlignment = HorizontalAlignment.Center;
-        symbol.LineHeight = theme.CharacterSize * 1.15;
-        column.Children.Add(card.Picture is { } picture ? CreateSymbolWithPicture(symbol, picture, theme) : symbol);
+        column.Children.Add(CreateSymbolOrPicture(card, theme));
 
         if (card.ShowsMeaning && card.Meaning != "")
         {
@@ -108,12 +105,19 @@ public static class CharacterCardView
         return column;
     }
 
-    /// <summary>The kanji, and beside it the picture that helps to remember it.</summary>
-    private static StackPanel CreateSymbolWithPicture(TextBlock symbol, PicturePresentation picture, Theme theme)
+    /// <summary>The character large. A picture already has the character drawn on it, so it takes the place of the plain one.</summary>
+    private static FrameworkElement CreateSymbolOrPicture(CardPresentation card, Theme theme)
     {
-        symbol.VerticalAlignment = VerticalAlignment.Center;
+        if (card.Picture is { } picture)
+        {
+            return Ui.Centered(KanjiPictureView.Create(card.Symbol, picture, theme, theme.CharacterSize));
+        }
 
-        return Ui.Centered(Ui.Row(24, symbol, KanjiPictureView.Create(picture, theme, theme.CharacterSize)));
+        var symbol = Ui.Japanese(card.Symbol, theme, theme.CharacterSize);
+        symbol.HorizontalAlignment = HorizontalAlignment.Center;
+        symbol.LineHeight = theme.CharacterSize * 1.15;
+
+        return symbol;
     }
 
     private static Grid CreateKanaLine(KanaPresentation kana, CardPresentation card, AppState app)

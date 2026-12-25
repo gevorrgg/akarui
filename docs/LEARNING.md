@@ -161,7 +161,8 @@ in its lesson. "Learned" stays what it was: a measure of how strong the memories
 ## Pictures
 
 40 simple kanji, such as 山, 月 and 魚, have a picture on their card and on their page: a drawing with the strokes of the kanji
-on top, and a sentence that says what it shows. They were drawn for Akarui (`tools/data/pictures.ts`, written to
+on top, and a sentence that says what it shows. The picture takes the place of the plain character, so that the same kanji
+is not shown twice. They were drawn for Akarui (`tools/data/pictures.ts`, written to
 `public/content/pictures.json` by `npm run pictures`). They help to remember and do not claim to be the origin of the
 character. A question never shows one.
 
