@@ -102,7 +102,7 @@ public sealed class DeckPage
         }
 
         column.Append(KanjiGrid());
-        column.Append(KnowledgeLegend());
+        column.Append(KnowledgeLegend(detail.StarsExplanation, detail.HasStartedKanji));
         AddWords();
     }
 
@@ -170,13 +170,31 @@ public sealed class DeckPage
         return tiles;
     }
 
-    /// <summary>What the outlines around the kanji mean.</summary>
-    private static Gtk.Box KnowledgeLegend()
+    /// <summary>
+    /// What the stars under the kanji mean and, once some kanji have one, what their outlines mean.
+    /// Before any kanji of the lesson is studied there are no outlines, so explaining them would only puzzle.
+    /// </summary>
+    private static Gtk.Box KnowledgeLegend(string starsExplanation, bool showsOutlines)
     {
-        var legend = Ui.Row(16, LegendItem("learned", "Learned"), LegendItem("learning", "Learning"));
+        var legend = Ui.Column(8, StarsLegendItem(starsExplanation));
         legend.SetHalign(Gtk.Align.Center);
 
+        if (showsOutlines)
+        {
+            var outlines = Ui.Row(16, LegendItem("learned", "Learned"), LegendItem("learning", "Learning"));
+            outlines.SetHalign(Gtk.Align.Center);
+            legend.Append(outlines);
+        }
+
         return legend;
+    }
+
+    private static Gtk.Box StarsLegendItem(string explanation)
+    {
+        var item = Ui.Row(6, Ui.Text("★", "caption-text", "accent-text"), Ui.Centered(Ui.Muted(explanation, "caption-text")));
+        item.SetHalign(Gtk.Align.Center);
+
+        return item;
     }
 
     private static Gtk.Box LegendItem(string state, string label)

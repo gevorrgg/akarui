@@ -7,12 +7,12 @@ moves a platform forward.
 
 | Part | Written | Built | Run and looked at | Automated tests |
 | --- | --- | --- | --- | --- |
-| Engine (`engine/interface`) | yes | yes | through every app below | 275 unit tests pass, including the built bundle |
+| Engine (`engine/interface`) | yes | yes | through every app below | 276 unit tests pass, including the built bundle |
 | Windows | yes | yes | yes: every page, a session, the title bar, the cards | `Akarui.Shared.Tests`: 53 pass |
 | Linux | yes | yes (WSL, Ubuntu 24.04) | yes: every page, a session, settings, a second launch | same shared tests |
 | Android | yes | yes: debug and release (R8) | yes, on an emulator (phone, and a tablet-sized display) | 7 unit tests and 16 of 18 device tests pass (the other two need the reading library) |
 | iPhone, iPad | yes | yes: debug and release | yes, in simulators: iPhone 18 Pro, iPhone 17e, iPad Pro 13", iPhone Duo (folded) | 5 UI tests pass on iPhone 18 Pro and iPad Pro 13" |
-| Mac | yes | yes: debug and release | yes: main window, sidebar, dark appearance, the Settings window | 15 unit tests pass, including the shared engine vectors; 5 UI tests of the Settings window |
+| Mac | yes | yes: debug and release | yes: main window, sidebar, dark appearance, the Settings window | 21 unit tests pass, including the shared engine vectors; 5 UI tests of the Settings window |
 | Mac: Reading | yes | yes: debug (December 2026) | no | none written; no tests were run |
 
 ## The learning plan (December 2026)
@@ -27,13 +27,13 @@ katakana", and a task screen with nothing on it but the task.
 | Windows | run with a separate data folder: each new feature, a whole session, also in a narrow window |
 | Android | run on an emulator: a whole session, word cards, writing a word, difficult cards, a known alphabet. The two device tests that open Reading fail where the reading library has not been built (`npm run reading`) |
 | Linux | compiled only |
-| iPhone, iPad, Mac | **neither built nor run**: the change was made on Windows, where only the syntax of the Swift files could be checked. Build it and run its tests on a Mac before relying on it |
+| iPhone, iPad, Mac | built on a Mac (December 2026): the Mac unit tests pass, the shared engine vectors among them, and the iOS app builds. The Mac app was opened on the Lessons page; a whole session has not been studied in it yet |
 
 The everyday kana words came later and live in the engine only. They were looked at in the
-Windows app: the word card, recalling a word, a miss and the summary. Linux and Android were built, Apple was not. The recorded
+Windows app: the word card, recalling a word, a miss and the summary. Linux and Android were built, and later the Apple apps too. The recorded
 voice does not have the new words yet (`npm run speech`), so the device's voice says them.
 
-The figures for the Apple apps in the table above are from before this change.
+The UI tests of the Apple apps were last run before this change.
 
 ## Settings and Exercises
 

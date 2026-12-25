@@ -22,6 +22,19 @@ interface Goal {
   isReached: boolean;
 }
 
+/** What each star of a kanji stands for, in the order the stars are shown. */
+export const KANJI_STAR_NAMES = ['meaning', 'reading', 'writing', 'words'] as const;
+
+/**
+ * Says what the stars of a kanji stand for, where a page shows them without the page of the character:
+ * "One star each for meaning, reading, writing and words."
+ */
+export function describeKanjiStars(): string {
+  const allButLast = KANJI_STAR_NAMES.slice(0, -1).join(', ');
+
+  return `One star each for ${allButLast} and ${KANJI_STAR_NAMES.at(-1)}.`;
+}
+
 export function getMastery(learner: Learner, library: ContentLibrary, character: Character): Mastery {
   const goals = character.script === 'kanji' ? listKanjiGoals(learner, library, character) : listKanaGoals(learner, library, character);
 
@@ -34,9 +47,9 @@ function listKanjiGoals(learner: Learner, library: ContentLibrary, character: Ch
   const isReadInWord = learner.shownWordsWith(symbol).some(({ reading }) => isHeldInMemory(reading));
 
   return [
-    { name: 'meaning', nextStep: 'recall its meaning', isReached: holds('meaning') },
-    { name: 'reading', nextStep: 'recall a reading', isReached: holds('onyomi') || holds('kunyomi') || isReadInWord },
-    { name: 'writing', nextStep: 'write it from memory', isReached: holds('writing') },
+    { name: KANJI_STAR_NAMES[0], nextStep: 'recall its meaning', isReached: holds('meaning') },
+    { name: KANJI_STAR_NAMES[1], nextStep: 'recall a reading', isReached: holds('onyomi') || holds('kunyomi') || isReadInWord },
+    { name: KANJI_STAR_NAMES[2], nextStep: 'write it from memory', isReached: holds('writing') },
     describeWordGoal(learner, library, character),
   ];
 }

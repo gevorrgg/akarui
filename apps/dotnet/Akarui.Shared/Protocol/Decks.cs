@@ -65,7 +65,12 @@ public sealed record DeckDetail(
     string Description = "",
     bool IsCustom = false,
     /// <summary>Common words that use its kanji.</summary>
-    IReadOnlyList<WordPresentation>? Words = null)
+    IReadOnlyList<WordPresentation>? Words = null,
+    /// <summary>What the stars under each kanji stand for.</summary>
+    string StarsExplanation = "")
 {
     public bool IsInStudy => Count > 0 && StudyCount == Count;
+
+    /// <summary>Some of its kanji are being learned or learned, so some of them have an outline.</summary>
+    public bool HasStartedKanji => LearnedCount + LearningCount > 0;
 }

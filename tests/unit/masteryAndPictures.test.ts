@@ -3,7 +3,9 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import type { ContentLibrary } from '../../engine/content/ContentLibrary.ts';
 import { getPathPoints } from '../../engine/core/strokePath.ts';
 import { presentCard, presentCardToStudy } from '../../engine/interface/presentation.ts';
-import { getMastery } from '../../engine/training/mastery.ts';
+import { describeKanjiStars, getMastery, KANJI_STAR_NAMES } from '../../engine/training/mastery.ts';
+import { HarnessApp } from '../../tools/engineHarness.ts';
+import { SCENARIO_START } from '../../tools/studyScenario.ts';
 import { KANJI_PICTURES } from '../../tools/data/pictures.ts';
 import { createLearner, loadLibrary, simulateLearner, START } from './helpers.ts';
 
@@ -17,6 +19,17 @@ describe('stars', () => {
   test('start at none and say what comes first', () => {
     expect(getMastery(createLearner(), library, library.get('日'))).toEqual({ starCount: 0, mostStars: 4, description: 'Next: recall its meaning.' });
     expect(getMastery(createLearner(), library, library.get('あ'))).toMatchObject({ starCount: 0, mostStars: 3, description: 'Next: recall its sound.' });
+  });
+
+  test('are explained on a lesson page, one name for each star of a kanji', () => {
+    const app = new HarnessApp(SCENARIO_START);
+    app.open(true);
+    const firstLesson = app.call('decks', {}).levels[0].decks[0];
+    const lesson = app.call('deck', { id: firstLesson.id });
+
+    expect(lesson.starsExplanation).toBe(describeKanjiStars());
+    expect(lesson.starsExplanation).toBe('One star each for meaning, reading, writing and words.');
+    expect(KANJI_STAR_NAMES).toHaveLength(lesson.kanji[0].mostStars);
   });
 
   test('are all reached with practice, and nothing is left to do then', () => {

@@ -73,6 +73,11 @@ struct DeckDetail: Decodable, Hashable, Sendable {
     let kanji: [DeckKanji]
     /// Common words that use its kanji.
     @DefaultList<WordPresentation> var words: [WordPresentation]
+    /// What the stars under each kanji stand for.
+    @DefaultText var starsExplanation: String
 
     var isInStudy: Bool { count > 0 && studyCount == count }
+
+    /// Some of its kanji are being learned or learned, so some of them have an outline.
+    var hasStartedKanji: Bool { learnedCount + learningCount > 0 }
 }

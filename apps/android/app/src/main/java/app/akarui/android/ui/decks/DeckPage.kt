@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -202,7 +203,7 @@ private fun DeckContent(state: AppState, navigator: Navigator, deck: DeckDetail,
             MutedText("No kanji yet. Add kanji to this lesson with Edit lesson.")
         } else {
             DeckKanjiGrid(state, deck.kanji, open = { symbol -> navigator.openCharacter(symbol) })
-            KnowledgeLegend()
+            KnowledgeLegend(deck.starsExplanation, showsOutlines = deck.hasStartedKanji)
             LessonWords(state, deck.words)
         }
     }
@@ -267,12 +268,28 @@ private fun LessonWords(state: AppState, words: List<WordPresentation>) {
     }
 }
 
-/** What the outlines around the kanji mean. */
+/**
+ * What the stars under the kanji mean and, once some kanji have one, what their outlines mean.
+ * Before any kanji of the lesson is studied there are no outlines, so explaining them would only puzzle.
+ */
 @Composable
-private fun KnowledgeLegend() {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
-        LegendItem(Akarui.colors.good, "Learned")
-        LegendItem(learningOutlineColor(), "Learning")
+private fun KnowledgeLegend(starsExplanation: String, showsOutlines: Boolean) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        StarsLegendItem(starsExplanation)
+        if (showsOutlines) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LegendItem(Akarui.colors.good, "Learned")
+                LegendItem(learningOutlineColor(), "Learning")
+            }
+        }
+    }
+}
+
+@Composable
+private fun StarsLegendItem(explanation: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("★", color = Akarui.colors.accent, fontSize = 13.sp)
+        MutedText(explanation, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
 }
 

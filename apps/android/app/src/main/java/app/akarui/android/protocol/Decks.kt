@@ -76,6 +76,11 @@ data class DeckDetail(
     val kanji: List<DeckKanji>,
     /** Common words that use its kanji. */
     val words: List<WordPresentation> = emptyList(),
+    /** What the stars under each kanji stand for. */
+    val starsExplanation: String = "",
 ) {
     val isInStudy: Boolean get() = count > 0 && studyCount == count
+
+    /** Some of its kanji are being learned or learned, so some of them have an outline. */
+    val hasStartedKanji: Boolean get() = learnedCount + learningCount > 0
 }

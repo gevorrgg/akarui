@@ -11,7 +11,7 @@ import type { KanjiLevel, Lesson, Word } from '../../content/types.ts';
 import { MASTERED_STRENGTH } from '../../core/memory.ts';
 import type { CustomDeck } from '../../core/learnerData.ts';
 import { isKanji } from '../../core/kana.ts';
-import { getMastery } from '../../training/mastery.ts';
+import { describeKanjiStars, getMastery } from '../../training/mastery.ts';
 import { getOverallStrength, listStudiedKanji } from '../../training/progress.ts';
 import { listChosenSymbols, saveChosenSymbols } from '../../training/studyList.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
@@ -249,7 +249,7 @@ function describeDeck(context: EngineContext, id: string): unknown {
     }];
   });
 
-  return { ...(presentSummary(context, deck, readStudyPlan(context)) as object), kanji, words };
+  return { ...(presentSummary(context, deck, readStudyPlan(context)) as object), kanji, words, starsExplanation: describeKanjiStars() };
 }
 
 /** The words that put a lesson to use: the first compounds of each kanji, or its other common words when it has too few. */

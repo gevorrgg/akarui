@@ -78,7 +78,7 @@ public sealed class DeckPage
         else
         {
             column.Children.Add(KanjiGrid());
-            column.Children.Add(KnowledgeLegend());
+            column.Children.Add(KnowledgeLegend(detail.StarsExplanation, detail.HasStartedKanji));
             AddWords(column);
         }
 
@@ -144,10 +144,28 @@ public sealed class DeckPage
         }
     }
 
-    /// <summary>What the outlines around the kanji mean.</summary>
-    private UIElement KnowledgeLegend()
+    /// <summary>
+    /// What the stars under the kanji mean and, once some kanji have one, what their outlines mean.
+    /// Before any kanji of the lesson is studied there are no outlines, so explaining them would only puzzle.
+    /// </summary>
+    private UIElement KnowledgeLegend(string starsExplanation, bool showsOutlines)
     {
-        return Ui.Centered(Ui.Row(16, LegendItem("learned", "Learned"), LegendItem("learning", "Learning")));
+        var legend = Ui.Centered(Ui.Column(8, StarsLegendItem(starsExplanation)));
+
+        if (showsOutlines)
+        {
+            legend.Children.Add(Ui.Centered(Ui.Row(16, LegendItem("learned", "Learned"), LegendItem("learning", "Learning"))));
+        }
+
+        return legend;
+    }
+
+    private StackPanel StarsLegendItem(string explanation)
+    {
+        var star = Ui.Text("★", Theme, Ui.CaptionSize, Theme.Accent);
+        star.VerticalAlignment = VerticalAlignment.Center;
+
+        return Ui.Centered(Ui.Row(6, star, Ui.Muted(explanation, Theme, Ui.CaptionSize)));
     }
 
     /// <summary>Builds the page again, so its title follows a renamed deck; the learner's own decks get the Edit or Delete menu. It stays scrolled to the same place.</summary>

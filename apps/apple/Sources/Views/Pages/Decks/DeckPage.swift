@@ -62,7 +62,7 @@ struct DeckPage: View {
                     EmptyDeckMessage()
                 } else {
                     DeckKanjiGrid(kanji: deck.kanji, open: openCharacter, remove: kanjiRemoval(in: deck))
-                    KnowledgeLegend()
+                    KnowledgeLegend(starsExplanation: deck.starsExplanation, showsOutlines: deck.hasStartedKanji)
                     LessonWords(words: deck.words)
                 }
             }
@@ -250,19 +250,41 @@ private struct LessonWords: View {
     }
 }
 
-/// What the outlines around the kanji mean.
+/// What the stars under the kanji mean and, once some kanji have one, what their outlines mean.
+/// Before any kanji of the lesson is studied there are no outlines, so explaining them would only puzzle.
 private struct KnowledgeLegend: View {
     @Environment(\.akarui) private var akarui
+    let starsExplanation: String
+    let showsOutlines: Bool
 
     var body: some View {
-        HStack(spacing: 16) {
-            LegendItem(color: akarui.colors.good, label: "Learned")
-            LegendItem(color: akarui.colors.accent.opacity(0.45), label: "Learning")
+        VStack(spacing: 8) {
+            StarsLegendItem(explanation: starsExplanation)
+            if showsOutlines {
+                HStack(spacing: 16) {
+                    LegendItem(color: akarui.colors.good, label: "Learned")
+                    LegendItem(color: akarui.colors.accent.opacity(0.45), label: "Learning")
+                }
+            }
         }
         .frame(maxWidth: .infinity)
         .font(.callout)
         .foregroundStyle(.secondary)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct StarsLegendItem: View {
+    @Environment(\.akarui) private var akarui
+    let explanation: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "star.fill")
+                .foregroundStyle(akarui.colors.accent)
+            Text(explanation)
+                .multilineTextAlignment(.center)
+        }
     }
 }
 

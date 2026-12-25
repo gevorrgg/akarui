@@ -156,7 +156,8 @@ A kanji has four stars, a kana three, one for each thing the learner can do with
 
 A miss takes the star away until the next right answer. The stars are worked out from what is remembered anyway, so nothing
 more is saved, and they never decide what is asked. They are on the page of a character, which also says what comes next, and
-in its lesson. "Learned" stays what it was: a measure of how strong the memories are.
+in its lesson, where one line says what the four stars stand for. The outlines that mark a kanji as learning or
+learned are explained there only once a kanji of the lesson has one. "Learned" stays what it was: a measure of how strong the memories are.
 
 ## Pictures
 
