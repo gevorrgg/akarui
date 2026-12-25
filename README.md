@@ -85,7 +85,7 @@ Hand-made corrections, such as which reading to teach first, are in `tools/data/
 
     npm run reading:acquire   downloads the Aozora Bunko texts once, about 100 MB
     npm run reading           builds content-packs/reading/akarui-reading.sqlite, about 3 minutes
-    npm run speech            records content-packs/speech (the apps' voice), about an hour; needs VOICEVOX running
+    npm run speech            records content-packs/speech (the apps' two voices), several hours; needs VOICEVOX running and Python (tools/speech/listener.py)
 
 ## Data and licences
 
@@ -99,7 +99,9 @@ Hand-made corrections, such as which reading to teach first, are in `tools/data/
 | Klee One | Character font | SIL OFL, `apps/shared/fonts/OFL.txt` |
 | Aozora Bunko (青空文庫) | 3,111 reading texts | Public domain: every author and translator died by 1945. Credits kept per text |
 | kuromoji with IPADIC | Word analysis and readings while building the reading library (not shipped) | Apache-2.0; IPADIC licence |
-| VOICEVOX, voice 四国めたん | The apps' recorded voice for kana, readings and words (`npm run speech`) | [Terms of the voice](https://zunko.jp/con_ongen_kiyaku.html): free, also commercially, with the credit "VOICEVOX:四国めたん" where users find it easily; some uses are forbidden |
+| VOICEVOX, voice 四国めたん | The apps' female voice for kana, readings and words (`npm run speech`) | [Terms of the voice](https://zunko.jp/con_ongen_kiyaku.html): free, also commercially, with the credit "VOICEVOX:四国めたん" where users find it easily; some uses are forbidden |
+| VOICEVOX, voice 青山龍星 | The apps' male voice for the same | [Terms of the voice](https://www.virvoxproject.com/voicevoxの利用規約): free for individuals, also commercially, with the credit "VOICEVOX:青山龍星"; a company must ask first |
+| japanese-hubert-base-phoneme-ctc (prj-beatrice) | Checks the recordings while they are made; not in the apps | [Model page](https://huggingface.co/prj-beatrice/japanese-hubert-base-phoneme-ctc) |
 | Kanjium | Pitch accents of the recorded words | CC BY-SA 4.0 |
 
 JLPT levels are community estimates; there is no official list. Keep the credits shown in Settings when

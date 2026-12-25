@@ -1,13 +1,16 @@
 /**
- * Builds the speech pack, content-packs/speech: one recording of every phrase the app says that is
- * known in advance (tools/speech/phrases.ts), spoken by the VOICEVOX voice 四国めたん, so that the app
- * speaks with the same natural voice everywhere, with nothing to download.
+ * Builds the speech packs, content-packs/speech: for each of the app's voices (tools/speech/voices.ts) one
+ * recording of every phrase the app says that is known in advance (tools/speech/phrases.ts), so that the
+ * app speaks naturally everywhere, with nothing to download.
  *
- *   akarui-speech.caf          every clip one after another, in Opus
- *   akarui-speech-index.json   where each phrase's clip starts and how long it is, in samples
- *   manifest.json              the voice, its terms, and what the pack holds (kept in git)
+ *   akarui-speech-<voice>.caf          every clip one after another, in Opus
+ *   akarui-speech-<voice>-index.json   where each phrase's clip starts and how long it is, in samples
+ *   manifest.json                      the voices, their terms, and what the packs hold (kept in git)
  *
- *   npm run speech     needs VOICEVOX running (https://voicevox.hiroshiba.jp/) and the .NET SDK
+ *   npm run speech     needs VOICEVOX running (https://voicevox.hiroshiba.jp/), the .NET SDK, and Python
+ *                      with what tools/speech/listener.py names (AKARUI_PYTHON says which Python)
+ *
+ *   npm run speech -- --again     also records again the phrases whose first sound was heard wrongly
  *
  * The clips already spoken are kept in tools/.cache/speech, so a build that stops goes on where it was,
  * and a second build only speaks phrases that are new or said differently. Other phrases (sentences,
@@ -15,41 +18,33 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { separateHomophones } from './homophones.ts';
+import { Listener } from './listener.ts';
 import { listSpokenPhrases } from './phrases.ts';
 import type { SpokenPhrase } from './phrases.ts';
 import { findListedAccent, loadAccents, pronounce } from './pronunciation.ts';
 import type { AccentList } from './pronunciation.ts';
-import { readEngineVersion, speak } from './voicevox.ts';
+import { recordClearly, SAMPLE_RATE } from './recorder.ts';
+import type { Take } from './recorder.ts';
+import { readEngineVersion, timePhrases } from './voicevox.ts';
+import { VOICES } from './voices.ts';
+import type { RecordedVoice } from './voices.ts';
 
 const CACHE = 'tools/.cache/speech';
 const CLIPS = join(CACHE, 'voicevox-clips');
+/** What was heard in each new clip, a line each: where to look for words said unclearly. */
+const IMPRESSIONS = join(CACHE, 'impressions.jsonl');
 const PACK = 'content-packs/speech';
-const VOICE = { id: 2, character: '四国めたん', style: 'ノーマル' };
-const SAMPLE_RATE = 24000;
 const BITRATE = 32000;
 
-/** Quiet left at each end of a clip, so that it starts softly and never takes in its neighbour. */
-const EDGE_SAMPLES = SAMPLE_RATE * 0.05;
-const SILENCE_LEVEL = 0.01 * 32768;
-const PEAK = 0.89 * 32767;
-
-/** The clip without the silence around it, as loud as every other clip. */
-function trimAndLevel(samples: Int16Array): Int16Array | null {
-  const isLoud = (sample: number): boolean => Math.abs(sample) > SILENCE_LEVEL;
-  const firstLoud = samples.findIndex(isLoud);
-  const lastLoud = samples.findLastIndex(isLoud);
-
-  if (firstLoud === -1) {
-    return null;
-  }
-
-  const clip = samples.slice(Math.max(0, firstLoud - EDGE_SAMPLES), lastLoud + EDGE_SAMPLES);
-  const loudest = clip.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
-
-  return clip.map(sample => Math.round(sample * PEAK / loudest));
-}
+/** Raise it when the way phrases are said is changed in this folder: every clip is then recorded again. */
+const RECORDING_RULES = 5;
+/** Set when phrases whose first sound was heard wrongly should be tried once more. */
+const TRIES_AGAIN = process.argv.includes('--again');
+/** Phrases recorded at the same time, each with a listener of its own. */
+const RECORDERS = 6;
 
 function readClip(file: string): Int16Array {
   const bytes = readFileSync(file);
@@ -57,26 +52,134 @@ function readClip(file: string): Int16Array {
   return new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
 }
 
+interface SavedImpression {
+  voice: string;
+  name: string;
+  heard: string;
+  clarity: number;
+  isStartRight: boolean;
+  isRight: boolean;
+}
+
+function nameImpression(voice: string, phraseName: string): string {
+  return `${voice} ${phraseName}`;
+}
+
+/** The phrases whose recording, by the last impression of it, begins with another sound. */
+function listMisheardPhrases(): Set<string> {
+  if (!TRIES_AGAIN || !existsSync(IMPRESSIONS)) {
+    return new Set();
+  }
+
+  const lines = readFileSync(IMPRESSIONS, 'utf8').split('\n').filter(line => line !== '');
+  const impressions = lines.map(line => JSON.parse(line) as SavedImpression);
+  const lastImpressions = new Map(impressions.map(impression => [nameImpression(impression.voice, impression.name), impression]));
+
+  return new Set([...lastImpressions].filter(([, impression]) => !impression.isStartRight).map(([name]) => name));
+}
+
+function saveImpression(voice: RecordedVoice, phrase: SpokenPhrase, { heard, clarity, isStartRight, isRight }: Take): void {
+  const impression: SavedImpression = { voice: voice.key, name: phrase.name, heard: heard.join(' '), clarity, isStartRight, isRight };
+  appendFileSync(IMPRESSIONS, `${JSON.stringify(impression)}\n`);
+}
+
+const misheardPhrases = listMisheardPhrases();
+
 /** The phrase's clip, from the cache when it was spoken before; null when the voice cannot say it. */
-async function recordPhrase(phrase: SpokenPhrase, accents: AccentList): Promise<Int16Array | null> {
+async function recordPhrase(phrase: SpokenPhrase, voice: RecordedVoice, accents: AccentList, listener: Listener): Promise<Int16Array | null> {
   const listedAccent = findListedAccent(phrase, accents) ?? null;
-  const identity = JSON.stringify([VOICE.id, SAMPLE_RATE, phrase, listedAccent]);
+  const { crisperStyleId: _, ...usualVoice } = voice;
+  const identity = JSON.stringify([RECORDING_RULES, usualVoice, SAMPLE_RATE, phrase, listedAccent]);
   const clipFile = join(CLIPS, `${createHash('sha1').update(identity).digest('hex')}.pcm`);
 
-  if (existsSync(clipFile)) {
+  if (existsSync(clipFile) && !misheardPhrases.has(nameImpression(voice.key, phrase.name))) {
     return readClip(clipFile);
   }
 
-  const pronunciation = await pronounce(phrase, accents, VOICE.id);
-  const clip = trimAndLevel(await speak(pronunciation, VOICE.id, SAMPLE_RATE));
+  const pronunciation = await pronounce(phrase, accents, voice.id);
+  const take = await recordClearly(await timePhrases(pronunciation, voice.id), voice, listener);
 
-  if (clip !== null) {
-    // Written under another name first, so that a build stopped here leaves no half clip.
-    writeFileSync(`${clipFile}.partial`, new Uint8Array(clip.buffer));
-    renameSync(`${clipFile}.partial`, clipFile);
+  if (take === null) {
+    return null;
   }
 
+  const { clip } = take;
+  saveImpression(voice, phrase, take);
+  // Written under another name first, so that a build stopped here leaves no half clip.
+  writeFileSync(`${clipFile}.partial`, new Uint8Array(clip.buffer));
+  renameSync(`${clipFile}.partial`, clipFile);
+
   return clip;
+}
+
+/** The clips of all phrases, in their order; several are recorded at the same time. */
+async function recordPhrases(phrases: SpokenPhrase[], voice: RecordedVoice, accents: AccentList, listeners: Listener[]): Promise<(Int16Array | null)[]> {
+  const clips: (Int16Array | null)[] = [];
+  let nextIndex = 0;
+
+  async function recordNextPhrases(listener: Listener): Promise<void> {
+    while (nextIndex < phrases.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      clips[index] = await recordPhrase(phrases[index], voice, accents, listener);
+
+      if (nextIndex % 500 === 0) {
+        console.log(`${voice.key}: ${nextIndex} / ${phrases.length}`);
+      }
+    }
+  }
+
+  await Promise.all(listeners.map(recordNextPhrases));
+
+  return clips;
+}
+
+function encodePack(recording: Uint8Array[], packFile: string): void {
+  const recordingFile = join(CACHE, 'all.pcm');
+  writeFileSync(recordingFile, Buffer.concat(recording));
+  execFileSync(
+    'dotnet',
+    ['run', '--project', 'tools/speech/encoder', '-c', 'Release', '--', recordingFile, packFile, String(SAMPLE_RATE), String(BITRATE)],
+    { stdio: 'inherit' },
+  );
+}
+
+/** Writes the voice's pack and its index, and returns what the manifest says about them. */
+function writePack(voice: RecordedVoice, phrases: SpokenPhrase[], phraseClips: (Int16Array | null)[]): object {
+  const recording: Uint8Array[] = [];
+  const clips: Record<string, [start: number, length: number]> = {};
+  const skipped: string[] = [];
+  let position = 0;
+
+  for (const [index, clip] of phraseClips.entries()) {
+    const { name } = phrases[index];
+
+    if (clip === null) {
+      skipped.push(name);
+      continue;
+    }
+
+    clips[name] = [position, clip.length];
+    recording.push(new Uint8Array(clip.buffer));
+    position += clip.length;
+  }
+
+  const packFile = join(PACK, `akarui-speech-${voice.key}.caf`);
+  const indexFile = join(PACK, `akarui-speech-${voice.key}-index.json`);
+  encodePack(recording, packFile);
+  writeFileSync(indexFile, JSON.stringify({ sampleRate: SAMPLE_RATE, clips, skipped }));
+
+  return {
+    key: voice.key,
+    name: `${voice.character} (${voice.style})`,
+    terms: voice.terms,
+    attribution: `VOICEVOX:${voice.character}`,
+    clips: Object.keys(clips).length,
+    skipped,
+    minutes: Math.round(position / SAMPLE_RATE / 6) / 10,
+    packBytes: statSync(packFile).size,
+    indexBytes: statSync(indexFile).size,
+  };
 }
 
 async function main(): Promise<void> {
@@ -84,63 +187,30 @@ async function main(): Promise<void> {
   mkdirSync(CLIPS, { recursive: true });
   mkdirSync(PACK, { recursive: true });
 
-  const phrases = listSpokenPhrases();
   const accents = await loadAccents(join(CACHE, 'kanjium-accents.txt'));
+  const phrases = separateHomophones(listSpokenPhrases(), accents);
   console.log(`${phrases.length} phrases`);
 
-  const recording: Uint8Array[] = [];
-  const clips: Record<string, [start: number, length: number]> = {};
-  const skipped: string[] = [];
-  let position = 0;
+  const listeners = Array.from({ length: RECORDERS }, () => new Listener());
+  const voices: object[] = [];
 
-  for (const [index, phrase] of phrases.entries()) {
-    const clip = await recordPhrase(phrase, accents);
-
-    if (clip === null) {
-      skipped.push(phrase.text);
-      continue;
-    }
-
-    clips[phrase.text] = [position, clip.length];
-    recording.push(new Uint8Array(clip.buffer));
-    position += clip.length;
-
-    if ((index + 1) % 500 === 0) {
-      console.log(`${index + 1} / ${phrases.length}`);
-    }
+  for (const voice of VOICES) {
+    voices.push(writePack(voice, phrases, await recordPhrases(phrases, voice, accents, listeners)));
   }
 
-  const recordingFile = join(CACHE, 'all.pcm');
-  const packFile = join(PACK, 'akarui-speech.caf');
-  const indexFile = join(PACK, 'akarui-speech-index.json');
-  writeFileSync(recordingFile, Buffer.concat(recording));
-  execFileSync(
-    'dotnet',
-    ['run', '--project', 'tools/speech/encoder', '-c', 'Release', '--', recordingFile, packFile, String(SAMPLE_RATE), String(BITRATE)],
-    { stdio: 'inherit' },
-  );
-  writeFileSync(indexFile, JSON.stringify({ sampleRate: SAMPLE_RATE, clips, skipped }));
+  listeners.forEach(listener => listener.close());
 
   const manifest = {
     builtAt: new Date().toISOString(),
-    voice: {
-      engine: `VOICEVOX ${engineVersion}`,
-      source: 'https://voicevox.hiroshiba.jp/',
-      name: `${VOICE.character} (${VOICE.style})`,
-      terms: 'https://zunko.jp/con_ongen_kiyaku.html',
-      attribution: `VOICEVOX:${VOICE.character}`,
-    },
+    engine: `VOICEVOX ${engineVersion}`,
+    source: 'https://voicevox.hiroshiba.jp/',
     pronunciation: 'Pitch accents from Kanjium (CC BY-SA 4.0), otherwise from the engine; see tools/speech/pronunciation.ts.',
     encoding: `Opus, ${BITRATE / 1000} kbit/s, mono, ${SAMPLE_RATE} Hz`,
     phrases: phrases.length,
-    clips: Object.keys(clips).length,
-    skipped,
-    minutes: Math.round(position / SAMPLE_RATE / 6) / 10,
-    packBytes: statSync(packFile).size,
-    indexBytes: statSync(indexFile).size,
+    voices,
   };
   writeFileSync(join(PACK, 'manifest.json'), `${JSON.stringify(manifest, null, 1)}\n`);
-  console.log(`${manifest.clips} clips, ${manifest.minutes} minutes, ${(manifest.packBytes / 1e6).toFixed(1)} MB`);
+  console.log(JSON.stringify(voices, null, 1));
 }
 
 await main();

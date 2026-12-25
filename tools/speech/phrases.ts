@@ -6,6 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { toKatakana, withoutOkuriganaDot } from '../../engine/core/kana.ts';
+import { writeWithOkurigana } from '../../engine/core/speech.ts';
 import type { KanjiLevelFile } from '../../engine/content/types.ts';
 
 const CONTENT = 'public/content';
@@ -13,17 +14,12 @@ const CONTENT = 'public/content';
 const CONTENT_FILES = ['kana.json', 'kana-words.json', ...[5, 4, 3, 2, 1, 0].map(level => `kanji-level-${level}.json`)];
 
 export interface SpokenPhrase {
-  /** The kana the app asks for. */
-  text: string;
+  /** What the app asks for: the reading, or "かみ|神" for a word with a recording of its own. */
+  name: string;
+  /** The kana that are said. */
+  reading: string;
   /** How the words with this reading are written (橋, 箸), which tells their accent. */
   writtenForms: string[];
-}
-
-/** "た.べる" of 食 → "食べる" */
-function writeWithOkurigana(kanji: string, reading: string): string {
-  const okurigana = reading.replaceAll('-', '').split('.')[1] ?? '';
-
-  return kanji + okurigana;
 }
 
 export function listSpokenPhrases(): SpokenPhrase[] {
@@ -66,6 +62,6 @@ export function listSpokenPhrases(): SpokenPhrase[] {
     const formsOfWords = wordForms.get(text) ?? [];
     const formsOfCharacters = characterForms.get(text) ?? [];
 
-    return { text, writtenForms: [...new Set([...formsOfWords, ...formsOfCharacters])] };
+    return { name: text, reading: text, writtenForms: [...new Set([...formsOfWords, ...formsOfCharacters])] };
   });
 }

@@ -89,8 +89,29 @@ own materials only where the platform provides them (Mica on Windows, Liquid Gla
 | --- | --- | --- | --- | --- |
 | Engine host | `Akarui.Shared/EngineConnection.cs` | same | `engine/EngineConnection.kt` | `Core/EngineConnection.swift` |
 | Progress | SQLite (`ProgressDatabase.cs`) | same | Room | SQLite |
-| Speech | Windows voices | Open JTalk | Android text-to-speech | AVSpeechSynthesizer |
+| Speech: recorded packs | `Akarui.Shared/Speech` | same | `audio/RecordedSpeech.kt` | `Core/RecordedSpeech.swift` |
+| Speech: everything else | Windows voices | Open JTalk | Android text-to-speech | AVSpeechSynthesizer |
 | Session flow | `StudySession.cs` | same | `SessionController.kt` | `SessionController.swift` |
+
+### The recorded voices
+
+`npm run speech` records every kana, reading and word with VOICEVOX into `content-packs/speech` (`tools/speech`), once for
+each voice of the setting Settings → Sound → Voice: female (四国めたん) and male (青山龍星). What sets them apart is in
+`voices.ts`. The engine is made for sentences, so single words are helped along:
+
+- **Accent** (`pronunciation.ts`): from Kanjium's list. Words read alike with another accent (神 and 紙, both かみ) have
+  recordings of their own (`homophones.ts`), which the engine asks for by reading and spelling: `かみ|神`.
+- **Melody and pace** (`melody.ts`, `voices.ts`): the engine's own melody, lowered, with smaller rises and falls, and calm.
+- **Beginnings** (`wordStart.ts`): right after silence the engine swallows b, d, g and z, and べんきょう is heard as
+  "henkyō". Such words are said after a short lead-in, which is then cut off without a trace.
+- **Endings and loudness** (`clips.ts`): the voice dies away by itself; only the engine's hiss after it is faded out.
+- **Listening** (`listener.py`): a recogniser of single sounds hears every take, and the clearest one is kept (`recorder.ts`).
+  When no usual take begins with the right sound, the word is said with more emphasis: slower, less lowered, or with a
+  stronger consonant.
+  What it heard is in `tools/.cache/speech/impressions.jsonl`; lines with `"isRight":false` are worth a listen.
+  `npm run speech -- --again` records once more the words that began with another sound.
+
+After a change to these rules raise `RECORDING_RULES` in `build.ts`, so that every clip is recorded again.
 
 ## The former name
 

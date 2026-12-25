@@ -30,8 +30,7 @@ katakana", and a task screen with nothing on it but the task.
 | iPhone, iPad, Mac | **neither built nor run**: the change was made on Windows, where only the syntax of the Swift files could be checked. Build it and run its tests on a Mac before relying on it |
 
 The everyday kana words came later and live in the engine only. They were looked at in the
-Windows app: the word card, recalling a word, a miss and the summary. Linux and Android were built, Apple was not. The recorded
-voice does not have the new words yet (`npm run speech`), so the device's voice says them.
+Windows app: the word card, recalling a word, a miss and the summary. Linux and Android were built, Apple was not.
 
 The figures for the Apple apps in the table above are from before this change.
 

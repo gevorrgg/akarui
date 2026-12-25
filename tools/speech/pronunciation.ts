@@ -101,22 +101,27 @@ export function toSound(kana: string): string {
   return sound;
 }
 
+/** The accent listed for this very word, 神 read かみ. */
+export function findAccentOfWord(writtenForm: string, reading: string, accents: AccentList): number | undefined {
+  return accents.byWord.get(accentKey(writtenForm, reading));
+}
+
 export function findListedAccent(phrase: SpokenPhrase, accents: AccentList): number | undefined {
-  const candidates = [...phrase.writtenForms, phrase.text];
-  const listedForm = candidates.find(form => accents.byWord.has(accentKey(form, phrase.text)));
+  const candidates = [...phrase.writtenForms, phrase.reading];
+  const listedForm = candidates.find(form => findAccentOfWord(form, phrase.reading, accents) !== undefined);
 
   if (listedForm === undefined) {
-    return accents.byReading.get(toHiragana(phrase.text));
+    return accents.byReading.get(toHiragana(phrase.reading));
   }
 
-  return accents.byWord.get(accentKey(listedForm, phrase.text));
+  return findAccentOfWord(listedForm, phrase.reading, accents);
 }
 
 /** The engine's analysis of the first spelling that it reads as the phrase should be read. */
 async function findMatchingAnalysis(phrase: SpokenPhrase, voice: number): Promise<AccentPhrase[] | null> {
-  const wantedSound = toSound(phrase.text);
+  const wantedSound = toSound(phrase.reading);
   // は and へ alone are read as particles in hiragana, and as letters in katakana.
-  const spellings = [...phrase.writtenForms, phrase.text, toKatakana(phrase.text)];
+  const spellings = [...phrase.writtenForms, phrase.reading, toKatakana(phrase.reading)];
 
   for (const spelling of spellings) {
     const analysis = await analyzeText(spelling, voice);
@@ -141,7 +146,7 @@ function applyAccent(analysis: AccentPhrase[], listedAccent: number): AccentPhra
 
 export async function pronounce(phrase: SpokenPhrase, accents: AccentList, voice: number): Promise<AccentPhrase[]> {
   const matchingAnalysis = await findMatchingAnalysis(phrase, voice);
-  const analysis = matchingAnalysis ?? await analyzeKana(splitIntoMoras(toSound(phrase.text)), 1, voice);
+  const analysis = matchingAnalysis ?? await analyzeKana(splitIntoMoras(toSound(phrase.reading)), 1, voice);
   const listedAccent = findListedAccent(phrase, accents);
 
   return listedAccent === undefined ? analysis : applyAccent(analysis, listedAccent);

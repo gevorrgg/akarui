@@ -5,7 +5,13 @@ const ENGINE_ADDRESS = process.env.VOICEVOX_URL ?? 'http://127.0.0.1:50021';
 /** One beat of Japanese: き, きょ, ん, or the small っ. */
 export interface Mora {
   text: string;
+  consonant: string | null;
+  /** In seconds, at the engine's usual pace. */
+  consonant_length: number | null;
   vowel: string;
+  vowel_length: number;
+  /** The logarithm of the frequency; 0 for a beat without a voice. */
+  pitch: number;
   [property: string]: unknown;
 }
 
@@ -56,18 +62,33 @@ export async function analyzeKana(moras: string[], accent: number, voice: number
   return await response.json() as AccentPhrase[];
 }
 
+/** The phrases with the lengths and pitches of their beats worked out again, for when their accents were changed. */
+export async function timePhrases(phrases: AccentPhrase[], voice: number): Promise<AccentPhrase[]> {
+  const response = await request(`/mora_data?speaker=${voice}`, phrases);
+
+  return await response.json() as AccentPhrase[];
+}
+
+/** Left after the voice, so that the last sound dies away by itself. Slower paces stretch it too. */
+export const SILENCE_AFTER_SECONDS = 0.35;
+
+export interface SpeechSettings {
+  voice: number;
+  sampleRate: number;
+  /** 1 is the engine's usual pace, 0.5 half as fast. */
+  pace: number;
+}
+
 /** Speaks the phrases: 16-bit mono samples. */
-export async function speak(phrases: AccentPhrase[], voice: number, sampleRate: number): Promise<Int16Array> {
-  // The lengths and pitches are worked out again, as the accents may have been changed.
-  const timedPhrases = await (await request(`/mora_data?speaker=${voice}`, phrases)).json();
+export async function speak(phrases: AccentPhrase[], { voice, sampleRate, pace }: SpeechSettings): Promise<Int16Array> {
   const query = {
-    accent_phrases: timedPhrases,
-    speedScale: 1,
+    accent_phrases: phrases,
+    speedScale: pace,
     pitchScale: 0,
     intonationScale: 1,
     volumeScale: 1,
     prePhonemeLength: 0.1,
-    postPhonemeLength: 0.1,
+    postPhonemeLength: SILENCE_AFTER_SECONDS,
     outputSamplingRate: sampleRate,
     outputStereo: false,
   };
