@@ -87,10 +87,14 @@ public sealed class OptionButton : Button
         Opacity = state == OptionState.Dimmed ? 0.55 : 1;
         IsHitTestVisible = !isAnswered;
         IsTabStop = !isAnswered;
+    }
 
+    /// <summary>What this option stands for, shown after a miss to compare the options.</summary>
+    public void ShowExplanation()
+    {
         if (explanation is not null)
         {
-            explanation.Visibility = isAnswered ? Visibility.Visible : Visibility.Collapsed;
+            explanation.Visibility = Visibility.Visible;
         }
     }
 

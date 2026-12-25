@@ -80,6 +80,11 @@ public sealed class SelectionView : QuestionView
             }
 
             button.Show(state);
+
+            if (!feedback.IsPassed)
+            {
+                button.ShowExplanation();
+            }
         }
     }
 
