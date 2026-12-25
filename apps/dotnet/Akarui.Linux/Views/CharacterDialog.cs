@@ -69,6 +69,12 @@ public sealed class CharacterDialog
         column.SetMarginStart(24);
         column.SetMarginEnd(24);
         column.Append(CreateHeader(current));
+
+        if (current.Mastery is { } mastery)
+        {
+            column.Append(MasteryStars.CreateWithDescription(mastery));
+        }
+
         AppendIfAny(column, CreateReadingChoices("On’yomi on the card", "on", current.OnReadingChoices));
         AppendIfAny(column, CreateReadingChoices("Kun’yomi on the card", "kun", current.KunReadingChoices));
         AddRepeatSwitch(column, current);

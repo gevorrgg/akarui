@@ -38,10 +38,21 @@ public sealed record CardPresentation(
     IReadOnlyList<WordPresentation> Words,
     string MainSound,
     int StrokeCount,
-    string Facts)
+    string Facts,
+    /// <summary>Only where the card is there to be learned from, and only for some simple kanji.</summary>
+    PicturePresentation? Picture = null)
 {
     public bool IsKanji => Script == "kanji";
 }
+
+/// <summary>One shape of a picture, in the 109 by 109 box of KanjiVG: filled and outlined, or only a line.</summary>
+public sealed record PictureShape(string Path, bool IsFilled);
+
+/// <summary>A drawing that helps to remember a kanji: its shapes in order, then the strokes of the kanji on top.</summary>
+public sealed record PicturePresentation(string Hint, IReadOnlyList<PictureShape> Shapes, IReadOnlyList<string> Strokes);
+
+/// <summary>The stars of a character, one for each thing the learner can do with it, and what comes next.</summary>
+public sealed record Mastery(int StarCount, int MostStars, string Description);
 
 /// <summary>A point in the 109 by 109 box of KanjiVG.</summary>
 public sealed record StrokePoint(double X, double Y);
@@ -112,7 +123,9 @@ public sealed record CharacterDetail(
     /// <summary>Whether the learner marked it "Repeat more often".</summary>
     bool IsRepeatedOften,
     IReadOnlyList<SkillPresentation> Skills,
-    string Note);
+    string Note,
+    /// <summary>Nothing before the character was met.</summary>
+    Mastery? Mastery = null);
 
 /// <summary>A card on the page of difficult cards. MissText says how often it was missed, or nothing.</summary>
 public sealed record DifficultCard(string Symbol, string Meaning, string MissText);

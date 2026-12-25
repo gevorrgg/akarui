@@ -54,6 +54,8 @@ struct DeckKanji: Decodable, Hashable, Sendable, Identifiable {
     @DefaultText var onReading: String
     /// "new", "learning" or "learned", as Cards counts them (learned is Strong there).
     let state: String
+    @DefaultZero var starCount: Int
+    @DefaultZero var mostStars: Int
 
     var id: String { symbol }
 }

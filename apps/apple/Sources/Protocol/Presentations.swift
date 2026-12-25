@@ -67,8 +67,30 @@ struct CardPresentation: Codable, Hashable, Sendable {
     @DefaultText var mainSound: String
     @DefaultZero var strokeCount: Int
     @DefaultText var facts: String
+    /// Only where the card is there to be learned from, and only for some simple kanji.
+    let picture: PicturePresentation?
 
     var isKanji: Bool { script == "kanji" }
+}
+
+/// One shape of a picture, in the 109 by 109 box of KanjiVG: filled and outlined, or only a line.
+struct PictureShape: Codable, Hashable, Sendable {
+    let path: String
+    let isFilled: Bool
+}
+
+/// A drawing that helps to remember a kanji: its shapes in order, then the strokes of the kanji on top.
+struct PicturePresentation: Codable, Hashable, Sendable {
+    let hint: String
+    let shapes: [PictureShape]
+    let strokes: [String]
+}
+
+/// The stars of a character, one for each thing the learner can do with it, and what comes next.
+struct Mastery: Codable, Hashable, Sendable {
+    let starCount: Int
+    let mostStars: Int
+    let description: String
 }
 
 struct StrokePoint: Codable, Hashable, Sendable {
@@ -182,6 +204,8 @@ struct CharacterDetail: Codable, Hashable, Sendable {
     @DefaultList<ReadingChoice> var kunReadingChoices: [ReadingChoice]
     @DefaultList<WordPresentation> var words: [WordPresentation]
     let isIntroduced: Bool
+    /// Nil before the character was met.
+    let mastery: Mastery?
     let isListed: Bool
     /// Whether the learner marked it "Repeat more often".
     @DefaultFalse var isRepeatedOften: Bool

@@ -10,12 +10,17 @@ struct CharacterCard: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            JapaneseText(card.symbol, size: akarui.characterSize)
+            symbolWithPicture
 
             if showsMeaning {
                 Text(card.meaning)
                     .scaledFont(22, weight: .semibold)
                     .foregroundStyle(akarui.colors.ink)
+            }
+
+            if let picture = card.picture {
+                MutedText(picture.hint)
+                    .multilineTextAlignment(.center)
             }
 
             if let kana = card.kana {
@@ -41,6 +46,20 @@ struct CharacterCard: View {
         }
         .frame(maxWidth: .infinity)
     }
+
+    /// The character large, and beside it the picture that helps to remember it, if it has one.
+    private var symbolWithPicture: some View {
+        HStack(spacing: 16) {
+            JapaneseText(card.symbol, size: akarui.characterSize)
+
+            if let picture = card.picture {
+                KanjiPictureView(picture: picture, size: Self.pictureSize)
+            }
+        }
+    }
+
+    /// Fits beside the largest character on a narrow iPhone.
+    private static let pictureSize: CGFloat = 120
 
     private var showsMeaning: Bool {
         card.showsMeaning && !card.meaning.isEmpty

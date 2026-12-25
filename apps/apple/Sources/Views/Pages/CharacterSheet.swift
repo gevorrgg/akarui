@@ -83,6 +83,10 @@ private struct CharacterDetailContent: View {
 
             CharacterCard(card: cardWithoutWords, speak: speakIfPossible)
 
+            if let mastery = detail.mastery {
+                MasteryStarsWithDescription(mastery: mastery)
+            }
+
             if detail.card.isKanji {
                 StrokeOrderView(strokes: detail.strokes).frame(maxWidth: .infinity)
             }

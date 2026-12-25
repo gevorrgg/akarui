@@ -40,6 +40,7 @@ import app.akarui.android.ui.components.CharacterCard
 import app.akarui.android.ui.components.DrawingPad
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.LinkButton
+import app.akarui.android.ui.components.MasteryStarsWithDescription
 import app.akarui.android.ui.components.ModelStroke
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.PrimaryButton
@@ -95,6 +96,7 @@ private fun CharacterDetailContent(state: AppState, navigator: Navigator, detail
         }
 
         CharacterCard(detail.card.copy(words = emptyList()), speak)
+        detail.mastery?.let { MasteryStarsWithDescription(it) }
 
         if (detail.card.isKanji) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

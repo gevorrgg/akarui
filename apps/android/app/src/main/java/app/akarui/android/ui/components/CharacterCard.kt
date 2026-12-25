@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,6 +27,9 @@ import app.akarui.android.protocol.ReadingPresentation
 import app.akarui.android.protocol.WordPresentation
 import app.akarui.android.ui.theme.Akarui
 
+/** Fits beside the largest character on a narrow phone. */
+private val PICTURE_SIZE = 120.dp
+
 /**
  * The card of one character: the character large, its meaning, one on'yomi and one kun'yomi (or
  * the kana's sound), each with a speaker, and real words that use it.
@@ -33,11 +37,13 @@ import app.akarui.android.ui.theme.Akarui
 @Composable
 fun CharacterCard(card: CardPresentation, speak: ((String) -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        JapaneseText(card.symbol, fontSize = Akarui.appearance.characterSize.sp)
+        SymbolWithPicture(card)
 
         if (card.showsMeaning && card.meaning.isNotEmpty()) {
             Text(card.meaning, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
         }
+
+        card.picture?.let { picture -> MutedText(picture.hint, textAlign = TextAlign.Center) }
 
         card.kana?.let { kana ->
             MutedText("${kana.romaji} · ${kana.counterpartLabel} ${kana.counterpart}")
@@ -58,6 +64,15 @@ fun CharacterCard(card: CardPresentation, speak: ((String) -> Unit)?, modifier: 
                 WordRow(word, speak)
             }
         }
+    }
+}
+
+/** The character large, and beside it the picture that helps to remember it, if it has one. */
+@Composable
+private fun SymbolWithPicture(card: CardPresentation) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        JapaneseText(card.symbol, fontSize = Akarui.appearance.characterSize.sp)
+        card.picture?.let { picture -> KanjiPicture(picture, size = PICTURE_SIZE) }
     }
 }
 

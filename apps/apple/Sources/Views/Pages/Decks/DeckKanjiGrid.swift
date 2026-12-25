@@ -87,6 +87,8 @@ private struct DeckKanjiButton: View {
                 JapaneseText(shownReading, size: 11, color: akarui.colors.muted)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+
+                MasteryStars(starCount: kanji.starCount, mostStars: kanji.mostStars, size: 8)
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 4)
@@ -145,6 +147,7 @@ private struct DeckKanjiButton: View {
         default: "not started"
         }
         let readingKind = hasKunReading ? "kun reading" : "on reading"
-        return "\(kanji.symbol), \(kanji.meaning), \(readingKind) \(shownReading), \(knowledge)"
+        let stars = MasteryStars.spokenStars(kanji.starCount, of: kanji.mostStars)
+        return "\(kanji.symbol), \(kanji.meaning), \(readingKind) \(shownReading), \(knowledge), \(stars)"
     }
 }

@@ -96,6 +96,12 @@ public sealed class CharacterDialog
         var column = Ui.Column(Theme.Gap);
         contentColumn = column;
         column.Children.Add(CreateHeader(current));
+
+        if (current.Mastery is { } mastery)
+        {
+            column.Children.Add(MasteryStars.CreateWithDescription(mastery, Theme));
+        }
+
         column.Children.Add(CreateReadingChoices("On’yomi on the card", "on", current.OnReadingChoices));
         column.Children.Add(CreateReadingChoices("Kun’yomi on the card", "kun", current.KunReadingChoices));
         AddRepeatSwitch(column, current);

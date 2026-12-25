@@ -63,11 +63,16 @@ public static class CharacterCardView
 
         var symbol = Ui.Japanese(card.Symbol, theme, theme.CharacterSize);
         symbol.SetHalign(Gtk.Align.Center);
-        column.Append(symbol);
+        column.Append(card.Picture is { } picture ? CreateSymbolWithPicture(symbol, picture, theme) : symbol);
 
         if (card.ShowsMeaning && card.Meaning != "")
         {
             column.Append(Ui.Centered(Ui.Text(card.Meaning, "title-text")));
+        }
+
+        if (card.Picture is { Hint: var hint })
+        {
+            column.Append(Ui.Centered(Ui.Muted(hint)));
         }
 
         if (card.Kana is KanaPresentation kana)
@@ -101,6 +106,15 @@ public static class CharacterCardView
         }
 
         return column;
+    }
+
+    /// <summary>The kanji, and beside it the picture that helps to remember it.</summary>
+    private static Gtk.Box CreateSymbolWithPicture(Gtk.Label symbol, PicturePresentation picture, Theme theme)
+    {
+        var row = Ui.Row(24, symbol, KanjiPictureView.Create(picture, theme, theme.CharacterSize));
+        row.SetHalign(Gtk.Align.Center);
+
+        return row;
     }
 
     private static Gtk.Box CreateKanaLine(KanaPresentation kana, CardPresentation card, AppState app)

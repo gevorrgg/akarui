@@ -55,10 +55,24 @@ data class CardPresentation(
     val mainSound: String = "",
     val strokeCount: Int = 0,
     val facts: String = "",
+    /** Only where the card is there to be learned from, and only for some simple kanji. */
+    val picture: PicturePresentation? = null,
 ) {
     val isKanji: Boolean
         get() = script == "kanji"
 }
+
+/** One shape of a picture, in the 109 by 109 box of KanjiVG: filled and outlined, or only a line. */
+@Serializable
+data class PictureShape(val path: String, val isFilled: Boolean)
+
+/** A drawing that helps to remember a kanji: its shapes in order, then the strokes of the kanji on top. */
+@Serializable
+data class PicturePresentation(val hint: String, val shapes: List<PictureShape>, val strokes: List<String>)
+
+/** The stars of a character, one for each thing the learner can do with it, and what comes next. */
+@Serializable
+data class Mastery(val starCount: Int, val mostStars: Int, val description: String)
 
 @Serializable
 data class StrokePoint(val x: Double, val y: Double)
@@ -146,6 +160,8 @@ data class CharacterDetail(
     val kunReadingChoices: List<ReadingChoice> = emptyList(),
     val words: List<WordPresentation> = emptyList(),
     val isIntroduced: Boolean,
+    /** Nothing before the character was met. */
+    val mastery: Mastery? = null,
     val isListed: Boolean,
     /** Whether the learner marked it "Repeat more often". */
     val isRepeatedOften: Boolean = false,

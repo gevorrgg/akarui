@@ -49,7 +49,9 @@ public sealed record DeckKanji(
     string State,
     string Meaning = "",
     string KunReading = "",
-    string OnReading = "");
+    string OnReading = "",
+    int StarCount = 0,
+    int MostStars = 0);
 
 /// <summary>The answer to deck and to the commands that change one.</summary>
 public sealed record DeckDetail(

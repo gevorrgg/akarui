@@ -202,7 +202,7 @@ public sealed class DeckPage
         readingLabel.SetWrap(false);
         readingLabel.SetEllipsize(Pango.EllipsizeMode.End);
 
-        var content = Ui.Column(2, Ui.Japanese(kanji.Symbol, Theme, 36), meaning, readingLabel);
+        var content = Ui.Column(2, Ui.Japanese(kanji.Symbol, Theme, 36), meaning, readingLabel, MasteryStars.Create(kanji.StarCount, kanji.MostStars, "small-stars"));
         var button = Gtk.Button.New();
         button.SetChild(content);
         button.AddCssClass("flat");
@@ -210,7 +210,7 @@ public sealed class DeckPage
         button.AddCssClass(kanji.State);
         button.SetSizeRequest(88, -1);
         var stateName = kanji.State switch { "learned" => "learned", "learning" => "learning", _ => "not started" };
-        button.SetTooltipText($"{kanji.Symbol}, {kanji.Meaning}, {reading}, {stateName}");
+        button.SetTooltipText($"{kanji.Symbol}, {kanji.Meaning}, {reading}, {stateName}, {MasteryWording.Stars(kanji.StarCount, kanji.MostStars)}");
         button.OnClicked += (_, _) => _ = OpenCharacterAsync(kanji.Symbol);
         navigator.Peek.AttachCharacter(button, () => kanji.Symbol, app.Engine, Theme);
 

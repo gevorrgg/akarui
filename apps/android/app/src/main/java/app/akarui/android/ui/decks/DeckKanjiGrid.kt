@@ -25,6 +25,8 @@ import app.akarui.android.AppState
 import app.akarui.android.protocol.DeckKanji
 import app.akarui.android.ui.components.CharacterPeekCard
 import app.akarui.android.ui.components.JapaneseText
+import app.akarui.android.ui.components.MasteryStars
+import app.akarui.android.ui.components.spokenStars
 import app.akarui.android.ui.components.tapOrPeek
 import app.akarui.android.ui.theme.Akarui
 
@@ -62,13 +64,14 @@ private fun DeckKanjiItem(state: AppState, kanji: DeckKanji, open: () -> Unit) {
             .then(outlineModifier)
             .tapOrPeek("Open ${kanji.symbol}", onTap = open) { CharacterPeekCard(state, kanji.symbol) }
             .padding(vertical = 8.dp, horizontal = 4.dp)
-            .semantics { contentDescription = "${kanji.symbol}, ${kanji.meaning}, $reading, ${spokenKnowledgeState(kanji.state)}" },
+            .semantics { contentDescription = "${kanji.symbol}, ${kanji.meaning}, $reading, ${spokenKnowledgeState(kanji.state)}, ${spokenStars(kanji.starCount, kanji.mostStars)}" },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         JapaneseText(kanji.symbol, fontSize = 36.sp)
         Text(kanji.meaning, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         JapaneseText(reading, fontSize = 11.sp, color = colors.muted)
+        MasteryStars(kanji.starCount, kanji.mostStars, fontSize = 11.sp)
     }
 }
 

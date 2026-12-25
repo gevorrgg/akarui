@@ -58,6 +58,8 @@ data class DeckKanji(
     val onReading: String = "",
     /** "new", "learning" or "learned", as Cards counts them (learned is Strong there). */
     val state: String,
+    val starCount: Int = 0,
+    val mostStars: Int = 0,
 )
 
 /** The answer to deck and to the commands that change one. */

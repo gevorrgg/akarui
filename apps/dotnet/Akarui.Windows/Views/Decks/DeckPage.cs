@@ -195,7 +195,7 @@ public sealed class DeckPage
         var color = KanjiTiles.StateColor(kanji.State, Theme);
         var button = new Button
         {
-            Content = Ui.Column(2, symbol, meaning, readingText),
+            Content = Ui.Column(2, symbol, meaning, readingText, MasteryStars.Create(kanji.StarCount, kanji.MostStars, Theme, 11)),
             Width = 88,
             Padding = new Thickness(4, 8, 4, 8),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
@@ -205,7 +205,7 @@ public sealed class DeckPage
         };
 
         var stateName = kanji.State switch { "learned" => "learned", "learning" => "learning", _ => "not started" };
-        var description = $"{kanji.Symbol}, {kanji.Meaning}, {reading}, {stateName}";
+        var description = $"{kanji.Symbol}, {kanji.Meaning}, {reading}, {stateName}, {MasteryWording.Stars(kanji.StarCount, kanji.MostStars)}";
         AutomationProperties.SetName(button, description);
         ToolTipService.SetToolTip(button, description);
         button.Click += (_, _) =>

@@ -56,6 +56,7 @@ public sealed class Theme(ThemeColors colors)
     public Rgba Ink => Rgba.Parse(Colors.Ink);
     public Rgba Muted => Rgba.Parse(Colors.Muted);
     public Rgba Ghost => Rgba.Parse(Colors.Ghost);
+    public Rgba AccentSoft => Rgba.Parse(Colors.AccentSoft);
     public Rgba Accent => Rgba.Parse(Colors.Accent);
     public Rgba Surface => Rgba.Parse(Colors.Surface);
     public Rgba Good => Rgba.Parse(Colors.Good);
@@ -94,6 +95,8 @@ public sealed class Theme(ThemeColors colors)
             .muted { color: {{c.Muted}}; }
             .accent-text { color: {{c.Accent}}; }
             .caption-text { font-size: 13px; }
+            .ghost-text { color: {{c.Ghost}}; }
+            .small-stars { font-size: 11px; }
             .body-large { font-size: 17px; }
             .title-text { font-size: 22px; font-weight: 600; }
             .headline-text { font-size: 28px; font-weight: 600; }
