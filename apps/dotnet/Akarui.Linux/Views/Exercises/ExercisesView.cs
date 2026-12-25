@@ -10,7 +10,7 @@ namespace Akarui.Linux.Views;
 /// <summary>
 /// Exercises as on the Mac: one column that lists what can be started (the session types, the JLPT
 /// levels, liked exercises, then the library of exercises by kind); every row starts its session at
-/// once. The gear opens Exercise Settings as a page of its own (see ExercisesView.ExerciseSettings.cs),
+/// once. Difficult cards open a page of their own (see ExercisesView.DifficultCards.cs). The gear opens Exercise Settings as a page of its own (see ExercisesView.ExerciseSettings.cs),
 /// and Back returns here.
 /// </summary>
 public sealed partial class ExercisesView(AppState app, INavigator navigator) : AppView(app, navigator)
@@ -22,6 +22,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     private readonly Gtk.Box homeColumn = Ui.Column(24);
     private ProfilesState profiles = null!;
     private List<ExerciseInfo> exercises = [];
+    private RepeatsState repeats = null!;
     private IReadOnlyList<SettingsSection> learningSections = [];
     private IReadOnlyList<NamedChoice> categories = [];
 
@@ -42,6 +43,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     {
         profiles = await App.Engine.SendAsync<ProfilesState>("profiles");
         exercises = await App.Engine.SendAsync<List<ExerciseInfo>>("exercises");
+        repeats = await App.Engine.SendAsync<RepeatsState>("repeats");
         var settings = await App.Engine.SendAsync<SettingsState>("settings");
         learningSections = settings.Sections.Where(section => section.IsForLearning).ToList();
         var activeSessionType = await App.Engine.SendAsync("profile.get", new { id = profiles.ActiveProfileId });
@@ -115,6 +117,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     {
         Ui.RemoveAllChildren(homeColumn);
         homeColumn.Append(SessionTypesSection());
+        homeColumn.Append(DifficultCardsSection());
         homeColumn.Append(JlptLevelsSection());
 
         if (FavoritesSection() is { } favorites)
@@ -210,24 +213,36 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
         return row;
     }
 
-    /// <summary>One kind of exercise: a row that starts a session of all of them, then each exercise, liked ones first.</summary>
+    /// <summary>One kind of exercise: a row that starts a session of all of them, then the exercises of the learning plan and the extra ones.</summary>
     private Adw.NavigationPage CreateCategoryPage(NamedChoice category)
     {
         var practice = Adw.PreferencesGroup.New();
         var focus = new SessionFocus(Category: category.Value);
         practice.Add(ExerciseRows.LaunchRow(ExerciseIcons.Category(category.Value), $"Practice {category.Label}", category.Description, null, () => Navigator.StartSession(focus: focus)));
 
-        var list = ExerciseRows.Group("Exercises");
+        var column = Ui.Column(24, practice);
+        var exercisesOfKind = ExercisesLikedFirst(category.Value);
 
-        foreach (var exercise in ExercisesLikedFirst(category.Value))
-        {
-            list.Add(ExerciseLaunchRow(exercise));
-        }
-
-        var note = "Click an exercise to practise only it. A heart brings it up more often in mixed sessions, a thumbs-down less often.";
-        var column = Ui.Column(24, practice, ExerciseRows.Section(list, note));
+        AddExerciseGroup(column, "Main exercises", exercisesOfKind.Where(exercise => exercise.IsCore),
+            "Your sessions are made of these. A heart brings one up more often, a thumbs-down less often.");
+        AddExerciseGroup(column, "Extra exercises", exercisesOfKind.Where(exercise => !exercise.IsCore),
+            "Click one to practise only it. A heart brings it into your sessions too.");
 
         return SubPage(category.Label, column);
+    }
+
+    private void AddExerciseGroup(Gtk.Box column, string title, IEnumerable<ExerciseInfo> exercisesOfGroup, string note)
+    {
+        var rows = exercisesOfGroup.Select(ExerciseLaunchRow).ToList();
+
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        var group = ExerciseRows.Group(title);
+        rows.ForEach(group.Add);
+        column.Append(ExerciseRows.Section(group, note));
     }
 
     /// <summary>A page pushed over the list, with its own title and a Back button.</summary>

@@ -38,11 +38,22 @@ public sealed class AppState : IDisposable
     /// <summary>Raised after progress changed outside a session: an import, a sync, an erase.</summary>
     public event Action? ProgressReplaced;
 
+    /// <summary>
+    /// Another folder for the data, when the environment variable AKARUI_DATA_FOLDER names one: for
+    /// trying the app out without touching the learner's own progress.
+    /// </summary>
+    private static string? ChosenDataFolder => Environment.GetEnvironmentVariable("AKARUI_DATA_FOLDER") is { Length: > 0 } folder ? folder : null;
+
     /// <summary>Where Akarui keeps its data on this computer.</summary>
     public static string DataFolder
     {
         get
         {
+            if (ChosenDataFolder is string chosenFolder)
+            {
+                return chosenFolder;
+            }
+
             var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
             return Path.Combine(localData, "Akarui");
@@ -63,6 +74,13 @@ public sealed class AppState : IDisposable
     /// <summary>Creates the data folder, taking over the one of the app's former name the first time.</summary>
     public static void EnsureDataFolder()
     {
+        if (ChosenDataFolder is string chosenFolder)
+        {
+            Directory.CreateDirectory(chosenFolder);
+
+            return;
+        }
+
         FormerDataFolder.MoveIntoPlace(FormerFolder, DataFolder);
     }
 

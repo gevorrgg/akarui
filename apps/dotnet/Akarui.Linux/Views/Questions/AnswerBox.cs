@@ -89,6 +89,17 @@ public sealed class AnswerBox
         }
     }
 
+    /// <summary>Takes no more typing and shows the answer in green when it was right.</summary>
+    public void ShowResult(bool isRight)
+    {
+        Entry.SetEditable(false);
+
+        if (isRight)
+        {
+            Entry.AddCssClass("right-answer");
+        }
+    }
+
     /// <summary>The answer as typed, with a final "n" turned into ん for kana answers.</summary>
     public async Task<string> ReadFinishedTextAsync()
     {

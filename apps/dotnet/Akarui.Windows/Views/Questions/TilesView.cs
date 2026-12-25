@@ -19,6 +19,7 @@ public sealed class TilesView : QuestionView
     private readonly WrapPanel supply = new() { Spacing = 8, CentersLines = true };
     private readonly Button checkButton;
     private readonly StackPanel column;
+    private bool isShownAsRight;
 
     public TilesView(QuestionContext context) : base(context)
     {
@@ -63,9 +64,12 @@ public sealed class TilesView : QuestionView
             Height = 68,
             CornerRadius = new CornerRadius(Theme.ControlRadius),
             BorderThickness = new Thickness(2),
-            BorderBrush = new SolidColorBrush(isFilled ? Theme.Accent : Theme.Ghost),
-            Background = new SolidColorBrush(isFilled ? Theme.AccentSoft : Theme.Page),
-            IsEnabled = isFilled && !IsAnswered,
+            BorderBrush = new SolidColorBrush(isShownAsRight ? Theme.Good : isFilled ? Theme.Accent : Theme.Ghost),
+            Background = new SolidColorBrush(isShownAsRight ? Theme.GoodSoft : isFilled ? Theme.AccentSoft : Theme.Page),
+            // Not disabled after the answer: a disabled button would lose its colour.
+            IsEnabled = isFilled,
+            IsHitTestVisible = !IsAnswered,
+            IsTabStop = !IsAnswered,
         };
 
         AutomationProperties.SetName(slot, isFilled ? $"Remove {tile}" : "Empty");
@@ -128,12 +132,17 @@ public sealed class TilesView : QuestionView
 
     public override void ShowResult(Feedback feedback)
     {
+        isShownAsRight = feedback.IsPassed;
         Redraw();
         supply.Visibility = Visibility.Collapsed;
         checkButton.Visibility = Visibility.Collapsed;
 
-        var separator = question.ShowsComponentNames ? " + " : "";
-        var solution = string.Join(separator, question.Solution);
-        column.Children.Add(TypingView.CreateSolutionLine(solution, isJapanese: true, Theme));
+        // The parts of a kanji are not in the panel below, which names the kanji itself.
+        var missedTheParts = question.ShowsComponentNames && !feedback.IsPassed;
+
+        if (missedTheParts)
+        {
+            column.Children.Add(Ui.Centered(Ui.Japanese(string.Join(" + ", question.Solution), Theme, Ui.TitleSize)));
+        }
     }
 }

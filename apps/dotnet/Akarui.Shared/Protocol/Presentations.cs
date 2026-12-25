@@ -73,6 +73,9 @@ public sealed record ActivitySquares(
     int StreakDays,
     string StreakText);
 
+/// <summary>The offer to mark a whole alphabet as known, with the question to confirm it.</summary>
+public sealed record KanaToConfirm(string Script, string ButtonLabel, string Title, string Question, string ConfirmLabel);
+
 public sealed record HomeState(
     string Script,
     IReadOnlyList<Choice> Scripts,
@@ -85,7 +88,8 @@ public sealed record HomeState(
     string LimitText,
     TodaySummary Today,
     ActivitySquares Activity,
-    bool HasStarted);
+    bool HasStarted,
+    KanaToConfirm? KanaToConfirm = null);
 
 // One character
 
@@ -105,8 +109,16 @@ public sealed record CharacterDetail(
     IReadOnlyList<WordPresentation> Words,
     bool IsIntroduced,
     bool IsListed,
+    /// <summary>Whether the learner marked it "Repeat more often".</summary>
+    bool IsRepeatedOften,
     IReadOnlyList<SkillPresentation> Skills,
     string Note);
+
+/// <summary>A card on the page of difficult cards. MissText says how often it was missed, or nothing.</summary>
+public sealed record DifficultCard(string Symbol, string Meaning, string MissText);
+
+/// <summary>The cards marked "Repeat more often", and those the learner often misses without a mark.</summary>
+public sealed record RepeatsState(IReadOnlyList<DifficultCard> Marked, IReadOnlyList<DifficultCard> Suggested);
 
 public sealed record CharacterTile(string Symbol, bool IsIntroduced, double Strength);
 
@@ -216,7 +228,9 @@ public sealed record ExerciseInfo(
     /// <summary>False when it needs a voice the device does not have.</summary>
     bool CanBeHeard = true,
     /// <summary>"like", "dislike" or "neutral": liked ones come more often in mixed sessions.</summary>
-    string Preference = "neutral");
+    string Preference = "neutral",
+    /// <summary>Whether it is part of the learning plan for the chosen script; the others are extra.</summary>
+    bool IsCore = false);
 
 public sealed record BackupExport(string FileName, string Text, int CharacterCount);
 

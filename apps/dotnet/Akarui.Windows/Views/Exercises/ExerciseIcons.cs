@@ -17,7 +17,7 @@ public static class ExerciseIcons
     public static readonly int[] JlptLevelsEasiestFirst = [5, 4, 3, 2, 1];
 
     private const string Blue = "#1F74F0";
-    private const string Orange = "#F28A00";
+    private const string Sky = "#2D9CDB";
     private const string Teal = "#1FA8B0";
     private const string Pink = "#EC3C6C";
     private const string Purple = "#9A4FD8";
@@ -66,7 +66,7 @@ public static class ExerciseIcons
     public static Border SessionType(string sessionTypeId) => sessionTypeId switch
     {
         "smart" => SymbolTile(SparklesGlyph, Blue),
-        "writer" => SymbolTile(Glyphs.Pencil, Orange),
+        "writer" => SymbolTile(Glyphs.Pencil, Sky),
         "reader" => SymbolTile(Glyphs.Reading, Teal),
         "listener" => SymbolTile(HearingGlyph, Pink),
         "five-way" => SymbolTile(ShuffleGlyph, Purple),
@@ -74,12 +74,15 @@ public static class ExerciseIcons
         _ => SymbolTile(Glyphs.Options, Gray),
     };
 
+    /// <summary>The symbol of the cards marked "Repeat more often".</summary>
+    public static Border DifficultCards() => SymbolTile(Glyphs.Sync, Blue);
+
     /// <summary>The symbol of a kind of exercise.</summary>
     public static Border Category(string category) => category switch
     {
         "recognition" => SymbolTile(EyeGlyph, Indigo),
         "reading" => SymbolTile(Glyphs.Reading, Teal),
-        "writing" => SymbolTile(Glyphs.Pencil, Orange),
+        "writing" => SymbolTile(Glyphs.Pencil, Sky),
         "listening" => SymbolTile(HearingGlyph, Pink),
         "vocabulary" => SymbolTile(ChatGlyph, Green),
         "structure" => SymbolTile(GridGlyph, Brown),

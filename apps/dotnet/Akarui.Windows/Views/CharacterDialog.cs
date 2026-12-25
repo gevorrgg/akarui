@@ -20,10 +20,21 @@ public sealed class CharacterDialog
     private readonly AppState app;
     private readonly INavigator navigator;
     private readonly string symbol;
+    /// <summary>The width of the content when the window has room for it.</summary>
+    private const double FullContentWidth = 640;
+
+    /// <summary>The space the dialog keeps on both sides of its content together.</summary>
+    private const double DialogSideSpace = 50;
+
+    /// <summary>Below this width the strokes go under the card instead of beside it.</summary>
+    private const double WidthForStrokesBesideCard = 560;
+
     private readonly ContentDialog dialog;
     private readonly ScrollViewer body = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
     private CharacterDetail? detail;
     private TextBox? noteBox;
+    private StackPanel? contentColumn;
+    private StackPanel? strokeOrder;
     private CancellationTokenSource? strokeAnimation;
 
     public CharacterDialog(AppState app, INavigator navigator, string symbol)
@@ -59,18 +70,35 @@ public sealed class CharacterDialog
     {
         detail = await app.Engine.SendAsync<CharacterDetail>("character", new { symbol });
         ShowDetail();
+        navigator.XamlRoot.Changed += OnWindowChanged;
         await dialog.ShowAsync();
+        navigator.XamlRoot.Changed -= OnWindowChanged;
         strokeAnimation?.Cancel();
+    }
+
+    private void OnWindowChanged(XamlRoot window, XamlRootChangedEventArgs change) => FitToWindow();
+
+    /// <summary>A dialog does not shrink its content by itself, so in a narrow window it would be cut off.</summary>
+    private void FitToWindow()
+    {
+        var availableWidth = navigator.XamlRoot.Size.Width - DialogSideSpace;
+        var contentWidth = Math.Clamp(availableWidth, 0, FullContentWidth);
+        var isBesideCard = contentWidth >= WidthForStrokesBesideCard;
+
+        contentColumn!.Width = contentWidth;
+        Grid.SetColumn(strokeOrder!, isBesideCard ? 1 : 0);
+        Grid.SetRow(strokeOrder!, isBesideCard ? 0 : 1);
     }
 
     private void ShowDetail()
     {
         var current = detail!;
         var column = Ui.Column(Theme.Gap);
-        column.Width = 640;
+        contentColumn = column;
         column.Children.Add(CreateHeader(current));
         column.Children.Add(CreateReadingChoices("On’yomi on the card", "on", current.OnReadingChoices));
         column.Children.Add(CreateReadingChoices("Kun’yomi on the card", "kun", current.KunReadingChoices));
+        AddRepeatSwitch(column, current);
         column.Children.Add(Ui.Divider(Theme));
         column.Children.Add(CreatePracticeArea(current));
         AddWords(column, current);
@@ -78,21 +106,24 @@ public sealed class CharacterDialog
         column.Children.Add(CreateNoteBox(current));
         column.Children.Add(CreateActions(current));
         body.Content = column;
+        FitToWindow();
     }
 
     // The character and its strokes
 
     private Grid CreateHeader(CharacterDetail current)
     {
-        var header = new Grid { ColumnSpacing = 24 };
+        var header = new Grid { ColumnSpacing = 24, RowSpacing = 12 };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var card = CharacterCardView.Create(current.Card with { Words = [] }, app);
-        var strokes = CreateStrokeOrder(current.Strokes);
-        Grid.SetColumn(strokes, 1);
+        strokeOrder = CreateStrokeOrder(current.Strokes);
+        strokeOrder.HorizontalAlignment = HorizontalAlignment.Center;
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         header.Children.Add(card);
-        header.Children.Add(strokes);
+        header.Children.Add(strokeOrder);
 
         return header;
     }
@@ -263,6 +294,22 @@ public sealed class CharacterDialog
             row.Children.Add(nextReview);
             column.Children.Add(row);
         }
+    }
+
+    /// <summary>"Repeat more often", for a character that has been met: only those are repeated at all.</summary>
+    private void AddRepeatSwitch(StackPanel column, CharacterDetail current)
+    {
+        if (current.IsIntroduced)
+        {
+            var description = "For a difficult card: it comes back about twice as often";
+            column.Children.Add(SettingRows.SwitchRow(Theme, "Repeat more often", description, current.IsRepeatedOften, isRepeated => _ = RepeatMoreOftenAsync(isRepeated)));
+        }
+    }
+
+    private async Task RepeatMoreOftenAsync(bool isRepeated)
+    {
+        detail = await app.Engine.SendAsync<CharacterDetail>("character.repeat-often", new { symbol, isRepeated });
+        HasChangedCharacter = true;
     }
 
     // Note and actions

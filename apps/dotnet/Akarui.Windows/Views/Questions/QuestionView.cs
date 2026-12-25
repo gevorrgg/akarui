@@ -139,6 +139,7 @@ public abstract class QuestionView : UserControl
             SelectionQuestion => new SelectionView(context),
             TypingQuestion => new TypingView(context),
             DrawingQuestion => new DrawingView(context),
+            WordDrawingQuestion => new WordDrawingView(context),
             StrokeOrderQuestion => new StrokeOrderView(context),
             PairingQuestion => new PairingView(context),
             TilesQuestion => new TilesView(context),

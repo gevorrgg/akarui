@@ -5,229 +5,109 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Media;
 
 namespace Akarui.Windows.Views;
 
 /// <summary>
-/// The result of an answer: whether it was right and why, the character with its readings, how
-/// well the learner knew it (with when it comes back for each choice), and why it was asked now.
+/// What stands below an answered question. A right answer needs nothing but Continue: the question
+/// itself shows it in green. After a miss: the correct answer with its sound, one line of explanation,
+/// and for typed answers "I was right".
 /// </summary>
 public sealed class FeedbackPanel : UserControl
 {
-    private readonly Feedback feedback;
+    private const double MaximumWidth = 680;
+
     private readonly AppState app;
-    private readonly INavigator navigator;
-    private readonly Func<string, Task> onContinue;
-    private readonly List<ToggleButton> ratingButtons = [];
-    private readonly TextBlock headline;
-    private readonly Border frame;
-    private readonly TextBlock reasonText;
-    private string chosenRating;
-    private bool isOverruled;
+    private readonly Func<bool, Task> onContinue;
+    private bool isContinuing;
 
-    public FeedbackPanel(Feedback feedback, AppState app, INavigator navigator, Func<string, Task> onContinue)
+    /// <param name="onContinue">Goes on; true when the learner says the typed answer was right after all.</param>
+    public FeedbackPanel(Feedback feedback, AppState app, Func<bool, Task> onContinue)
     {
-        this.feedback = feedback;
         this.app = app;
-        this.navigator = navigator;
         this.onContinue = onContinue;
-        chosenRating = feedback.SuggestedRating;
 
-        var theme = app.Theme;
-        headline = Ui.Heading(feedback.Headline, theme, Ui.TitleSize);
-        reasonText = Ui.Muted(feedback.Reason, theme, Ui.CaptionSize);
-        reasonText.Visibility = Visibility.Collapsed;
+        ContinueButton = Ui.PrimaryButton("Continue", async (_, _) => await ContinueAsync());
+        ToolTipService.SetToolTip(ContinueButton, "Continue (Enter)");
 
-        var column = Ui.Column(12, headline);
-        AddExplanation(column, theme);
-        column.Children.Add(CreateCharacterLine(theme));
+        Content = feedback.IsPassed ? CreateRightAnswerPanel() : CreateMissPanel(feedback);
+        MaxWidth = MaximumWidth;
+        AutomationProperties.SetLiveSetting(this, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        AutomationProperties.SetName(this, feedback.IsPassed ? "Right" : $"The correct answer is {feedback.CorrectAnswer.Text}");
+    }
 
-        if (feedback.IsPassed && feedback.Ratings.Count > 0)
+    public Button ContinueButton { get; }
+
+    private Button CreateRightAnswerPanel() => Ui.Centered(ContinueButton);
+
+    private Border CreateMissPanel(Feedback feedback)
+    {
+        var column = Ui.Column(12, CreateCorrectAnswer(feedback.CorrectAnswer));
+
+        if (feedback.Explanation != "")
         {
-            column.Children.Add(CreateRatings(theme));
+            column.Children.Add(Ui.Text(feedback.Explanation, app.Theme));
         }
 
-        column.Children.Add(CreateActions());
-        column.Children.Add(reasonText);
+        column.Children.Add(CreateButtons(feedback.CanBeOverruled));
 
-        frame = Ui.Surface(column, theme.ToneSoftColor(feedback.Tone), Theme.CardRadius, 20);
-        frame.MaxWidth = 680;
-        AutomationProperties.SetLiveSetting(frame, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        AutomationProperties.SetName(frame, feedback.Headline);
-        ShowTone(feedback.Tone);
-        Content = frame;
+        return Ui.Surface(column, app.Theme.Surface, Theme.CardRadius, 20);
     }
 
-    public Button? ContinueButton { get; private set; }
-
-    private void ShowTone(string tone)
+    /// <summary>The word or character, its reading and meaning, and a speaker.</summary>
+    private Grid CreateCorrectAnswer(CorrectAnswer answer)
     {
         var theme = app.Theme;
-        headline.Foreground = new SolidColorBrush(theme.ToneColor(tone));
-        frame.Background = new SolidColorBrush(theme.ToneSoftColor(tone));
-    }
-
-    private void AddExplanation(StackPanel column, Theme theme)
-    {
-        var explanations = new[] { feedback.Note, feedback.ConfusionText, feedback.TrapAdvice };
-
-        foreach (var explanation in explanations)
-        {
-            if (!string.IsNullOrEmpty(explanation))
-            {
-                column.Children.Add(Ui.Text(explanation, theme));
-            }
-        }
-    }
-
-    /// <summary>The character, its meaning and readings with sound. Clicking it opens the card.</summary>
-    private Grid CreateCharacterLine(Theme theme)
-    {
-        var line = feedback.CharacterLine;
         var row = new Grid { ColumnSpacing = 16 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var symbolButton = new Button
+        var written = Ui.Japanese(answer.Text, theme, Ui.DisplaySize);
+        written.TextWrapping = TextWrapping.NoWrap;
+
+        var details = Ui.Column(0);
+        details.VerticalAlignment = VerticalAlignment.Center;
+
+        if (answer.Reading != "")
         {
-            Content = Ui.Row(12, Ui.Japanese(line.Symbol, theme, 44), CenteredVertically(Ui.Text(line.Meaning, theme, Ui.BodyLargeSize))),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(6, 0, 10, 0),
-        };
-
-        AutomationProperties.SetName(symbolButton, $"Open the card for {line.Symbol}");
-        ToolTipService.SetToolTip(symbolButton, "Open the card");
-        symbolButton.Click += async (_, _) => await navigator.OpenCharacterAsync(line.Symbol);
-
-        var readings = new WrapPanel { Spacing = 14, VerticalAlignment = VerticalAlignment.Center };
-
-        foreach (var reading in line.Readings)
-        {
-            var readingText = CharacterCardView.CreateReadingText(reading, theme, Ui.BodyLargeSize);
-            readingText.VerticalAlignment = VerticalAlignment.Center;
-            var speaker = CharacterCardView.SpeakerButton(reading.Spoken, $"Play {reading.Label}", app);
-            readings.Children.Add(Ui.Row(2, readingText, speaker));
+            details.Children.Add(Ui.Japanese(answer.Reading, theme, Ui.BodyLargeSize));
         }
 
-        Grid.SetColumn(readings, 1);
-        row.Children.Add(symbolButton);
-        row.Children.Add(readings);
+        var meaning = Ui.Text(answer.Meaning, theme, Ui.BodyLargeSize);
+        meaning.FontWeight = FontWeights.SemiBold;
+        details.Children.Add(meaning);
+
+        var speaker = CharacterCardView.SpeakerButton(answer.Speech, $"Play {answer.Text}", app);
+        speaker.VerticalAlignment = VerticalAlignment.Center;
+
+        Grid.SetColumn(details, 1);
+        Grid.SetColumn(speaker, 2);
+        row.Children.Add(written);
+        row.Children.Add(details);
+        row.Children.Add(speaker);
 
         return row;
     }
 
-    private static T CenteredVertically<T>(T element) where T : FrameworkElement
+    private StackPanel CreateButtons(bool canBeOverruled)
     {
-        element.VerticalAlignment = VerticalAlignment.Center;
+        var buttons = Ui.Row(8);
+        buttons.HorizontalAlignment = HorizontalAlignment.Right;
 
-        return element;
-    }
-
-    /// <summary>Again · Hard · Good · Easy, each with the time until it comes back.</summary>
-    private Grid CreateRatings(Theme theme)
-    {
-        var grid = new Grid { ColumnSpacing = 8 };
-        AutomationProperties.SetName(grid, "How well did you know it?");
-
-        for (var index = 0; index < feedback.Ratings.Count; index++)
+        if (canBeOverruled)
         {
-            var rating = feedback.Ratings[index];
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-            var label = new TextBlock { Text = rating.Label, FontSize = Ui.BodySize, HorizontalAlignment = HorizontalAlignment.Center };
-            var interval = new TextBlock { Text = rating.IntervalText, FontSize = Ui.CaptionSize, Opacity = 0.75, HorizontalAlignment = HorizontalAlignment.Center };
-            var button = new ToggleButton
-            {
-                Content = Ui.Column(0, label, interval),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                CornerRadius = new CornerRadius(Theme.ControlRadius),
-                Padding = new Thickness(8, 6, 8, 7),
-                Tag = rating.Rating,
-            };
-
-            ToolTipService.SetToolTip(button, $"{rating.Label}: back in {rating.IntervalText} (key {index + 1})");
-            button.Click += (_, _) => ChooseRating(rating.Rating);
-            Grid.SetColumn(button, index);
-            ratingButtons.Add(button);
-            grid.Children.Add(button);
-        }
-
-        ShowChosenRating();
-
-        return grid;
-    }
-
-    public void ChooseRating(string rating)
-    {
-        chosenRating = rating;
-        ShowChosenRating();
-    }
-
-    /// <summary>Chooses a rating by its position, for the keys 1 to 4.</summary>
-    public void ChooseRatingAt(int index)
-    {
-        var isAvailable = index >= 0 && index < feedback.Ratings.Count;
-
-        if (isAvailable)
-        {
-            ChooseRating(feedback.Ratings[index].Rating);
-        }
-    }
-
-    private void ShowChosenRating()
-    {
-        foreach (var button in ratingButtons)
-        {
-            button.IsChecked = (string)button.Tag == chosenRating;
-        }
-    }
-
-    private StackPanel CreateActions()
-    {
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-
-        if (!string.IsNullOrEmpty(feedback.Reason))
-        {
-            var whyButton = Ui.TextButton("Why now?", (_, _) => ToggleReason());
-            actions.Children.Add(whyButton);
-        }
-
-        if (feedback.CanBeOverruled)
-        {
-            var overruleButton = Ui.QuietButton("I was right", (sender, _) => Overrule((Button)sender));
+            var overruleButton = Ui.QuietButton("I was right", async (_, _) => await ContinueAsync(wasRight: true));
             ToolTipService.SetToolTip(overruleButton, "Count it as correct, for example for a typo or an answer with the same meaning");
-            actions.Children.Add(overruleButton);
+            buttons.Children.Add(overruleButton);
         }
 
-        ContinueButton = Ui.PrimaryButton("Continue", async (_, _) => await ContinueAsync());
-        ToolTipService.SetToolTip(ContinueButton, "Continue (Enter)");
-        actions.Children.Add(ContinueButton);
+        buttons.Children.Add(ContinueButton);
 
-        return actions;
+        return buttons;
     }
 
-    private void ToggleReason()
-    {
-        var isShown = reasonText.Visibility == Visibility.Visible;
-        reasonText.Visibility = isShown ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    /// <summary>The learner knows the typed answer was right after all; it counts as Good.</summary>
-    private void Overrule(Button overruleButton)
-    {
-        isOverruled = true;
-        chosenRating = "good";
-        headline.Text = "Counted as correct";
-        overruleButton.Visibility = Visibility.Collapsed;
-        ShowTone("good");
-    }
-
-    private bool isContinuing;
-
-    public async Task ContinueAsync()
+    public async Task ContinueAsync(bool wasRight = false)
     {
         if (isContinuing)
         {
@@ -235,7 +115,6 @@ public sealed class FeedbackPanel : UserControl
         }
 
         isContinuing = true;
-        var rating = isOverruled ? "good" : chosenRating;
-        await onContinue(rating);
+        await onContinue(wasRight);
     }
 }

@@ -7,9 +7,9 @@ using Akarui.Shared.Protocol;
 namespace Akarui.Linux.Views;
 
 /// <summary>
-/// Studying: a new character to look at, a question, the result, and so on until the session is
-/// done. The engine chooses every step; this view shows it and passes the learner's answers back.
-/// Keyboard: Enter continues, Esc ends the session, 1–9 choose options, 1–4 choose a rating.
+/// Studying: a new character or word to look at, a question, the result, and so on until the session
+/// is done. The engine chooses every step; this view shows it and passes the learner's answers back.
+/// Keyboard: Enter continues, Esc ends the session, 1–9 choose options.
 /// </summary>
 /// <remarks>The summary at the end of a session is built in SessionView.Summary.</remarks>
 public sealed partial class SessionView : AppView
@@ -95,7 +95,7 @@ public sealed partial class SessionView : AppView
 
     // Steps
 
-    /// <summary>Shows the step the engine chose: a new character, a question or the summary. With none of them, the session is over and Learn is shown.</summary>
+    /// <summary>Shows the step the engine chose: a new character or word, a question or the summary. With none of them, the session is over and Learn is shown.</summary>
     private void ShowStep(SessionStep step)
     {
         questionView?.Stop();
@@ -108,7 +108,11 @@ public sealed partial class SessionView : AppView
 
         if (step.IsIntroduction)
         {
-            ShowIntroduction(step);
+            ShowIntroduction(step, CharacterCardView.Create(step.Card!, App));
+        }
+        else if (step.IsWordIntroduction)
+        {
+            ShowIntroduction(step, WordCardView.Create(step.Word!, App));
         }
         else if (step.IsQuestion)
         {
@@ -144,7 +148,7 @@ public sealed partial class SessionView : AppView
         stepClamp.SetChild(message);
     }
 
-    /// <summary>Lays out a step: a small label, the instruction, the body and the buttons under it.</summary>
+    /// <summary>Lays out a step: a small label (only over new cards), the instruction, the body and the buttons under it.</summary>
     private void ShowStepContent(string? label, string? title, Gtk.Widget body, Gtk.Widget? answerBar)
     {
         var column = Ui.Column(Theme.Gap);
@@ -199,13 +203,12 @@ public sealed partial class SessionView : AppView
         return revealer;
     }
 
-    /// <summary>A new character to look at before it is asked: "Got it" goes on, "I know this already" skips it to the reviews.</summary>
-    private void ShowIntroduction(SessionStep step)
+    /// <summary>A new character or word to look at before it is asked: "Got it" goes on, "I know this already" skips it to the reviews.</summary>
+    private void ShowIntroduction(SessionStep step, Gtk.Box card)
     {
-        var card = CharacterCardView.Create(step.Card!, App);
         var knownButton = Ui.QuietButton("I know this already", async () => await RunAsync(MarkAsKnownAsync));
         knownButton.SetTooltipText("Skip it: it will come back only as a review");
-        continueButton = Ui.PrimaryButton("Got it", async () => await RunAsync(ContinueAfterIntroductionAsync));
+        continueButton = Ui.PrimaryButton("Got it", async () => await RunAsync(() => ContinueAsync()));
         continueButton.SetTooltipText("Got it (Enter)");
 
         var buttons = Ui.Row(10, knownButton, continueButton);
@@ -216,9 +219,9 @@ public sealed partial class SessionView : AppView
         SayIfAsked(step.SpeakNow);
     }
 
-    private async Task ContinueAfterIntroductionAsync()
+    private async Task ContinueAsync(bool wasRight = false)
     {
-        ShowStep(await session.ContinueAsync());
+        ShowStep(await session.ContinueAsync(wasRight));
     }
 
     private async Task MarkAsKnownAsync()
@@ -237,7 +240,7 @@ public sealed partial class SessionView : AppView
         giveUpButton = Ui.QuietButton("I don’t know", async () => await RunAsync(GiveUpAsync));
         giveUpButton.SetHalign(Gtk.Align.Center);
 
-        ShowStepContent(step.Label, step.Title, view.Widget, giveUpButton);
+        ShowStepContent(null, step.Title, view.Widget, giveUpButton);
         view.FocusFirstControl();
         SayIfAsked(step.SpeakNow);
     }
@@ -261,7 +264,7 @@ public sealed partial class SessionView : AppView
         ShowFeedback(feedback);
     }
 
-    /// <summary>Marks the answer right or wrong, then shows the result panel with its ratings and Continue.</summary>
+    /// <summary>Marks the answer right or wrong in the question, then shows Continue and, after a miss, the correct answer.</summary>
     private void ShowFeedback(Feedback feedback)
     {
         giveUpButton?.SetVisible(false);
@@ -270,7 +273,7 @@ public sealed partial class SessionView : AppView
         SayIfAsked(feedback.SpeakNow);
         App.PlayEffect(feedback.SoundEffect);
 
-        feedbackPanel = new FeedbackPanel(feedback, App, Navigator, async rating => await RunAsync(() => RateAsync(rating)));
+        feedbackPanel = new FeedbackPanel(feedback, App, async wasRight => await RunAsync(() => ContinueAsync(wasRight)));
         feedbackArea.SetChild(Appear(feedbackPanel.Widget));
         _ = FocusContinueSoonAsync();
     }
@@ -280,11 +283,6 @@ public sealed partial class SessionView : AppView
     {
         await Task.Delay(150);
         feedbackPanel?.ContinueButton.GrabFocus();
-    }
-
-    private async Task RateAsync(string rating)
-    {
-        ShowStep(await session.RateAsync(rating));
     }
 
     /// <summary>Says the Japanese text the engine asked to be heard at this step, if any.</summary>
@@ -342,7 +340,7 @@ public sealed partial class SessionView : AppView
 
     // Keyboard
 
-    /// <summary>Esc ends the session; Enter continues; while the result is shown, 1–4 rate it; other keys go to the question.</summary>
+    /// <summary>Esc ends the session; Enter continues; other keys go to the question until it is answered.</summary>
     public override bool HandleKey(uint key, Gdk.ModifierType modifiers)
     {
         if (key == Gdk.Constants.KEY_Escape)
@@ -369,7 +367,7 @@ public sealed partial class SessionView : AppView
         return questionView?.HandleKey(key) ?? false;
     }
 
-    /// <summary>Keys while the result is shown: Enter continues, 1–4 choose a rating.</summary>
+    /// <summary>While the result is shown, Enter continues.</summary>
     private bool HandleFeedbackKey(uint key)
     {
         var isEnter = key is Gdk.Constants.KEY_Return or Gdk.Constants.KEY_KP_Enter;
@@ -379,16 +377,6 @@ public sealed partial class SessionView : AppView
         if (isEnter && !isOnOtherButton)
         {
             _ = feedbackPanel.ContinueAsync();
-
-            return true;
-        }
-
-        var ratingIndex = (int)key - (int)Gdk.Constants.KEY_1;
-        var isRatingKey = ratingIndex >= 0 && ratingIndex < 4;
-
-        if (isRatingKey)
-        {
-            feedbackPanel.ChooseRatingAt(ratingIndex);
 
             return true;
         }

@@ -24,10 +24,13 @@ public sealed class StudySession(EngineConnection engine)
         return Show(step);
     }
 
-    /// <summary>After a new character has been shown.</summary>
-    public async Task<SessionStep> ContinueAsync()
+    /// <summary>
+    /// Goes on after a new character or word has been shown, or after an answer, which the engine rates.
+    /// </summary>
+    /// <param name="wasRight">The learner says that a typed answer counted as wrong was right after all.</param>
+    public async Task<SessionStep> ContinueAsync(bool wasRight = false)
     {
-        return Show(await engine.SendAsync<SessionStep>("session.continue"));
+        return Show(await engine.SendAsync<SessionStep>("session.continue", new { wasRight }));
     }
 
     public async Task<SessionStep> MarkAsKnownAsync()
@@ -53,12 +56,6 @@ public sealed class StudySession(EngineConnection engine)
         Feedback = await engine.SendAsync<Feedback>("session.answer", new { answer, hasGivenUp, milliseconds });
 
         return Feedback;
-    }
-
-    /// <summary>Moves on with the learner's rating, which the memory model takes into account.</summary>
-    public async Task<SessionStep> RateAsync(string rating)
-    {
-        return Show(await engine.SendAsync<SessionStep>("session.rate", new { rating }));
     }
 
     /// <summary>Ends the session early. Returns the summary, or null when nothing was answered.</summary>

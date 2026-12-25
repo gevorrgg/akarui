@@ -14,7 +14,7 @@ namespace Akarui.Windows.Views;
 /// <summary>
 /// Exercises as on the Mac: one column that lists what can be started (the session types, the JLPT
 /// levels, liked exercises, then the library of exercises by kind); every row starts its session at
-/// once. The gear opens Exercise Settings as a page of its own (see ExercisesView.ExerciseSettings.cs),
+/// once. Difficult cards open a page of their own (see ExercisesView.DifficultCards.cs). The gear opens Exercise Settings as a page of its own (see ExercisesView.ExerciseSettings.cs),
 /// and Back returns here.
 /// </summary>
 public sealed partial class ExercisesView(AppState app, INavigator navigator) : AppView(app, navigator)
@@ -25,6 +25,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     private PageStack stack = null!;
     private ProfilesState profiles = null!;
     private List<ExerciseInfo> exercises = [];
+    private RepeatsState repeats = null!;
     private IReadOnlyList<SettingsSection> learningSections = [];
     private IReadOnlyList<NamedChoice> categories = [];
 
@@ -48,6 +49,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     {
         profiles = await App.Engine.SendAsync<ProfilesState>("profiles");
         exercises = await App.Engine.SendAsync<List<ExerciseInfo>>("exercises");
+        repeats = await App.Engine.SendAsync<RepeatsState>("repeats");
         var settings = await App.Engine.SendAsync<SettingsState>("settings");
         learningSections = settings.Sections.Where(section => section.IsForLearning).ToList();
         var activeSessionType = await App.Engine.SendAsync("profile.get", new { id = profiles.ActiveProfileId });
@@ -105,6 +107,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     {
         homeColumn.Children.Clear();
         homeColumn.Children.Add(SessionTypesSection());
+        homeColumn.Children.Add(DifficultCardsSection());
         homeColumn.Children.Add(JlptLevelsSection());
 
         if (FavoritesSection() is { } favorites)
@@ -184,18 +187,30 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
         return ListRow.Create(Theme, category.Label, category.Description, ExerciseIcons.Category(category.Value), [count], () => stack.Push(CreateCategoryPage(category)));
     }
 
-    /// <summary>One kind of exercise: a row that starts a session of all of them, then each exercise, liked ones first.</summary>
+    /// <summary>One kind of exercise: a row that starts a session of all of them, then the exercises of the learning plan and the extra ones.</summary>
     private FrameworkElement CreateCategoryPage(NamedChoice category)
     {
         var focus = new SessionFocus(Category: category.Value);
         var practiceRow = ExerciseRows.LaunchRow(Theme, ExerciseIcons.Category(category.Value), $"Practice {category.Label}", category.Description, null, () => Navigator.StartSession(focus: focus));
-        var practice = ListGroup.Box([practiceRow], Theme);
+        var column = Ui.Column(24, ListGroup.Box([practiceRow], Theme));
+        var exercisesOfKind = ExercisesLikedFirst(category.Value);
 
-        var rows = ExercisesLikedFirst(category.Value).Select(exercise => (UIElement)ExerciseLaunchRow(exercise));
-        var note = "Click an exercise to practise only it. A heart brings it up more often in mixed sessions, a thumbs-down less often.";
-        var list = ExerciseRows.Section(Theme, "Exercises", rows, note);
+        AddExerciseGroup(column, "Main exercises", exercisesOfKind.Where(exercise => exercise.IsCore),
+            "Your sessions are made of these. A heart brings one up more often, a thumbs-down less often.");
+        AddExerciseGroup(column, "Extra exercises", exercisesOfKind.Where(exercise => !exercise.IsCore),
+            "Click one to practise only it. A heart brings it into your sessions too.");
 
-        return stack.CreatePage(category.Label, CreateScrollingPage(Ui.Column(24, practice, list), PageWidth));
+        return SubPage(category.Label, column);
+    }
+
+    private void AddExerciseGroup(StackPanel column, string title, IEnumerable<ExerciseInfo> exercisesOfGroup, string note)
+    {
+        var rows = exercisesOfGroup.Select(exercise => (UIElement)ExerciseLaunchRow(exercise)).ToList();
+
+        if (rows.Count > 0)
+        {
+            column.Children.Add(ExerciseRows.Section(Theme, title, rows, note));
+        }
     }
 
     /// <summary>A page pushed over the list, with its own title and a Back button.</summary>

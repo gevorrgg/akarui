@@ -93,6 +93,18 @@ public sealed class AnswerBox : TextBox
         }
     }
 
+    /// <summary>Takes no more typing and shows the answer in green when it was right.</summary>
+    public void ShowResult(bool isRight)
+    {
+        IsReadOnly = true;
+
+        if (isRight)
+        {
+            Background = new SolidColorBrush(app.Theme.GoodSoft);
+            BorderBrush = new SolidColorBrush(app.Theme.Good);
+        }
+    }
+
     /// <summary>The answer as typed, with a final "n" turned into ん for kana answers.</summary>
     public async Task<string> ReadFinishedTextAsync()
     {

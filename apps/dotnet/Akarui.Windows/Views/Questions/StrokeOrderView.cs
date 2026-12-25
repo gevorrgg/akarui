@@ -102,7 +102,7 @@ public sealed class StrokeOrderView : QuestionView
 
         foreach (var swappedStroke in question.SwappedStrokes)
         {
-            strokePaths[swappedStroke].Stroke = new SolidColorBrush(Theme.Accent);
+            strokePaths[swappedStroke].Stroke = new SolidColorBrush(feedback.IsPassed ? Theme.Good : Theme.Accent);
         }
 
         replayButton.Content = Ui.Row(6, Ui.Icon(Glyphs.Play, 14), new TextBlock { Text = "Play the right order" });

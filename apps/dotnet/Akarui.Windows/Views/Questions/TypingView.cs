@@ -19,7 +19,6 @@ public sealed class TypingView : QuestionView
     private readonly TypingQuestion question;
     private readonly AnswerBox answerBox;
     private readonly Button checkButton;
-    private readonly StackPanel column;
 
     public TypingView(QuestionContext context) : base(context)
     {
@@ -39,8 +38,7 @@ public sealed class TypingView : QuestionView
         inputRow.Children.Add(answerBox);
         inputRow.Children.Add(checkButton);
 
-        column = Ui.Column(Theme.Gap * 1.5, PromptView.Create(question.Prompt, context), inputRow);
-        Content = column;
+        Content = Ui.Column(Theme.Gap * 1.5, PromptView.Create(question.Prompt, context), inputRow);
         Loaded += (_, _) => answerBox.Focus(FocusState.Programmatic);
     }
 
@@ -70,24 +68,7 @@ public sealed class TypingView : QuestionView
 
     public override void ShowResult(Feedback feedback)
     {
-        answerBox.IsReadOnly = true;
+        answerBox.ShowResult(feedback.IsPassed);
         checkButton.Visibility = Visibility.Collapsed;
-
-        if (!feedback.IsPassed)
-        {
-            column.Children.Add(CreateSolutionLine(question.Solution, question.Input == "kana", Theme));
-        }
-    }
-
-    public static StackPanel CreateSolutionLine(string solution, bool isJapanese, Theme theme)
-    {
-        var label = Ui.Muted("Answer", theme, Ui.CaptionSize);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        var solutionText = isJapanese ? Ui.Japanese(solution, theme, Ui.TitleSize) : Ui.Text(solution, theme, Ui.TitleSize);
-        solutionText.FontWeight = FontWeights.SemiBold;
-        var line = Ui.Row(12, label, solutionText);
-        line.HorizontalAlignment = HorizontalAlignment.Center;
-
-        return line;
     }
 }

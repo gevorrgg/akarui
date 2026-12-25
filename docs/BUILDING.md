@@ -22,6 +22,9 @@ Needs Windows 10 1809 or later and the .NET 10 SDK. The Windows App SDK comes fr
 
     dotnet build apps/dotnet/Akarui.Windows -c Release
 
+To try the app without touching your own progress, set `AKARUI_DATA_FOLDER` to another folder before
+starting it. Everything the app saves then goes there. (On Linux, `XDG_DATA_HOME` does the same.)
+
 To make an MSIX package (signed when a certificate is given):
 
     powershell -File packaging/windows/Package.ps1 [-CertificatePath akarui.pfx -CertificatePassword …]

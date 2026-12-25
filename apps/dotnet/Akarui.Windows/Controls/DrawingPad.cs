@@ -48,6 +48,7 @@ public sealed partial class DrawingPad : UserControl
     private int drawnCount;
     private bool isFinished;
     private bool isBusy;
+    private bool isShownAsRight;
     private CancellationTokenSource? hintAnimation;
 
     public DrawingPad(AppState app, DrawingState drawing, bool isLocked, Func<JsonElement, Task>? onFinished)
@@ -92,6 +93,13 @@ public sealed partial class DrawingPad : UserControl
         RedrawModel();
     }
 
+    /// <summary>Stops taking strokes and, when the drawing was right, shows it in green.</summary>
+    public void ShowResult(bool isRight)
+    {
+        isShownAsRight = isRight;
+        Lock();
+    }
+
     private Border CreateInputSurface()
     {
         var surface = new Border
@@ -105,7 +113,7 @@ public sealed partial class DrawingPad : UserControl
             ManipulationMode = ManipulationModes.All,
         };
 
-        AutomationProperties.SetName(surface, $"Drawing area for {drawing.Symbol}");
+        AutomationProperties.SetName(surface, drawing.IsPractice ? $"Drawing area for {drawing.Symbol}" : "Drawing area");
         surface.PointerPressed += StartStroke;
         surface.PointerMoved += ContinueStroke;
         surface.PointerReleased += EndStroke;
@@ -165,7 +173,7 @@ public sealed partial class DrawingPad : UserControl
         return look switch
         {
             ReferenceStrokeLook.Given => new StrokeAppearance(theme.Muted, 1),
-            ReferenceStrokeLook.Drawn => new StrokeAppearance(theme.Ink, 1),
+            ReferenceStrokeLook.Drawn => new StrokeAppearance(isShownAsRight ? theme.Good : theme.Ink, 1),
             ReferenceStrokeLook.Revealed => new StrokeAppearance(theme.Muted, 0.55),
             ReferenceStrokeLook.Traced => new StrokeAppearance(theme.Ink, Theme.GhostOpacity),
             _ => new StrokeAppearance(theme.Ink, 0),

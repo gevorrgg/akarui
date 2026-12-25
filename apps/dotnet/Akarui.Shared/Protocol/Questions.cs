@@ -62,6 +62,7 @@ public sealed record AnswerOption(
 [JsonDerivedType(typeof(SelectionQuestion), "selection")]
 [JsonDerivedType(typeof(TypingQuestion), "typing")]
 [JsonDerivedType(typeof(DrawingQuestion), "drawing")]
+[JsonDerivedType(typeof(WordDrawingQuestion), "word-drawing")]
 [JsonDerivedType(typeof(StrokeOrderQuestion), "stroke-order")]
 [JsonDerivedType(typeof(PairingQuestion), "pairing")]
 [JsonDerivedType(typeof(TilesQuestion), "tiles")]
@@ -99,14 +100,24 @@ public sealed record TypingQuestion(
     string Solution,
     IReadOnlyList<string> AlsoAccepted,
     WrongKindOfAnswer? WrongKind,
-    IReadOnlyList<string>? Synonyms,
-    bool CanBeOverruled) : Question;
+    IReadOnlyList<string>? Synonyms) : Question;
 
 public sealed record DrawingQuestion(
     Prompt Prompt,
     string Guidance,
     int? StudyMilliseconds,
     IReadOnlyList<int>? StrokesToDraw,
+    double Difficulty) : Question;
+
+/// <summary>One piece of a word to write: a kanji the learner draws, or kana that is already in place.</summary>
+public sealed record WordPart(string Text, bool IsDrawn);
+
+/// <summary>A whole word to write by hand, one kanji after another. The prompt is a sentence with a gap for it.</summary>
+public sealed record WordDrawingQuestion(
+    string Meaning,
+    Prompt Prompt,
+    IReadOnlyList<WordPart> Parts,
+    string Reading,
     double Difficulty) : Question;
 
 public sealed record StrokeOrderQuestion(IReadOnlyList<int> ShownOrder, IReadOnlyList<int> SwappedStrokes) : Question;
@@ -157,51 +168,49 @@ public sealed record SessionSummary(
     string Title,
     string Text,
     IReadOnlyList<string> NewSymbols,
+    IReadOnlyList<string> NewWords,
     IReadOnlyList<string> MissedSymbols,
     IReadOnlyList<CategoryResult> Categories);
 
-/// <summary>What comes next in a session: a new character, a question, the summary, or nothing.</summary>
+/// <summary>What comes next in a session: a new character or word, a question, the summary, or nothing.</summary>
 public sealed record SessionStep(
     string Kind,
     StepProgress? Progress,
     string? Label,
     string? Title,
     CardPresentation? Card,
+    WordPresentation? Word,
     ExerciseInfo? Exercise,
     Question? Question,
     bool IsRetry,
-    string? Reason,
     QuestionResources? Resources,
     QuestionDrawing? Drawing,
     string? SpeakNow,
     SessionSummary? Summary)
 {
     public bool IsIntroduction => Kind == "introduction";
+    public bool IsWordIntroduction => Kind == "word-introduction";
     public bool IsQuestion => Kind == "question";
     public bool IsSummary => Kind == "summary";
 }
 
-public sealed record RatingChoice(string Rating, string Label, double IntervalMilliseconds, string IntervalText);
-
-public sealed record CharacterLine(string Symbol, string Meaning, IReadOnlyList<ReadingPresentation> Readings);
+/// <summary>The word or character a question was about, shown after a miss.</summary>
+public sealed record CorrectAnswer(string Text, string Reading, string Meaning, string Speech);
 
 public sealed record CharacterResult(string Symbol, string Skill, double Score);
 
 public sealed record Evaluation(double Score, IReadOnlyList<string> Traps, string Note, IReadOnlyList<CharacterResult> CharacterResults);
 
+/// <summary>
+/// How an answer went. The correct answer and the explanation (one line, which may be empty) are for
+/// a miss only: after a right answer nothing but the answer itself is shown.
+/// </summary>
 public sealed record Feedback(
     double Score,
     bool IsPassed,
-    string Tone,
-    string Headline,
-    string Note,
-    string ConfusionText,
-    string TrapAdvice,
-    CharacterLine CharacterLine,
-    IReadOnlyList<RatingChoice> Ratings,
-    string SuggestedRating,
+    CorrectAnswer CorrectAnswer,
+    string Explanation,
     bool CanBeOverruled,
-    string Reason,
     string? SpeakNow,
     string? SoundEffect,
     Evaluation Evaluation,

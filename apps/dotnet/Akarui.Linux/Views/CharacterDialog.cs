@@ -71,6 +71,7 @@ public sealed class CharacterDialog
         column.Append(CreateHeader(current));
         AppendIfAny(column, CreateReadingChoices("On’yomi on the card", "on", current.OnReadingChoices));
         AppendIfAny(column, CreateReadingChoices("Kun’yomi on the card", "kun", current.KunReadingChoices));
+        AddRepeatSwitch(column, current);
         column.Append(Ui.Divider());
         column.Append(CreatePracticeArea());
         AddWords(column, current);
@@ -246,6 +247,23 @@ public sealed class CharacterDialog
 
             column.Append(Ui.Row(12, name, strength, nextReview));
         }
+    }
+
+    /// <summary>"Repeat more often", for a character that has been met: only those are repeated at all.</summary>
+    private void AddRepeatSwitch(Gtk.Box column, CharacterDetail current)
+    {
+        if (current.IsIntroduced)
+        {
+            var description = "For a difficult card: it comes back about twice as often";
+            var group = Adw.PreferencesGroup.New();
+            group.Add(SettingRows.SwitchRow("Repeat more often", description, current.IsRepeatedOften, isRepeated => _ = RepeatMoreOftenAsync(isRepeated)));
+            column.Append(group);
+        }
+    }
+
+    private async Task RepeatMoreOftenAsync(bool isRepeated)
+    {
+        detail = await app.Engine.SendAsync<CharacterDetail>("character.repeat-often", new { symbol, isRepeated });
     }
 
     // Note and actions
