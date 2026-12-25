@@ -1,9 +1,11 @@
-/** "Complete the word", the easy question that opens each new word: it hides the reading and leaves the word's own dates alone. */
+/** "Complete the word", the easy question that opens a new word with a confusable kanji: it hides the reading and leaves the word's own dates alone. */
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { ContentLibrary } from '../../engine/content/ContentLibrary.ts';
+import type { Learner } from '../../engine/core/Learner.ts';
 import type { ChoiceQuestion } from '../../engine/questions/types.ts';
 import type { QuestionStep } from '../../engine/training/Session.ts';
-import { createLearner, loadLibrary, simulateLearner } from './helpers.ts';
+import { StudyAgenda } from '../../engine/training/StudyAgenda.ts';
+import { createLearner, loadLibrary, simulateLearner, START } from './helpers.ts';
 
 let library: ContentLibrary;
 let steps: QuestionStep[];
@@ -14,6 +16,18 @@ beforeAll(async () => {
 });
 
 const listCompletions = () => steps.filter(({ exercise }) => exercise.id === 'missing-kanji');
+
+function createAgenda(learner: Learner): StudyAgenda {
+  return new StudyAgenda({
+    library,
+    learner,
+    pool: new Set([...'海水'].map(symbol => library.get(symbol))),
+    canUse: () => true,
+    isPractised: () => true,
+    includesEverydayWords: false,
+    getNow: () => START,
+  });
+}
 
 describe('complete the word', () => {
   test('tells the reading only with the answer', () => {
@@ -29,7 +43,23 @@ describe('complete the word', () => {
     }
   });
 
-  test('is usually the first question about a word', () => {
+  test('opens a new word only once a look-alike of its kanji was met', () => {
+    const learner = createLearner();
+    const word = library.findWord('海水')!;
+    const [seaKanji, waterKanji] = [...word.text];
+    const lookAlikeOfWater = '氷';
+    const findWordEntry = () => createAgenda(learner).entries.find(({ id }) => id === `word ${word.text}`)!;
+
+    [seaKanji, waterKanji].forEach(symbol => learner.introduce(symbol, START));
+    learner.showWord(word.text, START);
+    expect(findWordEntry().choices.map(({ exerciseId }) => exerciseId)).not.toContain('missing-kanji');
+
+    learner.introduce(lookAlikeOfWater, START);
+    expect(findWordEntry().choices[0].exerciseId).toBe('missing-kanji');
+    expect(findWordEntry().character.symbol).toBe(waterKanji);
+  });
+
+  test('opens some new words, while the others go on as before', () => {
     const firstExerciseByWord = new Map<string, string>();
 
     for (const { exercise, question } of steps) {
@@ -43,7 +73,8 @@ describe('complete the word', () => {
     const firstExercises = [...firstExerciseByWord.values()];
     const completedFirst = firstExercises.filter(id => id === 'missing-kanji');
 
-    expect(completedFirst.length / firstExercises.length).toBeGreaterThan(0.6);
+    expect(completedFirst.length / firstExercises.length).toBeGreaterThan(0.25);
+    expect(firstExercises).toContain('reading-in-word');
   });
 
   test('says nothing about the reading, so the word is not yet scheduled by it', () => {

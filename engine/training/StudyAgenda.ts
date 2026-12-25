@@ -106,6 +106,21 @@ export class StudyAgenda {
     }
   }
 
+  /**
+   * The kanji of a word that the learner could mix up: one that looks like another kanji already met.
+   * Only such a word is worth completing before it is typed.
+   */
+  findConfusableKanji(word: Word): Character | undefined {
+    const { library, learner, pool } = this.options;
+    const kanjiInWord = word.text.length > 1 ? [...word.text].filter(isKanji).flatMap(symbol => library.find(symbol) ?? []) : [];
+
+    return kanjiInWord.find(character => {
+      const isKnownLookAlike = (symbol: string) => learner.isIntroduced(symbol) && !word.text.includes(symbol);
+
+      return pool.has(character) && this.canStandFor(character, word) && character.similar.some(isKnownLookAlike);
+    });
+  }
+
   private setEntry(id: string, entry: StudyEntry | null): void {
     if (entry) {
       this.entriesById.set(id, entry);
@@ -290,7 +305,8 @@ export class StudyAgenda {
       return null;
     }
 
-    const character = askedCharacters[(progress.reading?.reviewCount ?? 0) % askedCharacters.length];
+    const kanjiToComplete = progress.reading === null && !wasEverRight(progress.meaning) ? this.findConfusableKanji(word) : undefined;
+    const character = kanjiToComplete ?? askedCharacters[(progress.reading?.reviewCount ?? 0) % askedCharacters.length];
     const choices = this.listWordChoices(word, progress, character).filter(choice => this.canAsk(character, choice.exerciseId, choice.skill));
 
     if (choices.length === 0) {
@@ -351,7 +367,7 @@ export class StudyAgenda {
       return [typeWord];
     }
 
-    // One easy question comes before typing: a new word is completed, a missed one has its reading chosen.
+    // One easy question comes before typing: a new word with a confusable kanji is completed, any other has its reading chosen.
     const isNew = progress.reading === null;
     const hasAnsweredEasyQuestion = isNew ? wasEverRight(progress.meaning) : progress.reading!.wasLastAnswerCorrect;
     const hasSeveralReadings = character.onReadings.length + character.kunReadings.length > 1;
@@ -361,7 +377,7 @@ export class StudyAgenda {
       return [typeWord];
     }
 
-    return isNew && word.text.length > 1 ? [{ exerciseId: 'missing-kanji', skill: 'vocabulary', wordText }, ...typeOrChoose] : typeOrChoose;
+    return isNew && this.findConfusableKanji(word) ? [{ exerciseId: 'missing-kanji', skill: 'vocabulary', wordText }, ...typeOrChoose] : typeOrChoose;
   }
 
   // Shared

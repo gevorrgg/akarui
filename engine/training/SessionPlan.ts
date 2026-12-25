@@ -132,7 +132,9 @@ function chooseExercises(options: SessionPlanOptions, mostTypes: number, exclude
   return chosen;
 }
 
-function listExercisesForNewMaterial({ newMaterial, scope }: SessionPlanOptions): string[] {
+function listExercisesForNewMaterial(options: SessionPlanOptions): string[] {
+  const { newMaterial, scope } = options;
+
   if (newMaterial.characters.length > 0) {
     return [scope.script === 'kanji' ? 'kanji-meaning' : 'kana-romaji', 'trace'];
   }
@@ -142,10 +144,16 @@ function listExercisesForNewMaterial({ newMaterial, scope }: SessionPlanOptions)
   }
 
   if (newMaterial.words.length > 0) {
-    return scope.script === 'kanji' ? ['missing-kanji', 'type-word'] : ['read-kana-word'];
+    const easyExerciseId = countWordsToComplete(options) > 0 ? 'missing-kanji' : 'reading-in-word';
+
+    return scope.script === 'kanji' ? [easyExerciseId, 'type-word'] : ['read-kana-word'];
   }
 
   return [];
+}
+
+function countWordsToComplete({ newMaterial, agenda }: SessionPlanOptions): number {
+  return newMaterial.words.filter(word => agenda.findConfusableKanji(word) !== undefined).length;
 }
 
 /** Adds the kind with the most urgent questions, then the one with the most among the rest, and so on. */
@@ -181,7 +189,8 @@ function scoreExercise(options: SessionPlanOptions, exercise: Exercise, entries:
 }
 
 /** How many questions of this kind the new material will need, once it has been shown. */
-function countExpectedQuestions({ newMaterial, scope, selection }: SessionPlanOptions, exercise: Exercise): number {
+function countExpectedQuestions(options: SessionPlanOptions, exercise: Exercise): number {
+  const { newMaterial, scope, selection } = options;
   const isExtra = selection.extras.includes(exercise);
   const characterExerciseIds = scope.script === 'kanji' ? ['kanji-meaning', 'trace', 'type-meaning'] : ['kana-romaji', 'trace', 'type-romaji'];
 
@@ -193,7 +202,11 @@ function countExpectedQuestions({ newMaterial, scope, selection }: SessionPlanOp
     return newMaterial.characters.length;
   }
 
-  const isWordExercise = ['missing-kanji', 'reading-in-word', 'type-word', 'read-kana-word'].includes(exercise.id) || (isExtra && exercise.needsWords);
+  if (exercise.id === 'missing-kanji') {
+    return countWordsToComplete(options);
+  }
+
+  const isWordExercise = ['reading-in-word', 'type-word', 'read-kana-word'].includes(exercise.id) || (isExtra && exercise.needsWords);
 
   return isWordExercise ? newMaterial.words.length : 0;
 }

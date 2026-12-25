@@ -114,7 +114,7 @@ Reading and writing advance separately:
 | The on'yomi and the kun'yomi | the meaning was typed right once | Four new things at once would be too many. |
 | Words | the meaning was typed right once | A word is easier to keep when its kanji already mean something. |
 | The next word of a kanji, up to 12 (3 for a kana) | the last one is Confident | One word that is known well beats three half-known ones. |
-| Typing a new word | the word was completed right once: its meaning is given, one kanji is missing, and the reading is hidden until the answer | One easy question about the whole word comes first. Showing the reading would give the kanji away. |
+| Typing a new word | one easy question was right. A new word with a kanji that looks like another one already met is completed: its meaning is given, that kanji is missing, and the reading is hidden until the answer. Any other word has its reading chosen | Completing a word teaches telling look-alikes apart, so it is asked only where there is something to mix up. Showing the reading would give the kanji away. |
 | Hearing a word | the word was read right without options | Then the ear meets something the learner can already read. |
 | Confident (sentences) | the word was read right, without options, on 2 different days | Two answers on one day only show short-term memory. A night in between shows more. |
 | Writing the word | Confident, and every kanji in it was written from memory | The word itself must not be the hard part. |
@@ -140,7 +140,8 @@ The content lists up to 6 extra compounds for each N5 and N4 kanji, on top of it
 of two N5 or N4 kanji, such as 水力 and 海水 (`tools/data/elementaryCompounds.ts`).
 
 A new word gets one easy question before it is typed, not two. Completing it and also choosing its reading cost the medium
-learner 37 words in 90 days. The reading is chosen for words of a single kanji and for words that were missed.
+learner 37 words in 90 days. The reading is chosen for words of a single kanji, for words without a kanji the learner could
+mix up, and for words that were missed. Extra practice, which fills a session when nothing else is left, may complete any word.
 
 ## Stars
 
@@ -214,17 +215,17 @@ Someone studies 90 days, at most 25 minutes a day, with N5 to N3 and 10 new char
 | Person | | Characters met | known | can write | Words known | Answers a day | Due at the end of days 26-30, 56-60, 86-90 | Asked before shown |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Weak | before | 133 | 17 | 56 | 78 | 206 | 66, 65, 68 | 667 |
-| | now | 102 | 76 | 80 | 207 | 147 | 8, 8, 10 | 0 |
+| | now | 103 | 77 | 75 | 215 | 148 | 8, 10, 9 | 0 |
 | Medium | before | 256 | 75 | 153 | 256 | 208 | 52, 65, 79 | 1254 |
-| | now | 180 | 160 | 150 | 415 | 146 | 6, 7, 8 | 0 |
+| | now | 178 | 156 | 150 | 415 | 146 | 5, 6, 7 | 0 |
 | Strong | before | 332 | 153 | 262 | 421 | 206 | 57, 73, 76 | 1612 |
-| | now | 238 | 227 | 227 | 580 | 146 | 5, 7, 6 | 0 |
+| | now | 241 | 227 | 226 | 585 | 146 | 5, 7, 6 | 0 |
 | Medium, writing very hard | before | 190 | 60 | 11 | 197 | 194 | 63, 80, 80 | 990 |
-| | now | 108 | 69 | 22 | 259 | 119 | 8, 10, 11 | 0 |
+| | now | 110 | 70 | 24 | 263 | 120 | 8, 9, 11 | 0 |
 
 "Due" counts characters with something overdue, by what each version schedules: the old engine also scheduled readings and
 vocabulary for each character, so the two numbers are not quite the same thing. For the learner who finds writing very hard the
-backlog is the largest, and it grows slowly: 12 after 90 days and 58 after 240, with 212 characters met by then.
+backlog is the largest, and it grows slowly: 11 after 90 days and 58 after 240, with 212 characters met by then.
 That is about half a day of practice. (The 240 days were simulated before words were completed first.)
 
 That learner's runs also fall into two groups. After 120 days some have met about 155 characters and know 130 of them, others
@@ -240,8 +241,17 @@ simulated learner knew more words after 90 days (weak 209 instead of 161, medium
 and had met fewer characters (medium 181 instead of 229), because questions about readings take time and 2 words come with each
 kanji. With the separate readings but without the rule of 2 words for each kanji, the medium learner knew only 283 words.
 
-Completing each new word first costs the medium learner 11 words in 90 days and the strong one 24 (426 and 604 without it), and
-the weak one knows 12 more characters. The simulation cannot see what it is for: telling the right kanji from its look-alikes.
+Completing new words costs little. Words known after 90 days, on average of 6 seeds:
+
+| Person | never completed | every new word completed | only words with a met look-alike (now) |
+| --- | --- | --- | --- |
+| Weak | 205 | 205 | 206 |
+| Medium | 430 | 422 | 421 |
+| Strong | 600 | 582 | 588 |
+| Medium, writing very hard | 283 | 274 | 268 |
+
+Limiting it saves almost nothing, because most kanji soon have a look-alike the learner has met. It is kept because a word
+without one has nothing to mix up. The simulation cannot see what the question is for: telling the right kanji from its look-alikes.
 For the learner who finds writing very hard the average depends on how many seeds fall into the slow group described above. In
 5 other seeds it was 3 of 5 both before and after.
 
