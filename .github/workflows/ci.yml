@@ -97,9 +97,10 @@ jobs:
           cache: npm
       - name: Build the engine bundle
         run: npm ci && npm run engine
+      # The app uses the Xcode 27 SDK (the fold of iPhone Duo, for one).
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: '27'
       - name: Generate the Xcode project
         working-directory: apps/apple
         run: brew install xcodegen && xcodegen
