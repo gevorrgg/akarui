@@ -37,7 +37,7 @@ const STORIES_N5 = `
 読: 言 売 | Words that are sold, as in a book: to read.
 友: 又 | One hand reaches out to another hand: friends.
 半: 八 牛=cow | Eight splits things apart. Cut a cow down the middle and you have half.
-電: 雨 田 | Out of the rain a bolt strikes the field: electricity.
+電: 雨 申=lightning | Rain and lightning: electricity. The part below is 申 with a tail, the old picture of a lightning bolt.
 今: 人 | People gathered under one roof at this very moment: now.
 父: 八 乂 | Two crossed axes: father chops the wood.
 毎: 人 母 | A person thinks of mother every day.
@@ -56,7 +56,7 @@ const STORIES_N4 = `
 字: 宀 子 | A child sits at home under the roof and practises characters.
 音: 立 日 | The sun stands up and everything wakes: the first sounds of the day.
 花: 艹 化 | A plant that changes its looks: it turns into a flower.
-赤: 土 火 | Earth and fire make lava, and lava glows red.
+赤: 土 火 | The top was once 大, big: a big fire glows red.
 青: 龶 月=moon | Fresh plants in the moonlight look blue.
 会: 人 云 | People gather like clouds: to meet.
 同: 冂 一 口 | Everyone inside the frame speaks with one mouth: the same.
@@ -77,12 +77,12 @@ const STORIES_N4 = `
 家: 宀 豕 | A pig under the roof: a farmer's house and family.
 多: 夕 夕 | Evening after evening after evening: many.
 教: 耂 子 攵 | An old person with a stick and a child: to teach.
-元: 二 儿 | Two legs carry it all: the origin of walking.
+元: 二 儿 | Legs with a big head on top: the head, the beginning, as in 元旦, the first day of the year.
 近: 斤 辶 | The road is as short as an axe: near.
 考: 耂 | An old person bends over a problem: to think it through.
 画: 一 田 凵 | A field inside a frame: a picture.
 海: 氵 毎 | Water that is there every day: the sea.
-売: 士 冖 儿 | A samurai on his feet behind a covered stall: he has to sell.
+売: 士=出, take out 冖 儿 | Once 賣: 出, take out, over 買, buy. Put out what you bought: to sell, as in 売買, trade.
 知: 矢 口 | The answer flies from the mouth like an arrow: you know it.
 道: 首 辶 | Your head leads you along the road: the way.
 計: 言 十 | Say the numbers up to ten: to count and measure.
@@ -96,14 +96,14 @@ const STORIES_N4 = `
 親: 立 木 見 | They stand on a tree and watch over you from afar: parents.
 答: 竹 合 | Two halves of a bamboo stick that fit each other: question and answer.
 夜: 亠 亻 夕 | A person under the cover of the late evening: night.
-帰: 刂 帚 | Pick up the broom, the house waits: to return home.
+帰: 帚 | Someone with a broom comes back home: to return. The strokes on the left are what is left of an old part, not a blade.
 古: 十 口 | Told by ten mouths, one after another: an old story.
 歌: 哥=two voices 欠 | Two voices and a wide open mouth: to sing a song.
 買: 罒 貝 | A net full of shells, the old money: to buy.
 図: 囗 | Marks inside a frame: a map or a diagram.
 週: 周 辶 | The road goes once around: a week.
 室: 宀 至 | Under the roof, where you arrive: a room.
-歩: 止=foot 少 | One foot, then a few more: to walk.
+歩: 止=foot | 止 on top is one foot. Below is the other foot, drawn the other way round, so it has no dot and is not 少. One foot, then the other: to walk.
 紙: 糸 氏 | Threads pressed flat: paper.
 黒: 里 灬 | After the fire the village is black.
 春: 三 人 日 | Three people enjoy the sun: spring.
@@ -116,7 +116,7 @@ const STORIES_N4 = `
 茶: 艹 人 木 | A person between the leaves and the wood of a bush: tea.
 兄: 口 儿 | A mouth on legs that always tells you what to do: a big brother.
 妹: 女 未 | A girl who is not yet grown: a little sister.
-姉: 女 市 | The girl who already goes to the market alone: a big sister.
+姉: 女 | The right side looks like 市, market, but its long stroke runs straight down from the top. The older girl who goes to the market alone: a big sister.
 発: 癶 二 儿 | Two feet and two legs: off they go, departure.
 者: 耂 日 | An old person in the sun: that is someone.
 業: 羊 木 | A heavy frame of wood carried like a sheep on the shoulders: work.
@@ -145,7 +145,7 @@ const STORIES_N4 = `
 終: 糸 冬 | The thread of the year runs out in winter: the end.
 住: 亻 主 | The person who is master here: this is where they live.
 有: 月=meat | A hand holds a piece of meat: to have.
-送: 辶 天 | Up and away along the road to the sky: to send.
+送: 关=hands with torch 辶 | Hands hold up a torch and walk the road with a guest: to see off, to send.
 転: 車 云 | A cart rolls along like a cloud: to turn over.
 研: 石 廾=two hands | Two hands rub it on a stone: to polish.
 究: 穴 九 | Crawl nine times into the hole to look: to investigate.
@@ -171,7 +171,7 @@ const STORIES_N4 = `
 服: 月=body 卩 又 | A hand helps a kneeling person cover the body: clothes.
 飲: 飠 欠 | Food that only needs an open mouth: a drink.
 勉: 免 力 | No escape: use all your power to study.
-漢: 氵 艹 口 夫 | The people from the grassy land by the river: Han China.
+漢: 氵 艹 口 夫 | The grass, the mouth and the man on the right were once one part, the name of a river. With water: the Han river, which gave its name to the Han dynasty, and so to China. 漢字 are the characters of Han.
 別: 口 力 刂 | A blade parts what the mouth cannot: separate.
 特: 牛 寺 | A cow in a temple: now that is special.
 料: 米 斗 | Rice measured with a dipper: ingredients, and what they cost.
@@ -189,7 +189,7 @@ const STORIES_N4 = `
 不: 一 | Something grows, but the line above says no: not.
 急: 彐=hand 心 | A hand grabs at your heart: hurry!
 色: 勹 巴 | Something wrapped and bent, painted all over: colour.
-真: 十 目 具 | Ten eyes look at the tool: it is true.
+真: 十 具 | Check the tool ten times over: it is the real thing.
 風: 几=sail 虫 | The wind blows an insect into the sail.
 弟: 弓 | A boy with braids plays with his bow: a little brother.
 事: 口 彐=hand | A hand holds up the sign with orders from the mouth: a matter to deal with.
@@ -215,7 +215,7 @@ const STORIES_N3 = `
 引: 弓 丨=string | Take the string of the bow: to pull.
 直: 十 目 | Ten eyes check that the line is straight.
 番: 釆 田 | Each plot of the field gets its rice in order: whose turn is it?
-声: 士 尸 | A samurai behind a door: you hear only his voice.
+声: 士=stone chime 尸=door | A stone chime hangs behind a door: you hear its voice before you see it.
 形: 开 彡 | Hair strokes follow the outline of the frame: a shape.
 頭: 豆 頁 | A head as round as a bean: the head.
 光: 小 儿 | Rays shoot up above two legs: a torchbearer brings light.
@@ -223,11 +223,11 @@ const STORIES_N3 = `
 太: 大 丶=a drop | Big, and still a drop more: fat.
 園: 囗 袁 | People in long robes stroll inside a fence: a garden.
 顔: 彦 頁 | The handsome side of the head: the face.
-船: 舟 㕣 | A boat with eight mouths on board: a ship.
+船: 舟 㕣 | A boat that goes out over the marshes and beyond: a ship.
 遠: 袁 辶 | Put on your long robe for this road: it is far.
 絵: 糸 会 | Threads of all colours meet: a picture.
 晴: 日 青 | The sun in a blue sky: it clears up.
-雪: 雨 彐=hand | Rain you can hold in your hand: snow.
+雪: 雨 彐=broom | Rain you can sweep up with a broom: snow.
 鳴: 口 鳥 | The mouth of a bird: to chirp.
 対: 文 寸 | A text against a ruler: to compare two sides.
 部: 咅 阝=town | One piece of the town: a section.
@@ -239,7 +239,7 @@ const STORIES_N3 = `
 調: 言 周 | Go around with your questions: to investigate.
 化: 亻 匕=fallen person | A person stands, then sits bent over: a change.
 期: 其 月=moon | From that moon to the next: a period.
-取: 耳 又 | A hand grabs an ear: to take.
+取: 耳 又 | A hand takes an ear: warriors cut off an ear of each defeated enemy to count them. To take.
 都: 者 阝=town | The town where everyone lives: a metropolis.
 和: 禾 口 | Grain for every mouth: peace.
 受: 爫 冖 又 | One hand gives, the other takes what is under the cover: to receive.
@@ -264,7 +264,7 @@ const STORIES_N3 = `
 役: 彳 殳 | Pace up and down with a weapon: duty.
 由: 田 | Something sprouts from the field, and there is a reason for it.
 消: 氵 肖 | Water on the fire: it is put out and disappears.
-神: 礻 申 | The altar where we speak humbly: to a god.
+神: 礻 申=lightning | Lightning seen from the altar: the power of a god.
 配: 酉 己 | Everyone gets a sake jar for themselves: to hand out.
 育: 亠 厶 月=flesh | A small one puts on flesh: to bring up.
 想: 相 心 | Hearts that see each other: to imagine what the other thinks.
@@ -279,7 +279,7 @@ const STORIES_N3 = `
 福: 礻 畐 | The altar and a full jar: blessing.
 横: 木 黄 | The yellow bar of wood lies across the door: sideways.
 深: 氵 罙 | Water that covers a whole tree: deep.
-申: 日 丨=line | A line runs from top to bottom through the mouth: to say it plainly and humbly.
+申: 日 丨=line | A lightning bolt splits the sky from top to bottom: something announced. Today, to say humbly.
 様: 木 羊 水 | Trees, sheep and water: what a fine view, the way things look.
 港: 氵 巷 | The street where the water begins: a harbour.
 路: 足 各 | Where each foot goes: a path.
@@ -389,7 +389,7 @@ const STORIES_N3 = `
 制: 牛 巾 刂 | A blade cuts it to a pattern: a system.
 務: 矛 攵 力 | A spear, a stick and power: a task to carry out.
 支: 十 又 | A hand holds up a branch: to support.
-報: 幸 卩 又 | A hand on the kneeling one brings the lucky news: a report.
+報: 幸=handcuffs 卩 又 | 幸 was once a pair of handcuffs. A hand puts them on a kneeling criminal, the deed is paid back, and the news goes round: to repay, to report.
 得: 彳 旦 寸 | Out at daybreak, a coin in the hand: to gain.
 解: 角 刀 牛 | A sword takes the horn off the cow: to take apart, to solve.
 資: 次 貝 | The money for what comes next: funds.
@@ -420,7 +420,7 @@ const STORIES_N3 = `
 識: 言 音 戈 | Words and sounds you hold on to: knowledge.
 程: 禾 呈 | Hand over just so much grain: extent.
 師: 帀=flag | The one who leads the group with a flag: a master.
-易: 日 勿 | The sun comes out, with no trouble at all: easy.
+易: 日=lizard's head 勿=legs | A lizard that changes its colour with ease: easy, and to change.
 殺: 乂 木 殳 | A weapon strikes the tree down: to kill.
 破: 石 皮 | A stone tears the skin: to rip, to break.
 責: 龶 貝 | Money keeps growing on what you owe: blame.
@@ -471,7 +471,7 @@ const STORIES_N3 = `
 降: 阝=mound 夂 | Feet come down the hill: to descend.
 危: 厂 㔾 | Someone crouches at the edge of a cliff: dangerous.
 亡: 亠 | Behind the corner and gone: deceased.
-背: 北 月=flesh | The side of the body turned to the cold north: the back.
+背: 北=back to back 月=flesh | 北 shows two people back to back. Add flesh: the back.
 勤: 菫 力 | Power, day after day: diligent.
 困: 囗 木 | A tree shut inside walls: trouble.
 刻: 亥 刂 | A blade marks the hours: to carve.
@@ -531,7 +531,7 @@ const STORIES_N3 = `
 恥: 耳 心 | The ears glow with what the heart feels: shame.
 偶: 亻 禺 | A person meets a monkey: what a coincidence.
 偉: 亻 韋 | A person people walk around in awe: great.
-猫: 犭 苗 | The animal that hides among the young plants: a cat.
+猫: 犭 苗 | The animal named after its cry: 苗 is read ビョウ, close to a cat's meow.
 幾: 幺 幺 戍 | Thread after thread: how many are there?
 `;
 

@@ -18,7 +18,7 @@ export const PART_NAMES: Record<string, string> = Object.fromEntries(`
 馬:horse|鳥:bird|魚:fish|虫:insect|犬:dog|雨:rain|竹:bamboo|米:rice|豆:bean, footstool|羽:wings|耳:ear|舌:tongue|自:nose, oneself|心:heart|工:craftsman|云:cloud|舟:boat|皿:dish|瓦:tile
 革:leather|韋:walking around|音:sound|立:stand|五:five|七:seven|九:nine|八:eight, divide|十:ten|廿:twenty|千:thousand|百:hundred|万:ten thousand|人:person|入:enter|一:one|二:two|三:three
 寺:temple|吾:I|干:dry|旦:daybreak|昜:sunshine|由:reason|反:against|者:someone|各:each|圭:jewel tablet|肖:likeness|其:that|尚:high, still|夫:man|令:order|乍:suddenly|至:arrive|台:platform
-生:life|辛:spicy|軍:army|免:escape|未:not yet|非:not|区:ward|區:ward|也:to be|巳:snake|巴:snake|戸:door|戶:door|予:in advance|申:speak humbly|才:talent|旬:ten days|冊:volume|青:blue|交:mix
+生:life|辛:spicy|軍:army|免:escape|未:not yet|非:not|区:ward|區:ward|也:to be|巳:snake|巴:snake|戸:door|戶:door|予:in advance|申:lightning|才:talent|旬:ten days|冊:volume|青:blue|交:mix
 古:old|可:can|丁:street, nail|合:fit|己:oneself|奇:strange|毛:fur|鬼:demon|僉:everyone|㑒:everyone|林:grove|正:correct|束:bundle|莫:do not|毎:every|臣:retainer|加:add|曷:why|此:this|甘:sweet
 卒:soldier|堯:high|尺:measure|句:phrase|直:straight|今:now|京:capital|亡:gone|曽:formerly|共:together|兆:omen|良:good|吉:good luck|兄:big brother|攸:relaxed|番:turn|皮:skin|且:stacked up
 文:text|方:direction|首:head, neck|動:move|責:blame|甲:armour|谷:valley|侖:good order|余:too much|亥:hog|川:river|巛:river|付:attach|从:two people|支:branch|麻:hemp|玄:dark|公:public|我:self
