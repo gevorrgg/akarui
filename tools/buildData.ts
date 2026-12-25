@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import type { Character, KanjiLevel, IndexFile, KanjiLevelFile, ReadingKind, Word } from '../engine/content/types.ts';
 import { withoutOkuriganaDot } from '../engine/core/kana.ts';
 import { COMPONENT_NAMES, LEADING_ON_READINGS, PRIMARY_KUN_READINGS } from './data/curated.ts';
+import { chooseExtraCompounds } from './data/elementaryCompounds.ts';
 import { buildReadingTable, toMarkup, voiceFirstKana } from './data/furigana.ts';
 import { buildKanaContent } from './data/kanaContent.ts';
 import { readKanjiDictionary, selectKanji, type DictionaryKanji } from './data/kanjidic.ts';
@@ -232,7 +233,8 @@ async function buildContent(): Promise<void> {
   for (const kanji of allKanji) {
     sortReadings(kanji, readingUse.get(kanji.symbol) ?? new Map(), kanjiWords);
     const candidates = (wordsByKanji.get(kanji.symbol) ?? []).map(({ word }) => word);
-    const words = chooseWords(kanji, candidates, kanjiBySymbol);
+    const usefulWords = chooseWords(kanji, candidates, kanjiBySymbol);
+    const words = [...usefulWords, ...chooseExtraCompounds(candidates, usefulWords, kanjiBySymbol)];
     kanji.wordTexts = words.map(word => word.text);
     words.forEach(word => chosenWords.set(word.text, word));
   }
