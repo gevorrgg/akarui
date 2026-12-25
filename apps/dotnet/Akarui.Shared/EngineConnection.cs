@@ -61,6 +61,7 @@ public sealed class EngineConnection : IDisposable
         var home = await connection.SendAsync<HomeState>("open", new
         {
             characters = savedProgress.Characters,
+            words = savedProgress.Words,
             general = savedProgress.General,
             hasAudio,
         });

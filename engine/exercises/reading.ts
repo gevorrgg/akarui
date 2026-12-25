@@ -58,12 +58,31 @@ function createReadingChoice(kind: ReadingKind, description: string, trains: str
   };
 }
 
+/** The readings of a kanji the learner has met first: those on its card, then those in shown words, then the rest. */
+function listReadingsMetFirst(context: ExerciseContext, character: Character): string[] {
+  const { on, kun } = getCardReadings(context, character);
+  const shownWords = context.library.getWordsFor(character.symbol).filter(word => context.shownWordTexts.has(word.text));
+  const readingsInWords = shownWords.flatMap(word => word.kanjiReadings[character.symbol]?.reading ?? []);
+  const metReadings = [on, kun, ...readingsInWords].filter(reading => reading !== null);
+  const allReadings = [...character.onReadings, ...character.kunReadings];
+
+  return [...metReadings.filter(reading => allReadings.includes(reading)), ...allReadings];
+}
+
 function putKnownFirst(context: ExerciseContext, characters: Character[]): Character[] {
   const { knownSymbols } = context;
 
   return characters.toSorted((first, second) => {
     return Number(knownSymbols.has(second.symbol)) - Number(knownSymbols.has(first.symbol));
   });
+}
+
+/** 毎日 for the ニチ of 日: a word that shows the reading at work, one the learner has been shown if possible. */
+function describeReadingAtWork(context: ExerciseContext, character: Character, reading: string): string | undefined {
+  const words = context.library.getWordsFor(character.symbol).filter(word => word.kanjiReadings[character.symbol]?.reading === reading);
+  const example = words.find(({ text }) => context.shownWordTexts.has(text)) ?? words[0];
+
+  return example && `${withoutOkuriganaDot(reading)}, as in ${example.text} (${example.reading}).`;
 }
 
 /** Splits たべる after each kana: 食べる, 食る. */
@@ -114,8 +133,8 @@ export const readingExercises: Exercise[] = [
           answers: readings[otherKind].flatMap(getAcceptedForms),
           note: `That is a ${otherName}. This question asked for the ${askedName}.`,
         },
-        canBeOverruled: false,
         speech: withoutOkuriganaDot(cardReading),
+        note: describeReadingAtWork(context, character, cardReading),
       };
     },
   },
@@ -131,20 +150,20 @@ export const readingExercises: Exercise[] = [
     evidence: 0.55,
     targetSkills: ['onyomi'],
     generate(context, character, { skill, difficulty }) {
-      const { library, random, knownSymbols, levels } = context;
-      const reading = character.onReadings[0];
+      const { library, random, knownSymbols } = context;
+      const reading = getCardReadings(context, character).on;
 
       if (!reading) {
         return null;
       }
 
-      const hardestLevel = Math.min(...levels);
       const homophones = library.getKanjiWithOnReading(reading).filter(candidate => {
         const isSameKanji = candidate.symbol === character.symbol;
-        const hasItAsMainReading = candidate.onReadings[0] === reading;
-        const isFamiliar = knownSymbols.has(candidate.symbol) || candidate.level >= hardestLevel;
+        const hasItAsMainReading = getCardReadings(context, candidate).on === reading;
+        // Each of them has to be found, so each must have been shown with this reading.
+        const isKnown = knownSymbols.has(candidate.symbol);
 
-        return !isSameKanji && hasItAsMainReading && isFamiliar;
+        return !isSameKanji && hasItAsMainReading && isKnown;
       });
 
       if (homophones.length === 0) {
@@ -187,6 +206,8 @@ export const readingExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['onyomi', 'kunyomi'],
     supportingSkills: { vocabulary: 0.3 },
+    needsWords: true,
+    testsWordReading: true,
     generate(context, character, { skill }) {
       const { symbol } = character;
       const askedKind: ReadingKind = skill === 'kunyomi' ? 'kun' : 'on';
@@ -197,8 +218,8 @@ export const readingExercises: Exercise[] = [
       }
 
       const correctReading = getWordReadingStem(word, symbol);
-      const stems = new Set([...character.onReadings, ...character.kunReadings].map(readingStem));
-      const wrongReadings = [...stems].filter(stem => toHiragana(stem) !== toHiragana(correctReading)).slice(0, 4);
+      const stems = new Set(listReadingsMetFirst(context, character).map(readingStem));
+      const wrongReadings = [...stems].filter(stem => toHiragana(stem) !== toHiragana(correctReading)).slice(0, 3);
 
       if (wrongReadings.length === 0) {
         return null;
@@ -239,6 +260,7 @@ export const readingExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['kunyomi'],
     supportingSkills: { vocabulary: 0.3 },
+    needsWords: true,
     generate(context, character, { skill }) {
       const { symbol } = character;
 
@@ -297,7 +319,7 @@ export const readingExercises: Exercise[] = [
     targetSkills: ['onyomi'],
     generate(context, character, { skill, difficulty }) {
       const { symbol, phoneticComponent } = character;
-      const reading = character.onReadings[0];
+      const reading = getCardReadings(context, character).on;
 
       if (!reading || !phoneticComponent) {
         return null;

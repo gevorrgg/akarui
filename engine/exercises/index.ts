@@ -1,5 +1,6 @@
 import type { Script } from '../content/types.ts';
 import type { Category } from '../core/categories.ts';
+import { everydayWordExercises } from './everydayWords.ts';
 import { kanaExercises } from './kana.ts';
 import { listeningExercises } from './listening.ts';
 import { readingExercises } from './reading.ts';
@@ -8,14 +9,17 @@ import { recognitionExercises } from './recognition.ts';
 import { structureExercises } from './structure.ts';
 import type { Exercise } from './types.ts';
 import { vocabularyExercises } from './vocabulary.ts';
+import { wordWritingExercises } from './wordWriting.ts';
 import { writingExercises } from './writing.ts';
 
 export const ALL_EXERCISES: Exercise[] = [
   ...recognitionExercises,
   ...readingExercises,
   ...writingExercises,
+  ...wordWritingExercises,
   ...listeningExercises,
   ...vocabularyExercises,
+  ...everydayWordExercises,
   ...structureExercises,
   ...recallExercises,
   ...kanaExercises,

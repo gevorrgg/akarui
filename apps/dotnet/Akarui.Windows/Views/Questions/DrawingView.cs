@@ -99,6 +99,6 @@ public sealed class DrawingView : QuestionView
             return;
         }
 
-        pad.Lock();
+        pad.ShowResult(feedback.IsPassed);
     }
 }

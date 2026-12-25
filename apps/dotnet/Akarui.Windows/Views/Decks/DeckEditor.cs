@@ -40,7 +40,7 @@ public static class DeckEditor
             FontSize = 22,
             Language = "ja",
         };
-        var note = Ui.Muted("Type or paste kanji. Only kanji are kept, each once. Progress with them is shared with every other deck.", theme, Ui.CaptionSize);
+        var note = Ui.Muted("Type or paste kanji. Only kanji are kept, each once. Progress with them is shared with every other lesson.", theme, Ui.CaptionSize);
         var error = Ui.Text("", theme, Ui.CaptionSize, theme.Missed);
         error.Visibility = Visibility.Collapsed;
 

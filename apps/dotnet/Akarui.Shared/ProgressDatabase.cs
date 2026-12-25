@@ -14,7 +14,7 @@ namespace Akarui.Shared;
 public sealed class ProgressDatabase : IDisposable
 {
     /// <summary>Raise this and add a step to <see cref="Migrations"/> when the tables change.</summary>
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     private static readonly string[][] Migrations =
     [
@@ -33,6 +33,10 @@ public sealed class ProgressDatabase : IDisposable
             )
             """,
             "CREATE INDEX reviews_by_time ON reviews (reviewed_at)",
+        ],
+        // Version 2: words are remembered too, one row per word.
+        [
+            "CREATE TABLE words (text TEXT PRIMARY KEY, progress TEXT NOT NULL)",
         ],
     ];
 
@@ -111,21 +115,26 @@ public sealed class ProgressDatabase : IDisposable
     /// <summary>Everything the engine needs at start, except the review history.</summary>
     public SavedProgress LoadProgress()
     {
-        var characters = new List<JsonElement>();
-
-        using (var command = CreateCommand("SELECT progress FROM characters"))
-        using (var reader = command.ExecuteReader())
-        {
-            while (reader.Read())
-            {
-                characters.Add(ParseJson(reader.GetString(0)));
-            }
-        }
-
+        var characters = ReadJsonColumn("SELECT progress FROM characters");
+        var words = ReadJsonColumn("SELECT progress FROM words");
         var generalText = QueryScalar("SELECT data FROM general WHERE id = 1") as string;
         JsonElement? general = generalText is null ? null : ParseJson(generalText);
 
-        return new SavedProgress(characters, general);
+        return new SavedProgress(characters, words, general);
+    }
+
+    private List<JsonElement> ReadJsonColumn(string query)
+    {
+        var values = new List<JsonElement>();
+        using var command = CreateCommand(query);
+        using var reader = command.ExecuteReader();
+
+        while (reader.Read())
+        {
+            values.Add(ParseJson(reader.GetString(0)));
+        }
+
+        return values;
     }
 
     /// <summary>The review history as the JSON array the engine reads, oldest first.</summary>
@@ -189,6 +198,12 @@ public sealed class ProgressDatabase : IDisposable
             case "delete-character":
                 DeleteCharacter(change.GetProperty("symbol").GetString()!, transaction);
                 break;
+            case "save-word":
+                SaveWord(change.GetProperty("progress"), transaction);
+                break;
+            case "delete-word":
+                DeleteWord(change.GetProperty("text").GetString()!, transaction);
+                break;
             case "save-general":
                 SaveGeneral(change.GetProperty("general"), transaction);
                 break;
@@ -215,6 +230,21 @@ public sealed class ProgressDatabase : IDisposable
     {
         using var command = CreateCommand("DELETE FROM characters WHERE symbol = $symbol", transaction);
         command.Parameters.AddWithValue("$symbol", symbol);
+        command.ExecuteNonQuery();
+    }
+
+    private void SaveWord(JsonElement progress, SqliteTransaction transaction)
+    {
+        using var command = CreateCommand("INSERT OR REPLACE INTO words (text, progress) VALUES ($text, $progress)", transaction);
+        command.Parameters.AddWithValue("$text", progress.GetProperty("text").GetString());
+        command.Parameters.AddWithValue("$progress", progress.GetRawText());
+        command.ExecuteNonQuery();
+    }
+
+    private void DeleteWord(string text, SqliteTransaction transaction)
+    {
+        using var command = CreateCommand("DELETE FROM words WHERE text = $text", transaction);
+        command.Parameters.AddWithValue("$text", text);
         command.ExecuteNonQuery();
     }
 
@@ -251,12 +281,18 @@ public sealed class ProgressDatabase : IDisposable
     private void ReplaceEverything(JsonElement file, SqliteTransaction transaction)
     {
         Execute(connection, "DELETE FROM characters", transaction);
+        Execute(connection, "DELETE FROM words", transaction);
         Execute(connection, "DELETE FROM reviews", transaction);
         Execute(connection, "DELETE FROM general", transaction);
 
         foreach (var progress in file.GetProperty("characters").EnumerateArray())
         {
             SaveCharacter(progress, transaction);
+        }
+
+        foreach (var progress in file.GetProperty("words").EnumerateArray())
+        {
+            SaveWord(progress, transaction);
         }
 
         SaveGeneral(file.GetProperty("general"), transaction);
@@ -300,4 +336,4 @@ public sealed class ProgressDatabase : IDisposable
     }
 }
 
-public sealed record SavedProgress(IReadOnlyList<JsonElement> Characters, JsonElement? General);
+public sealed record SavedProgress(IReadOnlyList<JsonElement> Characters, IReadOnlyList<JsonElement> Words, JsonElement? General);

@@ -55,11 +55,11 @@ internal fun LevelDeckList(state: AppState, ownDecks: List<DeckSummary>, level: 
         targetState = level,
         contentKey = { it?.level },
         transitionSpec = { sideSlide(slideMovesForward, usesAnimations, shareOfWidth = 6, slideMillis = 240, fadeInMillis = 240) },
-        label = "deck level",
+        label = "lesson level",
     ) { shownLevel ->
         DeckColumn {
             if (ownDecks.isNotEmpty()) {
-                item { DeckListHeading("My decks") }
+                item { DeckListHeading("My lessons") }
                 items(ownDecks, key = { "custom-${it.id}" }) { deck -> DeckRow(state, deck, showsLevel = false, open = open) }
                 item { Spacer(Modifier.height(16.dp)) }
             }
@@ -81,9 +81,9 @@ internal fun LevelDeckList(state: AppState, ownDecks: List<DeckSummary>, level: 
 internal fun DeckSearchResults(state: AppState, found: List<DeckSummary>?, open: (String) -> Unit) {
     when {
         found == null -> CenteredMessage("Searching…")
-        found.isEmpty() -> CenteredMessage("No decks found. Searched in deck names, topics and related words, and in what each kanji means.")
+        found.isEmpty() -> CenteredMessage("No lessons found. Searched in lesson names, topics and related words, and in what each kanji means.")
         else -> DeckColumn {
-            item { DeckListHeading("Decks") }
+            item { DeckListHeading("Lessons") }
             items(found, key = { it.id }) { deck -> DeckRow(state, deck, showsLevel = true, open = open) }
         }
     }
@@ -152,11 +152,15 @@ private fun DeckRow(state: AppState, deck: DeckSummary, showsLevel: Boolean, ope
 }
 
 /**
- * The line under a deck's name: its level (in search results), its size, and why a search found it
+ * The line under a deck's name: whether it comes next, its level (in search results), its size, and why a search found it
  * or else its description.
  */
 private fun deckRowDetail(deck: DeckSummary, showsLevel: Boolean): String {
     val parts = mutableListOf<String>()
+
+    if (deck.isNext) {
+        parts.add("Up next")
+    }
 
     if (showsLevel && deck.levelName.isNotEmpty()) {
         parts.add(deck.levelName)

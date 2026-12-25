@@ -143,10 +143,11 @@ final class EngineConnection: @unchecked Sendable {
 
     private func readSavedProgress(hasAudio: Bool) throws -> [String: JSONValue] {
         let characters = try progress.allCharacterTexts().map(decodeText)
+        let words = try progress.allWordTexts().map(decodeText)
         let generalText = try progress.generalText()
         let general = try generalText.map(decodeText) ?? .null
 
-        return ["characters": .array(characters), "general": general, "hasAudio": .bool(hasAudio)]
+        return ["characters": .array(characters), "words": .array(words), "general": general, "hasAudio": .bool(hasAudio)]
     }
 
     // Requests

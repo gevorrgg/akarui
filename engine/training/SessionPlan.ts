@@ -1,0 +1,304 @@
+/**
+ * Turns what is waiting into a session: at most three kinds of exercise, in blocks from easy to hard,
+ * with new characters and words shown right before the first block that asks about them.
+ */
+import type { Character, Word } from '../content/types.ts';
+import { divideProportionally, sum } from '../core/numbers.ts';
+import type { TrainingProfile } from '../core/profiles.ts';
+import type { RandomSource } from '../core/random.ts';
+import type { Exercise } from '../exercises/types.ts';
+import type { ExerciseSelection } from './ExerciseSelection.ts';
+import { FAVOURITE_BLOCK_SHARE, listCoreExerciseIds, MOST_EXERCISE_TYPES, MOST_WRITING_SHARE, UNFAVOURED_LIKED_CHANCE } from './learningPlan.ts';
+import type { NewMaterial } from './NewMaterial.ts';
+import type { QuestionPicker } from './QuestionPicker.ts';
+import type { SessionScope } from './SessionScope.ts';
+import type { StudyAgenda, StudyEntry } from './StudyAgenda.ts';
+
+export interface SessionBlock {
+  exercise: Exercise;
+  questionCount: number;
+  newCharacters: Character[];
+  newWords: Word[];
+  newEverydayWords: Word[];
+}
+
+export interface SessionPlanOptions {
+  profile: TrainingProfile;
+  scope: SessionScope;
+  selection: ExerciseSelection;
+  agenda: StudyAgenda;
+  picker: QuestionPicker;
+  newMaterial: NewMaterial;
+  random: RandomSource;
+  favorsLiked: boolean;
+  questionCount: number;
+}
+
+/** Beyond this many waiting questions, one kind of exercise is not more urgent than another. */
+const MOST_COUNTED_ENTRIES = 12;
+const NEED_OF_NEW_MATERIAL = 1.5;
+
+interface PlannedCount {
+  exercise: Exercise;
+  count: number;
+}
+
+export function planSession(options: SessionPlanOptions): SessionBlock[] {
+  const { selection, questionCount } = options;
+  const exactCounts = selection.exactCounts;
+  const plannedCounts = exactCounts.length > 0
+    ? planAroundExactCounts(options, exactCounts)
+    : planByNeed(options, questionCount, MOST_EXERCISE_TYPES);
+
+  const blocks = orderFromEasyToHard(options, plannedCounts.filter(({ count }) => count > 0)).map(({ exercise, count }): SessionBlock => {
+    return { exercise, questionCount: count, newCharacters: [], newWords: [], newEverydayWords: [] };
+  });
+
+  return placeNewMaterial(blocks, options.newMaterial);
+}
+
+/** The learner's exact counts come first and are never cut. Other kinds only fill what they leave. */
+function planAroundExactCounts(options: SessionPlanOptions, exactCounts: PlannedCount[]): PlannedCount[] {
+  const remainingCount = Math.max(0, options.questionCount - sum(exactCounts.map(({ count }) => count)));
+
+  if (remainingCount === 0) {
+    return exactCounts;
+  }
+
+  const freeTypeCount = MOST_EXERCISE_TYPES - exactCounts.length;
+  const exactExercises = exactCounts.map(({ exercise }) => exercise);
+  const others = freeTypeCount > 0 ? planByNeed(options, remainingCount, freeTypeCount, exactExercises) : [];
+
+  if (others.length > 0) {
+    return [...exactCounts, ...others];
+  }
+
+  const additions = divideProportionally(remainingCount, exactCounts.map(({ count }) => count));
+
+  return exactCounts.map(({ exercise, count }, index) => ({ exercise, count: count + additions[index] }));
+}
+
+function planByNeed(options: SessionPlanOptions, questionCount: number, mostTypes: number, excluded: Exercise[] = []): PlannedCount[] {
+  const favourite = chooseFavourite(options, excluded);
+  const favouriteCount = favourite ? Math.max(1, Math.round(questionCount * FAVOURITE_BLOCK_SHARE)) : 0;
+  const mostOtherTypes = favourite ? mostTypes - 1 : mostTypes;
+  const exercises = chooseExercises(options, mostOtherTypes, favourite ? [...excluded, favourite] : excluded);
+
+  if (exercises.length === 0) {
+    return favourite ? [{ exercise: favourite, count: questionCount }] : [];
+  }
+
+  const counts = divideQuestions(options, exercises, questionCount - favouriteCount);
+
+  return favourite ? [...counts, { exercise: favourite, count: favouriteCount }] : counts;
+}
+
+/** One liked extra exercise that has something to ask, if it is its turn. */
+function chooseFavourite(options: SessionPlanOptions, excluded: Exercise[]): Exercise | null {
+  const { selection, random, favorsLiked } = options;
+  const isItsTurn = favorsLiked || random.next() < UNFAVOURED_LIKED_CHANCE;
+  const possible = selection.favourites.filter(exercise => !excluded.includes(exercise) && canAskAnything(options, exercise));
+
+  return isItsTurn && possible.length > 0 ? random.pickWeighted(possible, exercise => selection.getWeight(exercise)) : null;
+}
+
+function canAskAnything({ picker, newMaterial }: SessionPlanOptions, exercise: Exercise): boolean {
+  const hasNewMaterial = listNewMaterialFor(exercise, newMaterial).length > 0;
+
+  return hasNewMaterial || picker.canAsk(exercise);
+}
+
+function listNewMaterialFor(exercise: Exercise, { characters, words, everydayWords }: NewMaterial): (Character | Word)[] {
+  if (exercise.isAboutEverydayWords) {
+    return everydayWords;
+  }
+
+  return exercise.needsWords ? words : characters;
+}
+
+// Which kinds of exercise
+
+function chooseExercises(options: SessionPlanOptions, mostTypes: number, excluded: Exercise[]): Exercise[] {
+  const { selection, agenda } = options;
+  const isAllowed = (exercise: Exercise) => !excluded.includes(exercise);
+  const planned = selection.planned.filter(isAllowed);
+  const chosen = planned.filter(({ id }) => listExercisesForNewMaterial(options).includes(id)).slice(0, mostTypes);
+
+  const waitingEntries = agenda.entries.filter(entry => entry.isWaiting);
+  addMostNeeded(options, chosen, [...planned, ...selection.extras.filter(isAllowed)], waitingEntries, mostTypes);
+  // Few or no reviews are waiting: practise what comes next.
+  addMostNeeded(options, chosen, planned, agenda.entries, mostTypes);
+
+  return chosen;
+}
+
+function listExercisesForNewMaterial(options: SessionPlanOptions): string[] {
+  const { newMaterial, scope } = options;
+
+  if (newMaterial.characters.length > 0) {
+    return [scope.script === 'kanji' ? 'kanji-meaning' : 'kana-romaji', 'trace'];
+  }
+
+  if (newMaterial.everydayWords.length > 0) {
+    return ['everyday-word-meaning', 'everyday-word-recall'];
+  }
+
+  if (newMaterial.words.length > 0) {
+    const easyExerciseId = countWordsToComplete(options) > 0 ? 'missing-kanji' : 'reading-in-word';
+
+    return scope.script === 'kanji' ? [easyExerciseId, 'type-word'] : ['read-kana-word'];
+  }
+
+  return [];
+}
+
+function countWordsToComplete({ newMaterial, agenda }: SessionPlanOptions): number {
+  return newMaterial.words.filter(word => agenda.findConfusableKanji(word) !== undefined).length;
+}
+
+/** Adds the kind with the most urgent questions, then the one with the most among the rest, and so on. */
+function addMostNeeded(options: SessionPlanOptions, chosen: Exercise[], candidates: Exercise[], entries: StudyEntry[], mostTypes: number): void {
+  while (chosen.length < mostTypes) {
+    const uncovered = entries.filter(entry => !entry.choices.some(({ exerciseId }) => chosen.some(({ id }) => id === exerciseId)));
+    const scored = candidates.filter(exercise => !chosen.includes(exercise)).map(exercise => {
+      return { exercise, score: scoreExercise(options, exercise, uncovered) };
+    });
+    const [best] = scored.toSorted((first, second) => second.score - first.score);
+
+    if (!best || best.score <= 0) {
+      return;
+    }
+
+    chosen.push(best.exercise);
+  }
+}
+
+function scoreExercise(options: SessionPlanOptions, exercise: Exercise, entries: StudyEntry[]): number {
+  const { selection, picker, profile, random } = options;
+  const isExtra = selection.extras.includes(exercise);
+  const needs = isExtra
+    ? picker.listNeeds(exercise)
+    : entries.filter(entry => entry.choices.some(({ exerciseId }) => exerciseId === exercise.id)).map(({ need }) => need);
+  const expectedNeeds = Array.from({ length: countExpectedQuestions(options, exercise) }, () => NEED_OF_NEW_MATERIAL);
+
+  const mostUrgent = [...needs, ...expectedNeeds].toSorted((first, second) => second - first).slice(0, MOST_COUNTED_ENTRIES);
+  const urgency = profile.adaptsToWeakSkills ? sum(mostUrgent) : mostUrgent.filter(need => need > 0).length;
+  const variety = isExtra ? 0.6 + 0.8 * random.next() : 1;
+
+  return urgency * selection.getWeight(exercise) * variety;
+}
+
+/** How many questions of this kind the new material will need, once it has been shown. */
+function countExpectedQuestions(options: SessionPlanOptions, exercise: Exercise): number {
+  const { newMaterial, scope, selection } = options;
+  const isExtra = selection.extras.includes(exercise);
+  const characterExerciseIds = scope.script === 'kanji' ? ['kanji-meaning', 'trace', 'type-meaning'] : ['kana-romaji', 'trace', 'type-romaji'];
+
+  if (exercise.isAboutEverydayWords) {
+    return newMaterial.everydayWords.length;
+  }
+
+  if (characterExerciseIds.includes(exercise.id) || (isExtra && !exercise.needsWords)) {
+    return newMaterial.characters.length;
+  }
+
+  if (exercise.id === 'missing-kanji') {
+    return countWordsToComplete(options);
+  }
+
+  const isWordExercise = ['reading-in-word', 'type-word', 'read-kana-word'].includes(exercise.id) || (isExtra && exercise.needsWords);
+
+  return isWordExercise ? newMaterial.words.length : 0;
+}
+
+// How many questions of each
+
+function divideQuestions(options: SessionPlanOptions, exercises: Exercise[], questionCount: number): PlannedCount[] {
+  const { agenda, selection, picker } = options;
+  const waitingEntries = agenda.entries.filter(entry => entry.isWaiting);
+  const waitingCounts = exercises.map(exercise => {
+    const isExtra = selection.extras.includes(exercise);
+    const waiting = isExtra ? picker.listNeeds(exercise) : waitingEntries.filter(entry => isAskedFirstBy(entry, exercise, exercises));
+
+    return waiting.length + countExpectedQuestions(options, exercise);
+  });
+  const totalWaiting = sum(waitingCounts);
+  const isWriting = exercises.map(({ category }) => category === 'writing');
+  const isReadingWaiting = waitingCounts.some((count, index) => count > 0 && !isWriting[index]);
+
+  if (totalWaiting === 0) {
+    const evenCounts = divideProportionally(questionCount, exercises.map(() => 1));
+
+    return exercises.map((exercise, index) => ({ exercise, count: evenCounts[index] }));
+  }
+
+  if (!isReadingWaiting || !isWriting.includes(true)) {
+    const counts = divideByWaiting(questionCount, waitingCounts);
+
+    return exercises.map((exercise, index) => ({ exercise, count: counts[index] }));
+  }
+
+  // Writing gets its share at most, so that trouble with it never crowds out reading.
+  const writingWaiting = waitingCounts.map((count, index) => isWriting[index] ? count : 0);
+  const readingWaiting = waitingCounts.map((count, index) => isWriting[index] ? 0 : count);
+  const mostWriting = Math.floor(questionCount * getMostWritingShare(options));
+  const proportionalWriting = Math.round(questionCount * sum(writingWaiting) / totalWaiting);
+  const writingCount = Math.min(proportionalWriting, mostWriting);
+  const writingCounts = divideByWaiting(writingCount, writingWaiting);
+  const readingCounts = divideByWaiting(questionCount - writingCount, readingWaiting);
+
+  return exercises.map((exercise, index) => ({ exercise, count: writingCounts[index] + readingCounts[index] }));
+}
+
+/** A session type that is mostly about writing, such as Handwriting, keeps the share the learner gave it. */
+function getMostWritingShare({ profile }: SessionPlanOptions): number {
+  const totalShare = sum(Object.values(profile.categoryShares));
+
+  return Math.max(MOST_WRITING_SHARE, profile.categoryShares.writing / totalShare);
+}
+
+/** What is waiting first. Questions beyond that are extra practice in the same proportion. */
+function divideByWaiting(questionCount: number, waitingCounts: number[]): number[] {
+  const hasEnoughWaiting = sum(waitingCounts) >= questionCount;
+  const counts = hasEnoughWaiting ? divideProportionally(questionCount, waitingCounts) : waitingCounts;
+  const extraPractice = divideProportionally(questionCount - sum(counts), waitingCounts);
+
+  return counts.map((count, index) => count + extraPractice[index]);
+}
+
+function isAskedFirstBy(entry: StudyEntry, exercise: Exercise, exercises: Exercise[]): boolean {
+  const firstChoice = entry.choices.find(({ exerciseId }) => exercises.some(({ id }) => id === exerciseId));
+
+  return firstChoice?.exerciseId === exercise.id;
+}
+
+// Order
+
+function orderFromEasyToHard({ scope }: SessionPlanOptions, plannedCounts: PlannedCount[]): PlannedCount[] {
+  const stageOrder = listCoreExerciseIds(scope.script);
+
+  return plannedCounts.toSorted(({ exercise: first }, { exercise: second }) => {
+    return first.cognitiveLoad - second.cognitiveLoad || stageOrder.indexOf(first.id) - stageOrder.indexOf(second.id);
+  });
+}
+
+function placeNewMaterial(blocks: SessionBlock[], { characters, words, everydayWords }: NewMaterial): SessionBlock[] {
+  const firstCharacterBlock = blocks.find(({ exercise }) => !exercise.needsWords && !exercise.isAboutEverydayWords) ?? blocks[0];
+  const firstWordBlock = blocks.find(({ exercise }) => exercise.needsWords);
+
+  if (firstCharacterBlock) {
+    firstCharacterBlock.newCharacters = characters;
+  }
+
+  if (firstWordBlock) {
+    firstWordBlock.newWords = words;
+  }
+
+  const firstEverydayBlock = blocks.find(({ exercise }) => exercise.isAboutEverydayWords);
+
+  if (firstEverydayBlock) {
+    firstEverydayBlock.newEverydayWords = everydayWords;
+  }
+
+  return blocks;
+}

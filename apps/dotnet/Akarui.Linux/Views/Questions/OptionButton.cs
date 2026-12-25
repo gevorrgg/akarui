@@ -94,6 +94,8 @@ public sealed class OptionButton
         // Answered options keep their colours but no longer react.
         Button.SetCanTarget(!isAnswered);
         Button.SetFocusable(!isAnswered);
-        explanation?.SetVisible(isAnswered);
     }
+
+    /// <summary>What this option stands for, shown after a miss to compare the options.</summary>
+    public void ShowExplanation() => explanation?.SetVisible(true);
 }

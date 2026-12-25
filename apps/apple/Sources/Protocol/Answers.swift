@@ -16,6 +16,11 @@ enum Answers {
 
     static func drawing(_ judgedDrawing: JSONValue) -> JSONValue { judgedDrawing }
 
+    /// A word written by hand: the judged drawing of each of its kanji, in order.
+    static func wordDrawing(_ judgedDrawings: [JSONValue], hasSeenReading: Bool) -> JSONValue {
+        .object(["drawings": .array(judgedDrawings), "hasSeenReading": .bool(hasSeenReading)])
+    }
+
     static func strokeOrder(_ strokeIndex: Int) -> JSONValue { .number(Double(strokeIndex)) }
 
     static func pairing(mistakenPairIds: [String]) -> JSONValue {

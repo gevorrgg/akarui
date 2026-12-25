@@ -75,6 +75,11 @@ public sealed class ChoiceView : QuestionView
             }
 
             button.Show(state);
+
+            if (!feedback.IsPassed)
+            {
+                button.ShowExplanation();
+            }
         }
 
         if (question.RevealedPrompt is Prompt revealedPrompt)

@@ -3,11 +3,14 @@ import { ALL_LEVELS, getLevelFileName, getLevelName } from '../../content/Conten
 import type { KanjiLevelFile, Word } from '../../content/types.ts';
 import { DAY, formatDuration } from '../../core/dates.ts';
 import type { Learner } from '../../core/Learner.ts';
-import { getNextReviewTime } from '../../core/memory.ts';
+import type { WordProgress } from '../../core/learnerData.ts';
 import { SKILL_NAMES } from '../../core/skills.ts';
 import {
   countLearned, getAccuracy, getAverageStrengthBySkill, getDifficultCharacters, getProgressByLevel, getRetentionRate, getReviewForecast, getTotalTime,
 } from '../../core/statistics.ts';
+import { isWordKnown } from '../../training/learningPlan.ts';
+import { getScript } from '../../training/progress.ts';
+import { getNextReviewOf } from '../../training/scheduledReviews.ts';
 import { describeActivitySquares, describeChart, describeRangeChart, describeYearSquares, formatWeekday, listActivityYears, type ChartMetric, type ChartRange } from '../activity.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import type { EngineRequest } from '../protocol.ts';
@@ -68,7 +71,7 @@ function describeStatistics(context: EngineContext, request: EngineRequest): unk
       ? describeRangeChart(learner.days, metric, chartStart, chartEnd, now)
       : describeChart(learner.days, metric, range, now),
     levels: describeLevels(context, learner),
-    forecast: describeForecast(learner, now),
+    forecast: describeForecast(context, learner),
     skills: skillStrengths,
     difficultCharacters,
     traps: describeCommonTraps(learner.traps),
@@ -166,23 +169,27 @@ function describeLevels(context: EngineContext, learner: Learner): unknown[] {
     return { name: capitalize(script), learnedCount: learnedKana.length, startedCount: 0, totalCount: kana.length };
   });
 
-  return [...levelProgress, ...kanaProgress];
+  return [...levelProgress, ...kanaProgress, ...describeWordProgress(context, learner)];
+}
+
+/** How many words were recalled on different days, of those met so far, and of all everyday words. */
+function describeWordProgress({ library }: EngineContext, learner: Learner): unknown[] {
+  const isEveryday = ({ text }: WordProgress) => library.isEverydayWord(text);
+  const shownWords = learner.shownWordTexts.map(text => learner.getWordProgress(text)!);
+  const everydayWords = shownWords.filter(isEveryday);
+  const otherWords = shownWords.filter(word => !isEveryday(word));
+
+  return [
+    { name: 'Everyday words', learnedCount: everydayWords.filter(isWordKnown).length, startedCount: everydayWords.length, totalCount: library.everydayWords.length },
+    { name: 'Words with kanji', learnedCount: otherWords.filter(isWordKnown).length, startedCount: otherWords.length, totalCount: otherWords.length },
+  ];
 }
 
 /** How many reviews fall due on each of the next days. */
-function describeForecast(learner: Learner, now: number): unknown[] {
-  function getNextReview(symbol: string): number | null {
-    const memories = Object.values(learner.getProgress(symbol)?.memories ?? {});
-    const reviewTimes = memories.map(memory => getNextReviewTime(memory, learner.reviewPolicy));
-
-    if (reviewTimes.length === 0) {
-      return null;
-    }
-
-    return Math.min(...reviewTimes);
-  }
-
-  const counts = getReviewForecast(learner, now, FORECAST_DAY_COUNT, getNextReview);
+function describeForecast({ library, hasAudio, now }: EngineContext, learner: Learner): unknown[] {
+  const counts = getReviewForecast(learner, now, FORECAST_DAY_COUNT, symbol => {
+    return getNextReviewOf(learner, library, symbol, getScript(symbol, library), hasAudio);
+  });
 
   return counts.map((count, index) => {
     const date = new Date(now + index * DAY);

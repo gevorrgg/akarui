@@ -75,6 +75,7 @@ public sealed class PageStack
 
         Grid.SetColumn(actionRow, 2);
         header.Children.Add(actionRow);
+        KeepClearOfMenuButton(header);
 
         var page = new Grid();
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -89,6 +90,32 @@ public sealed class PageStack
         page.Children.Add(content);
 
         return page;
+    }
+
+    /// <summary>In a narrow window the menu is only a button that lies over the page's top left corner.</summary>
+    private static void KeepClearOfMenuButton(Grid header)
+    {
+        const double MenuButtonWidth = 48;
+        var usualPadding = header.Padding;
+        var paddingBesideButton = new Thickness(MenuButtonWidth + 8, usualPadding.Top, usualPadding.Right, usualPadding.Bottom);
+
+        header.SizeChanged += (_, _) => header.DispatcherQueue.TryEnqueue(() =>
+        {
+            var isMenuOnlyButton = FindPageMenu(header) is { DisplayMode: NavigationViewDisplayMode.Minimal };
+            header.Padding = isMenuOnlyButton ? paddingBesideButton : usualPadding;
+        });
+    }
+
+    private static NavigationView? FindPageMenu(DependencyObject element)
+    {
+        var ancestor = VisualTreeHelper.GetParent(element);
+
+        while (ancestor is not null and not NavigationView)
+        {
+            ancestor = VisualTreeHelper.GetParent(ancestor);
+        }
+
+        return ancestor as NavigationView;
     }
 
     /// <summary>The first page, shown at once.</summary>
@@ -148,15 +175,22 @@ public static class ListGroup
 
         if (title.Length > 0)
         {
-            var heading = Ui.Text(title, theme, Ui.BodySize);
-            heading.FontWeight = FontWeights.SemiBold;
-            AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-            column.Children.Add(heading);
+            column.Children.Add(Heading(title, theme));
         }
 
         column.Children.Add(Box(rows, theme));
 
         return column;
+    }
+
+    /// <summary>The title over a group of rows.</summary>
+    public static TextBlock Heading(string title, Theme theme)
+    {
+        var heading = Ui.Text(title, theme, Ui.BodySize);
+        heading.FontWeight = FontWeights.SemiBold;
+        AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+
+        return heading;
     }
 
     public static Border Box(IEnumerable<UIElement> rows, Theme theme)

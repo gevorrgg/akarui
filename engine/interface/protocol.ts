@@ -8,7 +8,7 @@
  *
  * spec/ENGINE-PROTOCOL.md describes each command for app developers.
  */
-import type { CharacterProgress, ExportFile, GeneralData, ReviewRecord } from '../core/learnerData.ts';
+import type { CharacterProgress, ExportFile, GeneralData, ReviewRecord, WordProgress } from '../core/learnerData.ts';
 
 /** What every native app provides to the engine. Both functions are called synchronously. */
 export interface EngineHost {
@@ -29,6 +29,8 @@ export interface EngineRequest {
 export type StorageChange =
   | { kind: 'save-character'; progress: CharacterProgress }
   | { kind: 'delete-character'; symbol: string }
+  | { kind: 'save-word'; progress: WordProgress }
+  | { kind: 'delete-word'; text: string }
   | { kind: 'save-general'; general: GeneralData }
   | { kind: 'add-reviews'; reviews: ReviewRecord[] }
   | { kind: 'replace-everything'; file: ExportFile };
@@ -44,7 +46,7 @@ export type EngineResponse =
   | { ok: false; error: EngineError; changes: StorageChange[] };
 
 /** The version of this protocol. Apps check it when they load the engine. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export class EngineFailure extends Error {
   readonly code: string;

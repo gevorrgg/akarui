@@ -54,10 +54,7 @@ public static class CharacterCardView
         var theme = app.Theme;
         var column = Ui.Column(theme.Gap);
 
-        var symbol = Ui.Japanese(card.Symbol, theme, theme.CharacterSize);
-        symbol.HorizontalAlignment = HorizontalAlignment.Center;
-        symbol.LineHeight = theme.CharacterSize * 1.15;
-        column.Children.Add(symbol);
+        column.Children.Add(CreateSymbolOrPicture(card, theme));
 
         if (card.ShowsMeaning && card.Meaning != "")
         {
@@ -66,6 +63,16 @@ public static class CharacterCardView
             meaning.TextAlignment = TextAlignment.Center;
             meaning.FontWeight = FontWeights.SemiBold;
             column.Children.Add(meaning);
+        }
+
+        if (card.Picture is { Hint: var hint })
+        {
+            column.Children.Add(Ui.Centered(Ui.Muted(hint, theme)));
+        }
+
+        if (card.Breakdown is { } breakdown)
+        {
+            column.Children.Add(KanjiBreakdownView.Create(breakdown, theme));
         }
 
         if (card.Kana is KanaPresentation kana)
@@ -101,6 +108,21 @@ public static class CharacterCardView
         }
 
         return column;
+    }
+
+    /// <summary>The character large. A picture already has the character drawn on it, so it takes the place of the plain one.</summary>
+    private static FrameworkElement CreateSymbolOrPicture(CardPresentation card, Theme theme)
+    {
+        if (card.Picture is { } picture)
+        {
+            return Ui.Centered(KanjiPictureView.Create(card.Symbol, picture, theme, theme.CharacterSize));
+        }
+
+        var symbol = Ui.Japanese(card.Symbol, theme, theme.CharacterSize);
+        symbol.HorizontalAlignment = HorizontalAlignment.Center;
+        symbol.LineHeight = theme.CharacterSize * 1.15;
+
+        return symbol;
     }
 
     private static Grid CreateKanaLine(KanaPresentation kana, CardPresentation card, AppState app)

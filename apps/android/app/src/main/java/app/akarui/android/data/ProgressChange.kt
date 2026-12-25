@@ -27,6 +27,17 @@ sealed interface ProgressChange {
         override fun applyTo(dao: ProgressDao) = dao.deleteCharacter(symbol)
     }
 
+    data class SaveWord(val progress: JsonObject) : ProgressChange {
+        override fun applyTo(dao: ProgressDao) {
+            val text = progress.getValue("text").jsonPrimitive.content
+            dao.saveWord(WordRow(text, progress.toString()))
+        }
+    }
+
+    data class DeleteWord(val text: String) : ProgressChange {
+        override fun applyTo(dao: ProgressDao) = dao.deleteWord(text)
+    }
+
     data class SaveGeneral(val general: JsonElement) : ProgressChange {
         override fun applyTo(dao: ProgressDao) = dao.saveGeneral(GeneralRow(data = general.toString()))
     }
@@ -39,6 +50,7 @@ sealed interface ProgressChange {
     data class ReplaceEverything(val file: JsonObject) : ProgressChange {
         override fun applyTo(dao: ProgressDao) {
             dao.deleteAllCharacters()
+            dao.deleteAllWords()
             dao.deleteAllReviews()
             dao.deleteGeneral()
 
@@ -47,6 +59,10 @@ sealed interface ProgressChange {
 
             for (progress in file.getValue("characters").jsonArray) {
                 SaveCharacter(progress.jsonObject).applyTo(dao)
+            }
+
+            for (progress in file.getValue("words").jsonArray) {
+                SaveWord(progress.jsonObject).applyTo(dao)
             }
         }
     }
@@ -58,6 +74,8 @@ sealed interface ProgressChange {
             return when (val kind = change.getValue("kind").jsonPrimitive.content) {
                 "save-character" -> SaveCharacter(change.getValue("progress").jsonObject)
                 "delete-character" -> DeleteCharacter(change.getValue("symbol").jsonPrimitive.content)
+                "save-word" -> SaveWord(change.getValue("progress").jsonObject)
+                "delete-word" -> DeleteWord(change.getValue("text").jsonPrimitive.content)
                 "save-general" -> SaveGeneral(change.getValue("general"))
                 "add-reviews" -> AddReviews(change.getValue("reviews").jsonArray)
                 "replace-everything" -> ReplaceEverything(change.getValue("file").jsonObject)

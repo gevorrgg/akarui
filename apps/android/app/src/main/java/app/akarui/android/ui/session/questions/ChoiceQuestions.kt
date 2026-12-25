@@ -43,9 +43,19 @@ import app.akarui.android.ui.theme.Radius
 /** How an option looks: as it is, chosen, right, wrong, or of no further interest. */
 enum class OptionLook { Plain, Chosen, Right, Wrong, Dimmed }
 
-/** One answer to tap. Japanese options are shown in the character typeface, larger. */
+/**
+ * One answer to tap. Japanese options are shown in the character typeface, larger. What each option
+ * stands for appears only after a miss, to compare them.
+ */
 @Composable
-fun OptionButton(option: AnswerOption, look: OptionLook, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun OptionButton(
+    option: AnswerOption,
+    look: OptionLook,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    showsExplanation: Boolean = false,
+    onClick: () -> Unit,
+) {
     val colors = Akarui.colors
     val (background, edge) = when (look) {
         OptionLook.Plain, OptionLook.Dimmed -> colors.surface to colors.ghost
@@ -54,7 +64,7 @@ fun OptionButton(option: AnswerOption, look: OptionLook, enabled: Boolean, modif
         OptionLook.Wrong -> colors.missedSoft to colors.missed
     }
 
-    val isJapanese = option.style == "japanese" || option.style == "kanji" || option.style == "kana"
+    val isJapanese = option.style != "text"
     val shape = RoundedCornerShape(Radius.option)
 
     Column(
@@ -77,7 +87,7 @@ fun OptionButton(option: AnswerOption, look: OptionLook, enabled: Boolean, modif
 
         val explanation = option.explanation
 
-        if (explanation != null && look != OptionLook.Plain && look != OptionLook.Chosen) {
+        if (explanation != null && showsExplanation) {
             MutedText(explanation, fontSize = 13.sp)
         }
     }
@@ -127,7 +137,7 @@ fun ChoiceQuestionView(context: QuestionContext, question: Question.Choice) {
         for (option in question.options) {
             val look = lookAfterAnswer(context.isAnswered, option.value, setOfNotNull(chosen), setOf(question.solution))
 
-            OptionButton(option, look, enabled = !context.isAnswered, modifier = optionModifier) {
+            OptionButton(option, look, enabled = !context.isAnswered, modifier = optionModifier, showsExplanation = context.isMissed) {
                 chosen = option.value
                 context.answer(Answers.choice(option.value))
             }
@@ -166,7 +176,7 @@ fun SelectionQuestionView(context: QuestionContext, question: Question.Selection
         for (option in question.options) {
             val look = lookAfterAnswer(context.isAnswered, option.value, selected.toSet(), question.solutions.toSet())
 
-            OptionButton(option, look, enabled = !context.isAnswered, modifier = optionModifier) {
+            OptionButton(option, look, enabled = !context.isAnswered, modifier = optionModifier, showsExplanation = context.isMissed) {
                 if (option.value in selected) selected.remove(option.value) else selected.add(option.value)
             }
         }

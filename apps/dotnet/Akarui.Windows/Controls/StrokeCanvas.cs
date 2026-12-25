@@ -86,6 +86,17 @@ public sealed class StrokeCanvas : Grid
         return path;
     }
 
+    /// <summary>Adds one shape of a picture. Without a fill, only its outline is drawn.</summary>
+    public void AddShape(string pathData, Color outline, Color? fill, double outlineWidth)
+    {
+        var shape = AddStroke(pathData, outline, outlineWidth);
+
+        if (fill is { } color)
+        {
+            shape.Fill = new SolidColorBrush(color);
+        }
+    }
+
     /// <summary>Adds a line through the points, as drawn by the learner.</summary>
     public Polyline AddInk(IEnumerable<StrokePoint> points, Color color, double width = Theme.InkWidth)
     {

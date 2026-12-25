@@ -38,8 +38,8 @@ struct DeckPage: View {
         .characterPeekHost()
         .sheet(isPresented: $isEditing) {
             if let deck {
-                DeckEditor(title: "Edit Deck", deck: DeckEditor.Fields(of: deck)) { fields in
-                    await save(fields.engineRequest, while: "Changing the deck")
+                DeckEditor(title: "Edit Lesson", deck: DeckEditor.Fields(of: deck)) { fields in
+                    await save(fields.engineRequest, while: "Changing the lesson")
                 }
             }
         }
@@ -63,6 +63,7 @@ struct DeckPage: View {
                 } else {
                     DeckKanjiGrid(kanji: deck.kanji, open: openCharacter, remove: kanjiRemoval(in: deck))
                     KnowledgeLegend()
+                    LessonWords(words: deck.words)
                 }
             }
             .padding(24)
@@ -81,7 +82,7 @@ struct DeckPage: View {
     // MARK: - Talking to the engine
 
     private func loadDeck() async {
-        let loaded = await state.attempt("Opening the deck") {
+        let loaded = await state.attempt("Opening the lesson") {
             try await state.engine.send("deck", ["id": .string(id)], as: DeckDetail.self)
         }
         if let loaded {
@@ -90,7 +91,7 @@ struct DeckPage: View {
     }
 
     private func changeStudyList(add: Bool) async {
-        let changed = await state.attempt(add ? "Adding the deck to study" : "Removing the deck from study") {
+        let changed = await state.attempt(add ? "Adding the lesson to study" : "Removing the lesson from study") {
             try await state.engine.send("deck.study", ["id": .string(id), "add": .bool(add)], as: DeckDetail.self)
         }
         if let changed {
@@ -118,11 +119,11 @@ struct DeckPage: View {
             return
         }
         let remainingSymbols = deck.kanji.map(\.symbol).filter { $0 != symbol }.joined()
-        Task { _ = await save(["symbols": .string(remainingSymbols)], while: "Removing \(symbol) from the deck") }
+        Task { _ = await save(["symbols": .string(remainingSymbols)], while: "Removing \(symbol) from the lesson") }
     }
 
     private func deleteDeck() async {
-        let isDeleted = await state.attempt("Deleting the deck") {
+        let isDeleted = await state.attempt("Deleting the lesson") {
             _ = try await state.engine.send("deck.delete", ["id": .string(id)])
             return true
         }
@@ -171,10 +172,10 @@ private struct DeckActions: View {
             Button {
                 navigator.startSession(onlySymbols: deck.kanji.map(\.symbol))
             } label: {
-                Label("Start Exercise", systemImage: "play.fill")
+                Label("Start Lesson", systemImage: "play.fill")
             }
             .prominentAction()
-            .help("Practise only the kanji of this deck")
+            .help("Practise only the kanji of this lesson")
 
             studyListButton
 
@@ -200,8 +201,8 @@ private struct DeckActions: View {
         }
         .buttonStyle(.bordered)
         .help(deck.isInStudy
-              ? "Take these kanji out of My list. Progress stays."
-              : "Put these kanji in My list, the session type of the kanji you collect")
+              ? "Take these kanji out of what comes next. Progress stays."
+              : "Learn these kanji next, in your ordinary sessions")
     }
 }
 
@@ -212,12 +213,12 @@ private struct EditOrDeleteMenu: View {
 
     var body: some View {
         Menu {
-            Button("Edit Deck…", action: edit)
-            Button("Delete Deck…", role: .destructive, action: delete)
+            Button("Edit Lesson…", action: edit)
+            Button("Delete Lesson…", role: .destructive, action: delete)
         } label: {
-            Label("Deck", systemImage: "ellipsis.circle")
+            Label("Lesson", systemImage: "ellipsis.circle")
         }
-        .help("Edit or delete this deck")
+        .help("Edit or delete this lesson")
     }
 }
 
@@ -226,7 +227,25 @@ private struct EmptyDeckMessage: View {
         ContentUnavailableView {
             Label("No Kanji Yet", systemImage: "character.book.closed")
         } description: {
-            Text("Add kanji to this deck with Edit Deck.")
+            Text("Add kanji to this lesson with Edit Lesson.")
+        }
+    }
+}
+
+/// Common words that use the kanji of the lesson, as on the page of a character.
+private struct LessonWords: View {
+    @Environment(AppState.self) private var state
+    let words: [WordPresentation]
+
+    var body: some View {
+        if !words.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Heading("Words")
+
+                ForEach(words, id: \.self) { word in
+                    WordRow(word: word, speak: state.speakIfAvailable)
+                }
+            }
         }
     }
 }

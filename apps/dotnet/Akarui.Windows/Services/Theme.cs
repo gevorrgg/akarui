@@ -78,27 +78,6 @@ public sealed class Theme
 
     public ElementTheme ElementTheme => IsDark ? ElementTheme.Dark : ElementTheme.Light;
 
-    /// <summary>The colour of a result: good, fair or missed.</summary>
-    public Color ToneColor(string tone)
-    {
-        return tone switch
-        {
-            "good" => Good,
-            "fair" => Fair,
-            _ => Missed,
-        };
-    }
-
-    public Color ToneSoftColor(string tone)
-    {
-        return tone switch
-        {
-            "good" => GoodSoft,
-            "fair" => FairSoft,
-            _ => MissedSoft,
-        };
-    }
-
     public static Theme Create(AppearanceSettings appearance, DrawingSettings drawing, bool deviceIsDark)
     {
         var isDark = appearance.ColorMode switch

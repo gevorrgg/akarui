@@ -1,4 +1,4 @@
-import { parseFurigana } from '../content/furiganaMarkup.ts';
+import { hideTarget, parseFurigana } from '../content/furiganaMarkup.ts';
 import type { Character, Word } from '../content/types.ts';
 import { getNearMisses, readingStem, toHiragana } from '../core/kana.ts';
 import { meaningsOverlap } from '../questions/meanings.ts';
@@ -6,6 +6,7 @@ import type { AnswerOption, Trap } from '../questions/types.ts';
 import { chooseOtherCharacters, chooseOtherWords, chooseWord, FEWEST_WRONG_OPTIONS, getWrongOptionCount, rankWords } from './distractors.ts';
 import { createCharacterOption, createWordMeaningOption, createWordOption, describeMeaning } from './options.ts';
 import { isKanjiCompound } from './reading.ts';
+import { listReadingsOfLoneKanji } from './readings.ts';
 import { chooseSentence } from './sentences.ts';
 import { KANJI_ONLY, type Exercise, type ExerciseContext } from './types.ts';
 
@@ -38,14 +39,13 @@ interface WordPair {
   word: Word;
 }
 
-/** The word for this character plus words for others, no two of which could be confused. */
+/** The word for this character plus words for others the learner has met, no two of which could be confused. */
 function collectPairs(context: ExerciseContext, character: Character, word: Word, count: number): WordPair[] {
   const { library, random, knownSymbols } = context;
   const pairs: WordPair[] = [{ character, word }];
-  const peers = library.getPeers(character).slice(0, 30);
   const knownPeers = [...knownSymbols].map(symbol => library.get(symbol)).filter(({ script }) => script === character.script);
 
-  for (const candidate of random.shuffle([...new Set([...knownPeers, ...peers])])) {
+  for (const candidate of random.shuffle(knownPeers)) {
     const isAlreadyUsed = pairs.some(pair => pair.character === candidate);
 
     if (isAlreadyUsed) {
@@ -85,6 +85,7 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 0.6,
     targetSkills: ['vocabulary'],
     supportingSkills: { meaning: 0.3 },
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const word = chooseWord(context, character, isKanjiCompound);
 
@@ -125,6 +126,7 @@ export const vocabularyExercises: Exercise[] = [
     cognitiveLoad: 2,
     evidence: 0.45,
     targetSkills: ['vocabulary'],
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const pairCount = difficulty < 0.4 ? 4 : 5;
       const word = chooseWord(context, character);
@@ -165,7 +167,7 @@ export const vocabularyExercises: Exercise[] = [
     id: 'missing-kanji',
     name: 'Complete the word',
     category: 'vocabulary',
-    description: 'One kanji has dropped out of a word. Choose the one that belongs, not its look-alike.',
+    description: 'One kanji has dropped out of a word. Choose the one that belongs, not its look-alike. The reading appears after the answer.',
     trains: 'Spelling words with the right kanji',
     scripts: KANJI_ONLY,
     answerMode: 'choosing',
@@ -173,6 +175,8 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['vocabulary'],
     supportingSkills: { recognition: 0.4 },
+    needsWords: true,
+    testsWordMeaning: true,
     generate(context, character, { skill, difficulty }) {
       const { symbol } = character;
       const word = chooseWord(context, character, candidate => {
@@ -187,25 +191,29 @@ export const vocabularyExercises: Exercise[] = [
       const others = chooseOtherCharacters(context, character, getWrongOptionCount(difficulty), similarity, candidate => {
         const formedWord = word.text.replaceAll(symbol, candidate.symbol);
 
-        return context.library.findWord(formedWord) === undefined;
+        // A kanji that already stands in the word is too easy to rule out.
+        return !word.text.includes(candidate.symbol) && context.library.findWord(formedWord) === undefined;
       });
 
       if (others.length < FEWEST_WRONG_OPTIONS) {
         return null;
       }
 
+      // The reading would give the kanji away, so neither the prompt nor the voice tells it before the answer.
+      const note = describeMeaning(word.meanings);
+
       return {
         kind: 'choice',
         symbol,
         skill,
         instruction: 'Which kanji completes the word?',
-        prompt: { kind: 'word', wordText: word.text, blank: symbol, showsReading: true, note: describeMeaning(word.meanings) },
+        prompt: { kind: 'word', wordText: word.text, blank: symbol, showsReading: false, note },
+        revealedPrompt: { kind: 'word', wordText: word.text, highlight: symbol, showsReading: true, note },
         options: context.random.shuffle([character, ...others]).map(createCharacterOption),
         solution: symbol,
         layout: 'list',
         wordText: word.text,
         speech: word.reading,
-        opensWithSpeech: true,
       };
     },
   },
@@ -221,6 +229,8 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['vocabulary'],
     supportingSkills: { onyomi: 0.4 },
+    needsWords: true,
+    testsWordReading: true,
     generate(context, character, { skill, difficulty }) {
       const word = chooseWord(context, character, isKanjiCompound);
 
@@ -270,6 +280,8 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 1,
     targetSkills: ['vocabulary'],
     supportingSkills: { onyomi: 0.3, recognition: 0.3 },
+    needsWords: true,
+    testsWordReading: true,
     generate(context, character, { skill }) {
       const word = chooseWord(context, character, candidate => candidate.kanjiReadings[character.symbol] !== undefined);
 
@@ -286,7 +298,7 @@ export const vocabularyExercises: Exercise[] = [
         input: 'kana',
         solution: word.reading,
         alsoAccepted: [],
-        canBeOverruled: false,
+        synonyms: listReadingsOfLoneKanji(character, word),
         wordText: word.text,
         speech: word.reading,
       };
@@ -304,6 +316,7 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 0.8,
     targetSkills: ['vocabulary'],
     supportingSkills: { recognition: 0.3 },
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const { library, random } = context;
       const word = chooseWord(context, character, candidate => {
@@ -349,6 +362,7 @@ export const vocabularyExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['vocabulary'],
     supportingSkills: { meaning: 0.25 },
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const sentence = chooseSentence(context, character, { isUninflected: true });
 
@@ -371,7 +385,7 @@ export const vocabularyExercises: Exercise[] = [
         symbol: character.symbol,
         skill,
         instruction: 'Which word fits the gap?',
-        prompt: { kind: 'sentence', segments, translation, target: 'hidden' },
+        prompt: { kind: 'sentence', segments: hideTarget(segments), translation, target: 'hidden' },
         revealedPrompt: { kind: 'sentence', segments, translation, target: 'marked' },
         options: context.random.shuffle([word, ...others]).map(createWordOption),
         solution: word.text,

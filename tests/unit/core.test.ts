@@ -7,7 +7,7 @@ import { DAY } from '../../engine/core/dates.ts';
 import { getNearMisses, identifyReadingTrap, normalizeReading, romajiToHiragana, toRomaji } from '../../engine/core/kana.ts';
 import type { Palette } from '../../engine/core/settings.ts';
 import { completeGeneralData, createGeneralData, isVersionOneData, upgradeFromVersionOne, type VersionOneData } from '../../engine/core/learnerData.ts';
-import { getNextReviewTime, getRecallChance, getStrength, updateMemory, type Memory, type Rating, type ReviewPolicy } from '../../engine/core/memory.ts';
+import { completeRightDayCount, getNextReviewTime, getRecallChance, getStrength, updateMemory, type Memory, type Rating, type ReviewPolicy } from '../../engine/core/memory.ts';
 import { divideProportionally } from '../../engine/core/numbers.ts';
 import { DEFAULT_SETTINGS } from '../../engine/core/settings.ts';
 import { RandomSource } from '../../engine/core/random.ts';
@@ -54,8 +54,13 @@ describe('memory', () => {
     return updateMemory(memory, { rating, reviewedAt: START + day * DAY, evidence, isUnaided: true, exerciseId: 'x' });
   }
 
+  /** The memory as FSRS alone schedules it, without the shorter first waits. */
+  function withoutRightDays(memory: Memory): Memory {
+    return { ...memory, rightDayCount: undefined };
+  }
+
   test('intervals grow with success and shrink after forgetting', () => {
-    let memory = review(undefined, 'good', 0);
+    let memory = withoutRightDays(review(undefined, 'good', 0));
     let day = 0;
     const intervals: number[] = [];
 
@@ -72,7 +77,7 @@ describe('memory', () => {
   });
 
   test('recall falls to the desired retention exactly at the next review', () => {
-    const memory = review(undefined, 'good', 0);
+    const memory = withoutRightDays(review(undefined, 'good', 0));
 
     for (const desiredRetention of [0.8, 0.9, 0.95]) {
       const nextReview = getNextReviewTime(memory, { ...policy, desiredRetention });
@@ -89,10 +94,59 @@ describe('memory', () => {
 
   test('policy limits apply', () => {
     const missed = review(undefined, 'again', 0);
-    const strong = review(review(undefined, 'easy', 0), 'easy', 30);
+    const strong = withoutRightDays(review(review(undefined, 'easy', 0), 'easy', 30));
 
     expect(getNextReviewTime(missed, { ...policy, relearningMinutes: 10 }) - missed.lastReviewedAt).toBe(600_000);
     expect(getNextReviewTime(strong, { ...policy, longestIntervalDays: 7 }) - strong.lastReviewedAt).toBe(7 * DAY);
+  });
+
+  function getDaysUntilReview(memory: Memory): number {
+    const reviewDay = new Date(getNextReviewTime(memory, policy)).setHours(0, 0, 0, 0);
+
+    return Math.round((reviewDay - new Date(memory.lastReviewedAt).setHours(0, 0, 0, 0)) / DAY);
+  }
+
+  test('any number of right answers on one day is asked again the next morning', () => {
+    let memory = review(undefined, 'good', 0);
+
+    for (let count = 1; count < 5; count++) {
+      memory = review(memory, 'good', count / 100);
+    }
+
+    const nextMorning = new Date(START + DAY).setHours(0, 0, 0, 0);
+    expect(getNextReviewTime(memory, policy)).toBe(nextMorning);
+    expect(getNextReviewTime(withoutRightDays(memory), policy)).toBeGreaterThan(START + 10 * DAY);
+  });
+
+  test('the first waits are a day, two days and a week, and a miss starts them again', () => {
+    let memory = review(undefined, 'good', 0);
+    const waits = [getDaysUntilReview(memory)];
+
+    for (const day of [1, 3, 10]) {
+      memory = review(memory, 'good', day);
+      waits.push(getDaysUntilReview(memory));
+    }
+
+    expect(waits.slice(0, 3)).toEqual([1, 2, 7]);
+    expect(waits[3]).toBeGreaterThan(7);
+
+    const missed = review(memory, 'again', 40);
+    expect(getDaysUntilReview(review(missed, 'good', 40.01))).toBe(1);
+  });
+
+  test('a memory saved before days were counted gets its count only where it is certain', () => {
+    const { rightDayCount, ...saved } = review(undefined, 'good', 0);
+
+    expect(completeRightDayCount(saved, START).rightDayCount).toBe(1);
+    expect(completeRightDayCount(saved, START - 5 * DAY)).toEqual(saved);
+    expect(completeRightDayCount({ ...saved, lastExerciseId: '' }, START).rightDayCount).toBeUndefined();
+  });
+
+  test('what the learner knew already does not come back the next day', () => {
+    const learner = createLearner();
+    learner.markAsKnown('日', ['meaning'], START);
+
+    expect(getDaysUntilReview(learner.getMemory('日', 'meaning')!)).toBeGreaterThan(7);
   });
 
   test('a guessed answer counts for less, and mastery needs unaided recall', () => {

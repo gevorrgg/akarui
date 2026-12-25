@@ -29,8 +29,8 @@ struct DeckLibraryPage: View {
     var body: some View {
         PageNavigationStack(path: $openedPages) {
             listWithControls
-                .navigationTitle("Decks")
-                .pageHeader(title: "Decks", search: $typedSearch, prompt: "Search decks", titleLineOnPhone: true) {
+                .navigationTitle("Lessons")
+                .pageHeader(title: "Lessons", search: $typedSearch, prompt: "Search lessons", titleLineOnPhone: true) {
                     NewDeckButton { isMakingNewDeck = true }
                 } controls: {
                     levelControls
@@ -48,7 +48,7 @@ struct DeckLibraryPage: View {
             await searchWhenTypingPauses()
         }
         .sheet(isPresented: $isMakingNewDeck) {
-            DeckEditor(title: "New Deck", deck: DeckEditor.Fields(), save: makeDeck)
+            DeckEditor(title: "New Lesson", deck: DeckEditor.Fields(), save: makeDeck)
         }
     }
 
@@ -144,7 +144,7 @@ struct DeckLibraryPage: View {
     private func levelList(_ library: DeckLibrary) -> some View {
         Form {
             if let ownDecks = library.custom, !ownDecks.isEmpty {
-                FormSection(title: "My Decks") {
+                FormSection(title: "My Lessons") {
                     ForEach(ownDecks) { deck in DeckRow(deck: deck, open: openDeck) }
                 }
             }
@@ -176,7 +176,7 @@ struct DeckLibraryPage: View {
                 ContentUnavailableView.search(text: trimmedSearch)
             } else {
                 Form {
-                    FormSection(title: "Decks", footer: "Searched in deck names, topics and related words, and in what each kanji means.") {
+                    FormSection(title: "Lessons", footer: "Searched in lesson names, topics and related words, and in what each kanji means.") {
                         ForEach(foundDecks) { deck in DeckRow(deck: deck, showsLevel: true, open: openDeck) }
                     }
                 }
@@ -224,7 +224,7 @@ struct DeckLibraryPage: View {
     // MARK: - Talking to the engine
 
     private func loadLibrary() async {
-        library = await state.attempt("Loading the decks") {
+        library = await state.attempt("Loading the lessons") {
             try await state.engine.send("decks", as: DeckLibrary.self)
         }
     }
@@ -242,7 +242,7 @@ struct DeckLibraryPage: View {
             return
         }
 
-        let found = await state.attempt("Searching the decks") {
+        let found = await state.attempt("Searching the lessons") {
             try await state.engine.send("decks", ["search": .string(search)], as: DeckLibrary.self)
         }
         if !Task.isCancelled, let found {
@@ -253,7 +253,7 @@ struct DeckLibraryPage: View {
     /// Makes a deck of the learner's own and opens it.
     /// - Returns: Whether the deck was made, so the editor can close.
     private func makeDeck(_ fields: DeckEditor.Fields) async -> Bool {
-        let created = await state.attempt("Making the deck") {
+        let created = await state.attempt("Making the lesson") {
             try await state.engine.send("deck.create", fields.engineRequest, as: DeckDetail.self)
         }
         guard let created else {
@@ -280,8 +280,8 @@ private struct NewDeckButton: View {
     var body: some View {
         GlassCircleButton(systemImage: "plus", action: action)
             .keyboardShortcut("n", modifiers: [.command, .shift])
-            .help("New Deck (⇧⌘N)")
-            .accessibilityLabel("New Deck")
+            .help("New Lesson (⇧⌘N)")
+            .accessibilityLabel("New Lesson")
     }
 }
 

@@ -5,12 +5,15 @@ import type { Skill } from '../core/skills.ts';
 import { scoreMeaning } from './meanings.ts';
 import {
   PASSING_SCORE,
-  type Answer, type AnswerByKind, type CardRow, type CardRecallQuestion, type ChoiceQuestion, type DrawingQuestion, type Evaluation,
+  type Answer, type AnswerByKind, type CardRow, type CardRecallQuestion, type ChoiceQuestion, type Evaluation, type GuidedDrawing,
   type PairingQuestion, type PassageQuestion, type ProofreadingQuestion, type Question, type SelectionQuestion,
-  type StrokeOrderQuestion, type TilesQuestion, type Trap, type TypingQuestion, type WordSprintQuestion,
+  type StrokeOrderQuestion, type TilesQuestion, type Trap, type TypingQuestion, type WordDrawingQuestion, type WordSprintQuestion,
 } from './types.ts';
 
 const SKILL_BY_ROW: Record<CardRow, Skill> = { meaning: 'meaning', on: 'onyomi', kun: 'kunyomi' };
+
+/** Right with the reading shown: passed, but remembered less well than without it. */
+const HIGHEST_SCORE_WITH_READING = 0.7;
 
 function createEvaluation(changes: Partial<Evaluation>): Evaluation {
   return { score: 0, traps: [], confusions: [], note: '', characterResults: [], ...changes };
@@ -105,7 +108,7 @@ function describeCount(count: number, singular: string, description: string): st
   return `${count} ${noun} ${description}`;
 }
 
-function evaluateDrawing(_question: DrawingQuestion, drawing: AnswerByKind['drawing']): Evaluation {
+function evaluateDrawing(drawing: AnswerByKind['drawing']): Evaluation {
   const isGuided = drawing.kind === 'guided';
   const outOfOrderCount = isGuided ? drawing.outOfOrderCount : drawing.comparison.outOfOrderCount;
   const reversedCount = isGuided ? drawing.reversedCount : drawing.comparison.reversedCount;
@@ -144,6 +147,22 @@ function evaluateDrawing(_question: DrawingQuestion, drawing: AnswerByKind['draw
   const relevantNotes = notes.filter(note => note !== null);
 
   return createEvaluation({ score: clamp(score, 0, 1), traps, note: relevantNotes.join(', ') });
+}
+
+/** The word is as good as its weakest kanji, but each kanji keeps its own result. */
+function evaluateWordDrawing(question: WordDrawingQuestion, { drawings, hasSeenReading }: AnswerByKind['word-drawing']): Evaluation {
+  const highestScore = hasSeenReading ? HIGHEST_SCORE_WITH_READING : 1;
+  const drawnSymbols = question.parts.filter(part => part.isDrawn).map(part => part.text);
+  const evaluations = drawnSymbols.map((_, index) => drawings[index] ? evaluateDrawing(drawings[index]) : createEvaluation({}));
+  const scores = evaluations.map(({ score }) => Math.min(score, highestScore));
+  const weakest = scores.indexOf(Math.min(...scores));
+
+  return createEvaluation({
+    score: scores[weakest],
+    traps: evaluations[weakest].traps,
+    note: evaluations[weakest].note,
+    characterResults: drawnSymbols.map((symbol, index) => ({ symbol, skill: question.skill, score: scores[index] })),
+  });
 }
 
 function evaluateStrokeOrder(question: StrokeOrderQuestion, answer: AnswerByKind['stroke-order']): Evaluation {
@@ -234,7 +253,8 @@ export function evaluateAnswer(question: Question, answer: Answer): Evaluation {
     case 'choice': return evaluateChoice(question, answer as AnswerByKind['choice']);
     case 'selection': return evaluateSelection(question, answer as AnswerByKind['selection']);
     case 'typing': return evaluateTyping(question, answer as AnswerByKind['typing']);
-    case 'drawing': return evaluateDrawing(question, answer as AnswerByKind['drawing']);
+    case 'drawing': return evaluateDrawing(answer as AnswerByKind['drawing']);
+    case 'word-drawing': return evaluateWordDrawing(question, answer as AnswerByKind['word-drawing']);
     case 'stroke-order': return evaluateStrokeOrder(question, answer as AnswerByKind['stroke-order']);
     case 'pairing': return evaluatePairing(question, answer as AnswerByKind['pairing']);
     case 'tiles': return evaluateTiles(question, answer as AnswerByKind['tiles']);
@@ -253,13 +273,16 @@ export function isPassed(evaluation: Evaluation): boolean {
   return evaluation.score >= PASSING_SCORE;
 }
 
+const PERFECT_DRAWING: GuidedDrawing = { kind: 'guided', strokeCount: 1, missCount: 0, hintCount: 0, outOfOrderCount: 0, reversedCount: 0 };
+
 /** The answer that earns full marks. Used to check generated questions. */
 export function getPerfectAnswer(question: Question): Answer {
   switch (question.kind) {
     case 'choice': return question.solution;
     case 'selection': return question.solutions;
     case 'typing': return question.solution;
-    case 'drawing': return { kind: 'guided', strokeCount: 1, missCount: 0, hintCount: 0, outOfOrderCount: 0, reversedCount: 0 };
+    case 'drawing': return PERFECT_DRAWING;
+    case 'word-drawing': return { drawings: question.parts.filter(part => part.isDrawn).map(() => PERFECT_DRAWING), hasSeenReading: false };
     case 'stroke-order': return question.swappedStrokes[0];
     case 'pairing': return { mistakenIds: [] };
     case 'tiles': return question.solution;

@@ -35,7 +35,7 @@ enum AppPage: Int, CaseIterable, Identifiable, Hashable {
         switch self {
         case .learn: return "Learn"
         case .cards: return "Cards"
-        case .decks: return "Decks"
+        case .decks: return "Lessons"
         case .reading: return "Reading"
         case .exercises: return "Exercises"
         case .progress: return "Progress"

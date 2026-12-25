@@ -77,6 +77,7 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 ## Rebuild the content
 
     npm run data           downloads the datasets once, about 50 MB
+    npm run data:everyday  rebuilds only the everyday words written in kana
     npm run font           cuts the font down to the characters in use
     npm run vectors        regenerates spec/vectors after the engine or content changed
 
@@ -91,6 +92,7 @@ Hand-made corrections, such as which reading to teach first, are in `tools/data/
 | Source | Used for | Licence |
 | --- | --- | --- |
 | KanjiVG | Strokes and components | CC BY-SA 3.0 |
+| Akarui | Pictures of kanji and sentences about their parts (`tools/data/pictures.ts`, `kanjiStories.ts`) | part of this project; the strokes on them are from KanjiVG |
 | KANJIDIC2, JMdict, KRADFILE (EDRDG) | Readings, meanings, words, parts | CC BY-SA 4.0 |
 | Tatoeba / Tanaka Corpus | Sentences | CC BY |
 | kanji-data (David Luz Gouveia) | Assignment of kanji to JLPT levels | Not yet confirmed: check the repository before distributing |

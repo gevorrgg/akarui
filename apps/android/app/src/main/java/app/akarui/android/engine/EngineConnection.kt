@@ -172,10 +172,12 @@ class EngineConnection private constructor(
 
     private fun readSavedProgress(hasAudio: Boolean): JsonObject {
         val characters = progress.allCharacters().map { EngineJson.parseToJsonElement(it.progress) }
+        val words = progress.allWords().map { EngineJson.parseToJsonElement(it.progress) }
         val general = progress.general()?.let { EngineJson.parseToJsonElement(it.data) }
 
         return buildJsonObject {
             put("characters", JsonArray(characters))
+            put("words", JsonArray(words))
             put("general", general ?: kotlinx.serialization.json.JsonNull)
             put("hasAudio", hasAudio)
         }

@@ -1,6 +1,8 @@
 import { isKanji, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Skill } from '../core/skills.ts';
-import type { Character, IndexFile, KanaFile, KanjiLevel, KanjiLevelFile, Script, Word } from './types.ts';
+import type {
+  BreakdownsFile, Character, EverydayWordsFile, IndexFile, KanaFile, KanjiBreakdown, KanjiLevel, KanjiLevelFile, KanjiPicture, PicturesFile, Script, Word,
+} from './types.ts';
 
 /** Reads one content file by name. The browser fetches it; tests read it from disk. */
 export type ContentReader = (fileName: string) => Promise<unknown>;
@@ -39,6 +41,10 @@ export class ContentLibrary {
   private readonly kanjiByComponent = new Map<string, Character[]>();
   private readonly levelLoads = new Map<KanjiLevel, Promise<void>>();
   private readonly orderedWordsBySymbol = new Map<string, Word[]>();
+  /** Common words written in kana (これ, とても), in the order to learn them. */
+  everydayWords: Word[] = [];
+  private pictures: PicturesFile['pictures'] = {};
+  private breakdowns: BreakdownsFile['breakdowns'] = {};
   private readonly levelBySymbol = new Map<string, KanjiLevel>();
   private index: IndexFile = { componentNames: {}, symbolsByLevel: { 5: '', 4: '', 3: '', 2: '', 1: '', 0: '' } };
 
@@ -47,17 +53,24 @@ export class ContentLibrary {
   }
 
   async loadBasics(): Promise<void> {
-    const [kana, index] = await Promise.all([
+    const [kana, index, everydayWords, pictures, breakdowns] = await Promise.all([
       this.readContent('kana.json') as Promise<KanaFile>,
       this.readContent('index.json') as Promise<IndexFile>,
+      this.readContent('kana-words.json') as Promise<EverydayWordsFile>,
+      this.readContent('pictures.json') as Promise<PicturesFile>,
+      this.readContent('breakdowns.json') as Promise<BreakdownsFile>,
     ]);
 
-    this.addBasics(kana, index);
+    this.addBasics(kana, index, everydayWords, pictures, breakdowns);
   }
 
   /** For hosts that already have the files, such as the native apps. */
-  addBasics(kana: KanaFile, index: IndexFile): void {
+  addBasics(
+    kana: KanaFile, index: IndexFile, everydayWords: EverydayWordsFile, { pictures }: PicturesFile, { breakdowns }: BreakdownsFile,
+  ): void {
     this.index = index;
+    this.pictures = pictures;
+    this.breakdowns = breakdowns;
 
     for (const level of ALL_LEVELS) {
       const symbols = this.getSymbolsOfLevel(level);
@@ -65,6 +78,23 @@ export class ContentLibrary {
     }
 
     this.addContent(kana);
+    this.everydayWords = everydayWords.words;
+    // A few also belong to the practice of single kana. Here they have sentences and their usual meaning.
+    this.everydayWords.forEach(word => this.words.set(word.text, word));
+  }
+
+  /** Only some simple kanji have one. */
+  getPicture(symbol: string): KanjiPicture | undefined {
+    return this.pictures[symbol];
+  }
+
+  /** The simpler parts of a kanji. A kanji that cannot be divided into meaningful parts has none. */
+  getBreakdown(symbol: string): KanjiBreakdown | undefined {
+    return this.breakdowns[symbol];
+  }
+
+  isEverydayWord(text: string): boolean {
+    return this.everydayWords.some(word => word.text === text);
   }
 
   isLevelLoaded(level: KanjiLevel): boolean {
@@ -78,8 +108,14 @@ export class ContentLibrary {
     }
 
     this.addContent(levelFile);
-    this.kanjiByLevel.set(level, levelFile.characters);
+    this.kanjiByLevel.set(level, this.sortByLessons(level, levelFile.characters));
     this.levelLoads.set(level, Promise.resolve());
+  }
+
+  private sortByLessons(level: KanjiLevel, characters: Character[]): Character[] {
+    const positions = new Map(this.getSymbolsOfLevel(level).map((symbol, position) => [symbol, position]));
+
+    return characters.toSorted((first, second) => (positions.get(first.symbol) ?? 0) - (positions.get(second.symbol) ?? 0));
   }
 
   async loadLevels(levels: KanjiLevel[]): Promise<void> {

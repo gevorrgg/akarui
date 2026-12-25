@@ -86,7 +86,7 @@ struct DeckEditor: View {
                     .lineLimit(3...8)
                     .font(.title3)
             } footer: {
-                Text("Only kanji are kept, each once. Progress with them is shared with every other deck.")
+                Text("Only kanji are kept, each once. Progress with them is shared with every other lesson.")
                     .foregroundStyle(.secondary)
             }
         }

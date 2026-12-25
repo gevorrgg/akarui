@@ -29,7 +29,8 @@ enum OptionLook {
     }
 }
 
-/// One answer to tap. Japanese options are shown in the character typeface, larger.
+/// One answer to tap. Japanese options are shown in the character typeface, larger. What each option
+/// stands for appears only after a miss, to compare them.
 struct OptionButton: View {
     @Environment(\.akarui) private var akarui
     @State private var isHovered = false
@@ -37,6 +38,7 @@ struct OptionButton: View {
     let look: OptionLook
     let isEnabled: Bool
     var fillsWidth = true
+    var showsExplanation = false
     let choose: () -> Void
 
     private static let japaneseStyles: Set<String> = ["japanese", "kanji", "kana"]
@@ -76,10 +78,6 @@ struct OptionButton: View {
         } else {
             Text(option.label).scaledFont(16).foregroundStyle(akarui.colors.ink)
         }
-    }
-
-    private var showsExplanation: Bool {
-        look != .plain && look != .chosen
     }
 
     private var lookColors: (background: Color, edge: Color) {
@@ -131,7 +129,7 @@ struct ChoiceQuestionView: View {
 
         OptionLayout(isGrid: question.layout == "grid") {
             ForEach(Array(question.options.enumerated()), id: \.element.value) { position, option in
-                OptionButton(option: option, look: look(of: option), isEnabled: !context.isAnswered) {
+                OptionButton(option: option, look: look(of: option), isEnabled: !context.isAnswered, showsExplanation: context.isMissed) {
                     choose(option)
                 }
                 .keyboardShortcut(Self.shortcut(for: position), modifiers: [])
@@ -218,7 +216,7 @@ struct SelectionQuestionView: View {
             ForEach(question.options) { option in
                 let look = OptionLook.after(isAnswered: context.isAnswered, value: option.value, chosen: selected, solutions: Set(question.solutions))
 
-                OptionButton(option: option, look: look, isEnabled: !context.isAnswered) {
+                OptionButton(option: option, look: look, isEnabled: !context.isAnswered, showsExplanation: context.isMissed) {
                     toggle(option.value)
                 }
             }

@@ -107,7 +107,7 @@ public sealed partial class MainWindow : Window, INavigator
         _ = new PaneOpensAfterResizing(navigation, widthForOpenPane: 1100);
         navigation.MenuItems.Add(CreateNavigationItem("Learn", Glyphs.Learn, "learn"));
         navigation.MenuItems.Add(CreateCharacterNavigationItem("Cards", "字", "cards"));
-        navigation.MenuItems.Add(CreateNavigationItem("Decks", Glyphs.Decks, "decks"));
+        navigation.MenuItems.Add(CreateNavigationItem("Lessons", Glyphs.Decks, "decks"));
         navigation.MenuItems.Add(CreateNavigationItem("Reading", Glyphs.Reading, "reading"));
         navigation.MenuItems.Add(CreateNavigationItem("Exercises", Glyphs.Exercises, "exercises"));
         navigation.MenuItems.Add(CreateNavigationItem("Progress", Glyphs.Progress, "progress"));

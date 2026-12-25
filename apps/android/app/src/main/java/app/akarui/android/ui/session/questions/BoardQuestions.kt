@@ -48,6 +48,7 @@ private fun BoardTile(
     isChosen: Boolean = false,
     isDone: Boolean = false,
     isWrong: Boolean = false,
+    isRight: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
@@ -56,7 +57,7 @@ private fun BoardTile(
     val shape = RoundedCornerShape(Radius.control)
     val (background, edge) = when {
         isWrong -> colors.missedSoft to colors.missed
-        isDone -> colors.goodSoft to colors.good
+        isDone || isRight -> colors.goodSoft to colors.good
         isChosen -> colors.accentSoft to colors.accent
         else -> colors.surface to colors.ghost
     }
@@ -148,26 +149,33 @@ fun TilesView(context: QuestionContext, question: Question.Tiles) {
     // The answer so far; tapping a placed tile puts it back.
     FlowRow(Modifier.fillMaxWidth().heightIn(min = 60.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         for (tileIndex in placed.toList()) {
-            BoardTile(isChosen = true, enabled = !context.isAnswered, onClick = { placed.remove(tileIndex) }) {
+            BoardTile(isChosen = true, isRight = context.isRight, enabled = !context.isAnswered, onClick = { placed.remove(tileIndex) }) {
                 TileLabel(context, question, question.tiles[tileIndex])
             }
         }
     }
 
+    // The parts of a kanji are not in the panel below, which names the kanji itself.
+    val missedTheParts = question.showsComponentNames && context.isMissed
+
+    if (missedTheParts) {
+        JapaneseText(question.solution.joinToString(" + "), fontSize = 22.sp, modifier = Modifier.fillMaxWidth())
+    }
+
+    if (context.isAnswered) {
+        return
+    }
+
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         question.tiles.forEachIndexed { index, tile ->
-            BoardTile(isDone = index in placed, enabled = !context.isAnswered, onClick = { placed.add(index) }) {
+            BoardTile(isDone = index in placed, onClick = { placed.add(index) }) {
                 TileLabel(context, question, tile)
             }
         }
     }
 
-    if (!context.isAnswered) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            PrimaryButton("Check", onClick = { context.answer(Answers.tiles(placed.map { question.tiles[it] })) }, enabled = placed.isNotEmpty())
-        }
-    } else {
-        MutedText("Answer: ${question.solution.joinToString(" ")}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        PrimaryButton("Check", onClick = { context.answer(Answers.tiles(placed.map { question.tiles[it] })) }, enabled = placed.isNotEmpty())
     }
 }
 

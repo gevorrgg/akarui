@@ -32,6 +32,7 @@ public sealed partial class SessionView
         }
 
         AddSymbolGroup(column, "New", summary.NewSymbols);
+        AddWordGroup(column, summary.NewWords);
         AddSymbolGroup(column, "To look at again", summary.MissedSymbols);
 
         if (summary.Categories.Count > 0)
@@ -91,6 +92,20 @@ public sealed partial class SessionView
             group.Children.Add(button);
         }
 
+        column.Children.Add(Ui.Column(6, heading, group));
+    }
+
+    /// <summary>The words met for the first time. Nothing when there are none.</summary>
+    private void AddWordGroup(StackPanel column, IReadOnlyList<string> words)
+    {
+        if (words.Count == 0)
+        {
+            return;
+        }
+
+        var heading = Ui.Centered(Ui.Muted("New words", Theme, Ui.CaptionSize));
+        var group = Ui.WrappingRow(18, words.Select(word => Ui.Japanese(word, Theme, Ui.TitleSize)));
+        group.CentersLines = true;
         column.Children.Add(Ui.Column(6, heading, group));
     }
 

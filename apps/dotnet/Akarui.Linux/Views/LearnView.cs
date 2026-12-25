@@ -80,7 +80,26 @@ public sealed class LearnView(AppState app, INavigator navigator) : AppView(app,
             hero.Append(Ui.Centered(Ui.Muted(home.LimitText)));
         }
 
+        if (home.KanaToConfirm is KanaToConfirm kana)
+        {
+            var knownButton = Ui.QuietButton(kana.ButtonLabel, async () => await MarkKanaAsKnownAsync(kana));
+            knownButton.SetHalign(Gtk.Align.Center);
+            hero.Append(knownButton);
+        }
+
         return hero;
+    }
+
+    /// <summary>Marks the whole alphabet as known, once the learner has confirmed it.</summary>
+    private async Task MarkKanaAsKnownAsync(KanaToConfirm kana)
+    {
+        var isConfirmed = await Navigator.ConfirmAsync(kana.Title, kana.Question, kana.ConfirmLabel, isDestructive: false);
+
+        if (isConfirmed)
+        {
+            await App.Engine.SendAsync("kana.mark-known", new { script = kana.Script });
+            await LoadAsync();
+        }
     }
 
     /// <summary>The kinds of study, such as "Daily mix" or "Only reviews", to switch between.</summary>

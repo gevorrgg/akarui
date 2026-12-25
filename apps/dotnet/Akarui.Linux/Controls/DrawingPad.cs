@@ -36,6 +36,7 @@ public sealed partial class DrawingPad
     private int drawnCount;
     private bool isFinished;
     private bool isBusy;
+    private bool isShownAsRight;
     private CancellationTokenSource? hintAnimation;
 
     public DrawingPad(AppState app, DrawingState drawing, bool isLocked, Func<JsonElement, Task>? onFinished)
@@ -79,6 +80,13 @@ public sealed partial class DrawingPad
         RedrawModel();
     }
 
+    /// <summary>Stops taking strokes and, when the drawing was right, shows it in green.</summary>
+    public void ShowResult(bool isRight)
+    {
+        isShownAsRight = isRight;
+        Lock();
+    }
+
     private Gtk.Widget CreateInputSurface()
     {
         var frame = Gtk.Box.New(Gtk.Orientation.Vertical, 0);
@@ -86,7 +94,7 @@ public sealed partial class DrawingPad
         frame.SetHalign(Gtk.Align.Center);
         frame.SetOverflow(Gtk.Overflow.Hidden);
         frame.Append(canvas.Area);
-        frame.SetTooltipText($"Drawing area for {drawing.Symbol}");
+        frame.SetTooltipText(drawing.IsPractice ? $"Drawing area for {drawing.Symbol}" : "Drawing area");
 
         // Mouse, touch and pen all arrive as drags. Claiming the touch sequence keeps a finger
         // from scrolling the page while it writes.
@@ -155,7 +163,7 @@ public sealed partial class DrawingPad
         return look switch
         {
             ReferenceStrokeLook.Given => (theme.Muted, 1),
-            ReferenceStrokeLook.Drawn => (theme.Ink, 1),
+            ReferenceStrokeLook.Drawn => (isShownAsRight ? theme.Good : theme.Ink, 1),
             ReferenceStrokeLook.Revealed => (theme.Muted, 0.55),
             ReferenceStrokeLook.Traced => (theme.Ink, Theme.GhostOpacity),
             _ => (theme.Ink, 0),

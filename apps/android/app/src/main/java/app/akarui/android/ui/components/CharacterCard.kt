@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,11 +34,15 @@ import app.akarui.android.ui.theme.Akarui
 @Composable
 fun CharacterCard(card: CardPresentation, speak: ((String) -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        JapaneseText(card.symbol, fontSize = Akarui.appearance.characterSize.sp)
+        SymbolOrPicture(card)
 
         if (card.showsMeaning && card.meaning.isNotEmpty()) {
             Text(card.meaning, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
         }
+
+        card.picture?.let { picture -> MutedText(picture.hint, textAlign = TextAlign.Center) }
+
+        card.breakdown?.let { breakdown -> KanjiBreakdownView(breakdown) }
 
         card.kana?.let { kana ->
             MutedText("${kana.romaji} · ${kana.counterpartLabel} ${kana.counterpart}")
@@ -58,6 +63,18 @@ fun CharacterCard(card: CardPresentation, speak: ((String) -> Unit)?, modifier: 
                 WordRow(word, speak)
             }
         }
+    }
+}
+
+/** The character large. A picture already has the character drawn on it, so it takes the place of the plain one. */
+@Composable
+private fun SymbolOrPicture(card: CardPresentation) {
+    val characterSize = Akarui.appearance.characterSize
+
+    if (card.picture != null) {
+        KanjiPicture(card.symbol, card.picture, size = characterSize.dp)
+    } else {
+        JapaneseText(card.symbol, fontSize = characterSize.sp)
     }
 }
 

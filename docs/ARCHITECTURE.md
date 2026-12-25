@@ -34,20 +34,35 @@ JavaScript engines would show up as a failing test.
 
 `engine/interface/Engine.ts` only parses requests and dispatches them. The commands live in
 `engine/interface/commands/`, one file per group: `home`, `session` (with `sessionPresentation`),
-`drawing`, `characters`, `statistics`, `settings`, `data` (backups, erase, sync) and `text`. What
+`drawing`, `characters`, `repeats`, `statistics`, `settings`, `data` (backups, erase, sync) and `text`. What
 they share (the content library, the learner, the running session and drawing) is the
 `EngineContext`.
+
+What to teach, and when, is `engine/training/`; the plan itself is described in [LEARNING.md](LEARNING.md):
+
+| File | Decides |
+| --- | --- |
+| `learningPlan.ts` | the thresholds, and which exercises are core |
+| `StudyAgenda.ts` | what could be practised now: the stage and urgency of every memory |
+| `NewMaterial.ts` | which new characters and words a session brings |
+| `SessionPlan.ts` | the kinds of exercise, their blocks and sizes |
+| `QuestionPicker.ts` | the next question of one kind |
+| `Session.ts` | the flow: cards, blocks, asking again |
+| `answerReviews.ts` | the rating of an answer and which memories it counts for |
+
+`tools/simulation/` studies 90 simulated days with the engine to find piled-up reviews.
 
 ## Progress and content are separate
 
 Content is generated from open dictionaries by `tools/` into `public/content/` and can be rebuilt or
-updated without touching anyone's progress. Progress is stored by each platform in the same three
+updated without touching anyone's progress. Progress is stored by each platform in the same four
 tables:
 
 | Table | Holds |
 | --- | --- |
 | `characters` | one row per character: the memory of each skill, readings chosen, notes |
-| `general` | settings, session types, daily activity |
+| `words` | one row per word that was shown: when, how well it is read or, for everyday kana words, understood |
+| `general` | settings, session types, daily activity, characters marked "Repeat more often" |
 | `reviews` | every answer ever given, for statistics, backups and sync |
 
 Data versions are migrated by the engine

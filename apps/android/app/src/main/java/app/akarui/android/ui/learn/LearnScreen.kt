@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.HomeState
+import app.akarui.android.protocol.KanaToConfirm
 import app.akarui.android.protocol.ProfilesState
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
@@ -33,6 +36,7 @@ import app.akarui.android.ui.components.LinkButton
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.Page
 import app.akarui.android.ui.components.PrimaryButton
+import app.akarui.android.ui.components.QuietButton
 import app.akarui.android.ui.components.SegmentedChoice
 import app.akarui.android.ui.components.ShowLoaded
 import app.akarui.android.ui.components.Title
@@ -86,6 +90,7 @@ private fun Home(state: AppState, navigator: Navigator, home: HomeState) {
             Spacer(Modifier.height(8.dp))
             PrimaryButton("Start Learning", onClick = { navigator.startSession() })
             ProfileChooser(state, home)
+            home.kanaToConfirm?.let { kana -> KnownAlphabetButton(state, kana) }
         }
 
         if (home.today.text.isNotEmpty()) {
@@ -95,6 +100,39 @@ private fun Home(state: AppState, navigator: Navigator, home: HomeState) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             ActivitySquaresView(home.activity)
         }
+    }
+}
+
+/** "I already know hiragana": marks the whole alphabet as known, once the learner has confirmed it. */
+@Composable
+private fun KnownAlphabetButton(state: AppState, kana: KanaToConfirm) {
+    val scope = rememberCoroutineScope()
+    var isAsking by remember(kana) { mutableStateOf(false) }
+
+    QuietButton(kana.buttonLabel, onClick = { isAsking = true })
+
+    if (!isAsking) {
+        return
+    }
+
+    AlertDialog(
+        onDismissRequest = { isAsking = false },
+        title = { Text(kana.title) },
+        text = { Text(kana.question) },
+        confirmButton = {
+            TextButton(onClick = {
+                isAsking = false
+                scope.launch { markAlphabetAsKnown(state, kana) }
+            }) { Text(kana.confirmLabel) }
+        },
+        dismissButton = { TextButton(onClick = { isAsking = false }) { Text("Cancel") } },
+    )
+}
+
+private suspend fun markAlphabetAsKnown(state: AppState, kana: KanaToConfirm) {
+    state.attempt("Marking the alphabet as known") {
+        state.engine.send("kana.mark-known", arguments("script" to kana.script))
+        state.reloadAfterProgressChange()
     }
 }
 

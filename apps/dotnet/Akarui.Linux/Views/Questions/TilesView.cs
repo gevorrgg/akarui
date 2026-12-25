@@ -12,6 +12,7 @@ public sealed class TilesView : QuestionView
     private readonly Gtk.Box slots = Ui.Row(8);
     private readonly Gtk.FlowBox supply = Ui.WrappingRow(8, centersLines: true);
     private readonly Gtk.Button checkButton;
+    private bool isShownAsRight;
 
     public TilesView(QuestionContext context) : base(context)
     {
@@ -56,7 +57,7 @@ public sealed class TilesView : QuestionView
         var slot = Gtk.Button.New();
         slot.SetChild(Ui.Japanese(tile, Theme, 34));
         slot.AddCssClass("option");
-        slot.AddCssClass(isFilled ? "chosen" : "flat");
+        slot.AddCssClass(isShownAsRight ? "right" : isFilled ? "chosen" : "flat");
         slot.SetSizeRequest(68, 68);
         slot.SetCanTarget(isFilled && !IsAnswered);
         slot.SetTooltipText(isFilled ? $"Remove {tile}" : "Empty");
@@ -111,12 +112,17 @@ public sealed class TilesView : QuestionView
 
     public override void ShowResult(Feedback feedback)
     {
+        isShownAsRight = feedback.IsPassed;
         Redraw();
         supply.SetVisible(false);
         checkButton.SetVisible(false);
 
-        var separator = question.ShowsComponentNames ? " + " : "";
-        var solution = string.Join(separator, question.Solution);
-        Widget.Append(TypingView.CreateSolutionLine(solution, isJapanese: true, Theme));
+        // The parts of a kanji are not in the panel below, which names the kanji itself.
+        var missedTheParts = question.ShowsComponentNames && !feedback.IsPassed;
+
+        if (missedTheParts)
+        {
+            Widget.Append(Ui.Centered(Ui.Japanese(string.Join(" + ", question.Solution), Theme, Ui.TitleSize)));
+        }
     }
 }

@@ -1,10 +1,10 @@
-import { getReading, getText } from '../content/furiganaMarkup.ts';
+import { getReading, getText, hideTarget } from '../content/furiganaMarkup.ts';
 import { isKanji } from '../core/kana.ts';
 import { meaningsOverlap } from '../questions/meanings.ts';
 import type { CardRow } from '../questions/types.ts';
 import { chooseWord } from './distractors.ts';
 import { describeMeaning } from './options.ts';
-import { getCardReadings, getMainSound } from './readings.ts';
+import { getCardReadings, getMainSound, listReadingsOfLoneKanji } from './readings.ts';
 import { chooseSentence, type ChosenSentence } from './sentences.ts';
 import { KANJI_ONLY, type Exercise } from './types.ts';
 
@@ -69,7 +69,6 @@ export const recallExercises: Exercise[] = [
         input: 'meaning',
         solution: character.meanings[0],
         alsoAccepted: [...character.meanings, ...(wordAlone?.meanings ?? [])],
-        canBeOverruled: true,
         speech: getMainSound(context, character),
         opensWithSpeech: true,
       };
@@ -87,6 +86,7 @@ export const recallExercises: Exercise[] = [
     evidence: 1,
     targetSkills: ['vocabulary'],
     supportingSkills: { meaning: 0.4, kunyomi: 0.2 },
+    needsWords: true,
     generate(context, character, { skill }) {
       const word = chooseWord(context, character, candidate => candidate.kanjiReadings[character.symbol] !== undefined);
 
@@ -112,8 +112,7 @@ export const recallExercises: Exercise[] = [
         input: 'kana',
         solution: word.reading,
         alsoAccepted: [word.text],
-        synonyms: wordsWithSameMeaning.flatMap(({ text, reading }) => [text, reading]),
-        canBeOverruled: true,
+        synonyms: [...wordsWithSameMeaning.flatMap(({ text, reading }) => [text, reading]), ...listReadingsOfLoneKanji(character, word)],
         wordText: word.text,
         speech: word.reading,
         note: `${word.text}（${word.reading}）`,
@@ -132,6 +131,8 @@ export const recallExercises: Exercise[] = [
     evidence: 1,
     targetSkills: ['vocabulary', 'kunyomi'],
     supportingSkills: { recognition: 0.3 },
+    needsWords: true,
+    testsWordReading: true,
     generate(context, character, { skill }) {
       const needsKunReading = skill === 'kunyomi';
       const sentence = chooseSentence(context, character, {
@@ -153,7 +154,10 @@ export const recallExercises: Exercise[] = [
         input: 'kana',
         solution: getReading(targetSegments),
         alsoAccepted: [],
-        canBeOverruled: false,
+        wrongKind: {
+          answers: listReadingsOfLoneKanji(character, word),
+          note: `${character.symbol} can be read like that too, but in this sentence it is ${getReading(targetSegments)}.`,
+        },
         wordText: word.text,
         speech: text,
       };
@@ -171,8 +175,9 @@ export const recallExercises: Exercise[] = [
     evidence: 1,
     targetSkills: ['vocabulary'],
     supportingSkills: { meaning: 0.3 },
+    needsWords: true,
     generate(context, character, { skill }) {
-      const sentence = chooseSentence(context, character);
+      const sentence = chooseSentence(context, character, { isUninflected: true });
 
       if (!sentence) {
         return null;
@@ -185,11 +190,10 @@ export const recallExercises: Exercise[] = [
         symbol: character.symbol,
         skill,
         instruction: 'Type the missing word.',
-        prompt: { kind: 'sentence', segments, translation, target: 'hidden', note: word.meanings[0] },
+        prompt: { kind: 'sentence', segments: hideTarget(segments), translation, target: 'hidden', note: word.meanings[0] },
         input: 'kana',
         solution: getReading(targetSegments),
         alsoAccepted: [getText(targetSegments)],
-        canBeOverruled: true,
         wordText: word.text,
         speech: text,
       };
@@ -207,6 +211,7 @@ export const recallExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['recognition', 'meaning'],
     supportingSkills: { vocabulary: 0.2 },
+    needsWords: true,
     generate(context, character, { skill }) {
       const { library, random, knownSymbols } = context;
       const ownSentence = chooseSentence(context, character);
@@ -269,11 +274,14 @@ export const recallExercises: Exercise[] = [
     cognitiveLoad: 5,
     evidence: 1,
     targetSkills: ['vocabulary'],
+    needsWords: true,
     generate(context, character, { skill, difficulty }) {
       const { symbol } = character;
       const words = context.library.getWordsFor(symbol);
+      const shownWordCount = words.filter(word => context.shownWordTexts.has(word.text)).length;
+      const goalCount = difficulty < 0.5 ? 2 : 3;
 
-      if (words.length < 4) {
+      if (shownWordCount < goalCount) {
         return null;
       }
 
@@ -282,7 +290,7 @@ export const recallExercises: Exercise[] = [
         symbol,
         skill,
         instruction: `Type words that contain ${symbol}.`,
-        goalCount: difficulty < 0.5 ? 2 : 3,
+        goalCount,
         timeLimitSeconds: 45,
         acceptedWords: words.map(({ text, reading, meanings }) => ({ text, reading, meaning: meanings[0] })),
         speech: getMainSound(context, character),

@@ -38,14 +38,17 @@ struct ExercisesState: Sendable {
     let settings: SettingsState
     /// The session type Start Learning uses, with the names of the kinds of exercise.
     let active: SessionTypeDetail
+    /// The cards repeated more often, and those often missed.
+    let repeats: RepeatsState
 
     static func load(from engine: EngineConnection) async throws -> ExercisesState {
         let profiles = try await engine.send("profiles", as: ProfilesState.self)
         let exercises = try await engine.send("exercises", as: [ExerciseInfo].self)
         let settings = try await engine.send("settings", as: SettingsState.self)
         let active = try await engine.send("profile.get", ["id": .string(profiles.activeProfileId)], as: SessionTypeDetail.self)
+        let repeats = try await engine.send("repeats", as: RepeatsState.self)
 
-        return ExercisesState(profiles: profiles, exercises: exercises, settings: settings, active: active)
+        return ExercisesState(profiles: profiles, exercises: exercises, settings: settings, active: active, repeats: repeats)
     }
 
     /// The exercises that can be asked with the chosen script, in the engine's order.

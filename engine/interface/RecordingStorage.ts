@@ -1,6 +1,6 @@
 /** Storage for the native apps: collects changes instead of saving them, so the app can save them itself. */
 import type { LearnerStorage } from '../core/Learner.ts';
-import type { CharacterProgress, ExportFile, GeneralData, LearnerData, ReviewRecord } from '../core/learnerData.ts';
+import type { CharacterProgress, ExportFile, GeneralData, LearnerData, ReviewRecord, WordProgress } from '../core/learnerData.ts';
 import type { StorageChange } from './protocol.ts';
 
 export class RecordingStorage implements LearnerStorage {
@@ -32,6 +32,14 @@ export class RecordingStorage implements LearnerStorage {
 
   deleteCharacter(symbol: string): void {
     this.changes.push({ kind: 'delete-character', symbol });
+  }
+
+  saveWord(progress: WordProgress): void {
+    this.changes.push({ kind: 'save-word', progress });
+  }
+
+  deleteWord(text: string): void {
+    this.changes.push({ kind: 'delete-word', text });
   }
 
   saveGeneralData(general: GeneralData): void {
@@ -80,21 +88,21 @@ function structuredCopy<Value>(value: Value): Value {
 }
 
 /**
- * Keeps only what matters: the last general data, the last state of each character, and every
- * review. Everything before a replacement of all progress is dropped.
+ * Keeps only what matters: the last general data, the last state of each character and word, and
+ * every review. Everything before a replacement of all progress is dropped.
  */
 export function mergeChanges(changes: StorageChange[]): StorageChange[] {
   const lastReplacementIndex = changes.findLastIndex(change => change.kind === 'replace-everything');
   const relevantChanges = lastReplacementIndex >= 0 ? changes.slice(lastReplacementIndex) : changes;
 
   const lastGeneralIndex = relevantChanges.findLastIndex(change => change.kind === 'save-general');
-  const lastIndexBySymbol = new Map<string, number>();
+  const lastIndexByRow = new Map<string, number>();
 
   relevantChanges.forEach((change, index) => {
-    const symbol = getChangedSymbol(change);
+    const row = getChangedRow(change);
 
-    if (symbol !== null) {
-      lastIndexBySymbol.set(symbol, index);
+    if (row !== null) {
+      lastIndexByRow.set(row, index);
     }
   });
 
@@ -103,10 +111,10 @@ export function mergeChanges(changes: StorageChange[]): StorageChange[] {
       return index === lastGeneralIndex;
     }
 
-    const symbol = getChangedSymbol(change);
+    const row = getChangedRow(change);
 
-    if (symbol !== null) {
-      return lastIndexBySymbol.get(symbol) === index;
+    if (row !== null) {
+      return lastIndexByRow.get(row) === index;
     }
 
     return true;
@@ -115,14 +123,13 @@ export function mergeChanges(changes: StorageChange[]): StorageChange[] {
   return mergedChanges;
 }
 
-function getChangedSymbol(change: StorageChange): string | null {
-  if (change.kind === 'save-character') {
-    return change.progress.symbol;
+/** Which saved row a change is about. The character 山 and the word 山 are different rows. */
+function getChangedRow(change: StorageChange): string | null {
+  switch (change.kind) {
+    case 'save-character': return `character ${change.progress.symbol}`;
+    case 'delete-character': return `character ${change.symbol}`;
+    case 'save-word': return `word ${change.progress.text}`;
+    case 'delete-word': return `word ${change.text}`;
+    default: return null;
   }
-
-  if (change.kind === 'delete-character') {
-    return change.symbol;
-  }
-
-  return null;
 }

@@ -55,10 +55,34 @@ data class CardPresentation(
     val mainSound: String = "",
     val strokeCount: Int = 0,
     val facts: String = "",
+    /** Only where the card is there to be learned from, and only for some simple kanji. */
+    val picture: PicturePresentation? = null,
+    /** Only where the card is there to be learned from, and only for kanji made of simpler parts. */
+    val breakdown: KanjiBreakdown? = null,
 ) {
     val isKanji: Boolean
         get() = script == "kanji"
 }
+
+/** A simpler character or radical inside a kanji. The name may be empty. */
+@Serializable
+data class KanjiPartName(val symbol: String, val name: String)
+
+/** The simpler parts a kanji is made of, and a line that joins them, which may be empty. */
+@Serializable
+data class KanjiBreakdown(val parts: List<KanjiPartName>, val explanation: String)
+
+/** One shape of a picture, in the 109 by 109 box of KanjiVG: filled and outlined, or only a line. */
+@Serializable
+data class PictureShape(val path: String, val isFilled: Boolean)
+
+/** A drawing that helps to remember a kanji: its shapes in order, then the strokes of the kanji on top. */
+@Serializable
+data class PicturePresentation(val hint: String, val shapes: List<PictureShape>, val strokes: List<String>)
+
+/** The stars of a character, one for each thing the learner can do with it, and what comes next. */
+@Serializable
+data class Mastery(val starCount: Int, val mostStars: Int, val description: String)
 
 @Serializable
 data class StrokePoint(val x: Double, val y: Double)
@@ -105,6 +129,10 @@ data class ActivitySquares(
     val streakText: String,
 )
 
+/** The offer to mark a whole alphabet as known, with the question to confirm it. */
+@Serializable
+data class KanaToConfirm(val script: String, val buttonLabel: String, val title: String, val question: String, val confirmLabel: String)
+
 @Serializable
 data class HomeState(
     val script: String,
@@ -119,6 +147,7 @@ data class HomeState(
     val today: TodaySummary,
     val activity: ActivitySquares,
     val hasStarted: Boolean,
+    val kanaToConfirm: KanaToConfirm? = null,
 )
 
 // One character
@@ -141,10 +170,22 @@ data class CharacterDetail(
     val kunReadingChoices: List<ReadingChoice> = emptyList(),
     val words: List<WordPresentation> = emptyList(),
     val isIntroduced: Boolean,
+    /** Nothing before the character was met. */
+    val mastery: Mastery? = null,
     val isListed: Boolean,
+    /** Whether the learner marked it "Repeat more often". */
+    val isRepeatedOften: Boolean = false,
     val skills: List<SkillPresentation> = emptyList(),
     val note: String = "",
 )
+
+/** A card on the page of difficult cards. [missText] says how often it was missed, or nothing. */
+@Serializable
+data class DifficultCard(val symbol: String, val meaning: String, val missText: String = "")
+
+/** The cards marked "Repeat more often", and those the learner often misses without a mark. */
+@Serializable
+data class RepeatsState(val marked: List<DifficultCard>, val suggested: List<DifficultCard>)
 
 @Serializable
 data class CharacterTile(val symbol: String, val isIntroduced: Boolean, val strength: Double)
@@ -283,6 +324,8 @@ data class ExerciseInfo(
     val canBeHeard: Boolean = true,
     /** "like", "dislike" or "neutral": liked ones come more often in mixed sessions. */
     val preference: String = "neutral",
+    /** Whether it is part of the learning plan for the chosen script; the others are extra. */
+    val isCore: Boolean = false,
 )
 
 @Serializable

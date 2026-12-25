@@ -58,3 +58,9 @@ function parsePairs(source: string): Map<string, string> {
 
   return new Map(entries);
 }
+
+/** Which sense of the dictionary entry an everyday word is mostly used in, counted from 0, where it is not the first. */
+export const EVERYDAY_WORD_SENSES: Record<string, number> = { すごい: 1, あまり: 1, ただ: 3, どんどん: 1, ため: 1 };
+
+/** Common in the sentences, but only as part of other forms, too formal, or misleading as a word of its own. */
+export const UNSUITABLE_EVERYDAY_WORDS = new Set(['される', 'したい', 'ごらん', 'ギザギザ', 'おる', 'いたす', 'まあ', 'なんて', 'そうだ', 'がん', 'せい', 'とる']);

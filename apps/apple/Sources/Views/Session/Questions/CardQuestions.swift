@@ -17,7 +17,7 @@ struct DrawingQuestionView: View {
                 if isStudying {
                     BigCharacter(symbol: drawing.symbol)
                 } else {
-                    DrawingPad(drawing: drawing, isLocked: context.isAnswered) { judgedDrawing in
+                    DrawingPad(drawing: drawing, isLocked: context.isAnswered, isRight: context.isRight) { judgedDrawing in
                         context.answer(Answers.drawing(judgedDrawing))
                     }
                 }
@@ -90,13 +90,14 @@ private struct StrokeOrderBoard: View {
         .onDisappear { animation.stop() }
     }
 
-    /// Once answered, the strokes that were swapped turn red.
+    /// Once answered, the strokes that were swapped turn green when they were found, and red otherwise.
     private func scene() -> StrokeScene {
         let swappedStrokes = Set(question.swappedStrokes)
+        let swappedColor = context.isRight ? akarui.colors.good : akarui.colors.missed
 
         let shownStrokes = question.shownOrder.enumerated().map { position, strokeIndex in
             let isSwapped = context.isAnswered && swappedStrokes.contains(strokeIndex)
-            let color = isSwapped ? akarui.colors.missed : akarui.colors.ink
+            let color = isSwapped ? swappedColor : akarui.colors.ink
             let progress = position < animation.progress.count ? animation.progress[position] : 1
 
             return ModelStroke(index: strokeIndex, color: color, width: DrawingMetrics.inkWidth, progress: progress)
@@ -242,7 +243,7 @@ struct ProofreadingView: View {
             OptionButton(option: allRight, look: look(of: Self.none), isEnabled: !context.isAnswered) { choose(Self.none) }
         }
 
-        if context.isAnswered, question.falseRow != nil {
+        if context.isMissed, question.falseRow != nil {
             MutedText("Right: \(question.correctText)")
         }
     }

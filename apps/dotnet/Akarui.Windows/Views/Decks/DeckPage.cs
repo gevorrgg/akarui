@@ -45,14 +45,14 @@ public sealed class DeckPage
     private UIElement CreateMenuButton()
     {
         var menu = new MenuFlyout();
-        var edit = new MenuFlyoutItem { Text = "Edit Deck…", Icon = new FontIcon { Glyph = Glyphs.Edit, FontFamily = Theme.SymbolFont } };
+        var edit = new MenuFlyoutItem { Text = "Edit Lesson…", Icon = new FontIcon { Glyph = Glyphs.Edit, FontFamily = Theme.SymbolFont } };
         edit.Click += (_, _) => _ = EditAsync();
-        var delete = new MenuFlyoutItem { Text = "Delete Deck…", Icon = new FontIcon { Glyph = Glyphs.Delete, FontFamily = Theme.SymbolFont } };
+        var delete = new MenuFlyoutItem { Text = "Delete Lesson…", Icon = new FontIcon { Glyph = Glyphs.Delete, FontFamily = Theme.SymbolFont } };
         delete.Click += (_, _) => _ = DeleteAsync();
         menu.Items.Add(edit);
         menu.Items.Add(delete);
 
-        var button = Ui.IconButton(Glyphs.More, "Edit or Delete This Deck", (sender, _) => menu.ShowAt((FrameworkElement)sender), 36);
+        var button = Ui.IconButton(Glyphs.More, "Edit or Delete This Lesson", (sender, _) => menu.ShowAt((FrameworkElement)sender), 36);
 
         return button;
     }
@@ -73,12 +73,13 @@ public sealed class DeckPage
 
         if (detail.Kanji.Count == 0)
         {
-            column.Children.Add(Ui.Muted("No kanji yet. Add kanji to this deck with Edit Deck.", Theme));
+            column.Children.Add(Ui.Muted("No kanji yet. Add kanji to this lesson with Edit Lesson.", Theme));
         }
         else
         {
             column.Children.Add(KanjiGrid());
             column.Children.Add(KnowledgeLegend());
+            AddWords(column);
         }
 
         ShowPageWithTitleAndMenu(column);
@@ -104,7 +105,7 @@ public sealed class DeckPage
     {
         var hasKanji = detail.Kanji.Count > 0;
 
-        var start = Ui.PrimaryButton("Start Exercise", (_, _) => navigator.StartSession(detail.Kanji.Select(kanji => kanji.Symbol).ToList()));
+        var start = Ui.PrimaryButton("Start Lesson", (_, _) => navigator.StartSession(detail.Kanji.Select(kanji => kanji.Symbol).ToList()));
         start.IsEnabled = hasKanji;
 
         var studyLabel = detail.IsInStudy ? "Remove from Study" : "Add to Study";
@@ -125,6 +126,22 @@ public sealed class DeckPage
         }
 
         return tiles;
+    }
+
+    /// <summary>Common words that use the kanji of the lesson, as on the page of a character.</summary>
+    private void AddWords(StackPanel column)
+    {
+        if (detail.Words is not { Count: > 0 } words)
+        {
+            return;
+        }
+
+        column.Children.Add(Ui.Heading("Words", Theme, Ui.BodyLargeSize));
+
+        foreach (var word in words)
+        {
+            column.Children.Add(CharacterCardView.CreateWordRow(word, app));
+        }
     }
 
     /// <summary>What the outlines around the kanji mean.</summary>
@@ -178,7 +195,7 @@ public sealed class DeckPage
         var color = KanjiTiles.StateColor(kanji.State, Theme);
         var button = new Button
         {
-            Content = Ui.Column(2, symbol, meaning, readingText),
+            Content = Ui.Column(2, symbol, meaning, readingText, MasteryStars.Create(kanji.StarCount, kanji.MostStars, Theme, 11)),
             Width = 88,
             Padding = new Thickness(4, 8, 4, 8),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
@@ -188,7 +205,7 @@ public sealed class DeckPage
         };
 
         var stateName = kanji.State switch { "learned" => "learned", "learning" => "learning", _ => "not started" };
-        var description = $"{kanji.Symbol}, {kanji.Meaning}, {reading}, {stateName}";
+        var description = $"{kanji.Symbol}, {kanji.Meaning}, {reading}, {stateName}, {MasteryWording.Stars(kanji.StarCount, kanji.MostStars)}";
         AutomationProperties.SetName(button, description);
         ToolTipService.SetToolTip(button, description);
         button.Click += (_, _) =>
@@ -203,7 +220,7 @@ public sealed class DeckPage
         if (detail.IsCustom)
         {
             var menu = new MenuFlyout();
-            var remove = new MenuFlyoutItem { Text = "Remove from Deck" };
+            var remove = new MenuFlyoutItem { Text = "Remove from Lesson" };
             remove.Click += (_, _) =>
             {
                 var symbols = string.Concat(detail.Kanji.Where(other => other.Symbol != kanji.Symbol).Select(other => other.Symbol));
@@ -259,7 +276,7 @@ public sealed class DeckPage
     private async Task EditAsync()
     {
         var symbols = string.Concat(detail.Kanji.Select(kanji => kanji.Symbol));
-        await DeckEditor.EditAsync(navigator, Theme, "Edit Deck", detail.Name, detail.Description, symbols, async (name, description, chosen) =>
+        await DeckEditor.EditAsync(navigator, Theme, "Edit Lesson", detail.Name, detail.Description, symbols, async (name, description, chosen) =>
         {
             detail = await app.Engine.SendAsync<DeckDetail>("deck.save", new { id = detail.Id, name, description, symbols = chosen });
             Show();
@@ -284,7 +301,7 @@ public sealed class DeckPage
         }
         catch (Exception error)
         {
-            await navigator.ShowErrorAsync("The deck could not be deleted", error);
+            await navigator.ShowErrorAsync("The lesson could not be deleted", error);
         }
     }
 }

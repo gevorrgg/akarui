@@ -38,7 +38,8 @@ function createShares(shares: Partial<Record<Category, number>>): Record<Categor
   return Object.fromEntries(entries) as Record<Category, number>;
 }
 
-const BALANCED_SHARES = createShares({
+/** The mix of a session type that favours nothing. Other shares are compared with it. */
+export const BALANCED_SHARES = createShares({
   recognition: 15, reading: 20, writing: 20, listening: 15, vocabulary: 15, structure: 5, recall: 10,
 });
 

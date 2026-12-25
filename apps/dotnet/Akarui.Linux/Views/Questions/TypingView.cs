@@ -44,23 +44,7 @@ public sealed class TypingView : QuestionView
 
     public override void ShowResult(Feedback feedback)
     {
-        answerBox.Entry.SetEditable(false);
+        answerBox.ShowResult(feedback.IsPassed);
         checkButton.SetVisible(false);
-
-        if (!feedback.IsPassed)
-        {
-            Widget.Append(CreateSolutionLine(question.Solution, question.Input == "kana", Theme));
-        }
-    }
-
-    public static Gtk.Box CreateSolutionLine(string solution, bool isJapanese, Theme theme)
-    {
-        var label = Ui.Muted("Answer", "caption-text");
-        label.SetValign(Gtk.Align.Center);
-        Gtk.Label solutionText = isJapanese ? Ui.Japanese(solution, theme, Ui.TitleSize) : Ui.Text(solution, "title-text");
-        var line = Ui.Row(12, label, solutionText);
-        line.SetHalign(Gtk.Align.Center);
-
-        return line;
     }
 }

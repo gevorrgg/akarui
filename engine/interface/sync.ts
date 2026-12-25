@@ -10,6 +10,8 @@
  *
  * How conflicts are resolved:
  *   memories          per character and skill, the one reviewed last wins; it already contains the earlier history
+ *   words             the reading reviewed last wins, like a memory; the days it was read right keep the higher count
+ *   repeat marks      per character, the choice made last wins
  *   review history    the union of both, without duplicates
  *   daily activity    the higher count per day and field: never inflated by syncing again, but two devices used
  *                     on the same day count as the busier one
@@ -19,7 +21,7 @@
  * Known limitation: forgetting a character on one device does not remove it from the others; the next
  * merge brings it back. spec/SYNC.md describes the file format.
  */
-import type { CharacterProgress, DayActivity, ExerciseStatistics, ExportFile, GeneralData, ReviewRecord } from '../core/learnerData.ts';
+import type { CharacterProgress, DayActivity, ExerciseStatistics, ExportFile, GeneralData, RepeatMark, ReviewRecord, WordProgress } from '../core/learnerData.ts';
 import type { Memory } from '../core/memory.ts';
 import type { Skill } from '../core/skills.ts';
 
@@ -101,6 +103,45 @@ function mergeCharacters(local: CharacterProgress[], others: CharacterProgress[]
   return [...merged.values()].sort((first, second) => compareText(first.symbol, second.symbol));
 }
 
+function mergeWord(local: WordProgress, other: WordProgress): WordProgress {
+  return {
+    text: local.text,
+    shownAt: Math.min(local.shownAt, other.shownAt),
+    reading: chooseMemory(local.reading ?? undefined, other.reading ?? undefined) ?? null,
+    meaning: chooseMemory(local.meaning ?? undefined, other.meaning ?? undefined) ?? null,
+    unaidedDayCount: Math.max(local.unaidedDayCount, other.unaidedDayCount),
+    lastUnaidedDay: local.lastUnaidedDay > other.lastUnaidedDay ? local.lastUnaidedDay : other.lastUnaidedDay,
+  };
+}
+
+function mergeWords(local: WordProgress[], others: WordProgress[]): WordProgress[] {
+  const merged = new Map(local.map(progress => [progress.text, progress]));
+
+  for (const other of others) {
+    const existing = merged.get(other.text) ?? other;
+    merged.set(other.text, mergeWord(existing, other));
+  }
+
+  return [...merged.values()].sort((first, second) => compareText(first.text, second.text));
+}
+
+/** The choice made last; two made at the same moment keep the mark, whichever device merges. */
+function mergeRepeatMarks(local: Record<string, RepeatMark>, other: Record<string, RepeatMark>): Record<string, RepeatMark> {
+  const merged = { ...local };
+
+  for (const [symbol, mark] of Object.entries(other)) {
+    const existing = merged[symbol];
+    const isNewer = !existing || mark.changedAt > existing.changedAt;
+    const winsTie = existing?.changedAt === mark.changedAt && mark.isMarked;
+
+    if (isNewer || winsTie) {
+      merged[symbol] = mark;
+    }
+  }
+
+  return merged;
+}
+
 function mergeReviews(local: ReviewRecord[], others: ReviewRecord[]): ReviewRecord[] {
   const reviewsByKey = new Map<string, ReviewRecord>();
 
@@ -157,6 +198,7 @@ function mergeGeneral(local: GeneralData, other: GeneralData): GeneralData {
     notes: fillIn(local.notes, other.notes),
     preferredReadings: fillIn(local.preferredReadings, other.preferredReadings),
     profiles: [...local.profiles, ...missingProfiles],
+    repeatMarks: mergeRepeatMarks(local.repeatMarks, other.repeatMarks),
     decks: [...local.decks, ...other.decks.filter(deck => !local.decks.some(({ id }) => id === deck.id))],
   };
 }
@@ -177,21 +219,23 @@ function toCanonicalJson(value: unknown): string {
 }
 
 function describeContent(file: ExportFile): string {
-  return toCanonicalJson([file.characters, file.general, file.reviews]);
+  return toCanonicalJson([file.characters, file.words, file.general, file.reviews]);
 }
 
 export function mergeProgressFiles(local: ExportFile, others: ExportFile[], now: number): MergeResult {
   let characters = local.characters;
+  let words = local.words;
   let general = local.general;
   let reviews = local.reviews;
 
   for (const other of others) {
     characters = mergeCharacters(characters, other.characters);
+    words = mergeWords(words, other.words);
     general = mergeGeneral(general, other.general);
     reviews = mergeReviews(reviews, other.reviews);
   }
 
-  const file: ExportFile = { ...local, exportedAt: new Date(now).toISOString(), characters, general, reviews };
+  const file: ExportFile = { ...local, exportedAt: new Date(now).toISOString(), characters, words, general, reviews };
   const localCharactersBySymbol = new Map(local.characters.map(progress => [progress.symbol, toCanonicalJson(progress)]));
 
   const updatedCharacters = characters.filter(progress => {
@@ -200,7 +244,12 @@ export function mergeProgressFiles(local: ExportFile, others: ExportFile[], now:
     return localVersion !== toCanonicalJson(progress);
   });
 
-  const sortedLocal: ExportFile = { ...local, characters: mergeCharacters(local.characters, []), reviews: mergeReviews(local.reviews, []) };
+  const sortedLocal: ExportFile = {
+    ...local,
+    characters: mergeCharacters(local.characters, []),
+    words: mergeWords(local.words, []),
+    reviews: mergeReviews(local.reviews, []),
+  };
   const hasChanges = describeContent(sortedLocal) !== describeContent(file);
 
   return {

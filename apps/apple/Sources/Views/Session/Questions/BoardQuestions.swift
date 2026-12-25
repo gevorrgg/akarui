@@ -6,6 +6,7 @@ private struct BoardTile<Content: View>: View {
     @State private var isHovered = false
     var isChosen = false
     var isDone = false
+    var isRight = false
     var isWrong = false
     var isEnabled = true
     var fillsWidth = false
@@ -37,7 +38,7 @@ private struct BoardTile<Content: View>: View {
             return (akarui.colors.missedSoft, akarui.colors.missed)
         }
 
-        if isDone {
+        if isDone || isRight {
             return (akarui.colors.goodSoft, akarui.colors.good)
         }
 
@@ -147,7 +148,7 @@ struct TilesView: View {
         // The answer so far; tapping a placed tile puts it back.
         WrappingRow(spacing: 8, lineSpacing: 8) {
             ForEach(placed, id: \.self) { tileIndex in
-                BoardTile(isChosen: true, isEnabled: !context.isAnswered) {
+                BoardTile(isChosen: true, isRight: context.isRight, isEnabled: !context.isAnswered) {
                     placed.removeAll { $0 == tileIndex }
                 } content: {
                     TileLabel(context: context, question: question, tile: question.tiles[tileIndex])
@@ -156,9 +157,27 @@ struct TilesView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 60)
 
+        if missedTheParts {
+            JapaneseText(question.solution.joined(separator: " + "), size: 22)
+        }
+
+        if !context.isAnswered {
+            tilesToPlace
+
+            Button("Check") { context.answer(Answers.tiles(placed.map { question.tiles[$0] })) }
+                .buttonStyle(.primary)
+                .disabled(placed.isEmpty)
+                .keyboardShortcut(.defaultAction)
+        }
+    }
+
+    /// The parts of a kanji are not in the panel below, which names the kanji itself.
+    private var missedTheParts: Bool { question.showsComponentNames && context.isMissed }
+
+    private var tilesToPlace: some View {
         WrappingRow(spacing: 8, lineSpacing: 8) {
             ForEach(Array(question.tiles.enumerated()), id: \.offset) { index, tile in
-                BoardTile(isDone: placed.contains(index), isEnabled: !context.isAnswered) {
+                BoardTile(isDone: placed.contains(index)) {
                     placed.append(index)
                 } content: {
                     TileLabel(context: context, question: question, tile: tile)
@@ -166,15 +185,6 @@ struct TilesView: View {
             }
         }
         .frame(maxWidth: .infinity)
-
-        if context.isAnswered {
-            MutedText("Answer: \(question.solution.joined(separator: " "))").multilineTextAlignment(.center)
-        } else {
-            Button("Check") { context.answer(Answers.tiles(placed.map { question.tiles[$0] })) }
-                .buttonStyle(.primary)
-                .disabled(placed.isEmpty)
-                .keyboardShortcut(.defaultAction)
-        }
     }
 }
 

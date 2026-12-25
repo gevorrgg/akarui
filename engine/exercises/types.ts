@@ -18,6 +18,10 @@ export interface ExerciseContext {
   confusions: Record<string, Record<string, number>>;
   traps: Record<string, number>;
   recentWordTexts: Set<string>;
+  /** Words whose card the learner has seen. Only these may be asked. */
+  shownWordTexts: Set<string>;
+  /** Set when the question must be about this word. */
+  onlyWordText?: string;
   preferredReadings: Record<string, PreferredReadings>;
 }
 
@@ -46,6 +50,14 @@ export interface Exercise {
   /** Skills that a right answer also strengthens, with how much weight. */
   supportingSkills?: Partial<Record<Skill, number>>;
   needsAudio?: boolean;
+  /** Asks about a word, so it needs one that was shown. */
+  needsWords?: boolean;
+  /** Asks about a common word written in kana, whatever character it is given. */
+  isAboutEverydayWords?: boolean;
+  /** A right answer shows that the learner can read the word. */
+  testsWordReading?: boolean;
+  /** A right answer shows that the learner knows which word has this meaning, and how it is written. */
+  testsWordMeaning?: boolean;
   /** Pure. Returns null when this character does not suit the exercise. */
   generate(context: ExerciseContext, character: Character, request: GenerationRequest): Question | null;
 }

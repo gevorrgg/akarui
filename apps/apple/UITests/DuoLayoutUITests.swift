@@ -40,7 +40,7 @@ final class DuoLayoutUITests: XCTestCase {
                 sleep(2)
                 let side = orientation == .portrait ? "portrait" : "landscape"
 
-                for page in ["Learn", "Cards", "Decks", "Reading", "Exercises", "Progress", "Settings"] {
+                for page in ["Learn", "Cards", "Lessons", "Reading", "Exercises", "Progress", "Settings"] {
                     guard show(page) else { continue }
                     sleep(3)
                     keep("\(pose.name)-\(side)-\(page.lowercased())")

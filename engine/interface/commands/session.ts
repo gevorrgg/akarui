@@ -1,4 +1,4 @@
-/** A study session: starting it, moving through its steps, answering, rating and ending it. */
+/** A study session: starting it, moving through its steps, answering and ending it. */
 import type { KanjiLevel, Script } from '../../content/types.ts';
 import { ALL_CATEGORIES } from '../../core/categories.ts';
 import type { TrainingProfile } from '../../core/profiles.ts';
@@ -7,11 +7,12 @@ import { ALL_SKILLS } from '../../core/skills.ts';
 import { ALL_EXERCISES } from '../../exercises/index.ts';
 import { evaluateAnswer, evaluateGivingUp } from '../../questions/evaluateAnswer.ts';
 import type { Answer } from '../../questions/types.ts';
-import { Session } from '../../training/Session.ts';
-import type { CommandTable, EngineContext, RunningSession } from '../EngineContext.ts';
+import { suggestRating } from '../../training/answerReviews.ts';
+import { Session, type QuestionStep } from '../../training/Session.ts';
+import type { CommandTable, EngineContext, JudgedAnswer, RunningSession } from '../EngineContext.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
-import { readOptionalNumber, readOptionalStrings, readOptionalText, readRating } from '../requests.ts';
-import { presentFeedback, presentStep, presentSummary } from './sessionPresentation.ts';
+import { readOptionalNumber, readOptionalStrings, readOptionalText } from '../requests.ts';
+import { canBeOverruled, presentFeedback, presentStep, presentSummary } from './sessionPresentation.ts';
 
 const MINIMUM_PRACTICE_QUESTIONS = 6;
 const QUESTIONS_PER_CHOSEN_SYMBOL = 3;
@@ -19,10 +20,9 @@ const QUESTIONS_PER_CHOSEN_SYMBOL = 3;
 export function createSessionCommands(context: EngineContext): CommandTable {
   return {
     'session.start': request => startSession(context, request),
-    'session.continue': () => continueAfterIntroduction(context),
+    'session.continue': request => continueSession(context, request),
     'session.mark-known': () => markIntroducedAsKnown(context),
     'session.answer': request => answerQuestion(context, request),
-    'session.rate': request => rateAnswer(context, request),
     'session.close': () => closeSession(context),
   };
 }
@@ -37,7 +37,7 @@ function startSession(context: EngineContext, request: EngineRequest): unknown {
   const scope = onlyLevel === undefined ? { script: study.script, levels: study.levels } : { script: 'kanji' as const, levels: [onlyLevel] };
 
   const levelsToLoad = listLevelsForSession(context, profile, scope.script, scope.levels, symbols);
-  context.ensureLevelsLoaded(levelsToLoad);
+  context.ensureStudyLevelsLoaded(levelsToLoad);
 
   const remainingToday = study.questionsPerDay - learner.getDay(context.now).answerCount;
   const questionCount = getQuestionCount(profile, remainingToday, symbols);
@@ -49,6 +49,7 @@ function startSession(context: EngineContext, request: EngineRequest): unknown {
     hasAudio: context.hasAudio,
     onlySymbols: symbols,
     onlyLevel,
+    includesExtraExercises: request.category !== undefined || request.exerciseId !== undefined,
     getNow: () => context.now,
   }, questionCount);
 
@@ -172,25 +173,44 @@ function moveToNextStep(context: EngineContext, running: RunningSession): unknow
   return presentStep(context, running);
 }
 
-function continueAfterIntroduction(context: EngineContext): unknown {
+/** After a card, or after an answer. The engine rates the answer; "wasRight" says that a typed one was right after all. */
+function continueSession(context: EngineContext, request: EngineRequest): unknown {
   const running = context.requireSession();
+  const { step, judged } = running;
 
-  if (running.step.kind !== 'introduction') {
-    throw new EngineFailure('invalid-request', 'Only an introduction can be continued. Answer the question instead.');
+  if (step.kind === 'question') {
+    if (!judged) {
+      throw new EngineFailure('invalid-request', 'Answer the question before going on.');
+    }
+
+    recordAnswer(context, running, step, judged, request.wasRight === true);
   }
 
   return moveToNextStep(context, running);
 }
 
-function markIntroducedAsKnown(context: EngineContext): unknown {
-  const running = context.requireSession();
-  const { step } = running;
+function recordAnswer(context: EngineContext, { session }: RunningSession, step: QuestionStep, judged: JudgedAnswer, wasRight: boolean): void {
+  const { evaluation, milliseconds } = judged;
 
-  if (step.kind !== 'introduction') {
-    throw new EngineFailure('invalid-request', 'Only a newly introduced character can be marked as known.');
+  if (wasRight && !canBeOverruled(step.question, judged)) {
+    throw new EngineFailure('invalid-request', 'Only a typed answer can be right after all.');
   }
 
-  running.session.markAsKnown(step.character);
+  const rating = suggestRating(context.requireLearner(), step.exercise, evaluation, milliseconds, wasRight);
+  session.recordAnswer(step, evaluation, rating, milliseconds);
+}
+
+function markIntroducedAsKnown(context: EngineContext): unknown {
+  const running = context.requireSession();
+  const { step, session } = running;
+
+  if (step.kind === 'introduction') {
+    session.markAsKnown(step.character);
+  } else if (step.kind === 'word-introduction') {
+    session.markWordAsKnown(step.word);
+  } else {
+    throw new EngineFailure('invalid-request', 'Only a new character or word can be marked as known.');
+  }
 
   return moveToNextStep(context, running);
 }
@@ -210,25 +230,10 @@ function answerQuestion(context: EngineContext, request: EngineRequest): unknown
 
   running.judged = { answer, evaluation, milliseconds, hasGivenUp };
 
-  return presentFeedback(context, running.session, step, running.judged);
+  return presentFeedback(context, running.session, step.question, running.judged);
 }
 
-function rateAnswer(context: EngineContext, request: EngineRequest): unknown {
-  const running = context.requireSession();
-  const step = context.requireQuestionStep(running);
-  const rating = readRating(request);
-  const { judged } = running;
-
-  if (!judged) {
-    throw new EngineFailure('invalid-request', 'Answer the question before rating it.');
-  }
-
-  running.session.recordAnswer(step, judged.evaluation, rating, judged.milliseconds);
-
-  return moveToNextStep(context, running);
-}
-
-/** Ends the session early. An answered question still counts, with the suggested rating. */
+/** Ends the session early. An answered question still counts. */
 function closeSession(context: EngineContext): unknown {
   const { running } = context;
 
@@ -237,11 +242,9 @@ function closeSession(context: EngineContext): unknown {
   }
 
   const { session, step, judged } = running;
-  const isQuestionJudged = step.kind === 'question' && judged !== null;
 
-  if (isQuestionJudged) {
-    const rating = session.suggestRating(step, judged.evaluation, judged.milliseconds);
-    session.recordAnswer(step, judged.evaluation, rating, judged.milliseconds);
+  if (step.kind === 'question' && judged) {
+    recordAnswer(context, running, step, judged, false);
   }
 
   context.stopEverythingRunning();

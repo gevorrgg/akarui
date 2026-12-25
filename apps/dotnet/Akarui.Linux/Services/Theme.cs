@@ -56,6 +56,7 @@ public sealed class Theme(ThemeColors colors)
     public Rgba Ink => Rgba.Parse(Colors.Ink);
     public Rgba Muted => Rgba.Parse(Colors.Muted);
     public Rgba Ghost => Rgba.Parse(Colors.Ghost);
+    public Rgba AccentSoft => Rgba.Parse(Colors.AccentSoft);
     public Rgba Accent => Rgba.Parse(Colors.Accent);
     public Rgba Surface => Rgba.Parse(Colors.Surface);
     public Rgba Good => Rgba.Parse(Colors.Good);
@@ -94,6 +95,8 @@ public sealed class Theme(ThemeColors colors)
             .muted { color: {{c.Muted}}; }
             .accent-text { color: {{c.Accent}}; }
             .caption-text { font-size: 13px; }
+            .ghost-text { color: {{c.Ghost}}; }
+            .small-stars { font-size: 11px; }
             .body-large { font-size: 17px; }
             .title-text { font-size: 22px; font-weight: 600; }
             .headline-text { font-size: 28px; font-weight: 600; }
@@ -109,13 +112,9 @@ public sealed class Theme(ThemeColors colors)
             .segmented { background: {{c.AccentSoft}}; border-radius: 12px; padding: 3px; }
             .segmented > button { border-radius: 10px; background: transparent; box-shadow: none; padding: 6px 14px; }
             .segmented > button:checked { background: {{c.Surface}}; color: {{c.Ink}}; }
-            .feedback { border-radius: 28px; padding: 20px 22px; }
-            .feedback.good { background: {{c.GoodSoft}}; }
-            .feedback.fair { background: {{c.FairSoft}}; }
-            .feedback.missed { background: {{c.MissedSoft}}; }
+            .feedback { border-radius: 28px; padding: 20px 22px; background: {{c.Surface}}; }
+            .right-answer { background: {{c.GoodSoft}}; box-shadow: inset 0 0 0 1px {{c.Good}}; }
             .tone-good { color: {{c.Good}}; }
-            .tone-fair { color: {{c.Fair}}; }
-            .tone-missed { color: {{c.Missed}}; }
             .surface { background: {{c.Surface}}; border-radius: 19px; border: 1px solid {{c.Ghost}}; }
             .tile { border-radius: 12px; padding: 6px; min-width: 64px; min-height: 72px; }
             gridview > child, gridview > child:hover, gridview > child:selected { background: none; padding: 0; }
@@ -149,16 +148,16 @@ public sealed class Theme(ThemeColors colors)
             .peek-card.open { opacity: 1; transform: none; }
             .exercise-icon { border-radius: 6px; min-width: 24px; min-height: 24px; color: white; font-weight: 700; font-size: 13px; }
             .exercise-icon image, .exercise-icon label { color: white; -gtk-icon-style: symbolic; }
-            .exercise-icon.blue { background: linear-gradient(#4c9bff, #1f74f0); }
-            .exercise-icon.orange { background: linear-gradient(#ffad3b, #f28a00); }
-            .exercise-icon.teal { background: linear-gradient(#4fd0d0, #1fa8b0); }
-            .exercise-icon.pink { background: linear-gradient(#ff6b93, #ec3c6c); }
-            .exercise-icon.purple { background: linear-gradient(#c17cf2, #9a4fd8); }
-            .exercise-icon.red { background: linear-gradient(#ff6a5c, #e9372a); }
-            .exercise-icon.green { background: linear-gradient(#5bd47a, #2fb452); }
-            .exercise-icon.indigo { background: linear-gradient(#7d7cf2, #5856d6); }
-            .exercise-icon.brown { background: linear-gradient(#bf9d78, #9c7a56); }
-            .exercise-icon.gray { background: linear-gradient(#a6a6ad, #82828a); }
+            .exercise-icon.blue { background: #1f74f0; }
+            .exercise-icon.sky { background: #2d9cdb; }
+            .exercise-icon.teal { background: #1fa8b0; }
+            .exercise-icon.pink { background: #ec3c6c; }
+            .exercise-icon.purple { background: #9a4fd8; }
+            .exercise-icon.red { background: #e9372a; }
+            .exercise-icon.green { background: #2fb452; }
+            .exercise-icon.indigo { background: #5856d6; }
+            .exercise-icon.brown { background: #9c7a56; }
+            .exercise-icon.gray { background: #82828a; }
             .launch-badge { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: alpha(currentColor, 0.09); color: {{c.Muted}}; }
             .launch-play { color: alpha(currentColor, 0.35); }
             .preference { min-width: 28px; min-height: 28px; padding: 0; color: alpha(currentColor, 0.4); }
@@ -179,8 +178,6 @@ public sealed class Theme(ThemeColors colors)
 
         return css.ToString();
     }
-
-    public Rgba ToneColor(string tone) => Rgba.Parse(Colors.ToneColor(tone));
 
     public Rgba ActivityShade(int shade)
     {

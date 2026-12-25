@@ -28,7 +28,7 @@ public sealed class DeckPage
         var header = navigator.CreateHeaderBar(detail.Name, title);
         var menuButton = Gtk.MenuButton.New();
         menuButton.SetIconName(Ui.Icons.Menu);
-        menuButton.SetTooltipText("Edit or Delete This Deck");
+        menuButton.SetTooltipText("Edit or Delete This Lesson");
         menuButton.SetPopover(CreateMenu());
         menuButton.SetVisible(detail.IsCustom);
         header.PackEnd(menuButton);
@@ -71,8 +71,8 @@ public sealed class DeckPage
             return button;
         }
 
-        box.Append(MenuItem("Edit Deck…", () => _ = EditAsync()));
-        box.Append(MenuItem("Delete Deck…", () => _ = DeleteAsync(), isDestructive: true));
+        box.Append(MenuItem("Edit Lesson…", () => _ = EditAsync()));
+        box.Append(MenuItem("Delete Lesson…", () => _ = DeleteAsync(), isDestructive: true));
         popover.SetChild(box);
 
         return popover;
@@ -96,13 +96,30 @@ public sealed class DeckPage
 
         if (detail.Kanji.Count == 0)
         {
-            column.Append(Ui.Muted("No kanji yet. Add kanji to this deck with Edit Deck."));
+            column.Append(Ui.Muted("No kanji yet. Add kanji to this lesson with Edit Lesson."));
 
             return;
         }
 
         column.Append(KanjiGrid());
         column.Append(KnowledgeLegend());
+        AddWords();
+    }
+
+    /// <summary>Common words that use the kanji of the lesson, as on the page of a character.</summary>
+    private void AddWords()
+    {
+        if (detail.Words is not { Count: > 0 } words)
+        {
+            return;
+        }
+
+        column.Append(Ui.Heading("Words"));
+
+        foreach (var word in words)
+        {
+            column.Append(CharacterCardView.CreateWordRow(word, app));
+        }
     }
 
     /// <summary>The description, then the size and how much is learned, learning and not started.</summary>
@@ -125,7 +142,7 @@ public sealed class DeckPage
     {
         var hasKanji = detail.Kanji.Count > 0;
 
-        var start = Ui.ToolButton(Ui.Icons.Play, "Start Exercise", () =>
+        var start = Ui.ToolButton(Ui.Icons.Play, "Start Lesson", () =>
             navigator.StartSession(detail.Kanji.Select(kanji => kanji.Symbol).ToList()));
         start.AddCssClass("suggested-action");
         start.SetSensitive(hasKanji);
@@ -185,7 +202,7 @@ public sealed class DeckPage
         readingLabel.SetWrap(false);
         readingLabel.SetEllipsize(Pango.EllipsizeMode.End);
 
-        var content = Ui.Column(2, Ui.Japanese(kanji.Symbol, Theme, 36), meaning, readingLabel);
+        var content = Ui.Column(2, Ui.Japanese(kanji.Symbol, Theme, 36), meaning, readingLabel, MasteryStars.Create(kanji.StarCount, kanji.MostStars, "small-stars"));
         var button = Gtk.Button.New();
         button.SetChild(content);
         button.AddCssClass("flat");
@@ -193,7 +210,7 @@ public sealed class DeckPage
         button.AddCssClass(kanji.State);
         button.SetSizeRequest(88, -1);
         var stateName = kanji.State switch { "learned" => "learned", "learning" => "learning", _ => "not started" };
-        button.SetTooltipText($"{kanji.Symbol}, {kanji.Meaning}, {reading}, {stateName}");
+        button.SetTooltipText($"{kanji.Symbol}, {kanji.Meaning}, {reading}, {stateName}, {MasteryWording.Stars(kanji.StarCount, kanji.MostStars)}");
         button.OnClicked += (_, _) => _ = OpenCharacterAsync(kanji.Symbol);
         navigator.Peek.AttachCharacter(button, () => kanji.Symbol, app.Engine, Theme);
 
@@ -212,7 +229,7 @@ public sealed class DeckPage
     {
         var popover = Gtk.Popover.New();
         popover.AddCssClass("menu");
-        var remove = Gtk.Button.NewWithLabel("Remove from Deck");
+        var remove = Gtk.Button.NewWithLabel("Remove from Lesson");
         remove.AddCssClass("flat");
         remove.AddCssClass("error");
         remove.OnClicked += (_, _) =>
@@ -284,7 +301,7 @@ public sealed class DeckPage
     private async Task EditAsync()
     {
         var symbols = string.Concat(detail.Kanji.Select(kanji => kanji.Symbol));
-        await DeckEditor.EditAsync(navigator.Window, Theme, "Edit Deck", detail.Name, detail.Description, symbols, async (name, description, chosen) =>
+        await DeckEditor.EditAsync(navigator.Window, Theme, "Edit Lesson", detail.Name, detail.Description, symbols, async (name, description, chosen) =>
         {
             detail = await app.Engine.SendAsync<DeckDetail>("deck.save", new { id = detail.Id, name, description, symbols = chosen });
             Show();
@@ -309,7 +326,7 @@ public sealed class DeckPage
         }
         catch (Exception error)
         {
-            await navigator.ShowErrorAsync("The deck could not be deleted", error);
+            await navigator.ShowErrorAsync("The lesson could not be deleted", error);
         }
     }
 }

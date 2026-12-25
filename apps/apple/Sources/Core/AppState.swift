@@ -25,7 +25,7 @@ final class AppState {
     private(set) var settings: Settings?
     private(set) var appearance: AkaruiAppearance?
 
-    /// Goes up whenever progress changes outside a session (import, sync, erase), so pages reload.
+    /// Goes up whenever progress has changed (a session, an import, sync, an erase), so pages reload.
     private(set) var progressVersion = 0
     /// Counts changes of session types, so that Learn and Exercises show the one in use.
     private(set) var sessionTypesVersion = 0
@@ -160,6 +160,11 @@ final class AppState {
         progressVersion += 1
     }
 
+    /// The pages stay under a session while it runs, and would go on showing what was due before it.
+    func reloadPagesAfterSession() {
+        progressVersion += 1
+    }
+
     // Failures
 
     /// Runs something the learner asked for; if it fails, says so instead of silently doing nothing.
@@ -189,6 +194,16 @@ final class AppState {
         }
 
         speech.speak(text, speed: sound.speed, repetitions: sound.repetitions, voiceName: sound.voiceName)
+    }
+
+    /// Plays Japanese text for a speaker button; nil when the device has no Japanese voice, and the
+    /// button is then not offered.
+    var speakIfAvailable: ((String) -> Void)? {
+        guard speech.isAvailable else {
+            return nil
+        }
+
+        return { text in self.speak(text) }
     }
 
     func playEffect(_ effectName: String?) {

@@ -61,13 +61,21 @@ public static class CharacterCardView
         var theme = app.Theme;
         var column = Ui.Column(theme.Gap);
 
-        var symbol = Ui.Japanese(card.Symbol, theme, theme.CharacterSize);
-        symbol.SetHalign(Gtk.Align.Center);
-        column.Append(symbol);
+        column.Append(CreateSymbolOrPicture(card, theme));
 
         if (card.ShowsMeaning && card.Meaning != "")
         {
             column.Append(Ui.Centered(Ui.Text(card.Meaning, "title-text")));
+        }
+
+        if (card.Picture is { Hint: var hint })
+        {
+            column.Append(Ui.Centered(Ui.Muted(hint)));
+        }
+
+        if (card.Breakdown is { } breakdown)
+        {
+            column.Append(KanjiBreakdownView.Create(breakdown, theme));
         }
 
         if (card.Kana is KanaPresentation kana)
@@ -101,6 +109,23 @@ public static class CharacterCardView
         }
 
         return column;
+    }
+
+    /// <summary>The character large. A picture already has the character drawn on it, so it takes the place of the plain one.</summary>
+    private static Gtk.Widget CreateSymbolOrPicture(CardPresentation card, Theme theme)
+    {
+        if (card.Picture is { } picture)
+        {
+            var drawing = KanjiPictureView.Create(card.Symbol, picture, theme, theme.CharacterSize);
+            drawing.SetHalign(Gtk.Align.Center);
+
+            return drawing;
+        }
+
+        var symbol = Ui.Japanese(card.Symbol, theme, theme.CharacterSize);
+        symbol.SetHalign(Gtk.Align.Center);
+
+        return symbol;
     }
 
     private static Gtk.Box CreateKanaLine(KanaPresentation kana, CardPresentation card, AppState app)

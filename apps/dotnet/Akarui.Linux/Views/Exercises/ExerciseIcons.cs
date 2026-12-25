@@ -37,7 +37,7 @@ public static class ExerciseIcons
     public static Gtk.Widget SessionType(string sessionTypeId) => sessionTypeId switch
     {
         "smart" => SymbolTile("sparkles", "blue"),
-        "writer" => SymbolTile("write", "orange"),
+        "writer" => SymbolTile("write", "sky"),
         "reader" => SymbolTile("book", "teal"),
         "listener" => SymbolTile("hearing", "pink"),
         "five-way" => SymbolTile("shuffle", "purple"),
@@ -45,12 +45,15 @@ public static class ExerciseIcons
         _ => SymbolTile("tune", "gray"),
     };
 
+    /// <summary>The symbol of the cards marked "Repeat more often".</summary>
+    public static Gtk.Widget DifficultCards() => SymbolTile("shuffle", "blue");
+
     /// <summary>The symbol of a kind of exercise.</summary>
     public static Gtk.Widget Category(string category) => category switch
     {
         "recognition" => SymbolTile("eye", "indigo"),
         "reading" => SymbolTile("book", "teal"),
-        "writing" => SymbolTile("write", "orange"),
+        "writing" => SymbolTile("write", "sky"),
         "listening" => SymbolTile("hearing", "pink"),
         "vocabulary" => SymbolTile("chat", "green"),
         "structure" => SymbolTile("grid", "brown"),

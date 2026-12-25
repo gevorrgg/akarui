@@ -37,6 +37,15 @@ struct WordPresentation: Codable, Hashable, Sendable {
     let meaning: String
     @DefaultList<FuriganaSegment> var segments: [FuriganaSegment]
     let example: ExampleSentence?
+
+    /// The word in pieces with their readings; as one piece when the engine sends none.
+    var shownSegments: [FuriganaSegment] {
+        if segments.isEmpty {
+            return [FuriganaSegment(text: text, reading: reading, isTarget: false)]
+        }
+
+        return segments
+    }
 }
 
 struct KanaPresentation: Codable, Hashable, Sendable {
@@ -58,8 +67,44 @@ struct CardPresentation: Codable, Hashable, Sendable {
     @DefaultText var mainSound: String
     @DefaultZero var strokeCount: Int
     @DefaultText var facts: String
+    /// Only where the card is there to be learned from, and only for some simple kanji.
+    let picture: PicturePresentation?
+    /// Only where the card is there to be learned from, and only for kanji made of simpler parts.
+    let breakdown: KanjiBreakdown?
 
     var isKanji: Bool { script == "kanji" }
+}
+
+/// A simpler character or radical inside a kanji. The name may be empty.
+struct KanjiPartName: Codable, Hashable, Sendable {
+    let symbol: String
+    let name: String
+}
+
+/// The simpler parts a kanji is made of, and a line that joins them, which may be empty.
+struct KanjiBreakdown: Codable, Hashable, Sendable {
+    let parts: [KanjiPartName]
+    let explanation: String
+}
+
+/// One shape of a picture, in the 109 by 109 box of KanjiVG: filled and outlined, or only a line.
+struct PictureShape: Codable, Hashable, Sendable {
+    let path: String
+    let isFilled: Bool
+}
+
+/// A drawing that helps to remember a kanji: its shapes in order, then the strokes of the kanji on top.
+struct PicturePresentation: Codable, Hashable, Sendable {
+    let hint: String
+    let shapes: [PictureShape]
+    let strokes: [String]
+}
+
+/// The stars of a character, one for each thing the learner can do with it, and what comes next.
+struct Mastery: Codable, Hashable, Sendable {
+    let starCount: Int
+    let mostStars: Int
+    let description: String
 }
 
 struct StrokePoint: Codable, Hashable, Sendable {
@@ -115,6 +160,15 @@ struct ActivitySquares: Codable, Hashable, Sendable {
     let streakText: String
 }
 
+/// The offer to mark a whole alphabet as known, with the question to confirm it.
+struct KanaToConfirm: Codable, Hashable, Sendable {
+    let script: String
+    let buttonLabel: String
+    let title: String
+    let question: String
+    let confirmLabel: String
+}
+
 struct HomeState: Codable, Hashable, Sendable {
     let script: String
     let scripts: [Choice]
@@ -128,6 +182,7 @@ struct HomeState: Codable, Hashable, Sendable {
     let today: TodaySummary
     let activity: ActivitySquares
     let hasStarted: Bool
+    let kanaToConfirm: KanaToConfirm?
 }
 
 // One character
@@ -163,9 +218,28 @@ struct CharacterDetail: Codable, Hashable, Sendable {
     @DefaultList<ReadingChoice> var kunReadingChoices: [ReadingChoice]
     @DefaultList<WordPresentation> var words: [WordPresentation]
     let isIntroduced: Bool
+    /// Nil before the character was met.
+    let mastery: Mastery?
     let isListed: Bool
+    /// Whether the learner marked it "Repeat more often".
+    @DefaultFalse var isRepeatedOften: Bool
     @DefaultList<SkillPresentation> var skills: [SkillPresentation]
     @DefaultText var note: String
+}
+
+/// A card on the page of difficult cards. `missText` says how often it was missed, or nothing.
+struct DifficultCard: Codable, Hashable, Sendable, Identifiable {
+    let symbol: String
+    let meaning: String
+    @DefaultText var missText: String
+
+    var id: String { symbol }
+}
+
+/// The cards marked "Repeat more often", and those the learner often misses without a mark.
+struct RepeatsState: Codable, Hashable, Sendable {
+    let marked: [DifficultCard]
+    let suggested: [DifficultCard]
 }
 
 struct CharacterTile: Codable, Hashable, Sendable, Identifiable {
@@ -332,6 +406,8 @@ struct ExerciseInfo: Codable, Hashable, Sendable {
     @DefaultTrue var suitsScript: Bool
     /// Needs no sound, or this device can speak Japanese.
     @DefaultTrue var canBeHeard: Bool
+    /// Whether it is part of the learning plan for the chosen script; the others are extra.
+    @DefaultFalse var isCore: Bool
     /// "like", "dislike", or "neutral" (also when an older engine says nothing).
     @DefaultText var preference: String
 }

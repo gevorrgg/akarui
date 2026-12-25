@@ -40,6 +40,7 @@ import app.akarui.android.ui.components.CharacterCard
 import app.akarui.android.ui.components.DrawingPad
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.LinkButton
+import app.akarui.android.ui.components.MasteryStarsWithDescription
 import app.akarui.android.ui.components.ModelStroke
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.PrimaryButton
@@ -48,6 +49,7 @@ import app.akarui.android.ui.components.StrokeScene
 import app.akarui.android.ui.components.WordRow
 import app.akarui.android.ui.components.rememberStrokeOrderAnimation
 import app.akarui.android.ui.components.rememberStrokePaths
+import app.akarui.android.ui.exercises.SwitchRow
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -94,6 +96,7 @@ private fun CharacterDetailContent(state: AppState, navigator: Navigator, detail
         }
 
         CharacterCard(detail.card.copy(words = emptyList()), speak)
+        detail.mastery?.let { MasteryStarsWithDescription(it) }
 
         if (detail.card.isKanji) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -103,6 +106,10 @@ private fun CharacterDetailContent(state: AppState, navigator: Navigator, detail
 
         ReadingChoices(state, "On'yomi to show", "on", detail, detail.onReadingChoices, onChanged)
         ReadingChoices(state, "Kun'yomi to show", "kun", detail, detail.kunReadingChoices, onChanged)
+
+        if (detail.isIntroduced) {
+            RepeatSwitch(state, detail, onChanged)
+        }
 
         if (detail.words.isNotEmpty()) {
             Heading("Words")
@@ -124,6 +131,28 @@ private fun CharacterDetailContent(state: AppState, navigator: Navigator, detail
 
         NoteField(state, detail)
     }
+}
+
+/** "Repeat more often", for a character that has been met: only those are repeated at all. */
+@Composable
+private fun RepeatSwitch(state: AppState, detail: CharacterDetail, onChanged: (CharacterDetail) -> Unit) {
+    val scope = rememberCoroutineScope()
+
+    fun repeatMoreOften(isRepeated: Boolean) {
+        scope.launch {
+            state.attempt("Changing how often it is repeated") {
+                val changed = state.engine.send(
+                    "character.repeat-often",
+                    arguments("symbol" to detail.card.symbol, "isRepeated" to isRepeated),
+                    CharacterDetail.serializer(),
+                )
+                state.reloadAfterProgressChange()
+                changed
+            }?.let(onChanged)
+        }
+    }
+
+    SwitchRow("Repeat more often", "For a difficult card: it comes back about twice as often", detail.isRepeatedOften, change = ::repeatMoreOften)
 }
 
 @Composable

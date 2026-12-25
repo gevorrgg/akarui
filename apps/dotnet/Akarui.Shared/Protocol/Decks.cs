@@ -14,11 +14,13 @@ public sealed record DeckSummary(
     int StudyCount,
     string Description = "",
     bool IsCustom = false,
-    /// <summary>"JLPT N4", or "My deck".</summary>
+    /// <summary>"JLPT N4", or "My lesson".</summary>
     string LevelName = "",
     string Preview = "",
     /// <summary>In search results: the kanji whose meaning matched.</summary>
-    string Matches = "")
+    string Matches = "",
+    /// <summary>The next new kanji of the learning plan is in this lesson.</summary>
+    bool IsNext = false)
 {
     public bool IsInStudy => Count > 0 && StudyCount == Count;
 }
@@ -47,7 +49,9 @@ public sealed record DeckKanji(
     string State,
     string Meaning = "",
     string KunReading = "",
-    string OnReading = "");
+    string OnReading = "",
+    int StarCount = 0,
+    int MostStars = 0);
 
 /// <summary>The answer to deck and to the commands that change one.</summary>
 public sealed record DeckDetail(
@@ -59,7 +63,9 @@ public sealed record DeckDetail(
     int StudyCount,
     IReadOnlyList<DeckKanji> Kanji,
     string Description = "",
-    bool IsCustom = false)
+    bool IsCustom = false,
+    /// <summary>Common words that use its kanji.</summary>
+    IReadOnlyList<WordPresentation>? Words = null)
 {
     public bool IsInStudy => Count > 0 && StudyCount == Count;
 }

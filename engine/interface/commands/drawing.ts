@@ -4,6 +4,7 @@
  */
 import type { DrawingSettings } from '../../core/settings.ts';
 import { chooseDrawingMode, DrawingJudge, getTolerance, type DrawingMode } from '../../questions/drawingJudge.ts';
+import type { WordDrawingQuestion } from '../../questions/types.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { presentStrokes } from '../presentation.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
@@ -33,7 +34,7 @@ export function createDrawingCommands(context: EngineContext): CommandTable {
 function startDrawing(context: EngineContext, request: EngineRequest): unknown {
   const preferences = context.requireLearner().settings.drawing;
   const practiceSymbol = typeof request.symbol === 'string' ? request.symbol : null;
-  const plan = practiceSymbol ? planPractice(context, practiceSymbol, preferences) : planQuestionDrawing(context, preferences);
+  const plan = practiceSymbol ? planPractice(context, practiceSymbol, preferences) : planQuestionDrawing(context, preferences, readOptionalNumber(request, 'position') ?? 0);
 
   const strokes = presentStrokes(context.library, plan.symbol);
   const allStrokeIndexes = strokes.points.map((_, index) => index);
@@ -74,9 +75,14 @@ function planPractice(context: EngineContext, practiceSymbol: string, preference
   };
 }
 
-function planQuestionDrawing(context: EngineContext, preferences: DrawingSettings): DrawingPlan {
+/** @param position Which kanji of a word to draw: 0 for the first one that is drawn. */
+function planQuestionDrawing(context: EngineContext, preferences: DrawingSettings, position: number): DrawingPlan {
   const step = context.requireQuestionStep(context.requireSession());
   const { question } = step;
+
+  if (question.kind === 'word-drawing') {
+    return planWordDrawing(question, preferences, position);
+  }
 
   if (question.kind !== 'drawing') {
     throw new EngineFailure('invalid-request', 'The current question is not a drawing.');
@@ -88,6 +94,22 @@ function planQuestionDrawing(context: EngineContext, preferences: DrawingSetting
     mode: chooseDrawingMode(question, preferences.judging),
     tolerance: getTolerance(preferences.strictness, question.difficulty),
     isTraced: question.guidance === 'trace',
+  };
+}
+
+function planWordDrawing(question: WordDrawingQuestion, preferences: DrawingSettings, position: number): DrawingPlan {
+  const drawnPart = question.parts.filter(part => part.isDrawn)[position];
+
+  if (!drawnPart) {
+    throw new EngineFailure('invalid-request', 'The word has no such kanji to draw.');
+  }
+
+  return {
+    symbol: drawnPart.text,
+    strokesToDraw: undefined,
+    mode: chooseDrawingMode({ guidance: 'none', difficulty: question.difficulty }, preferences.judging),
+    tolerance: getTolerance(preferences.strictness, question.difficulty),
+    isTraced: false,
   };
 }
 

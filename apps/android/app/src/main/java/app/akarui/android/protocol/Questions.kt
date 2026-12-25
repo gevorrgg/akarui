@@ -85,6 +85,10 @@ data class PassageLine(val segments: List<FuriganaSegment>, val translation: Str
 @Serializable
 data class PassageGoal(val symbol: String, val meaning: String)
 
+/** One piece of a word to write: a kanji the learner draws, or kana that is already in place. */
+@Serializable
+data class WordPart(val text: String, val isDrawn: Boolean)
+
 @Serializable
 data class SprintWord(val text: String, val reading: String, val meaning: String)
 
@@ -151,7 +155,6 @@ sealed class Question {
         val alsoAccepted: List<String> = emptyList(),
         val wrongKind: WrongKindOfAnswer? = null,
         val synonyms: List<String>? = null,
-        val canBeOverruled: Boolean = false,
     ) : Question()
 
     @Serializable
@@ -168,6 +171,24 @@ sealed class Question {
         val guidance: String,
         val studyMilliseconds: Int? = null,
         val strokesToDraw: List<Int>? = null,
+        val difficulty: Double = 0.0,
+    ) : Question()
+
+    /** A whole word to write by hand, one kanji after another. The prompt is a sentence with a gap for it. */
+    @Serializable
+    @SerialName("word-drawing")
+    data class WordDrawing(
+        override val symbol: String = "",
+        override val skill: String = "",
+        override val instruction: String = "",
+        override val speech: String? = null,
+        override val opensWithSpeech: Boolean? = null,
+        override val wordText: String? = null,
+        override val note: String? = null,
+        val meaning: String,
+        val prompt: Prompt,
+        val parts: List<WordPart>,
+        val reading: String,
         val difficulty: Double = 0.0,
     ) : Question()
 
@@ -295,36 +316,39 @@ data class SessionSummary(
     val title: String,
     val text: String,
     val newSymbols: List<String> = emptyList(),
+    val newWords: List<String> = emptyList(),
     val missedSymbols: List<String> = emptyList(),
     val categories: List<CategoryResult> = emptyList(),
 )
 
+/** What comes next in a session: a new character or word, a question, the summary, or nothing. */
 @Serializable
 data class SessionStep(
     val kind: String,
     val progress: StepProgress? = null,
+    /** What a new card is, above it; questions have none. */
     val label: String? = null,
+    /** The name of a new card, or the one instruction of a question. */
     val title: String? = null,
     val card: CardPresentation? = null,
+    val word: WordPresentation? = null,
     val exercise: ExerciseInfo? = null,
     val question: Question? = null,
     val isRetry: Boolean = false,
-    val reason: String? = null,
     val resources: QuestionResources? = null,
     val drawing: QuestionDrawing? = null,
     val speakNow: String? = null,
     val summary: SessionSummary? = null,
 ) {
     val isIntroduction: Boolean get() = kind == "introduction"
+    val isWordIntroduction: Boolean get() = kind == "word-introduction"
     val isQuestion: Boolean get() = kind == "question"
     val isSummary: Boolean get() = kind == "summary"
 }
 
+/** The word or character a question was about, shown after a miss. */
 @Serializable
-data class RatingChoice(val rating: String, val label: String, val intervalMilliseconds: Double, val intervalText: String)
-
-@Serializable
-data class CharacterLine(val symbol: String, val meaning: String, val readings: List<ReadingPresentation> = emptyList())
+data class CorrectAnswer(val text: String, val reading: String = "", val meaning: String = "", val speech: String = "")
 
 @Serializable
 data class CharacterResult(val symbol: String, val skill: String, val score: Double)
@@ -332,20 +356,17 @@ data class CharacterResult(val symbol: String, val skill: String, val score: Dou
 @Serializable
 data class Evaluation(val score: Double, val traps: List<String> = emptyList(), val note: String = "", val characterResults: List<CharacterResult> = emptyList())
 
+/**
+ * How an answer went. The correct answer and the explanation (one line, which may be empty) are for
+ * a miss only: after a right answer nothing but the answer itself is shown.
+ */
 @Serializable
 data class Feedback(
     val score: Double,
     val isPassed: Boolean,
-    val tone: String,
-    val headline: String,
-    val note: String = "",
-    val confusionText: String = "",
-    val trapAdvice: String = "",
-    val characterLine: CharacterLine,
-    val ratings: List<RatingChoice> = emptyList(),
-    val suggestedRating: String,
+    val correctAnswer: CorrectAnswer,
+    val explanation: String = "",
     val canBeOverruled: Boolean = false,
-    val reason: String = "",
     val speakNow: String? = null,
     val soundEffect: String? = null,
     val evaluation: Evaluation,

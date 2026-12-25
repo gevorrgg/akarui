@@ -1,10 +1,10 @@
 /** One character in detail, what the learner changes about it, and browsing all characters. */
 import { ALL_LEVELS, getLevelName } from '../../content/ContentLibrary.ts';
 import type { Character, KanjiLevel, Script } from '../../content/types.ts';
-import { createProfile } from '../../core/profiles.ts';
 import { getOverallStrength, matchesFilter, searchCharacters } from '../../training/progress.ts';
+import { listChosenSymbols, saveChosenSymbols } from '../../training/studyList.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
-import { isInMyList, MY_LIST_ID, presentCharacterDetail } from '../presentation.ts';
+import { presentCharacterDetail } from '../presentation.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readCardFilter, readLevel, readOptionalText, readScript, readString } from '../requests.ts';
 
@@ -38,7 +38,7 @@ function findRequestedCharacter(context: EngineContext, request: EngineRequest):
 function presentDetail(context: EngineContext, character: Character): unknown {
   const learner = context.requireLearner();
 
-  return presentCharacterDetail(context.library, learner, character, context.now);
+  return presentCharacterDetail(context.library, learner, character, context.now, context.hasAudio);
 }
 
 function describeCharacter(context: EngineContext, request: EngineRequest): unknown {
@@ -98,19 +98,12 @@ function listReadingsOfKind(character: Character, kind: 'on' | 'kun'): string[] 
   return [...character.kunReadings, ...character.rareKunReadings];
 }
 
-/** "My list" is a session type of its own, created with the first kanji added to it. */
 function toggleInMyList(context: EngineContext, request: EngineRequest): unknown {
   const learner = context.requireLearner();
   const character = findRequestedCharacter(context, request);
   const { symbol } = character;
-  const existingList = learner.profiles.find(profile => profile.id === MY_LIST_ID);
-  const list = existingList ?? createProfile({
-    id: MY_LIST_ID, name: 'My list', description: 'The kanji you collected', source: 'custom', adaptsToWeakSkills: true,
-  });
-
-  const isListed = isInMyList(learner, symbol);
-  const customSymbols = isListed ? list.customSymbols.replace(symbol, '') : list.customSymbols + symbol;
-  learner.saveProfile({ ...list, customSymbols });
+  const listed = listChosenSymbols(learner);
+  saveChosenSymbols(learner, listed.includes(symbol) ? listed.filter(other => other !== symbol) : [...listed, symbol]);
 
   return presentDetail(context, character);
 }

@@ -10,12 +10,21 @@ struct CharacterCard: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            JapaneseText(card.symbol, size: akarui.characterSize)
+            symbolOrPicture
 
             if showsMeaning {
                 Text(card.meaning)
                     .scaledFont(22, weight: .semibold)
                     .foregroundStyle(akarui.colors.ink)
+            }
+
+            if let picture = card.picture {
+                MutedText(picture.hint)
+                    .multilineTextAlignment(.center)
+            }
+
+            if let breakdown = card.breakdown {
+                KanjiBreakdownView(breakdown: breakdown)
             }
 
             if let kana = card.kana {
@@ -40,6 +49,16 @@ struct CharacterCard: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// The character large. A picture already has the character drawn on it, so it takes the place of the plain one.
+    @ViewBuilder
+    private var symbolOrPicture: some View {
+        if let picture = card.picture {
+            KanjiPictureView(symbol: card.symbol, picture: picture, size: akarui.characterSize)
+        } else {
+            JapaneseText(card.symbol, size: akarui.characterSize)
+        }
     }
 
     private var showsMeaning: Bool {
@@ -96,19 +115,11 @@ struct WordRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Furigana(segments: segments, size: 22)
+            Furigana(segments: word.shownSegments, size: 22)
             MutedText(word.meaning).frame(maxWidth: .infinity, alignment: .leading)
             SpeakerButton(text: word.reading, speak: speak)
         }
         .padding(.vertical, 4)
-    }
-
-    private var segments: [FuriganaSegment] {
-        if word.segments.isEmpty {
-            return [FuriganaSegment(text: word.text, reading: word.reading, isTarget: false)]
-        }
-
-        return word.segments
     }
 }
 

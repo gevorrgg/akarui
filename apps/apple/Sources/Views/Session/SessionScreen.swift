@@ -87,7 +87,7 @@ struct SessionScreen: View {
     /// Every new step gets a fresh identity, so it slides in even when it looks like the last one.
     private func stepIdentity(_ step: SessionStep) -> String {
         let answeredCount = step.progress?.answeredCount ?? 0
-        return "\(step.kind)|\(answeredCount)|\(step.question?.symbol ?? step.card?.symbol ?? "")|\(step.isRetry)"
+        return "\(step.kind)|\(answeredCount)|\(step.question?.symbol ?? step.card?.symbol ?? step.word?.text ?? "")|\(step.isRetry)"
     }
 
     private var stepTransition: AnyTransition {
@@ -178,7 +178,9 @@ private struct StepContent: View {
 
     @ViewBuilder private var content: some View {
         if step.isIntroduction, let card = step.card {
-            CharacterCard(card: card, speak: state.speech.isAvailable ? { text in state.speak(text) } : nil)
+            CharacterCard(card: card, speak: state.speakIfAvailable)
+        } else if step.isWordIntroduction, let word = step.word {
+            WordCard(word: word, speak: state.speakIfAvailable)
         } else if step.isQuestion {
             QuestionHost(step: step, session: session)
         } else if step.isSummary, let summary = step.summary {
@@ -191,19 +193,19 @@ private struct StepContent: View {
 
 /// The buttons under the step: they change with it, and give way to the feedback after an answer.
 private struct AnswerBar: View {
+    @Environment(AppState.self) private var state
     @Environment(Navigator.self) private var navigator
     let session: SessionController
     let step: SessionStep
 
     var body: some View {
         if let feedback = session.feedback {
-            FeedbackPanel(feedback: feedback) { rating in
-                Task { await session.rate(rating) }
-            } openCharacter: { symbol in
-                navigator.open(character: symbol)
+            FeedbackPanel(feedback: feedback, speak: state.speakIfAvailable) { wasRight in
+                Task { await session.goOn(wasRight: wasRight) }
             }
+            .disabled(session.isBusy)
             .transition(.move(edge: .bottom).combined(with: .opacity))
-        } else if step.isIntroduction {
+        } else if step.isIntroduction || step.isWordIntroduction {
             HStack(spacing: 12) {
                 Button("I know this already") { Task { await session.markAsKnown() } }
                     .buttonStyle(.quiet)
@@ -238,6 +240,7 @@ private struct SummaryView: View {
             MutedText(summary.text).multilineTextAlignment(.center)
 
             SymbolGroup(title: "New", symbols: summary.newSymbols)
+            WordGroup(title: "New words", words: summary.newWords)
             SymbolGroup(title: "To look at again", symbols: summary.missedSymbols)
 
             if !summary.categories.isEmpty {
@@ -270,6 +273,24 @@ private struct SymbolGroup: View {
                         JapaneseText(symbol, size: 36).padding(6).hoverHighlight(radius: 12)
                     }
                     .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+/// Words under a heading. Nothing when there are none.
+private struct WordGroup: View {
+    let title: String
+    let words: [String]
+
+    var body: some View {
+        if !words.isEmpty {
+            Heading(title)
+
+            WrappingRow(spacing: 18, lineSpacing: 12) {
+                ForEach(words, id: \.self) { word in
+                    JapaneseText(word, size: 24)
                 }
             }
         }

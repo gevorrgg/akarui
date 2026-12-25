@@ -21,12 +21,10 @@ struct TypingQuestionView: View {
                 JapaneseText(kanaPreview, size: 28)
             }
 
-            AnswerField(placeholder: placeholder, text: $typed, isEnabled: !context.isAnswered, submit: submit)
+            AnswerField(placeholder: placeholder, text: $typed, isEnabled: !context.isAnswered, isRight: context.isRight, submit: submit)
                 .focused($isFocused)
 
-            if context.isAnswered {
-                MutedText("Answer: \(question.solution)", size: 16)
-            } else {
+            if !context.isAnswered {
                 Button("Check", action: submit)
                     .buttonStyle(.primary)
                     .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -97,12 +95,13 @@ struct TypingQuestionView: View {
     }
 }
 
-/// A large, centred text field in the app's own look.
+/// A large, centred text field in the app's own look, green once the answer in it was judged right.
 struct AnswerField: View {
     @Environment(\.akarui) private var akarui
     let placeholder: String
     @Binding var text: String
     let isEnabled: Bool
+    var isRight = false
     let submit: () -> Void
 
     var body: some View {
@@ -119,8 +118,8 @@ struct AnswerField: View {
             .disabled(!isEnabled)
             .padding(.vertical, 12)
             .padding(.horizontal, 16)
-            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(akarui.colors.surface))
-            .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(akarui.colors.ghost, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(isRight ? akarui.colors.goodSoft : akarui.colors.surface))
+            .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(isRight ? akarui.colors.good : akarui.colors.ghost, lineWidth: 1))
     }
 }
 

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Icon
@@ -50,7 +51,7 @@ internal class ExerciseIcon(val symbol: ImageVector? = null, val text: String = 
 }
 
 private val Blue = Color(0xFF1F74F0)
-private val Orange = Color(0xFFF28A00)
+private val Sky = Color(0xFF2D9CDB)
 private val Teal = Color(0xFF1FA8B0)
 private val Pink = Color(0xFFEC3C6C)
 private val Purple = Color(0xFF9A4FD8)
@@ -88,7 +89,7 @@ internal fun jlptLevelDescription(level: Int): String = when (level) {
 /** The icon of a built-in session type; session types the learner made get the sliders icon. */
 internal fun sessionTypeIcon(sessionTypeId: String): ExerciseIcon = when (sessionTypeId) {
     "smart" -> ExerciseIcon(Icons.Filled.AutoAwesome, color = Blue)
-    "writer" -> ExerciseIcon(Icons.Filled.Draw, color = Orange)
+    "writer" -> ExerciseIcon(Icons.Filled.Draw, color = Sky)
     "reader" -> ExerciseIcon(Icons.AutoMirrored.Filled.MenuBook, color = Teal)
     "listener" -> ExerciseIcon(Icons.Filled.Hearing, color = Pink)
     "five-way" -> ExerciseIcon(Icons.Filled.Shuffle, color = Purple)
@@ -96,11 +97,14 @@ internal fun sessionTypeIcon(sessionTypeId: String): ExerciseIcon = when (sessio
     else -> ExerciseIcon(Icons.Filled.Tune, color = Gray)
 }
 
+/** The icon of the cards marked "Repeat more often". */
+internal fun difficultCardsIcon(): ExerciseIcon = ExerciseIcon(Icons.Filled.Sync, color = Blue)
+
 /** The icon of a kind of exercise. */
 internal fun categoryIcon(category: String): ExerciseIcon = when (category) {
     "recognition" -> ExerciseIcon(Icons.Filled.Visibility, color = Indigo)
     "reading" -> ExerciseIcon(Icons.AutoMirrored.Filled.MenuBook, color = Teal)
-    "writing" -> ExerciseIcon(Icons.Filled.Draw, color = Orange)
+    "writing" -> ExerciseIcon(Icons.Filled.Draw, color = Sky)
     "listening" -> ExerciseIcon(Icons.Filled.Hearing, color = Pink)
     "vocabulary" -> ExerciseIcon(Icons.AutoMirrored.Filled.Chat, color = Green)
     "structure" -> ExerciseIcon(Icons.Filled.GridView, color = Brown)

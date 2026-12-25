@@ -5,6 +5,7 @@ import { ALL_SKILLS } from '../../core/skills.ts';
 import type { Settings } from '../../core/settings.ts';
 import { SKILL_NAMES } from '../../core/skills.ts';
 import { ALL_EXERCISES } from '../../exercises/index.ts';
+import { isCoreExercise } from '../../training/learningPlan.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readString } from '../requests.ts';
@@ -74,7 +75,7 @@ function changeSetting(context: EngineContext, request: EngineRequest): unknown 
   const affectsLoadedContent = group === 'study' && key === 'levels';
 
   if (affectsLoadedContent) {
-    context.ensureLevelsLoaded(learner.settings.study.levels);
+    context.ensureStudyLevelsLoaded();
   }
 
   return { values: learner.settings };
@@ -254,7 +255,9 @@ function describeExercises(context: EngineContext): unknown {
     const suitsScript = exercise.scripts.includes(script);
     const canBeHeard = context.hasAudio || !exercise.needsAudio;
 
-    return { ...presentExercise(exercise), isAvailable: suitsScript && canBeHeard, suitsScript, canBeHeard, preference: getPreference(learner.settings, exercise.id) };
+    const isCore = isCoreExercise(exercise.id, script);
+
+    return { ...presentExercise(exercise), isCore, isAvailable: suitsScript && canBeHeard, suitsScript, canBeHeard, preference: getPreference(learner.settings, exercise.id) };
   });
 }
 

@@ -31,26 +31,6 @@ public sealed record ThemeColors(
     bool UsesAnimations)
 {
     public double Gap => IsCompact ? 10 : 16;
-
-    public string ToneColor(string tone)
-    {
-        return tone switch
-        {
-            "good" => Good,
-            "fair" => Fair,
-            _ => Missed,
-        };
-    }
-
-    public string ToneSoftColor(string tone)
-    {
-        return tone switch
-        {
-            "good" => GoodSoft,
-            "fair" => FairSoft,
-            _ => MissedSoft,
-        };
-    }
 }
 
 public static class ThemeTokens

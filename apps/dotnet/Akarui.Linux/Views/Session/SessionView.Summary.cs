@@ -21,6 +21,7 @@ public sealed partial class SessionView
         }
 
         AddSymbolGroup(column, "New", summary.NewSymbols);
+        AddWordGroup(column, summary.NewWords);
         AddSymbolGroup(column, "To look at again", summary.MissedSymbols);
 
         if (summary.Categories.Count > 0)
@@ -72,6 +73,25 @@ public sealed partial class SessionView
             button.SetTooltipText($"Open the card for {symbol}");
             button.OnClicked += async (_, _) => await Navigator.OpenCharacterAsync(symbol);
             group.Append(button);
+        }
+
+        column.Append(Ui.Column(6, heading, group));
+    }
+
+    /// <summary>The words met for the first time. Nothing when there are none.</summary>
+    private void AddWordGroup(Gtk.Box column, IReadOnlyList<string> words)
+    {
+        if (words.Count == 0)
+        {
+            return;
+        }
+
+        var heading = Ui.Centered(Ui.Muted("New words", "caption-text"));
+        var group = Ui.WrappingRow(18, centersLines: true);
+
+        foreach (var word in words)
+        {
+            group.Append(Ui.Japanese(word, Theme, Ui.TitleSize));
         }
 
         column.Append(Ui.Column(6, heading, group));

@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -97,13 +99,24 @@ fun TypingQuestionView(context: QuestionContext, question: Question.Typing) {
             placeholder = { Text(if (wantsKana) "Type the reading in romaji or kana" else "Type the answer") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done, autoCorrectEnabled = false),
             keyboardActions = KeyboardActions(onDone = { submit() }),
+            colors = answerFieldColors(context.isRight),
         )
 
-        if (context.isAnswered) {
-            MutedText("Answer: ${question.solution}", fontSize = 16.sp)
-        } else {
+        if (!context.isAnswered) {
             PrimaryButton("Check", onClick = ::submit, enabled = typed.isNotBlank())
         }
+    }
+}
+
+/** The usual colours of a text field, or green once the answer in it was judged right. */
+@Composable
+private fun answerFieldColors(isRight: Boolean): TextFieldColors {
+    val colors = Akarui.colors
+
+    return if (isRight) {
+        OutlinedTextFieldDefaults.colors(disabledContainerColor = colors.goodSoft, disabledBorderColor = colors.good, disabledTextColor = colors.ink)
+    } else {
+        OutlinedTextFieldDefaults.colors()
     }
 }
 

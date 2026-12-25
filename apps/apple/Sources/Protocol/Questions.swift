@@ -133,6 +133,12 @@ struct PassageGoal: Decodable, Hashable, Sendable {
     let meaning: String
 }
 
+/// One piece of a word to write: a kanji the learner draws, or kana that is already in place.
+struct WordPart: Decodable, Hashable, Sendable {
+    let text: String
+    let isDrawn: Bool
+}
+
 struct SprintWord: Decodable, Hashable, Sendable {
     let text: String
     let reading: String
@@ -175,7 +181,6 @@ struct Question: Decodable, Hashable, Sendable {
         @DefaultList<String> var alsoAccepted: [String]
         let wrongKind: WrongKindOfAnswer?
         let synonyms: [String]?
-        @DefaultFalse var canBeOverruled: Bool
     }
 
     struct Drawing: Decodable, Hashable, Sendable {
@@ -183,6 +188,15 @@ struct Question: Decodable, Hashable, Sendable {
         let guidance: String
         let studyMilliseconds: Int?
         let strokesToDraw: [Int]?
+        @DefaultZeroNumber var difficulty: Double
+    }
+
+    /// A whole word to write by hand, one kanji after another. The prompt is a sentence with a gap for it.
+    struct WordDrawing: Decodable, Hashable, Sendable {
+        let meaning: String
+        let prompt: Prompt
+        let parts: [WordPart]
+        let reading: String
         @DefaultZeroNumber var difficulty: Double
     }
 
@@ -234,6 +248,7 @@ struct Question: Decodable, Hashable, Sendable {
         case selection(Selection)
         case typing(Typing)
         case drawing(Drawing)
+        case wordDrawing(WordDrawing)
         case strokeOrder(StrokeOrder)
         case pairing(Pairing)
         case tiles(Tiles)
@@ -265,6 +280,7 @@ struct Question: Decodable, Hashable, Sendable {
         case "selection": return .selection(try Selection(from: decoder))
         case "typing": return .typing(try Typing(from: decoder))
         case "drawing": return .drawing(try Drawing(from: decoder))
+        case "word-drawing": return .wordDrawing(try WordDrawing(from: decoder))
         case "stroke-order": return .strokeOrder(try StrokeOrder(from: decoder))
         case "pairing": return .pairing(try Pairing(from: decoder))
         case "tiles": return .tiles(try Tiles(from: decoder))
@@ -306,44 +322,41 @@ struct SessionSummary: Decodable, Hashable, Sendable {
     let title: String
     let text: String
     @DefaultList<String> var newSymbols: [String]
+    @DefaultList<String> var newWords: [String]
     @DefaultList<String> var missedSymbols: [String]
     @DefaultList<CategoryResult> var categories: [CategoryResult]
 }
 
-
+/// What comes next in a session: a new character or word, a question, the summary, or nothing.
 struct SessionStep: Decodable, Hashable, Sendable {
     let kind: String
     let progress: StepProgress?
+    /// What a new card is, above it; questions have none.
     let label: String?
+    /// The name of a new card, or the one instruction of a question.
     let title: String?
     let card: CardPresentation?
+    let word: WordPresentation?
     let exercise: ExerciseInfo?
     let question: Question?
     @DefaultFalse var isRetry: Bool
-    let reason: String?
     let resources: QuestionResources?
     let drawing: QuestionDrawing?
     let speakNow: String?
     let summary: SessionSummary?
 
     var isIntroduction: Bool { kind == "introduction" }
+    var isWordIntroduction: Bool { kind == "word-introduction" }
     var isQuestion: Bool { kind == "question" }
     var isSummary: Bool { kind == "summary" }
 }
 
-struct RatingChoice: Decodable, Hashable, Sendable, Identifiable {
-    let rating: String
-    let label: String
-    let intervalMilliseconds: Double
-    let intervalText: String
-
-    var id: String { rating }
-}
-
-struct CharacterLine: Decodable, Hashable, Sendable {
-    let symbol: String
-    let meaning: String
-    @DefaultList<ReadingPresentation> var readings: [ReadingPresentation]
+/// The word or character a question was about, shown after a miss.
+struct CorrectAnswer: Decodable, Hashable, Sendable {
+    let text: String
+    @DefaultText var reading: String
+    @DefaultText var meaning: String
+    @DefaultText var speech: String
 }
 
 struct CharacterResult: Decodable, Hashable, Sendable {
@@ -359,20 +372,15 @@ struct Evaluation: Decodable, Hashable, Sendable {
     @DefaultList<CharacterResult> var characterResults: [CharacterResult]
 }
 
-
+/// How an answer went. The correct answer and the explanation (one line, which may be empty) are for
+/// a miss only: after a right answer nothing but the answer itself is shown.
 struct Feedback: Decodable, Hashable, Sendable {
     let score: Double
     let isPassed: Bool
-    let tone: String
-    let headline: String
-    @DefaultText var note: String
-    @DefaultText var confusionText: String
-    @DefaultText var trapAdvice: String
-    let characterLine: CharacterLine
-    @DefaultList<RatingChoice> var ratings: [RatingChoice]
-    let suggestedRating: String
+    let correctAnswer: CorrectAnswer
+    @DefaultText var explanation: String
+    /// Whether "I was right" is offered: after a miss that was typed.
     @DefaultFalse var canBeOverruled: Bool
-    @DefaultText var reason: String
     let speakNow: String?
     let soundEffect: String?
     let evaluation: Evaluation

@@ -58,6 +58,7 @@ const SPECIAL_SPELLINGS: Record<string, string> = {
   jya: 'じゃ', jyu: 'じゅ', jyo: 'じょ',
   she: 'しぇ', che: 'ちぇ', je: 'じぇ', ti: 'てぃ', di: 'でぃ',
   fa: 'ふぁ', fi: 'ふぃ', fe: 'ふぇ', fo: 'ふぉ',
+  thi: 'てぃ', dhi: 'でぃ',
   xtsu: 'っ', xya: 'ゃ', xyu: 'ゅ', xyo: 'ょ',
   '-': 'ー', "n'": 'ん',
 };
@@ -79,7 +80,7 @@ function buildRomajiTable(): Map<string, string> {
     table.set(spelling, kana);
   }
 
-  // The IME spellings "ti" and "tu" are common for ち and つ; "thi" is not needed here.
+  // The IME spellings "ti" and "tu" are common for ち and つ; てぃ of loanwords is "thi".
   table.set('ti', 'ち');
   table.set('di', 'ぢ');
 
@@ -246,6 +247,15 @@ export function toRomaji(kana: string): string {
   }
 
   return romaji;
+}
+
+/** "コーヒー" as someone types it who spells long vowels out: こおひい. */
+export function spellOutLongVowels(reading: string): string {
+  return [...toHiragana(reading)].reduce((spelled, letter) => {
+    const lastVowel = toRomaji(spelled).at(-1) ?? '';
+
+    return spelled + (letter === 'ー' ? romajiToHiragana(lastVowel, { isFinished: true }) : letter);
+  }, '');
 }
 
 export type ReadingTrap = 'long-vowel' | 'voicing' | 'double-consonant' | 'glide';

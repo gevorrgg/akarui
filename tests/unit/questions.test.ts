@@ -29,6 +29,7 @@ function createContext(script: Script, seed: number): ExerciseContext {
     confusions: {},
     traps: {},
     recentWordTexts: new Set(),
+    shownWordTexts: new Set(library.getAllWords().map(word => word.text)),
     preferredReadings: {},
   };
 }
@@ -84,7 +85,10 @@ function checkWrongOptions(question: Question, exercise: Exercise, character: Ch
 }
 
 describe.each<Script>(['kanji', 'hiragana', 'katakana'])('%s questions', script => {
-  test.each(listExercises(script).map(exercise => [exercise.id, exercise] as const))('%s', (_id, exercise) => {
+  // Everyday words are no character's; everydayWords.test.ts checks them.
+  const aboutCharacters = listExercises(script).filter(({ isAboutEverydayWords }) => !isAboutEverydayWords);
+
+  test.each(aboutCharacters.map(exercise => [exercise.id, exercise] as const))('%s', (_id, exercise) => {
     const context = createContext(script, 7);
     let questionCount = 0;
 

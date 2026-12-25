@@ -89,7 +89,7 @@ public sealed class StrokeOrderView : QuestionView
     {
         foreach (var swappedStroke in question.SwappedStrokes)
         {
-            modelStrokes[swappedStroke].Color = Theme.Accent;
+            modelStrokes[swappedStroke].Color = feedback.IsPassed ? Theme.Good : Theme.Accent;
         }
 
         var content = Adw.ButtonContent.New();

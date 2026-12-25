@@ -46,6 +46,25 @@ public sealed class ModelStroke(IReadOnlyList<PathCommand> commands, double leng
     }
 }
 
+/// <summary>One shape of a picture. Without a fill, only its outline is drawn.</summary>
+public sealed class PictureArea(IReadOnlyList<PathCommand> commands, Rgba outline, Rgba? fill, double outlineWidth) : CanvasItem
+{
+    public override void Draw(Cairo.Context context)
+    {
+        StrokeCanvas.TracePath(context, commands);
+
+        if (fill is { } color)
+        {
+            color.Use(context);
+            context.FillPreserve();
+        }
+
+        outline.Use(context);
+        StrokeCanvas.UseRoundPen(context, outlineWidth);
+        context.Stroke();
+    }
+}
+
 /// <summary>A line through points, as the learner drew it.</summary>
 public sealed class InkLine(Rgba color, double width) : CanvasItem
 {
@@ -198,6 +217,12 @@ public sealed class StrokeCanvas
         var length = MeasureLength(points);
 
         return Add(new ModelStroke(commands, length, color, width));
+    }
+
+    /// <summary>Adds one shape of a picture. Without a fill, only its outline is drawn.</summary>
+    public void AddShape(string pathData, Rgba outline, Rgba? fill, double outlineWidth)
+    {
+        Add(new PictureArea(SvgPath.Parse(pathData), outline, fill, outlineWidth));
     }
 
     public InkLine AddInk(IEnumerable<StrokePoint> points, Rgba color, double width = Theme.InkWidth)

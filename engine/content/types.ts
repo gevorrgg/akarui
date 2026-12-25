@@ -74,8 +74,61 @@ export interface KanaFile {
   words: Word[];
 }
 
+/** Everyday words written in kana, in the order to learn them. */
+export interface EverydayWordsFile {
+  words: Word[];
+}
+
+/** A few kanji with something in common. The lessons in their order are the learning plan; each kanji is in exactly one. */
+export interface Lesson {
+  id: string;
+  level: KanjiLevel;
+  name: string;
+  /** In the order they are introduced. */
+  symbols: string;
+  /** The id of a topic in deckTopics.ts, when the lesson was made from one. */
+  topic: string | null;
+}
+
 export interface IndexFile {
   componentNames: Record<string, string>;
-  /** Every kanji of each level in recommended order, so that levels are known before their content is loaded. */
+  /** Every kanji of each level in the order of the lessons, so that levels are known before their content is loaded. */
   symbolsByLevel: Record<KanjiLevel, string>;
+}
+
+/** A simpler character or radical inside a kanji. */
+export interface KanjiPartName {
+  symbol: string;
+  /** Empty when the part has no meaning of its own to tell. */
+  name: string;
+}
+
+/** The simpler parts a kanji is made of, and how they lead to its meaning. */
+export interface KanjiBreakdown {
+  parts: KanjiPartName[];
+  /** A sentence that joins the parts, and which of them has the same reading. May be empty. */
+  explanation: string;
+}
+
+export interface BreakdownsFile {
+  breakdowns: Record<string, KanjiBreakdown>;
+}
+
+/** One shape of a picture, as SVG path data in the 109 by 109 box of the strokes. */
+export interface PictureShape {
+  path: string;
+  /** Filled with a soft colour and outlined; otherwise only drawn as a line. */
+  isFilled: boolean;
+}
+
+/** A drawing that helps to remember a simple kanji, made to lie under its strokes. */
+export interface KanjiPicture {
+  /** What the picture shows, in one short sentence. */
+  hint: string;
+  /** Later shapes cover earlier ones. */
+  shapes: PictureShape[];
+}
+
+export interface PicturesFile {
+  pictures: Record<string, KanjiPicture>;
 }

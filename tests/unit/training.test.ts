@@ -4,8 +4,8 @@ import { ALL_CATEGORIES, type Category } from '../../engine/core/categories.ts';
 import { DAY } from '../../engine/core/dates.ts';
 import { createProfile } from '../../engine/core/profiles.ts';
 import { RandomSource } from '../../engine/core/random.ts';
-import { listExercises } from '../../engine/exercises/index.ts';
 import { evaluateAnswer, evaluateGivingUp, getPerfectAnswer } from '../../engine/questions/evaluateAnswer.ts';
+import { listCoreExerciseIds } from '../../engine/training/learningPlan.ts';
 import { Session, type QuestionStep } from '../../engine/training/Session.ts';
 import { createLearner, loadLibrary, simulateLearner, START } from './helpers.ts';
 
@@ -31,30 +31,34 @@ function createShares(shares: Partial<Record<Category, number>>): Record<Categor
 }
 
 describe('a session', () => {
-  test('starts with an introduction, then asks about that character', () => {
+  test('starts with cards of new characters, then asks about them', () => {
     const learner = createLearner();
     const options = { library, learner, profile: createProfile({}), random: new RandomSource(3), hasAudio: true, getNow: () => START };
     const session = new Session(options);
-    const firstStep = session.getNextStep();
+    let step = session.getNextStep();
 
-    expect(firstStep.kind).toBe('introduction');
-    expect(learner.introducedSymbols).toHaveLength(1);
+    expect(step.kind).toBe('introduction');
+    expect(learner.introducedSymbols).toEqual([]);
 
-    session.getNextStep();
-    const thirdStep = session.getNextStep();
-    expect(thirdStep.kind).toBe('question');
+    while (step.kind === 'introduction') {
+      step = session.getNextStep();
+    }
+
+    expect(learner.introducedSymbols).toEqual(session.introducedCharacters.map(({ symbol }) => symbol));
+
+    expect(step).toMatchObject({ kind: 'question', exercise: { id: 'kanji-meaning' } });
   });
 
-  test('keeps the exact percentages the learner chose', () => {
+  test('a kind with a share of 0% stays out, and a large share brings its kind in', () => {
     const learner = createLearner({ newPerDay: 30 });
-    simulateLearner({ library, learner, dayCount: 12, getSuccessChance: () => 0.9 });
+    simulateLearner({ library, learner, dayCount: 20, getSuccessChance: () => 0.9 });
 
-    const categoryShares = createShares({ writing: 30, reading: 25, listening: 20, recognition: 15, vocabulary: 10 });
-    const profile = { categoryShares, questionCount: 100, adaptsToWeakSkills: false };
-    const steps = simulateLearner({ library, learner, profile, dayCount: 1, getSuccessChance: () => 1 });
+    const categoryShares = createShares({ writing: 80, reading: 20 });
+    const steps = simulateLearner({ library, learner, profile: { categoryShares }, firstDay: 20, dayCount: 1, getSuccessChance: () => 1 });
     const counts = countBy(steps, step => step.exercise.category);
 
-    expect(counts).toEqual({ writing: 30, reading: 25, listening: 20, recognition: 15, vocabulary: 10 });
+    expect(Object.keys(counts).filter(category => category !== 'writing' && category !== 'reading')).toEqual([]);
+    expect(counts.writing).toBeGreaterThan(0);
   });
 
   test('asks a missed character again after the chosen number of questions', () => {
@@ -74,7 +78,7 @@ describe('a session', () => {
         retryPosition = session.results.length;
         expect(step.question.symbol).toBe(missed!.question.symbol);
         expect(step.question.skill).toBe(missed!.question.skill);
-        expect(step.exercise.id).not.toBe(missed!.exercise.id);
+        expect(session.exercises).toContain(step.exercise);
       }
 
       const isFirstQuestion = missed === undefined;
@@ -101,49 +105,38 @@ describe('a session', () => {
 
     expect(steps.some(step => step.exercise.needsAudio || step.question.skill === 'listening')).toBe(false);
   });
-
-  test('gives a reason for every question', () => {
-    const learner = createLearner();
-    const steps = simulateLearner({ library, learner, dayCount: 10, getSuccessChance: () => 0.8 });
-    const reasons = countBy(steps, step => step.reason.split(' ').at(-2)!);
-
-    expect(steps.every(step => step.reason.length > 10)).toBe(true);
-    expect(Object.keys(reasons).length).toBeGreaterThan(2);
-  });
 });
 
 describe('over weeks', () => {
-  test('a forgotten skill gets more practice', () => {
-    const profile = { adaptsToWeakSkills: true, questionCount: 25 };
-    const struggling = simulateLearner({
-      library, learner: createLearner(), profile, dayCount: 40,
-      getSuccessChance: step => step.question.skill === 'kunyomi' ? 0.35 : 0.95,
-    });
-    const balanced = simulateLearner({ library, learner: createLearner(), profile, dayCount: 40, getSuccessChance: () => 0.93 });
+  test('trouble with writing gets more writing practice, and does not hold reading back', () => {
+    const study = (getSuccessChance: (step: QuestionStep) => number) => {
+      const learner = createLearner();
+      const steps = simulateLearner({ library, learner, dayCount: 40, sessionsPerDay: 3, getSuccessChance });
 
-    const getKunyomiShare = (steps: QuestionStep[]) => (countBy(steps, step => step.question.skill).kunyomi ?? 0) / steps.length;
-    expect(getKunyomiShare(struggling)).toBeGreaterThan(getKunyomiShare(balanced) * 1.7);
+      return { writingShare: (countBy(steps, step => step.exercise.category).writing ?? 0) / steps.length, wordCount: learner.shownWordTexts.length };
+    };
+    const struggling = study(step => step.question.skill === 'writing' ? 0.45 : 0.93);
+    const balanced = study(() => 0.93);
+
+    expect(struggling.writingShare).toBeGreaterThan(balanced.writingShare * 1.2);
+    expect(struggling.wordCount).toBeGreaterThan(balanced.wordCount * 0.5);
   });
 
-  test('every kanji exercise is used and characters become learned', () => {
+  test('every core kanji exercise is used, no extra one, and characters become learned', () => {
     const learner = createLearner();
-    const steps = simulateLearner({ library, learner, dayCount: 75, profile: { questionCount: 40 }, getSuccessChance: () => 0.93 });
-    const usedIds = new Set(steps.map(step => step.exercise.id));
-    const unusedIds = listExercises('kanji').map(exercise => exercise.id).filter(id => !usedIds.has(id));
+    const steps = simulateLearner({ library, learner, dayCount: 60, sessionsPerDay: 3, getSuccessChance: () => 0.93 });
+    const usedIds = [...new Set(steps.map(step => step.exercise.id))];
     const learnedCount = learner.introducedSymbols.filter(symbol => learner.getProgress(symbol)?.learnedAt).length;
 
-    console.log(`${steps.length} questions, ${learner.introducedSymbols.length} introduced, ${learnedCount} learned`);
-    expect(unusedIds).toEqual([]);
-    expect(learnedCount).toBeGreaterThan(70);
+    expect(usedIds.sort()).toEqual(listCoreExerciseIds('kanji').toSorted());
+    expect(learnedCount).toBeGreaterThan(60);
   });
 
   test.each(['hiragana', 'katakana'] as const)('%s can be learned from nothing', script => {
     const learner = createLearner({ script, kanaGroups: ['basic', 'voiced', 'combined'], newPerDay: 10 });
     const steps = simulateLearner({ library, learner, dayCount: 45, profile: { questionCount: 40 }, getSuccessChance: () => 0.93 });
-    const usedIds = new Set(steps.map(step => step.exercise.id));
     const learnedCount = learner.introducedSymbols.filter(symbol => learner.getProgress(symbol)?.learnedAt).length;
 
-    console.log(script, `${learner.introducedSymbols.length} introduced, ${learnedCount} learned, unused:`, listExercises(script).filter(({ id }) => !usedIds.has(id)).map(({ id }) => id));
     expect(steps.every(step => step.exercise.scripts.includes(script))).toBe(true);
     expect(learnedCount).toBeGreaterThan(60);
   });

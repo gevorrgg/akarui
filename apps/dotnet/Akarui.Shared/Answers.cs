@@ -18,6 +18,10 @@ public static class Answers
     /// <summary>The drawing exactly as the engine's drawing judge returned it.</summary>
     public static object Drawing(JsonElement judgedDrawing) => judgedDrawing;
 
+    /// <summary>One judged drawing for each kanji of the word, in order.</summary>
+    /// <param name="hasSeenReading">Whether the learner asked for the reading, which counts for less.</param>
+    public static object WordDrawing(IEnumerable<JsonElement> judgedDrawings, bool hasSeenReading) => new { drawings = judgedDrawings.ToArray(), hasSeenReading };
+
     /// <summary>The stroke the learner tapped as the one that is out of order.</summary>
     public static object StrokeOrder(int strokeIndex) => strokeIndex;
 

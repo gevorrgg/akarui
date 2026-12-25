@@ -28,6 +28,11 @@ class QuestionContext(
 ) {
     val isAnswered: Boolean get() = feedback != null
 
+    /** Whether the answer was judged right: the question then shows it in green. */
+    val isRight: Boolean get() = feedback?.isPassed == true
+
+    val isMissed: Boolean get() = feedback?.isPassed == false
+
     fun answer(answer: JsonElement) {
         if (!isAnswered) {
             submit(answer)
@@ -66,6 +71,7 @@ fun QuestionHost(state: AppState, step: SessionStep, session: SessionController)
         is Question.Typing -> TypingQuestionView(context, question)
         is Question.WordSprint -> WordSprintView(context, question)
         is Question.Drawing -> DrawingQuestionView(context, question)
+        is Question.WordDrawing -> WordDrawingView(context, question)
         is Question.StrokeOrder -> StrokeOrderQuestionView(context, question)
         is Question.CardRecall -> CardRecallView(context, question)
         is Question.Proofreading -> ProofreadingView(context, question)

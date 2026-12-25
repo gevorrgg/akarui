@@ -59,7 +59,7 @@ const characters = new Set([
   ...PUNCTUATION,
   ...allKana,
   ...collectCharacters([
-    'kana.json', 'index.json',
+    'kana.json', 'kana-words.json', 'index.json', 'breakdowns.json',
     'kanji-level-5.json', 'kanji-level-4.json', 'kanji-level-3.json', 'kanji-level-2.json', 'kanji-level-1.json', 'kanji-level-0.json',
   ]),
 ]);

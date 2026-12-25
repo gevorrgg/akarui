@@ -22,7 +22,7 @@ final class StudyFlowUITests: XCTestCase {
 
         var seenKinds: Set<String> = []
 
-        for _ in 0..<80 {
+        for _ in 0..<120 {
             if app.buttons["Done"].exists && app.staticTexts["By kind of question"].exists || isShowingSummary {
                 break
             }
@@ -73,11 +73,11 @@ final class StudyFlowUITests: XCTestCase {
         search.typeText("water\n")
         XCTAssertTrue(app.buttons["水, not studied yet"].waitForExistence(timeout: 10), "Searching by meaning should find 水.")
 
-        openPage("Decks")
-        XCTAssertTrue(app.staticTexts["Nature"].waitForExistence(timeout: 10), "Decks should list the decks of N5.")
+        openPage("Lessons")
+        XCTAssertTrue(app.staticTexts["Count 1 to 5"].waitForExistence(timeout: 10), "Lessons should list the lessons of N5.")
         keepScreenshot("decks")
-        app.staticTexts["Nature"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Nature"].waitForExistence(timeout: 10), "A deck should open as a page.")
+        app.staticTexts["Count 1 to 5"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Count 1 to 5"].waitForExistence(timeout: 10), "A lesson should open as a page.")
         keepScreenshot("deck")
         goBack()
 
