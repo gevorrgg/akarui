@@ -7,13 +7,29 @@ moves a platform forward.
 
 | Part | Written | Built | Run and looked at | Automated tests |
 | --- | --- | --- | --- | --- |
-| Engine (`engine/interface`) | yes | yes | through every app below | 185 unit tests pass, including the built bundle |
-| Windows | yes | yes | yes: every page, a session, the title bar, the cards | `Akarui.Shared.Tests`: 14 pass |
+| Engine (`engine/interface`) | yes | yes | through every app below | 230 unit tests pass, including the built bundle |
+| Windows | yes | yes | yes: every page, a session, the title bar, the cards | `Akarui.Shared.Tests`: 53 pass |
 | Linux | yes | yes (WSL, Ubuntu 24.04) | yes: every page, a session, settings, a second launch | same shared tests |
-| Android | yes | yes: debug and release (R8) | yes, on an emulator (phone, and a tablet-sized display) | 7 unit tests, 8 device tests pass |
+| Android | yes | yes: debug and release (R8) | yes, on an emulator (phone, and a tablet-sized display) | 7 unit tests and 16 of 18 device tests pass (the other two need the reading library) |
 | iPhone, iPad | yes | yes: debug and release | yes, in simulators: iPhone 18 Pro, iPhone 17e, iPad Pro 13", iPhone Duo (folded) | 5 UI tests pass on iPhone 18 Pro and iPad Pro 13" |
 | Mac | yes | yes: debug and release | yes: main window, sidebar, dark appearance, the Settings window | 15 unit tests pass, including the shared engine vectors; 5 UI tests of the Settings window |
 | Mac: Reading | yes | yes: debug (December 2026) | no | none written; no tests were run |
+
+## The learning plan (December 2026)
+
+Sessions follow the plan in [LEARNING.md](LEARNING.md): the engine remembers words, shows everything
+before it asks it, and keeps a session to three kinds of exercise. Every app gained word cards, "Write
+it in Japanese", "Repeat more often" with the page of difficult cards, "I already know hiragana /
+katakana", and a task screen with nothing on it but the task.
+
+| App | Checked after the change |
+| --- | --- |
+| Windows | run with a separate data folder: each new feature, a whole session, also in a narrow window |
+| Android | run on an emulator: a whole session, word cards, writing a word, difficult cards, a known alphabet. The two device tests that open Reading fail where the reading library has not been built (`npm run reading`) |
+| Linux | compiled only |
+| iPhone, iPad, Mac | **neither built nor run**: the change was made on Windows, where only the syntax of the Swift files could be checked. Build it and run its tests on a Mac before relying on it |
+
+The figures for the Apple apps in the table above are from before this change.
 
 ## Settings and Exercises
 
@@ -57,8 +73,8 @@ the Reading page has not been looked at.
   relaunch are driven by `AkaruiMacUITests`.
 - **Pronunciation has not been heard on any platform.** The speaker buttons appear when a Japanese
   voice exists (they do on the Android emulator and the iOS simulator), but the speech was not listened to.
-- **Drawing has not been tried with real strokes** on the native apps (mouse, touch or pen). The judge
-  itself is covered by the engine tests.
+- **Drawing has not been tried by hand** on the native apps. On Windows and Android strokes were sent by
+  a script, along the reference lines; the judge itself is covered by the engine tests.
 - Desktop transitions (page slides, the cross-fade on theme changes, tile hover) were written after the
   last visual check and have not been watched running.
 
