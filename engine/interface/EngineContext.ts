@@ -3,7 +3,7 @@
  * and drawing, and the time of the request being handled. Commands read and change it; the engine
  * itself only dispatches requests to them.
  */
-import { ContentLibrary, getLevelFileName } from '../content/ContentLibrary.ts';
+import { ALL_LEVELS, ContentLibrary, getLevelFileName } from '../content/ContentLibrary.ts';
 import type { Character, KanjiLevel, KanjiLevelFile } from '../content/types.ts';
 import type { Learner } from '../core/Learner.ts';
 import type { ReviewRecord } from '../core/learnerData.ts';
@@ -113,6 +113,17 @@ export class EngineContext {
       const levelFile = this.readContentFile<KanjiLevelFile>(getLevelFileName(level));
       this.library.addLevel(level, levelFile);
     }
+  }
+
+  /** The levels the learner studies, and the next harder one: 火 is N5, but its everyday word 火力 needs an N4 kanji. */
+  ensureStudyLevelsLoaded(levels = this.requireLearner().settings.study.levels): void {
+    if (levels.length === 0) {
+      return;
+    }
+
+    const hardestPosition = Math.max(...levels.map(level => ALL_LEVELS.indexOf(level)));
+
+    this.ensureLevelsLoaded([...levels, ...ALL_LEVELS.slice(hardestPosition + 1, hardestPosition + 2)]);
   }
 
   /** Loads the level of every symbol, so that any character can be shown. */

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import type { ContentLibrary } from '../../engine/content/ContentLibrary.ts';
 import type { Script } from '../../engine/content/types.ts';
 import { DAY, toDayKey } from '../../engine/core/dates.ts';
+import { isKanji } from '../../engine/core/kana.ts';
 import type { Learner } from '../../engine/core/Learner.ts';
 import { getNextReviewTime } from '../../engine/core/memory.ts';
 import { createProfile } from '../../engine/core/profiles.ts';
@@ -175,12 +176,13 @@ describe('a session', () => {
     expect(steps.length).toBeGreaterThanOrEqual(introducedCount * 3);
   });
 
-  test('without a word that suits, asks something else and introduces no unfit word', () => {
+  test('asks about no word with a kanji not met yet', () => {
     const learner = createLearner({ newPerDay: 1 });
     const steps = simulateLearner({ library, learner, dayCount: 2, getSuccessChance: () => 1 });
 
     expect(steps.length).toBeGreaterThan(0);
-    expect(steps.some(step => step.exercise.needsWords)).toBe(false);
+    const kanjiInWords = steps.flatMap(({ question }) => question.isAboutEverydayWord ? [] : [...(question.wordText ?? '')]).filter(isKanji);
+    expect(kanjiInWords.filter(symbol => !learner.isIntroduced(symbol))).toEqual([]);
   });
 
   test('brings nothing new once today’s number is reached, or when it is 0', () => {

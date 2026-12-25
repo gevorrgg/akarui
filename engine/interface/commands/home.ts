@@ -50,7 +50,7 @@ function open(context: EngineContext, request: EngineRequest): unknown {
     context.storage.saveGeneralData(general);
   }
 
-  context.ensureLevelsLoaded(general.settings.study.levels);
+  context.ensureStudyLevelsLoaded();
 
   return describeHome(context);
 }

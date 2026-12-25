@@ -66,7 +66,7 @@ export function getTodaysWork(library: ContentLibrary, learner: Learner, now: nu
   const introducedSymbols = studiedSymbols.filter(symbol => learner.isIntroduced(symbol));
 
   const dueSymbols = introducedSymbols.filter(symbol => {
-    const nextReviewAt = getNextReviewOf(learner, symbol, learner.settings.study.script, hasAudio);
+    const nextReviewAt = getNextReviewOf(learner, library, symbol, learner.settings.study.script, hasAudio);
 
     return nextReviewAt !== null && nextReviewAt <= now;
   });

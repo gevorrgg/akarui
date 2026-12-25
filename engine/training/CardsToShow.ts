@@ -57,7 +57,8 @@ export class CardsToShow {
     }
 
     const symbols = new Set([question.symbol, ...listOtherAnswerSymbols(question), ...(word ? listSymbolsInWord(this.library, word) : [])]);
-    const characters = [...symbols].filter(symbol => this.isUnlearnedCharacter(symbol)).map(symbol => this.library.get(symbol));
+    const isUnlearned = (symbol: string) => this.isUnlearnedCharacter(symbol) || (symbol === question.symbol && this.asksForUnlearnedReading(question));
+    const characters = [...symbols].filter(isUnlearned).map(symbol => this.library.get(symbol));
     const words = word && this.isUnlearnedWord(word.text) ? [word] : [];
 
     this.addNew(characters, words);
@@ -67,6 +68,13 @@ export class CardsToShow {
     const progress = this.learner.getProgress(symbol);
 
     return progress !== undefined && !Object.values(progress.memories).some(wasEverRight) && !this.seenSymbols.has(symbol);
+  }
+
+  /** A reading asked on its own for the first time was last seen on the card, which may be days ago. */
+  private asksForUnlearnedReading({ symbol, skill, wordText }: Question): boolean {
+    const isReading = skill === 'onyomi' || skill === 'kunyomi';
+
+    return isReading && wordText === undefined && !wasEverRight(this.learner.getMemory(symbol, skill)) && !this.seenSymbols.has(symbol);
   }
 
   private isUnlearnedWord(text: string): boolean {

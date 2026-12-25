@@ -188,7 +188,7 @@ function describeWordProgress({ library }: EngineContext, learner: Learner): unk
 /** How many reviews fall due on each of the next days. */
 function describeForecast({ library, hasAudio, now }: EngineContext, learner: Learner): unknown[] {
   const counts = getReviewForecast(learner, now, FORECAST_DAY_COUNT, symbol => {
-    return getNextReviewOf(learner, symbol, getScript(symbol, library), hasAudio);
+    return getNextReviewOf(learner, library, symbol, getScript(symbol, library), hasAudio);
   });
 
   return counts.map((count, index) => {

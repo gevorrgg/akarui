@@ -1,5 +1,5 @@
 import { getDisplayedReadings, getMainPronunciation } from '../content/ContentLibrary.ts';
-import type { Character } from '../content/types.ts';
+import type { Character, Word } from '../content/types.ts';
 import { readingStem, toHiragana, toKatakana, withoutOkuriganaDot } from '../core/kana.ts';
 import type { ExerciseContext } from './types.ts';
 
@@ -22,6 +22,14 @@ export function getAllReadings(character: Character): Set<string> {
   const kunReadings = getAllKunReadings(character).flatMap(getAcceptedForms);
 
   return new Set([...onReadings, ...kunReadings]);
+}
+
+/**
+ * 日 alone can be read ひ or にち, and nothing around it says which. So every reading of the kanji is right
+ * for it, while 毎日 has only one. Empty for a word of more than one letter.
+ */
+export function listReadingsOfLoneKanji(character: Character, word: Word): string[] {
+  return word.text === character.symbol ? [...getAllReadings(character)] : [];
 }
 
 /** The readings shown on this learner's card. */

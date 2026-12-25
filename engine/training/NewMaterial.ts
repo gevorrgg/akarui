@@ -6,10 +6,11 @@ import { isKanji } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
 import type { WordProgress } from '../core/learnerData.ts';
 import { clamp } from '../core/numbers.ts';
+import { isKanjiCompound } from '../exercises/reading.ts';
 import type { ExerciseSelection } from './ExerciseSelection.ts';
 import {
-  DAYS_BEFORE_UNFAMILIAR_KANJI, EVERYDAY_WORDS_PER_CHARACTER, hasBeenRecalled, isConfidentlyRead, MOST_EVERYDAY_SHARE_OF_NEW_WORDS,
-  MOST_NEW_CHARACTERS_PER_SESSION, MOST_NEW_WORDS_PER_SESSION, MOST_WRITING_SHARE, QUESTIONS_PER_NEW_CHARACTER, QUESTIONS_PER_NEW_WORD, WORDLESS_CHARACTERS_BEFORE_WORDS, WORDS_PER_CHARACTER,
+  DAYS_BEFORE_UNFAMILIAR_KANJI, EVERYDAY_WORDS_PER_CHARACTER, hasBeenRecalled, isConfidentlyRead, KANJI_WORDS_PER_CHARACTER, MOST_EVERYDAY_SHARE_OF_NEW_WORDS,
+  MOST_NEW_CHARACTERS_PER_SESSION, MOST_NEW_WORDS_PER_SESSION, MOST_WRITING_SHARE, QUESTIONS_PER_NEW_CHARACTER, QUESTIONS_PER_NEW_WORD, WORDLESS_CHARACTERS_BEFORE_WORDS, WORDS_PER_KANA, WORDS_PER_KANJI,
 } from './learningPlan.ts';
 import type { SessionScope } from './SessionScope.ts';
 import { isAboutWriting, type StudyAgenda } from './StudyAgenda.ts';
@@ -34,6 +35,8 @@ export interface NewMaterialOptions {
 
 const NOTHING_NEW: NewMaterial = { characters: [], words: [], everydayWords: [] };
 const REPETITION_MARK = '々';
+/** Words with more, such as 四十九日 and 千九百年代, are rarely worth learning as a word, so the plan leaves them out. */
+const MOST_KANJI_IN_WORD = 3;
 
 export function chooseNewMaterial(options: NewMaterialOptions): NewMaterial {
   const { scope, selection } = options;
@@ -58,7 +61,7 @@ export function chooseNewMaterial(options: NewMaterialOptions): NewMaterial {
 
   const waitingForFirstWord = listCharactersReadyForWord(options).filter(character => countShownWords(options, character) === 0);
 
-  if (waitingForFirstWord.length >= WORDLESS_CHARACTERS_BEFORE_WORDS) {
+  if (waitingForFirstWord.length >= WORDLESS_CHARACTERS_BEFORE_WORDS || isTurnOfKanjiWords(options)) {
     const words = chooseWords(options);
 
     if (words.length > 0) {
@@ -212,9 +215,10 @@ function listCharactersReadyForWord(options: NewMaterialOptions): Character[] {
     const memory = learner.getMemory(character.symbol, character.script === 'kanji' ? 'meaning' : 'recognition');
     const shownWords = listShownWords(options, character);
     const areAllConfident = shownWords.every(word => isConfidentlyRead(learner.getWordProgress(word.text)!));
+    const mostWords = character.script === 'kanji' ? WORDS_PER_KANJI : WORDS_PER_KANA;
     const canBeRecalled = !needsRecallFirst || hasBeenRecalled(memory);
 
-    return canBeRecalled && areAllConfident && shownWords.length < WORDS_PER_CHARACTER;
+    return canBeRecalled && areAllConfident && shownWords.length < mostWords;
   });
 }
 
@@ -229,6 +233,11 @@ function findNextWord(options: NewMaterialOptions, character: Character, newChar
     }));
 }
 
+/** 火山, but not the longer 小学生 or 七五三. */
+function isSimpleCompound(word: Word): boolean {
+  return isKanjiCompound(word) && word.text.length === 2;
+}
+
 function findNextKanjiWord(
   options: NewMaterialOptions, character: Character, candidates: Word[], newCharacters: Character[],
 ): Word | undefined {
@@ -238,20 +247,37 @@ function findNextKanjiWord(
     return learner.isIntroduced(other) || other === REPETITION_MARK || newCharacters.some(newCharacter => newCharacter.symbol === other);
   };
 
-  const suitableWords = candidates.filter(word => word.kanjiReadings[symbol] !== undefined);
+  const suitableWords = candidates.filter(word => {
+    return word.kanjiReadings[symbol] !== undefined && [...word.text].filter(isKanji).length <= MOST_KANJI_IN_WORD;
+  });
   const metReadingKinds = new Set(listShownWords(options, character).map(word => word.kanjiReadings[symbol]?.kind));
   const showsNewReading = (word: Word) => !metReadingKinds.has(word.kanjiReadings[symbol].kind);
-  const familiarWords = suitableWords.filter(word => [...word.text].filter(isKanji).every(isMet));
-
-  if (familiarWords.length > 0) {
-    return familiarWords.find(showsNewReading) ?? familiarWords[0];
-  }
-
+  const isFamiliar = (word: Word) => [...word.text].filter(isKanji).every(isMet);
+  const familiarWords = suitableWords.filter(isFamiliar);
   const introducedAt = learner.getProgress(symbol)?.introducedAt ?? now;
   const hasWaitedLongEnough = now - introducedAt >= DAYS_BEFORE_UNFAMILIAR_KANJI * DAY;
   const isAskedFor = selection.asksOnlyAboutWords || scope.isAboutChosenSymbols;
 
-  return hasWaitedLongEnough || isAskedFor ? suitableWords[0] : undefined;
+  const unfamiliarWords = hasWaitedLongEnough || isAskedFor ? suitableWords.filter(word => !isFamiliar(word)) : [];
+
+  // Compounds of two kanji first: they are most of written vocabulary, and each one teaches two kanji at work.
+  return familiarWords.find(word => showsNewReading(word) && isSimpleCompound(word))
+    ?? familiarWords.find(showsNewReading)
+    ?? familiarWords.find(isSimpleCompound)
+    ?? unfamiliarWords.find(isSimpleCompound)
+    ?? familiarWords[0]
+    ?? unfamiliarWords[0];
+}
+
+/** Kanji are met to read words with them, so new kanji wait while the words fall behind. */
+function isTurnOfKanjiWords({ library, learner, scope }: NewMaterialOptions): boolean {
+  if (scope.script !== 'kanji') {
+    return false;
+  }
+
+  const shownKanjiWords = learner.shownWordTexts.filter(text => [...text].some(isKanji) && library.findWord(text) !== undefined);
+
+  return shownKanjiWords.length < scope.pool.size * KANJI_WORDS_PER_CHARACTER;
 }
 
 // Everyday words

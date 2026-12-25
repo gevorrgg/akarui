@@ -75,7 +75,7 @@ function changeSetting(context: EngineContext, request: EngineRequest): unknown 
   const affectsLoadedContent = group === 'study' && key === 'levels';
 
   if (affectsLoadedContent) {
-    context.ensureLevelsLoaded(learner.settings.study.levels);
+    context.ensureStudyLevelsLoaded();
   }
 
   return { values: learner.settings };

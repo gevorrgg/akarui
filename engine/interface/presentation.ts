@@ -288,7 +288,7 @@ export function presentCharacterDetail(
   const isKanji = character.script === 'kanji';
   const words = library.getWordsFor(symbol).slice(0, DETAIL_WORD_COUNT);
   const isIntroduced = learner.isIntroduced(symbol);
-  const scheduledSkills = listScheduledSkills(learner, symbol, character.script, hasAudio);
+  const scheduledSkills = listScheduledSkills(learner, library, symbol, character.script, hasAudio);
   const skills = library.getSkills(character).map(skill => presentSkill(learner, symbol, skill, now, scheduledSkills.includes(skill)));
 
   return {

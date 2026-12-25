@@ -77,6 +77,14 @@ function putKnownFirst(context: ExerciseContext, characters: Character[]): Chara
   });
 }
 
+/** 毎日 for the ニチ of 日: a word that shows the reading at work, one the learner has been shown if possible. */
+function describeReadingAtWork(context: ExerciseContext, character: Character, reading: string): string | undefined {
+  const words = context.library.getWordsFor(character.symbol).filter(word => word.kanjiReadings[character.symbol]?.reading === reading);
+  const example = words.find(({ text }) => context.shownWordTexts.has(text)) ?? words[0];
+
+  return example && `${withoutOkuriganaDot(reading)}, as in ${example.text} (${example.reading}).`;
+}
+
 /** Splits たべる after each kana: 食べる, 食る. */
 function listPossibleSpellings(symbol: string, reading: string): string[] {
   const splitPositions = Array.from({ length: reading.length - 1 }, (_, index) => index + 1);
@@ -126,6 +134,7 @@ export const readingExercises: Exercise[] = [
           note: `That is a ${otherName}. This question asked for the ${askedName}.`,
         },
         speech: withoutOkuriganaDot(cardReading),
+        note: describeReadingAtWork(context, character, cardReading),
       };
     },
   },

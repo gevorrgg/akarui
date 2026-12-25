@@ -89,6 +89,10 @@ export class HumanMemory {
   }
 
   countKnown(prefix: string, now: number): number {
-    return [...this.traces.keys()].filter(topic => topic.startsWith(prefix) && this.getRecallChance(topic, now) >= KNOWN_CHANCE).length;
+    return this.listKnown(prefix, now).length;
+  }
+
+  listKnown(prefix: string, now: number): string[] {
+    return [...this.traces.keys()].filter(topic => topic.startsWith(prefix) && this.getRecallChance(topic, now) >= KNOWN_CHANCE);
   }
 }

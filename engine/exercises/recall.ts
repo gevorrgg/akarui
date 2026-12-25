@@ -4,7 +4,7 @@ import { meaningsOverlap } from '../questions/meanings.ts';
 import type { CardRow } from '../questions/types.ts';
 import { chooseWord } from './distractors.ts';
 import { describeMeaning } from './options.ts';
-import { getCardReadings, getMainSound } from './readings.ts';
+import { getCardReadings, getMainSound, listReadingsOfLoneKanji } from './readings.ts';
 import { chooseSentence, type ChosenSentence } from './sentences.ts';
 import { KANJI_ONLY, type Exercise } from './types.ts';
 
@@ -112,7 +112,7 @@ export const recallExercises: Exercise[] = [
         input: 'kana',
         solution: word.reading,
         alsoAccepted: [word.text],
-        synonyms: wordsWithSameMeaning.flatMap(({ text, reading }) => [text, reading]),
+        synonyms: [...wordsWithSameMeaning.flatMap(({ text, reading }) => [text, reading]), ...listReadingsOfLoneKanji(character, word)],
         wordText: word.text,
         speech: word.reading,
         note: `${word.text}（${word.reading}）`,
@@ -154,6 +154,10 @@ export const recallExercises: Exercise[] = [
         input: 'kana',
         solution: getReading(targetSegments),
         alsoAccepted: [],
+        wrongKind: {
+          answers: listReadingsOfLoneKanji(character, word),
+          note: `${character.symbol} can be read like that too, but in this sentence it is ${getReading(targetSegments)}.`,
+        },
         wordText: word.text,
         speech: text,
       };

@@ -1,10 +1,10 @@
 /**
  * Everything the learner could practise now, one entry for each scheduled memory: the meaning, the
- * writing and the sound of a character, and the reading of a word. Each entry knows its stage, that is,
+ * writing, the two readings and the sound of a character, and the reading of a word. Each entry knows its stage, that is,
  * which exercises suit it, and how urgent it is. docs/LEARNING.md describes the stages.
  */
 import type { ContentLibrary } from '../content/ContentLibrary.ts';
-import type { Character, Word } from '../content/types.ts';
+import type { Character, ReadingKind, Word } from '../content/types.ts';
 import { isKanji } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
 import type { WordProgress } from '../core/learnerData.ts';
@@ -15,6 +15,7 @@ import { isWrittenInKana } from '../exercises/listening.ts';
 import {
   hasBeenRecalled, hasFinishedTracing, isConfidentlyRead, isHeldInMemory, isOnlyTraced, KANA_WRITING_WITHOUT_SOUND, WRITING_REVIEWS_BEFORE_PAUSE,
 } from './learningPlan.ts';
+import { isReadingAskedAlone, SKILL_BY_READING_KIND } from './scheduledReviews.ts';
 import { listSymbolsInWord } from './wordSymbols.ts';
 
 /** One way to ask about an entry. */
@@ -119,6 +120,8 @@ export class StudyAgenda {
 
     this.setEntry(`${symbol} meaning`, isKanjiCharacter ? this.describeMeaning(character) : this.describeKanaSound(character));
     this.setEntry(`${symbol} writing`, this.describeWriting(character));
+    this.setEntry(`${symbol} on`, isKanjiCharacter ? this.describeReading(character, 'on') : null);
+    this.setEntry(`${symbol} kun`, isKanjiCharacter ? this.describeReading(character, 'kun') : null);
     this.setEntry(`${symbol} listening`, isKanjiCharacter ? this.describeListening(character) : null);
   }
 
@@ -164,6 +167,20 @@ export class StudyAgenda {
     const exerciseId = hasBeenMet && canRecall ? 'type-romaji' : 'kana-romaji';
 
     return this.createEntry(`${character.symbol} meaning`, character, recognition, [{ exerciseId, skill: 'recognition' }], canRecall);
+  }
+
+  /** Opens once the meaning was recalled, so that a new kanji does not bring everything at once. */
+  private describeReading(character: Character, kind: ReadingKind): StudyEntry | null {
+    const { learner, library } = this.options;
+    const skill = SKILL_BY_READING_KIND[kind];
+    const canRecallMeaning = this.canAsk(character, 'type-meaning', 'meaning');
+    const knowsMeaning = !canRecallMeaning || hasBeenRecalled(this.getMemory(character, 'meaning'));
+
+    if (!knowsMeaning || !this.canAsk(character, 'type-reading', skill) || !isReadingAskedAlone(learner, library, character, kind)) {
+      return null;
+    }
+
+    return this.createEntry(`${character.symbol} ${kind}`, character, this.getMemory(character, skill), [{ exerciseId: 'type-reading', skill }], true);
   }
 
   private describeWriting(character: Character): StudyEntry | null {

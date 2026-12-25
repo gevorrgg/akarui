@@ -8,7 +8,7 @@ import type { Exercise, ExerciseContext } from '../exercises/types.ts';
 import type { Question } from '../questions/types.ts';
 import { isOnlyTraced, MOST_MARKED_SHARE, MOST_TRACES } from './learningPlan.ts';
 import type { SessionScope } from './SessionScope.ts';
-import { getReviewNeed, type StudyAgenda, type StudyEntry } from './StudyAgenda.ts';
+import { getReviewNeed, type StudyAgenda, type StudyChoice, type StudyEntry } from './StudyAgenda.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
 import { listSymbolsInWord } from './wordSymbols.ts';
 
@@ -30,6 +30,7 @@ interface AskedQuestion {
   /** Every character involved, those of the word included. */
   symbols: string[];
   exerciseId: string;
+  skill: Skill;
   wordText?: string;
 }
 
@@ -82,7 +83,7 @@ export class QuestionPicker {
     const candidates = this.agenda.entries.flatMap((entry): Candidate[] => {
       const choice = entry.choices.find(({ exerciseId }) => exerciseId === exercise.id);
 
-      if (!choice || this.countAsked(exercise, entry.character.symbol, choice.wordText) >= mostTimes) {
+      if (!choice || this.countAskedByStage(exercise, entry.character.symbol, choice) >= mostTimes) {
         return [];
       }
 
@@ -155,12 +156,12 @@ export class QuestionPicker {
   }
 
   noteAsked({ exercise, question }: ChosenQuestion): void {
-    const { symbol, wordText } = question;
+    const { symbol, skill, wordText } = question;
     const word = wordText === undefined ? undefined : this.options.library.findWord(wordText);
     const symbolsInWord = word ? listSymbolsInWord(this.options.library, word) : [];
     const symbols = question.isAboutEverydayWord ? [wordText!] : [...new Set([symbol, ...symbolsInWord])];
 
-    this.asked.push({ symbol, symbols, wordText, exerciseId: exercise.id });
+    this.asked.push({ symbol, symbols, skill, wordText, exerciseId: exercise.id });
   }
 
   // Candidates
@@ -197,6 +198,15 @@ export class QuestionPicker {
     const now = getNow();
 
     return memory ? getReviewNeed(memory, policy, now, isDue(memory, policy, now)) : NEED_WITHOUT_MEMORY;
+  }
+
+  /** The two readings of a kanji count as two topics, so one session may ask for both. */
+  private countAskedByStage(exercise: Exercise, symbol: string, { skill, wordText }: StudyChoice): number {
+    if (wordText !== undefined) {
+      return this.countAsked(exercise, symbol, wordText);
+    }
+
+    return this.asked.filter(asked => asked.symbol === symbol && asked.skill === skill && asked.exerciseId === exercise.id).length;
   }
 
   private countAsked(exercise: Exercise, symbol: string, wordText?: string): number {

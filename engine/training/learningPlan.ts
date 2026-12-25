@@ -8,7 +8,7 @@ import type { Memory } from '../core/memory.ts';
 
 /** In the order of the stages: meet, strengthen, in words, confident. */
 const CORE_KANJI_EXERCISES = [
-  'kanji-meaning', 'trace', 'type-meaning', 'write-meaning', 'reading-in-word', 'type-word', 'listen-type',
+  'kanji-meaning', 'trace', 'type-meaning', 'write-meaning', 'type-reading', 'reading-in-word', 'type-word', 'listen-type',
   'read-sentence', 'kakitori', 'write-in-japanese', 'everyday-word-meaning', 'everyday-word-recall',
 ];
 const CORE_KANA_EXERCISES = ['kana-romaji', 'trace', 'type-romaji', 'write-kana-sound', 'read-kana-word'];
@@ -17,7 +17,10 @@ export const KANA_WRITING_WITHOUT_SOUND = 'write-meaning';
 
 export const MOST_EXERCISE_TYPES = 3;
 export const MOST_TRACES = 2;
-export const WORDS_PER_CHARACTER = 3;
+export const WORDS_PER_KANJI = 12;
+export const WORDS_PER_KANA = 3;
+/** Words with kanji keep pace with the kanji: with fewer than this for each kanji met, words come before more kanji. */
+export const KANJI_WORDS_PER_CHARACTER = 2;
 /** One everyday word written in kana for every two characters met, and at most half of a day's new words. */
 export const EVERYDAY_WORDS_PER_CHARACTER = 0.5;
 export const MOST_EVERYDAY_SHARE_OF_NEW_WORDS = 0.5;

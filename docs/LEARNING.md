@@ -25,7 +25,7 @@ reading, its meaning, its sound). The engine remembers both, so it never has to 
 | Stage | Kanji | Kana |
 | --- | --- | --- |
 | Meet | `kanji-meaning`, `trace` | `kana-romaji`, `trace` |
-| Strengthen | `type-meaning`, `write-meaning` | `type-romaji`, `write-kana-sound` |
+| Strengthen | `type-meaning`, `write-meaning`, `type-reading` | `type-romaji`, `write-kana-sound` |
 | In words | `reading-in-word`, `type-word`, `listen-type` | `read-kana-word` |
 | Confident | `read-sentence`, `kakitori`, `write-in-japanese` | |
 | Everyday words | `everyday-word-meaning`, `everyday-word-recall` | |
@@ -41,13 +41,20 @@ with `write-meaning` instead of `write-kana-sound`.
 
 FSRS-5 decides when each memory is due. It is neither replaced nor tuned. What is scheduled:
 
-- for a kanji: its meaning, its writing, and hearing it in a word;
+- for a kanji: its meaning, its writing, its on'yomi, its kun'yomi, and hearing it in a word;
 - for a word: its reading;
 - for an everyday word written in kana: its meaning;
 - for a kana: its sound and its writing.
 
-The readings of a kanji (on, kun) are learned through words. Their memories still grow with every word
-that uses them and are shown in statistics, but they are not asked on their own.
+The on'yomi and the kun'yomi of a kanji are two memories, each with its own questions and dates: 日 is asked once for ニチ
+and once for ひ, and the question says which of the two it wants. These are the readings on the card. The card is shown
+once more right before a reading is asked for the first time. Once a reading was recalled and a shown word that uses it
+was read without options, it is no longer asked on its own, because that word keeps it alive. If the word is missed, the
+reading returns. All other readings are learned through words.
+
+A kanji that is a word by itself has nothing around it to say how it is read. So for the word 日 (ひ) the answer にち counts
+as right too, both when the word is read and when it is typed from its meaning. In a compound or a sentence only the
+reading used there is right.
 
 FSRS counts every right answer, so five on one day could postpone a review by almost two weeks, though they say little
 about tomorrow. Until a memory has lasted overnight a few times, its next review therefore comes no later than:
@@ -85,8 +92,9 @@ Reading and writing advance separately:
 | --- | --- | --- |
 | Meaning without options | the meaning was chosen right once | Choosing can be luck; recalling it at once is what makes it last. |
 | Writing from memory | the character was traced right once, or twice in any case | Tracing teaches the order of strokes, but copying more does not teach recall. |
+| The on'yomi and the kun'yomi | the meaning was typed right once | Four new things at once would be too many. |
 | Words | the meaning was typed right once | A word is easier to keep when its kanji already mean something. |
-| The next word of a kanji, up to 3 | the last one is Confident | One word that is known well beats three half-known ones. |
+| The next word of a kanji, up to 12 (3 for a kana) | the last one is Confident | One word that is known well beats three half-known ones. |
 | Hearing a word | the word was read right without options | Then the ear meets something the learner can already read. |
 | Confident (sentences) | the word was read right, without options, on 2 different days | Two answers on one day only show short-term memory. A night in between shows more. |
 | Writing the word | Confident, and every kanji in it was written from memory | The word itself must not be the hard part. |
@@ -98,9 +106,18 @@ memory; otherwise a learner who finds writing very hard would owe more reviews e
 After a miss, that memory steps back: a word is asked on its own before it returns in a sentence, and a
 character is written on its own before it returns in a word.
 
-Words are the common ones listed with each kanji, first those made only of kanji the learner has met,
-then those that show a reading not yet met. A kanji that has no such word after 3 days gets one with
-an unfamiliar kanji in it; its card shows the reading.
+Words are the common ones listed with each kanji. Compounds of two kanji come first, because most written words are such
+compounds, and each one shows two kanji at work: 火山, 水中, 大雨. For each kanji the next word is, in this order:
+
+1. a compound of familiar kanji that shows the on or kun reading not met yet;
+2. any other word of familiar kanji that does, such as 日 (ひ) or 食べる;
+3. another compound of familiar kanji;
+4. from 3 days after the kanji was met, a compound with an unfamiliar kanji, such as 火力 for someone who knows only 火.
+   Its card shows the reading. With one level chosen, these words may use kanji of the next harder one;
+5. anything else. Words with more than 3 kanji, such as 四十九日, are left out.
+
+The content lists up to 6 extra compounds for each N5 and N4 kanji, on top of its usual words: the commonest in JMdict made
+of two N5 or N4 kanji, such as 水力 and 海水 (`tools/data/elementaryCompounds.ts`).
 
 ## A day
 
@@ -108,7 +125,8 @@ an unfamiliar kanji in it; its card shows the reading.
    so the more has piled up, the less is new. Characters whose meaning was never recalled slow new ones down too.
 2. At most 5 new characters or 5 new words in one session, and no more a day than "New characters a day"
    allows (counted separately for characters and words). A session brings one or the other: words when 3 or
-   more characters wait for their first word, otherwise characters.
+   more characters wait for their first word, or when there are fewer than 2 words with kanji for each kanji met,
+   otherwise characters.
 3. Characters that look alike are never introduced on the same day. Once both are known, they appear as
    each other's wrong options, and their questions follow one another.
 
@@ -151,20 +169,27 @@ Someone studies 90 days, at most 25 minutes a day, with N5 to N3 and 10 new char
 | Person | | Characters met | known | can write | Words known | Answers a day | Due at the end of days 26-30, 56-60, 86-90 | Asked before shown |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Weak | before | 133 | 17 | 56 | 78 | 206 | 66, 65, 68 | 667 |
-| | now | 112 | 46 | 69 | 161 | 122 | 11, 10, 12 | 0 |
+| | now | 103 | 76 | 78 | 209 | 147 | 8, 9, 9 | 0 |
 | Medium | before | 256 | 75 | 153 | 256 | 208 | 52, 65, 79 | 1254 |
-| | now | 229 | 141 | 189 | 341 | 131 | 6, 8, 8 | 0 |
+| | now | 181 | 160 | 159 | 412 | 147 | 6, 7, 7 | 0 |
 | Strong | before | 332 | 153 | 262 | 421 | 206 | 57, 73, 76 | 1612 |
-| | now | 320 | 256 | 301 | 508 | 134 | 6, 6, 6 | 0 |
+| | now | 238 | 218 | 226 | 581 | 142 | 6, 7, 6 | 0 |
 | Medium, writing very hard | before | 190 | 60 | 11 | 197 | 194 | 63, 80, 80 | 990 |
-| | now | 133 | 63 | 16 | 212 | 109 | 9, 14, 37 | 0 |
+| | now | 128 | 107 | 39 | 303 | 136 | 7, 9, 11 | 0 |
 
 "Due" counts characters with something overdue, by what each version schedules: the old engine also scheduled readings and
 vocabulary for each character, so the two numbers are not quite the same thing. For the learner who finds writing very hard the
-backlog is the largest, and it grows slowly: 37 after 90 days and 58 after 240, with 214 characters met by then.
-That is about half a day of practice.
+backlog is the largest, and it grows slowly: 11 after 90 days and 33 after 240, with 237 characters met by then.
+That is about a quarter of a day of practice.
 
 What the simulation led to: the 35% limit and the pause for writing. Without them that learner's writing backlog kept growing.
+
+Asking the on'yomi and the kun'yomi separately and putting compounds first changed the balance. Against the plan before it, every
+simulated learner knows more words after 90 days (weak 209 instead of 161, medium 412 instead of 341, strong 581 instead of 508)
+and has met fewer characters (medium 181 instead of 229), because questions about readings take time and 2 words come with each
+kanji. With the separate readings but without the rule of 2 words for each kanji, the medium learner knew only 283 words.
+
+The next three comparisons were made before that change.
 
 Everyday words share the same 25 minutes a day with the kanji. Against the plan without them the medium learner knows 70 more
 words after 90 days and has met 20 fewer characters.
@@ -172,7 +197,7 @@ words after 90 days and has met 20 fewer characters.
 A fixed number of answers for each word (20 to 30, with a review at least every week until then) was tried and taken out: it
 took time from new words, and the strong learner knew 49 fewer after 90 days, while the others gained nothing.
 
-Before that, the short first waits (a day, two days, a week) were compared with FSRS dates alone: weak, medium and strong learners
+The short first waits (a day, two days, a week) were compared with FSRS dates alone: weak, medium and strong learners
 remember more characters for the same number of answers a day, and less is overdue. The strong learner meets 25 fewer
 characters and 34 fewer words are known in 90 days, because young material returns sooner.
 

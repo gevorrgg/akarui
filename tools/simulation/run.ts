@@ -36,6 +36,7 @@ for (const person of PEOPLE.filter(({ name }) => onlyPerson === undefined || nam
     `known ${averageOf(results, result => result.knownCharacterCount)}`,
     `writable ${averageOf(results, result => result.writableCharacterCount)}`,
     `words known ${averageOf(results, result => result.knownWordCount)}`,
+    `compounds ${averageOf(results, result => result.knownCompoundCount)}`,
     `answers/day ${averageOf(results, result => averageOverDays(result, 0, DAY_COUNT, day => day.answerCount))}`,
     `minutes/day ${averageOf(results, result => averageOverDays(result, 0, DAY_COUNT, day => day.minutes))}`,
     `right ${averageOf(results, result => 100 * sum(result.days.map(day => day.correctCount)) / sum(result.days.map(day => day.answerCount)))}%`,

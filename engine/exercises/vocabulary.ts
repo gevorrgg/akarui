@@ -6,6 +6,7 @@ import type { AnswerOption, Trap } from '../questions/types.ts';
 import { chooseOtherCharacters, chooseOtherWords, chooseWord, FEWEST_WRONG_OPTIONS, getWrongOptionCount, rankWords } from './distractors.ts';
 import { createCharacterOption, createWordMeaningOption, createWordOption, describeMeaning } from './options.ts';
 import { isKanjiCompound } from './reading.ts';
+import { listReadingsOfLoneKanji } from './readings.ts';
 import { chooseSentence } from './sentences.ts';
 import { KANJI_ONLY, type Exercise, type ExerciseContext } from './types.ts';
 
@@ -38,14 +39,13 @@ interface WordPair {
   word: Word;
 }
 
-/** The word for this character plus words for others, no two of which could be confused. */
+/** The word for this character plus words for others the learner has met, no two of which could be confused. */
 function collectPairs(context: ExerciseContext, character: Character, word: Word, count: number): WordPair[] {
   const { library, random, knownSymbols } = context;
   const pairs: WordPair[] = [{ character, word }];
-  const peers = library.getPeers(character).slice(0, 30);
   const knownPeers = [...knownSymbols].map(symbol => library.get(symbol)).filter(({ script }) => script === character.script);
 
-  for (const candidate of random.shuffle([...new Set([...knownPeers, ...peers])])) {
+  for (const candidate of random.shuffle(knownPeers)) {
     const isAlreadyUsed = pairs.some(pair => pair.character === candidate);
 
     if (isAlreadyUsed) {
@@ -293,6 +293,7 @@ export const vocabularyExercises: Exercise[] = [
         input: 'kana',
         solution: word.reading,
         alsoAccepted: [],
+        synonyms: listReadingsOfLoneKanji(character, word),
         wordText: word.text,
         speech: word.reading,
       };

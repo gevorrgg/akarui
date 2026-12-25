@@ -31,6 +31,8 @@ export interface StudyResult {
   knownCharacterCount: number;
   writableCharacterCount: number;
   knownWordCount: number;
+  /** Known words of two or more kanji and nothing else, such as 火山. */
+  knownCompoundCount: number;
   /** Questions whose answer the person had never seen. */
   unseenCount: number;
 }
@@ -89,6 +91,11 @@ function listTopics(question: any): string[] {
   return skill === 'onyomi' || skill === 'kunyomi' ? [`reading ${symbol} ${skill}`] : [`meaning ${symbol}`];
 }
 
+/** The card shows one on'yomi and one kun'yomi too. */
+function listTopicsOnCard(symbol: string): string[] {
+  return [`meaning ${symbol}`, `writing ${symbol}`, `reading ${symbol} onyomi`, `reading ${symbol} kunyomi`];
+}
+
 function getGuessChance({ kind, options, guidance }: any): number {
   if (kind === 'drawing' && guidance === 'trace') {
     return 0.95;
@@ -135,7 +142,7 @@ export function studyDays(engine: EngineModules, ability: PersonAbility, seed: n
       while (step.kind !== 'end' && (now < endOfStudy || step.kind !== 'question')) {
         if (step.kind !== 'question') {
           now += SECONDS_FOR_CARD * 1000;
-          const seen = step.word ? [`word ${step.word.text}`] : ['meaning', 'writing'].map(topic => `${topic} ${step.character.symbol}`);
+          const seen = step.word ? [`word ${step.word.text}`] : listTopicsOnCard(step.character.symbol);
           seen.forEach(topic => memory.see(topic, now));
         } else {
           const { question, exercise } = step;
@@ -176,5 +183,6 @@ export function studyDays(engine: EngineModules, ability: PersonAbility, seed: n
     knownCharacterCount: memory.countKnown('meaning', end),
     writableCharacterCount: memory.countKnown('writing', end),
     knownWordCount: memory.countKnown('word', end),
+    knownCompoundCount: memory.listKnown('word', end).filter(topic => /^word [\u4e00-\u9fff]{2,}$/.test(topic)).length,
   };
 }

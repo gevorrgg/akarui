@@ -49,7 +49,7 @@ function adoptFile(context: EngineContext, file: ExportFile): void {
   context.stopEverythingRunning();
   context.storage.replaceEverything(file);
   learner.adoptEverything(file);
-  context.ensureLevelsLoaded(learner.settings.study.levels);
+  context.ensureStudyLevelsLoaded();
 }
 
 function importBackup(context: EngineContext, request: EngineRequest): unknown {

@@ -37,7 +37,7 @@ function startSession(context: EngineContext, request: EngineRequest): unknown {
   const scope = onlyLevel === undefined ? { script: study.script, levels: study.levels } : { script: 'kanji' as const, levels: [onlyLevel] };
 
   const levelsToLoad = listLevelsForSession(context, profile, scope.script, scope.levels, symbols);
-  context.ensureLevelsLoaded(levelsToLoad);
+  context.ensureStudyLevelsLoaded(levelsToLoad);
 
   const remainingToday = study.questionsPerDay - learner.getDay(context.now).answerCount;
   const questionCount = getQuestionCount(profile, remainingToday, symbols);
