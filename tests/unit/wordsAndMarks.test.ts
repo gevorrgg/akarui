@@ -221,7 +221,7 @@ describe('the list of exercises', () => {
     const app = createOpenedApp();
     const listCore = () => app.call('exercises').filter((exercise: { isCore: boolean }) => exercise.isCore).map((exercise: { id: string }) => exercise.id);
 
-    expect(listCore()).toHaveLength(13);
+    expect(listCore()).toHaveLength(14);
     app.call('settings.change', { group: 'study', key: 'script', value: 'katakana' });
     expect(listCore().sort()).toEqual(['kana-romaji', 'read-kana-word', 'trace', 'type-romaji', 'write-kana-sound']);
   });

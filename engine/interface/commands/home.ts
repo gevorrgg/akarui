@@ -1,5 +1,5 @@
 /** Opening the engine with the saved progress, and the home page. */
-import type { EverydayWordsFile, IndexFile, KanaFile, Script } from '../../content/types.ts';
+import type { EverydayWordsFile, IndexFile, KanaFile, Script, PicturesFile } from '../../content/types.ts';
 import { formatDuration } from '../../core/dates.ts';
 import { Learner } from '../../core/Learner.ts';
 import {
@@ -35,7 +35,8 @@ function open(context: EngineContext, request: EngineRequest): unknown {
   const kana = context.readContentFile<KanaFile>('kana.json');
   const index = context.readContentFile<IndexFile>('index.json');
   const everydayWords = context.readContentFile<EverydayWordsFile>('kana-words.json');
-  context.library.addBasics(kana, index, everydayWords);
+  const pictures = context.readContentFile<PicturesFile>('pictures.json');
+  context.library.addBasics(kana, index, everydayWords, pictures);
 
   const general = savedGeneral ? completeGeneralData(savedGeneral) : createGeneralData();
   const characters = new Map(savedCharacters.map(progress => [progress.symbol, completeCharacterProgress(progress)]));

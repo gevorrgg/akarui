@@ -167,7 +167,7 @@ export const vocabularyExercises: Exercise[] = [
     id: 'missing-kanji',
     name: 'Complete the word',
     category: 'vocabulary',
-    description: 'One kanji has dropped out of a word. Choose the one that belongs, not its look-alike.',
+    description: 'One kanji has dropped out of a word. Choose the one that belongs, not its look-alike. The reading appears after the answer.',
     trains: 'Spelling words with the right kanji',
     scripts: KANJI_ONLY,
     answerMode: 'choosing',
@@ -176,6 +176,7 @@ export const vocabularyExercises: Exercise[] = [
     targetSkills: ['vocabulary'],
     supportingSkills: { recognition: 0.4 },
     needsWords: true,
+    testsWordMeaning: true,
     generate(context, character, { skill, difficulty }) {
       const { symbol } = character;
       const word = chooseWord(context, character, candidate => {
@@ -190,25 +191,29 @@ export const vocabularyExercises: Exercise[] = [
       const others = chooseOtherCharacters(context, character, getWrongOptionCount(difficulty), similarity, candidate => {
         const formedWord = word.text.replaceAll(symbol, candidate.symbol);
 
-        return context.library.findWord(formedWord) === undefined;
+        // A kanji that already stands in the word is too easy to rule out.
+        return !word.text.includes(candidate.symbol) && context.library.findWord(formedWord) === undefined;
       });
 
       if (others.length < FEWEST_WRONG_OPTIONS) {
         return null;
       }
 
+      // The reading would give the kanji away, so neither the prompt nor the voice tells it before the answer.
+      const note = describeMeaning(word.meanings);
+
       return {
         kind: 'choice',
         symbol,
         skill,
         instruction: 'Which kanji completes the word?',
-        prompt: { kind: 'word', wordText: word.text, blank: symbol, showsReading: true, note: describeMeaning(word.meanings) },
+        prompt: { kind: 'word', wordText: word.text, blank: symbol, showsReading: false, note },
+        revealedPrompt: { kind: 'word', wordText: word.text, highlight: symbol, showsReading: true, note },
         options: context.random.shuffle([character, ...others]).map(createCharacterOption),
         solution: symbol,
         layout: 'list',
         wordText: word.text,
         speech: word.reading,
-        opensWithSpeech: true,
       };
     },
   },

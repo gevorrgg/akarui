@@ -142,7 +142,7 @@ function listExercisesForNewMaterial({ newMaterial, scope }: SessionPlanOptions)
   }
 
   if (newMaterial.words.length > 0) {
-    return scope.script === 'kanji' ? ['reading-in-word', 'type-word'] : ['read-kana-word'];
+    return scope.script === 'kanji' ? ['missing-kanji', 'type-word'] : ['read-kana-word'];
   }
 
   return [];
@@ -193,7 +193,7 @@ function countExpectedQuestions({ newMaterial, scope, selection }: SessionPlanOp
     return newMaterial.characters.length;
   }
 
-  const isWordExercise = ['reading-in-word', 'type-word', 'read-kana-word'].includes(exercise.id) || (isExtra && exercise.needsWords);
+  const isWordExercise = ['missing-kanji', 'reading-in-word', 'type-word', 'read-kana-word'].includes(exercise.id) || (isExtra && exercise.needsWords);
 
   return isWordExercise ? newMaterial.words.length : 0;
 }

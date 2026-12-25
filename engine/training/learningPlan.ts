@@ -8,8 +8,8 @@ import type { Memory } from '../core/memory.ts';
 
 /** In the order of the stages: meet, strengthen, in words, confident. */
 const CORE_KANJI_EXERCISES = [
-  'kanji-meaning', 'trace', 'type-meaning', 'write-meaning', 'type-reading', 'reading-in-word', 'type-word', 'listen-type',
-  'read-sentence', 'kakitori', 'write-in-japanese', 'everyday-word-meaning', 'everyday-word-recall',
+  'kanji-meaning', 'trace', 'type-meaning', 'write-meaning', 'type-reading', 'missing-kanji', 'reading-in-word', 'type-word',
+  'listen-type', 'read-sentence', 'kakitori', 'write-in-japanese', 'everyday-word-meaning', 'everyday-word-recall',
 ];
 const CORE_KANA_EXERCISES = ['kana-romaji', 'trace', 'type-romaji', 'write-kana-sound', 'read-kana-word'];
 /** Takes the place of write-kana-sound when a kana cannot be asked by its sound. */

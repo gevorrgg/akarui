@@ -95,3 +95,22 @@ export interface IndexFile {
   /** Every kanji of each level in the order of the lessons, so that levels are known before their content is loaded. */
   symbolsByLevel: Record<KanjiLevel, string>;
 }
+
+/** One shape of a picture, as SVG path data in the 109 by 109 box of the strokes. */
+export interface PictureShape {
+  path: string;
+  /** Filled with a soft colour and outlined; otherwise only drawn as a line. */
+  isFilled: boolean;
+}
+
+/** A drawing that helps to remember a simple kanji, made to lie under its strokes. */
+export interface KanjiPicture {
+  /** What the picture shows, in one short sentence. */
+  hint: string;
+  /** Later shapes cover earlier ones. */
+  shapes: PictureShape[];
+}
+
+export interface PicturesFile {
+  pictures: Record<string, KanjiPicture>;
+}

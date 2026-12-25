@@ -8,7 +8,7 @@ import { isPassed } from '../../questions/evaluateAnswer.ts';
 import type { DrawingQuestion, Evaluation, Question } from '../../questions/types.ts';
 import type { QuestionStep, Session } from '../../training/Session.ts';
 import type { EngineContext, JudgedAnswer, RunningSession } from '../EngineContext.ts';
-import { getMainSoundOf, presentCard, presentWord } from '../presentation.ts';
+import { getMainSoundOf, presentCardToStudy, presentWord } from '../presentation.ts';
 import { collectQuestionResources } from '../questionResources.ts';
 import { describeTrapAdvice, presentExercise } from '../wording.ts';
 
@@ -34,7 +34,7 @@ export function presentStep(context: EngineContext, running: RunningSession): un
 
   if (step.kind === 'introduction') {
     // Whatever the card hides later, everything that will be asked must be seen here once.
-    const card = { ...presentCard(context.library, learner, step.character), showsMeaning: true, showsReadings: true };
+    const card = { ...presentCardToStudy(context.library, learner, step.character), showsMeaning: true, showsReadings: true };
 
     return {
       kind: 'introduction',

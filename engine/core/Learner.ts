@@ -7,6 +7,7 @@ import {
   type ReviewRecord, type WordProgress,
 } from './learnerData.ts';
 import { getRecallChance, getStrength, isDue, MASTERED_STRENGTH, updateMemory, type Memory, type Rating, type ReviewPolicy } from './memory.ts';
+import { isKanji } from './kana.ts';
 import { LearnedWords, type WordReview, type WordStorage } from './LearnedWords.ts';
 import type { TrainingProfile } from './profiles.ts';
 import type { Settings } from './settings.ts';
@@ -318,7 +319,7 @@ export class Learner {
     this.storage.deleteCharacter(symbol);
 
     this.words.forgetWordsWith(symbol, text => {
-      const isEverydayWord = (this.words.find(text)?.meaning ?? null) !== null;
+      const isEverydayWord = ![...text].some(isKanji) && (this.words.find(text)?.meaning ?? null) !== null;
 
       return isEverydayWord || [...text].some(other => this.isIntroduced(other));
     });

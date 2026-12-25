@@ -300,7 +300,7 @@ export class Session {
     }
 
     const { symbol, skill } = missed;
-    const wordText = exercise.testsWordReading || exercise.isAboutEverydayWords ? question.wordText : undefined;
+    const wordText = exercise.testsWordReading || exercise.testsWordMeaning || exercise.isAboutEverydayWords ? question.wordText : undefined;
     const isAlreadyPlanned = this.pendingRetries.some(retry => {
       return retry.symbol === symbol && retry.skill === skill && retry.wordText === wordText;
     });

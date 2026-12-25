@@ -65,6 +65,10 @@ data from an earlier version brought up to date.
 | `session.answer` | `answer`, `hasGivenUp`, `milliseconds` | feedback |
 | `session.close` | | `{ kind: "summary" }` or `{ kind: "closed" }` |
 
+A `card` to learn from (an introduction, or `character`) may have a `picture` `{ hint, shapes, strokes }`, otherwise null. All paths are
+in the 109-unit box: draw each shape `{ path, isFilled }` in order, outlined in the accent colour and filled with the soft accent if
+`isFilled`, then the strokes of the kanji in ink. Show `hint` under it.
+
 A step's `kind` is `introduction` (the `card` of a new character), `word-introduction` (`word`: a new word with its
 reading, meaning and an example), `question` or `summary`.
 
@@ -94,7 +98,7 @@ Strokes are judged by order, direction and shape against KanjiVG stroke data, ne
 
 | Command | Arguments | Result |
 | --- | --- | --- |
-| `character` | `symbol` | everything about one character |
+| `character` | `symbol` | everything about one character. `mastery` `{ starCount, mostStars, description }` holds its stars, null before it was met |
 | `character.mark-known`, `character.forget`, `character.toggle-list` | `symbol` | the character |
 | `character.repeat-often` | `symbol`, `isRepeated` | the character; `isRepeatedOften` says whether it is marked "Repeat more often" |
 | `repeats` | | `{ marked, suggested }`: the marked characters, and those often missed; each `symbol`, `meaning`, `missText`. "Practise these now" is `session.start` with the marked `symbols` |
@@ -112,7 +116,7 @@ Strokes are judged by order, direction and shape against KanjiVG stroke data, ne
 | `profile.delete` | `id` (not a built-in one) | as `profiles` |
 | `exercises` | | every exercise: `id`, `name`, `category`, `categoryName`, `description`, `trains`, `answerMode`, `needsAudio`, `suitsScript` (used for the script studied), `canBeHeard` (needs no sound, or the device can speak), `isCore` (part of the learning plan for the script studied; the others are extra), `isAvailable` (both), and `preference` (`like`, `dislike` or `neutral`) |
 | `decks` | `search` (optional) | the page Lessons, whose lessons are called decks here and in saved progress. Without a search: `levels` (JLPT N5 to N1, then Advanced, each with `decks`, the lessons in the order of the learning plan) and `custom` (the learner's own); with one: `results`, best first, each with `matches` (the kanji whose meaning matched). A deck: `id`, `name`, `description`, `isCustom`, `levelName`, `count`, `learnedCount`, `learningCount`, `studyCount` (in My list), `isNext` (the next new kanji of the plan is in it), `preview`. The lessons of the plan come from content/decks.json (`npm run decks`) |
-| `deck` | `id` | a deck, and `kanji`: each `symbol`, `meaning`, `kunReading`, `onReading` and `state` (`new`, `learning`, or `learned` as Strong in Cards); and `words`, common words that use them, as on a card |
+| `deck` | `id` | a deck, and `kanji`: each `symbol`, `meaning`, `kunReading`, `onReading` `state` (`new`, `learning`, or `learned` as Strong in Cards), and its stars `starCount` of `mostStars`; and `words`, common words that use them, as on a card |
 | `deck.study` | `id`, `add` (false to take out) | as `deck`; adds the kanji to My list once each, or takes them out. Unseen kanji of My list are the next new ones in ordinary sessions, whatever their level. Progress is not touched |
 | `deck.create` | `name`, `description` (optional), `symbols` (optional) | as `deck`; only known kanji are kept, each once |
 | `deck.save` | `id`, and any of `name`, `description`, `symbols` | as `deck`; built-in decks are refused |

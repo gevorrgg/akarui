@@ -92,6 +92,7 @@ Hand-made corrections, such as which reading to teach first, are in `tools/data/
 | Source | Used for | Licence |
 | --- | --- | --- |
 | KanjiVG | Strokes and components | CC BY-SA 3.0 |
+| Akarui | Pictures of simple kanji (`tools/data/pictures.ts`) | part of this project; the strokes on them are from KanjiVG |
 | KANJIDIC2, JMdict, KRADFILE (EDRDG) | Readings, meanings, words, parts | CC BY-SA 4.0 |
 | Tatoeba / Tanaka Corpus | Sentences | CC BY |
 | kanji-data (David Luz Gouveia) | Assignment of kanji to JLPT levels | Not yet confirmed: check the repository before distributing |

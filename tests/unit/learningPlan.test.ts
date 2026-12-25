@@ -240,7 +240,8 @@ describe('repeat more often', () => {
 
   test('roughly halves the interval, leaves the memory alone, and is undone without a trace', () => {
     const learner = createExperiencedLearner();
-    const [symbol] = learner.introducedSymbols;
+    // Young memories return within a week whatever is wanted, so this needs one that FSRS schedules freely.
+    const symbol = learner.introducedSymbols.find(candidate => (learner.getMemory(candidate, 'meaning')?.rightDayCount ?? 0) >= 4)!;
     const memory = learner.getMemory(symbol, 'meaning')!;
     const before = JSON.stringify(learner.getProgress(symbol));
     const getInterval = () => getNextReviewTime({ ...memory, wasLastAnswerCorrect: true }, learner.getReviewPolicy([symbol])) - memory.lastReviewedAt;

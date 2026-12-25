@@ -13,7 +13,7 @@ import type { Skill } from '../core/skills.ts';
 import { hasUniqueSound } from '../exercises/kana.ts';
 import { isWrittenInKana } from '../exercises/listening.ts';
 import {
-  hasBeenRecalled, hasFinishedTracing, isConfidentlyRead, isHeldInMemory, isOnlyTraced, KANA_WRITING_WITHOUT_SOUND, WRITING_REVIEWS_BEFORE_PAUSE,
+  hasBeenRecalled, hasFinishedTracing, isConfidentlyRead, isHeldInMemory, isOnlyTraced, wasEverRight, KANA_WRITING_WITHOUT_SOUND, WRITING_REVIEWS_BEFORE_PAUSE,
 } from './learningPlan.ts';
 import { isReadingAskedAlone, SKILL_BY_READING_KIND } from './scheduledReviews.ts';
 import { listSymbolsInWord } from './wordSymbols.ts';
@@ -351,10 +351,17 @@ export class StudyAgenda {
       return [typeWord];
     }
 
-    const hasChosenRight = progress.reading?.wasLastAnswerCorrect === true;
+    // One easy question comes before typing: a new word is completed, a missed one has its reading chosen.
+    const isNew = progress.reading === null;
+    const hasAnsweredEasyQuestion = isNew ? wasEverRight(progress.meaning) : progress.reading!.wasLastAnswerCorrect;
     const hasSeveralReadings = character.onReadings.length + character.kunReadings.length > 1;
+    const typeOrChoose = hasSeveralReadings ? [chooseReading, typeWord] : [typeWord];
 
-    return hasChosenRight || !hasSeveralReadings ? [typeWord] : [chooseReading, typeWord];
+    if (hasAnsweredEasyQuestion) {
+      return [typeWord];
+    }
+
+    return isNew && word.text.length > 1 ? [{ exerciseId: 'missing-kanji', skill: 'vocabulary', wordText }, ...typeOrChoose] : typeOrChoose;
   }
 
   // Shared

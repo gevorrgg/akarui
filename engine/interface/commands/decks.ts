@@ -11,6 +11,7 @@ import type { KanjiLevel, Lesson, Word } from '../../content/types.ts';
 import { MASTERED_STRENGTH } from '../../core/memory.ts';
 import type { CustomDeck } from '../../core/learnerData.ts';
 import { isKanji } from '../../core/kana.ts';
+import { getMastery } from '../../training/mastery.ts';
 import { getOverallStrength, listStudiedKanji } from '../../training/progress.ts';
 import { listChosenSymbols, saveChosenSymbols } from '../../training/studyList.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
@@ -235,12 +236,16 @@ function describeDeck(context: EngineContext, id: string): unknown {
       return [];
     }
 
+    const mastery = getMastery(context.requireLearner(), context.library, character);
+
     return [{
       symbol,
       meaning: character.meanings[0] ?? '',
       kunReading: formatKun(character.kunReadings[0] ?? ''),
       onReading: character.onReadings[0] ?? '',
       state: getState(context, symbol),
+      starCount: mastery.starCount,
+      mostStars: mastery.mostStars,
     }];
   });
 

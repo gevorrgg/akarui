@@ -20,7 +20,7 @@ export interface ChosenQuestion {
 export interface RetryRequest {
   symbol: string;
   skill: Skill;
-  /** Set when reading this word was missed. */
+  /** Set when this word was missed, not only its character. */
   wordText?: string;
   failedExercise: Exercise;
 }
@@ -122,7 +122,11 @@ export class QuestionPicker {
         return failedExercise.isAboutEverydayWords === exercise.isAboutEverydayWords;
       }
 
-      return wordText === undefined ? exercise.targetSkills.includes(skill) : exercise.testsWordReading === true;
+      if (wordText === undefined) {
+        return exercise.targetSkills.includes(skill);
+      }
+
+      return failedExercise.testsWordMeaning ? exercise.testsWordMeaning === true : exercise.testsWordReading === true;
     };
     const otherExercises = exercises.filter(exercise => exercise !== failedExercise && teachesTheSame(exercise));
 

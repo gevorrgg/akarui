@@ -4,7 +4,7 @@
  */
 import { getDisplayedReadings, getLevelName, getMainPronunciation, type ContentLibrary } from '../content/ContentLibrary.ts';
 import { parseFurigana, type FuriganaSegment } from '../content/furiganaMarkup.ts';
-import type { Character, ReadingKind, Word } from '../content/types.ts';
+import type { Character, KanjiPicture, ReadingKind, Word } from '../content/types.ts';
 import { formatInterval } from '../core/dates.ts';
 import { toHiragana, toKatakana, toRomaji, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
@@ -13,6 +13,7 @@ import { placeStrokeNumbers } from '../core/strokeNumbers.ts';
 import { getPathPoints, type Point } from '../core/strokePath.ts';
 import { SKILL_NAMES, type Skill } from '../core/skills.ts';
 import { getKanaSpeech } from '../exercises/readings.ts';
+import { getMastery, type Mastery } from '../training/mastery.ts';
 import { listScheduledSkills } from '../training/scheduledReviews.ts';
 import { listChosenSymbols } from '../training/studyList.ts';
 
@@ -65,6 +66,14 @@ export interface CardPresentation {
   mainSound: string;
   strokeCount: number;
   facts: string;
+  /** Only where the card is there to be learned from, and only for some simple kanji. */
+  picture: PicturePresentation | null;
+}
+
+/** A drawing that helps to remember a kanji. Draw its shapes, then the strokes of the kanji on top. */
+export interface PicturePresentation extends KanjiPicture {
+  /** KanjiVG path data of the kanji, in the same 109 by 109 box as the shapes. */
+  strokes: string[];
 }
 
 export interface StrokePresentation {
@@ -201,7 +210,16 @@ export function presentCard(library: ContentLibrary, learner: Learner, character
     mainSound: getMainSoundOf(library, learner, character),
     strokeCount: character.strokeCount,
     facts: describeFacts(character),
+    picture: null,
   };
+}
+
+/** The card as it is studied: with the picture, which a question must not show. */
+export function presentCardToStudy(library: ContentLibrary, learner: Learner, character: Character): CardPresentation {
+  const picture = library.getPicture(character.symbol);
+  const strokes = library.getStrokes(character.symbol);
+
+  return { ...presentCard(library, learner, character), picture: picture ? { ...picture, strokes } : null };
 }
 
 // The full sheet about one character
@@ -227,6 +245,8 @@ export interface CharacterDetailPresentation {
   kunReadingChoices: ReadingChoice[];
   words: WordPresentation[];
   isIntroduced: boolean;
+  /** Its stars, once it was met. */
+  mastery: Mastery | null;
   isListed: boolean;
   /** The learner marked it "Repeat more often". */
   isRepeatedOften: boolean;
@@ -286,12 +306,13 @@ export function presentCharacterDetail(
   const skills = library.getSkills(character).map(skill => presentSkill(learner, symbol, skill, now, scheduledSkills.includes(skill)));
 
   return {
-    card: presentCard(library, learner, character),
+    card: presentCardToStudy(library, learner, character),
     strokes: presentStrokes(library, symbol),
     onReadingChoices: isKanji ? listReadingChoices(learner, character, 'on') : [],
     kunReadingChoices: isKanji ? listReadingChoices(learner, character, 'kun') : [],
     words: words.map(presentWord),
     isIntroduced,
+    mastery: isIntroduced ? getMastery(learner, library, character) : null,
     isListed: listChosenSymbols(learner).includes(symbol),
     isRepeatedOften: learner.isRepeatedMoreOften(symbol),
     skills: isIntroduced ? skills : [],

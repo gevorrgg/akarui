@@ -56,6 +56,8 @@ export interface Exercise {
   isAboutEverydayWords?: boolean;
   /** A right answer shows that the learner can read the word. */
   testsWordReading?: boolean;
+  /** A right answer shows that the learner knows which word has this meaning, and how it is written. */
+  testsWordMeaning?: boolean;
   /** Pure. Returns null when this character does not suit the exercise. */
   generate(context: ExerciseContext, character: Character, request: GenerationRequest): Question | null;
 }
