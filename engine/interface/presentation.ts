@@ -4,7 +4,7 @@
  */
 import { getDisplayedReadings, getLevelName, getMainPronunciation, type ContentLibrary } from '../content/ContentLibrary.ts';
 import { parseFurigana, type FuriganaSegment } from '../content/furiganaMarkup.ts';
-import type { Character, KanjiPicture, ReadingKind, Word } from '../content/types.ts';
+import type { Character, KanjiBreakdown, KanjiPicture, ReadingKind, Word } from '../content/types.ts';
 import { formatInterval } from '../core/dates.ts';
 import { toHiragana, toKatakana, toRomaji, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
@@ -68,6 +68,8 @@ export interface CardPresentation {
   facts: string;
   /** Only where the card is there to be learned from, and only for some simple kanji. */
   picture: PicturePresentation | null;
+  /** Only where the card is there to be learned from, and only for kanji made of simpler parts. */
+  breakdown: KanjiBreakdown | null;
 }
 
 /** A drawing that helps to remember a kanji. Draw its shapes, then the strokes of the kanji on top. */
@@ -211,15 +213,20 @@ export function presentCard(library: ContentLibrary, learner: Learner, character
     strokeCount: character.strokeCount,
     facts: describeFacts(character),
     picture: null,
+    breakdown: null,
   };
 }
 
-/** The card as it is studied: with the picture, which a question must not show. */
+/** The card as it is studied: with the picture and the parts of the kanji, which a question must not show. */
 export function presentCardToStudy(library: ContentLibrary, learner: Learner, character: Character): CardPresentation {
   const picture = library.getPicture(character.symbol);
   const strokes = library.getStrokes(character.symbol);
 
-  return { ...presentCard(library, learner, character), picture: picture ? { ...picture, strokes } : null };
+  return {
+    ...presentCard(library, learner, character),
+    picture: picture ? { ...picture, strokes } : null,
+    breakdown: library.getBreakdown(character.symbol) ?? null,
+  };
 }
 
 // The full sheet about one character

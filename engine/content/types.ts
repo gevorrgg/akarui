@@ -96,6 +96,24 @@ export interface IndexFile {
   symbolsByLevel: Record<KanjiLevel, string>;
 }
 
+/** A simpler character or radical inside a kanji. */
+export interface KanjiPartName {
+  symbol: string;
+  /** Empty when the part has no meaning of its own to tell. */
+  name: string;
+}
+
+/** The simpler parts a kanji is made of, and how they lead to its meaning. */
+export interface KanjiBreakdown {
+  parts: KanjiPartName[];
+  /** A sentence that joins the parts, and which of them has the same reading. May be empty. */
+  explanation: string;
+}
+
+export interface BreakdownsFile {
+  breakdowns: Record<string, KanjiBreakdown>;
+}
+
 /** One shape of a picture, as SVG path data in the 109 by 109 box of the strokes. */
 export interface PictureShape {
   path: string;

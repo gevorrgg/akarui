@@ -68,6 +68,8 @@ data from an earlier version brought up to date.
 A `card` to learn from (an introduction, or `character`) may have a `picture` `{ hint, shapes, strokes }`, otherwise null. All paths are
 in the 109-unit box: draw each shape `{ path, isFilled }` in order, outlined in the accent colour and filled with the soft accent if
 `isFilled`, then the strokes of the kanji in ink. Show `hint` under it.
+It may also have a `breakdown` `{ parts, explanation }`, otherwise null: the simpler parts `{ symbol, name }` the kanji is made of, in order,
+and a line that joins them. `name` and `explanation` may be empty.
 
 A step's `kind` is `introduction` (the `card` of a new character), `word-introduction` (`word`: a new word with its
 reading, meaning and an example), `question` or `summary`.

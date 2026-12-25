@@ -160,11 +160,24 @@ in its lesson. "Learned" stays what it was: a measure of how strong the memories
 
 ## Pictures
 
-40 simple kanji, such as 山, 月 and 魚, have a picture on their card and on their page: a drawing with the strokes of the kanji
+74 kanji that look like something, such as 山, 魚 and 竜, have a picture on their card and on their page: a drawing with the strokes of the kanji
 on top, and a sentence that says what it shows. The picture takes the place of the plain character, so that the same kanji
-is not shown twice. They were drawn for Akarui (`tools/data/pictures.ts`, written to
+is not shown twice. They were drawn for Akarui (`tools/data/pictures.ts` and `picturesOfThings.ts`, written to
 `public/content/pictures.json` by `npm run pictures`). They help to remember and do not claim to be the origin of the
 character. A question never shows one.
+
+## The parts of a kanji
+
+Most kanji are made of simpler ones, and their parts explain them better than a picture: 明 is the sun and the moon, so bright.
+The card and the page of such a kanji show its parts with their names, and a line that joins them. A question never shows them.
+
+- The parts come from KanjiVG. For N5 to N3 they were checked, and the line was written for Akarui (`tools/data/kanjiStories.ts`).
+  Like the pictures, the lines help to remember and do not claim to be the origin of the character.
+- For N2 and beyond there are the parts and, where it is true, the part that shares an on'yomi with the kanji (泳 and 永, both エイ),
+  worked out from the readings in the content. A division that needs a bare stroke is left out.
+- A kanji that cannot be divided into parts with a meaning, such as 年, has no breakdown.
+
+`npm run breakdowns` writes `public/content/breakdowns.json`; `npm run data` does it too.
 
 ## A day
 

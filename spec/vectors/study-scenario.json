@@ -2812,7 +2812,8 @@
       "mainSound": "イチ",
       "strokeCount": 1,
       "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-      "picture": null
+      "picture": null,
+      "breakdown": null
      },
      "speakNow": "イチ"
     },
@@ -3020,7 +3021,8 @@
       "mainSound": "ニ",
       "strokeCount": 2,
       "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-      "picture": null
+      "picture": null,
+      "breakdown": null
      },
      "speakNow": "ニ"
     },
@@ -3552,7 +3554,20 @@
       "mainSound": "よん",
       "strokeCount": 5,
       "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-      "picture": null
+      "picture": null,
+      "breakdown": {
+       "parts": [
+        {
+         "symbol": "囗",
+         "name": "walls"
+        },
+        {
+         "symbol": "儿",
+         "name": "legs"
+        }
+       ],
+       "explanation": "Four walls with a pair of legs inside: a room for four."
+      }
      },
      "speakNow": "よん"
     },
@@ -4016,7 +4031,20 @@
       "mainSound": "ロク",
       "strokeCount": 4,
       "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-      "picture": null
+      "picture": null,
+      "breakdown": {
+       "parts": [
+        {
+         "symbol": "亠",
+         "name": "lid"
+        },
+        {
+         "symbol": "八",
+         "name": "eight, divide"
+        }
+       ],
+       "explanation": "Put a lid on eight and fewer fit inside: six."
+      }
      },
      "speakNow": "ロク"
     },
@@ -4450,7 +4478,8 @@
       "mainSound": "キュウ",
       "strokeCount": 2,
       "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-      "picture": null
+      "picture": null,
+      "breakdown": null
      },
      "speakNow": "キュウ"
     },
@@ -5022,7 +5051,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "六": {
         "symbol": "六",
@@ -5165,7 +5195,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "九": {
         "symbol": "九",
@@ -5278,7 +5309,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -5957,7 +5989,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "四": {
         "symbol": "四",
@@ -6168,7 +6201,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "九": {
         "symbol": "九",
@@ -6281,7 +6315,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -6878,7 +6913,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "一": {
         "symbol": "一",
@@ -7074,7 +7110,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "四": {
         "symbol": "四",
@@ -7285,7 +7322,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -7950,7 +7988,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "六": {
         "symbol": "六",
@@ -8093,7 +8132,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "九": {
         "symbol": "九",
@@ -8206,7 +8246,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -8829,7 +8870,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -9983,7 +10025,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -11593,7 +11636,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -13684,7 +13728,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "二": {
         "symbol": "二",
@@ -13870,7 +13915,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "六": {
         "symbol": "六",
@@ -14013,7 +14059,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -14669,7 +14716,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -17626,7 +17674,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -18220,7 +18269,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -18921,7 +18971,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "九": {
         "symbol": "九",
@@ -19034,7 +19085,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "一": {
         "symbol": "一",
@@ -19230,7 +19282,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -19885,7 +19938,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -20456,7 +20510,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -21136,7 +21191,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -21874,7 +21930,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "二": {
         "symbol": "二",
@@ -22060,7 +22117,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "一": {
         "symbol": "一",
@@ -22256,7 +22314,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -22883,7 +22942,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "一": {
         "symbol": "一",
@@ -23079,7 +23139,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "七": {
         "symbol": "七",
@@ -23266,7 +23327,8 @@
         "mainSound": "なな",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 一 · school grade 1 · no. 115 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "四": {
         "symbol": "四",
@@ -23477,7 +23539,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "六": {
         "symbol": "六",
@@ -23620,7 +23683,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "二": {
         "symbol": "二",
@@ -23806,7 +23870,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -24507,7 +24572,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "一": {
         "symbol": "一",
@@ -24703,7 +24769,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        },
        "九": {
         "symbol": "九",
@@ -24816,7 +24883,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -26734,7 +26802,8 @@
       "mainSound": "イチ",
       "strokeCount": 1,
       "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-      "picture": null
+      "picture": null,
+      "breakdown": null
      },
      "speakNow": "イチ"
     },
@@ -26996,7 +27065,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -27275,7 +27345,20 @@
       "mainSound": "よん",
       "strokeCount": 5,
       "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-      "picture": null
+      "picture": null,
+      "breakdown": {
+       "parts": [
+        {
+         "symbol": "囗",
+         "name": "walls"
+        },
+        {
+         "symbol": "儿",
+         "name": "legs"
+        }
+       ],
+       "explanation": "Four walls with a pair of legs inside: a room for four."
+      }
      },
      "speakNow": "よん"
     },
@@ -27947,7 +28030,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -28201,7 +28285,8 @@
       "mainSound": "ニ",
       "strokeCount": 2,
       "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-      "picture": null
+      "picture": null,
+      "breakdown": null
      },
      "speakNow": "ニ"
     },
@@ -28847,7 +28932,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -29058,7 +29144,20 @@
       "mainSound": "ロク",
       "strokeCount": 4,
       "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-      "picture": null
+      "picture": null,
+      "breakdown": {
+       "parts": [
+        {
+         "symbol": "亠",
+         "name": "lid"
+        },
+        {
+         "symbol": "八",
+         "name": "eight, divide"
+        }
+       ],
+       "explanation": "Put a lid on eight and fewer fit inside: six."
+      }
      },
      "speakNow": "ロク"
     },
@@ -29664,7 +29763,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -29971,7 +30071,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -30689,7 +30790,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -31393,7 +31495,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -32056,7 +32159,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -32685,7 +32789,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -33337,7 +33442,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -33980,7 +34086,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -34643,7 +34750,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -36230,7 +36338,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -36933,7 +37042,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -37689,7 +37799,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -38439,7 +38550,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -39173,7 +39285,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -39869,7 +39982,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -41877,7 +41991,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -42202,7 +42317,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -42935,7 +43051,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -43660,7 +43777,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -44356,7 +44474,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -45118,7 +45237,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -45769,7 +45889,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -46494,7 +46615,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -47159,7 +47281,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -48450,7 +48573,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -49157,7 +49281,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -49962,7 +50087,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -50736,7 +50862,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -51520,7 +51647,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -52296,7 +52424,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -55274,7 +55403,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -55942,7 +56072,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -56785,7 +56916,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -57606,7 +57738,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -59105,7 +59238,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -60337,7 +60471,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -62479,7 +62614,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -64260,7 +64396,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -65662,7 +65799,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -67682,7 +67820,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -68495,7 +68634,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -69323,7 +69463,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -70753,7 +70894,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -71564,7 +71706,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -72378,7 +72521,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -73177,7 +73321,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -74685,7 +74830,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -75492,7 +75638,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -80506,7 +80653,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -81286,7 +81434,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -82051,7 +82200,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -82859,7 +83009,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -83686,7 +83837,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -84534,7 +84686,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -85332,7 +85485,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -86170,7 +86324,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -86993,7 +87148,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -87801,7 +87957,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -88575,7 +88732,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -89410,7 +89568,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -90146,7 +90305,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -90970,7 +91130,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -91797,7 +91958,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -92627,7 +92789,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -93446,7 +93609,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -94275,7 +94439,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -95094,7 +95259,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -95875,7 +96041,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -99070,7 +99237,8 @@
         "M34.2,55.3c7.8-0.5,35.9-2.5,44.1-2.8",
         "M34.2,86.5c10.5-0.8,34.1-2.1,43.8-2.3"
        ]
-      }
+      },
+      "breakdown": null
      },
      "strokes": {
       "symbol": "日",
@@ -100810,7 +100978,8 @@
         "M34.2,55.3c7.8-0.5,35.9-2.5,44.1-2.8",
         "M34.2,86.5c10.5-0.8,34.1-2.1,43.8-2.3"
        ]
-      }
+      },
+      "breakdown": null
      },
      "strokes": {
       "symbol": "日",
@@ -102104,7 +102273,8 @@
         "M34.2,55.3c7.8-0.5,35.9-2.5,44.1-2.8",
         "M34.2,86.5c10.5-0.8,34.1-2.1,43.8-2.3"
        ]
-      }
+      },
+      "breakdown": null
      },
      "strokes": {
       "symbol": "日",
@@ -106096,7 +106266,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -106395,7 +106566,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -107224,7 +107396,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -109016,7 +109189,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -109726,7 +109900,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -110582,7 +110757,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -111524,7 +111700,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -114683,7 +114860,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -115534,7 +115712,8 @@
         "mainSound": "ロク",
         "strokeCount": 4,
         "facts": "N5 · 4 strokes · radical 八 · school grade 1 · no. 93 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -117892,7 +118071,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -119333,7 +119513,8 @@
         "mainSound": "ニ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 二 · school grade 1 · no. 9 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -121174,7 +121355,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -121960,7 +122142,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -124204,7 +124387,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -125097,7 +125281,8 @@
         "mainSound": "イチ",
         "strokeCount": 1,
         "facts": "N5 · 1 strokes · radical 一 · school grade 1 · no. 2 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -125939,7 +126124,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {
@@ -126833,7 +127019,8 @@
         "mainSound": "よん",
         "strokeCount": 5,
         "facts": "N5 · 5 strokes · radical 囗 · school grade 1 · no. 47 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -127601,7 +127788,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {},
@@ -128364,7 +128552,8 @@
         "mainSound": "キュウ",
         "strokeCount": 2,
         "facts": "N5 · 2 strokes · radical 乙 · school grade 1 · no. 55 by use in newspapers",
-        "picture": null
+        "picture": null,
+        "breakdown": null
        }
       },
       "words": {

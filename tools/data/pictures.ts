@@ -3,65 +3,13 @@
  * the strokes, so the kanji can be drawn right on top of it: the peaks of 山 stand on the peaks of a mountain.
  * They are memory aids, not a history of the characters. `npm run pictures` writes public/content/pictures.json.
  */
-import type { KanjiPicture, PictureShape } from '../../engine/content/types.ts';
+import type { KanjiPicture } from '../../engine/content/types.ts';
+import {
+  area, areaBetween, circle, ellipse, line, rectangle, ring, sunRays, tree, type Position,
+} from './pictureShapes.ts';
+import { PICTURES_OF_THINGS } from './picturesOfThings.ts';
 
-type Position = [x: number, y: number];
-
-/** How far the control points of a Bézier curve lie from its ends to make a quarter of a circle. */
-const CIRCLE_CURVE = 0.5523;
-
-const area = (path: string): PictureShape => ({ path, isFilled: true });
-const line = (path: string): PictureShape => ({ path, isFilled: false });
-
-function areaBetween(...corners: Position[]): PictureShape {
-  return area(`M${corners.map(([x, y]) => `${x} ${y}`).join('L')}Z`);
-}
-
-function rectangle(left: number, top: number, right: number, bottom: number): PictureShape {
-  return areaBetween([left, top], [right, top], [right, bottom], [left, bottom]);
-}
-
-function drawEllipse(x: number, y: number, width: number, height: number): string {
-  const round = (value: number) => Math.round(value * 10) / 10;
-  const curve = (...numbers: number[]) => `C${numbers.map(round).join(' ')}`;
-  const [across, down] = [width * CIRCLE_CURVE, height * CIRCLE_CURVE];
-
-  return [
-    `M${round(x - width)} ${y}`,
-    curve(x - width, y - down, x - across, y - height, x, y - height),
-    curve(x + across, y - height, x + width, y - down, x + width, y),
-    curve(x + width, y + down, x + across, y + height, x, y + height),
-    curve(x - across, y + height, x - width, y + down, x - width, y),
-    'Z',
-  ].join('');
-}
-
-const ellipse = (x: number, y: number, width: number, height: number) => area(drawEllipse(x, y, width, height));
-const circle = (x: number, y: number, radius: number) => ellipse(x, y, radius, radius);
-const ring = (x: number, y: number, radius: number) => line(drawEllipse(x, y, radius, radius));
-
-function sunRays(x: number, y: number, from: number, to: number): PictureShape {
-  const rays = Array.from({ length: 12 }, (_, index) => {
-    const angle = index * Math.PI / 6;
-    const at = (distance: number) => `${(x + Math.cos(angle) * distance).toFixed(1)} ${(y + Math.sin(angle) * distance).toFixed(1)}`;
-
-    return `M${at(from)}L${at(to)}`;
-  });
-
-  return line(rays.join(''));
-}
-
-function tree(x: number, top: number, bottom: number, crownWidth: number): PictureShape[] {
-  const height = bottom - top;
-  const trunk = height * 0.07;
-
-  return [
-    areaBetween([x - trunk, top + height * 0.5], [x + trunk, top + height * 0.5], [x + trunk * 1.4, bottom], [x - trunk * 1.4, bottom]),
-    ellipse(x, top + height * 0.37, crownWidth, height * 0.37),
-  ];
-}
-
-export const KANJI_PICTURES: Record<string, KanjiPicture> = {
+const PICTURES_OF_BASIC_KANJI: Record<string, KanjiPicture> = {
   日: { hint: 'The sun, with a line across its middle.', shapes: [circle(56, 56, 41), sunRays(56, 56, 45, 52)] },
   月: { hint: 'A crescent moon.', shapes: [area('M72 6C32 4 6 32 10 62C14 94 56 114 94 88C64 92 44 72 46 48C47 30 58 16 72 6Z')] },
   山: {
@@ -202,7 +150,7 @@ export const KANJI_PICTURES: Record<string, KanjiPicture> = {
     ],
   },
   明: {
-    hint: 'The sun and the moon side by side: bright.',
+    hint: 'The sun and the moon give light together: bright.',
     shapes: [circle(33, 50, 22), sunRays(33, 50, 25, 30), area('M92 6C62 8 48 32 50 58C52 88 78 110 106 94C86 90 76 74 76 50C76 32 82 16 92 6Z')],
   },
   林: { hint: 'Two trees: a small wood.', shapes: [...tree(32, 10, 104, 27), ...tree(75, 8, 104, 30)] },
@@ -213,3 +161,5 @@ export const KANJI_PICTURES: Record<string, KanjiPicture> = {
     shapes: [areaBetween([3, 14], [104, 10], [104, 30], [48, 34], [22, 84], [3, 92]), area('M28 60C36 42 82 40 95 54C105 70 98 94 82 98L42 100C26 96 22 78 28 60Z')],
   },
 };
+
+export const KANJI_PICTURES: Record<string, KanjiPicture> = { ...PICTURES_OF_BASIC_KANJI, ...PICTURES_OF_THINGS };
