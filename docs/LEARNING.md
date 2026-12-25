@@ -57,6 +57,10 @@ Reading and writing advance separately:
 | Confident (sentences) | the word was read right, without options, on 2 different days | Two answers on one day only show short-term memory. A night in between shows more. |
 | Writing the word | Confident, and every kanji in it was written from memory | The word itself must not be the hard part. |
 
+Trouble with writing must not hold reading back, so writing takes at most 35% of a session while reading is
+waiting. With 20 or more writing reviews due, characters that were only traced wait before they are written from
+memory; otherwise a learner who finds writing very hard would owe more reviews every week.
+
 After a miss, that memory steps back: a word is asked on its own before it returns in a sentence, and a
 character is written on its own before it returns in a word.
 
@@ -67,7 +71,7 @@ an unfamiliar kanji in it; its card shows the reading.
 ## A day
 
 1. What is due comes first. Only the room that due reviews leave in a session is used for new material,
-   so the more has piled up, the less is new.
+   so the more has piled up, the less is new. Characters whose meaning was never recalled slow new ones down too.
 2. At most 5 new characters or 5 new words in one session, and no more a day than "New characters a day"
    allows (counted separately for characters and words). A session brings one or the other: words when 3 or
    more characters wait for their first word, otherwise characters.
@@ -96,7 +100,37 @@ Only the date a review is due changes, never the stored memory, so removing the 
   others are waiting.
 - "You often miss these" suggests characters with at least 3 misses that make up a quarter or more of their
   reviews. The app never marks them by itself.
+- In a session of chosen characters only ("Practise these now"), these two limits do not apply.
 
 ## "I already know hiragana"
 
 Marks every character of the script as known. What was already practised keeps its memory as it is.
+
+## Checked by simulation
+
+    node tools/simulation/run.ts [folder of the engine] [new characters a day] [person]
+
+Someone studies 90 days, at most 25 minutes a day, with N5 to N3 and 10 new characters a day. The table is the average of 3 seeds.
+"Known" means at least 80% likely to be remembered a day after the last session. "Before" is the engine without this plan
+(commit 352c677).
+
+| Person | | Characters met | known | can write | Words known | Answers a day | Due at the end of days 26-30, 56-60, 86-90 | Asked before shown |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Weak | before | 133 | 17 | 56 | 78 | 206 | 66, 65, 68 | 667 |
+| | now | 126 | 43 | 57 | 111 | 119 | 17, 16, 18 | 0 |
+| Medium | before | 256 | 75 | 153 | 256 | 208 | 52, 65, 79 | 1254 |
+| | now | 255 | 142 | 194 | 269 | 127 | 8, 9, 10 | 0 |
+| Strong | before | 332 | 153 | 262 | 421 | 206 | 57, 73, 76 | 1612 |
+| | now | 380 | 269 | 320 | 429 | 131 | 5, 6, 7 | 0 |
+| Medium, writing very hard | before | 190 | 60 | 11 | 197 | 194 | 63, 80, 80 | 990 |
+| | now | 164 | 67 | 15 | 180 | 108 | 15, 29, 40 | 0 |
+
+"Due" counts characters with something overdue, by what each version schedules: the old engine also scheduled readings and
+vocabulary for each character, so the two numbers are not quite the same thing. For the learner who finds writing very hard the
+backlog levels off: after 240 days it is 49, all of it writing, which is about one day of practice.
+
+What the simulation led to: the 35% limit and the pause for writing. Without them that learner's writing backlog kept growing.
+
+The simulated memory (`tools/simulation/HumanMemory.ts`) forgets by a half-life, not by the curve of FSRS, and its numbers were
+set before the first run. It still is a guess about people: it finds piled-up reviews and gaps in the plan, but it does not
+prove that people learn better.
