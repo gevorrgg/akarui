@@ -17,11 +17,23 @@ public sealed class RecordedSpeechTests
         return (place[0].GetInt64(), place[1].GetInt64());
     }
 
+    /// <summary>
+    /// Opens the speech pack, or skips the test where it was not made (npm run speech): the pack is
+    /// not in git, so CI has none.
+    /// </summary>
+    /// <returns>The opened pack; the caller disposes it.</returns>
+    private static RecordedSpeech OpenPackOrSkip()
+    {
+        var speech = RecordedSpeech.OpenBundled();
+        Assert.SkipWhen(speech is null, "The speech pack was not made (npm run speech).");
+
+        return speech!;
+    }
+
     [Fact]
     public void ThePackHasEveryPhraseOfItsIndex()
     {
-        using var speech = RecordedSpeech.OpenBundled();
-        Assert.NotNull(speech);
+        using var speech = OpenPackOrSkip();
 
         using var index = JsonDocument.Parse(File.ReadAllBytes(IndexPath));
         var phraseCount = index.RootElement.GetProperty("clips").EnumerateObject().Count();
@@ -37,7 +49,7 @@ public sealed class RecordedSpeechTests
     [InlineData("にほんご")]
     public void AClipDecodesToItsLengthAtFullVolume(string phrase)
     {
-        using var speech = RecordedSpeech.OpenBundled()!;
+        using var speech = OpenPackOrSkip();
         var (_, length) = IndexEntry(phrase);
 
         var samples = speech.Samples(phrase);
@@ -53,7 +65,7 @@ public sealed class RecordedSpeechTests
     [Fact]
     public void APhraseAskedForAgainIsTheSameSound()
     {
-        using var speech = RecordedSpeech.OpenBundled()!;
+        using var speech = OpenPackOrSkip();
 
         var first = speech.Samples("あいさつ");
         var again = speech.Samples("あいさつ");
@@ -67,7 +79,7 @@ public sealed class RecordedSpeechTests
     [InlineData(1.5)]
     public void AnotherPaceChangesTheLength(double speed)
     {
-        using var speech = RecordedSpeech.OpenBundled()!;
+        using var speech = OpenPackOrSkip();
         var samples = speech.Samples("あいさつ")!;
 
         var paced = SpeechAudio.ChangePace(samples, speech.SampleRate, speed);

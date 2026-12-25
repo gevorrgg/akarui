@@ -14,7 +14,7 @@ Every native app loads the same engine bundle, `engine-dist/akarui-engine.js`, a
 Both are .NET 10 apps that share `apps/dotnet/Akarui.Shared` (engine connection, SQLite progress,
 sync, protocol types). The engine runs in Jint, inside the app.
 
-    dotnet test apps/dotnet/Akarui.Shared.Tests
+    (cd apps/dotnet && dotnet test --project Akarui.Shared.Tests)
 
 ### Windows
 

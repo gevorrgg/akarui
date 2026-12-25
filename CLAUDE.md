@@ -46,7 +46,7 @@ Comments and documentation are written in English.
 - Large change (refactoring, engine changes): run every check below.
 
       npm run typecheck && npm test
-      dotnet test apps/dotnet/Akarui.Shared.Tests
+      (cd apps/dotnet && dotnet test --project Akarui.Shared.Tests)
       dotnet build apps/dotnet/Akarui.Linux
       dotnet build apps/dotnet/Akarui.Windows      (compiles only; cannot run on a Mac)
       cd apps/android && ./gradlew testDebugUnitTest assembleDebug
