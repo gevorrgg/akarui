@@ -82,12 +82,12 @@ are not in git. **Keep a copy somewhere safe**: if the key is lost, users have t
 1. Commit and push the tested change to main. Check the CI run, write the release notes
    and create a draft for the exact commit to be tagged:
 
-       gh release create v3.1.0 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.1.0" --notes-file notes.md \
+       gh release create v3.2.0 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.2.0" --notes-file notes.md \
          Akarui-macOS.dmg Akarui-iOS-unsigned.ipa Akarui-android.apk
 
-2. Tag and push: `git tag -a v3.1.0 -m "Akarui 3.1.0" && git push origin v3.1.0`. The Release workflow builds
+2. Tag and push: `git tag -a v3.2.0 -m "Akarui 3.2.0" && git push origin v3.2.0`. The Release workflow builds
    the Windows and Linux files and attaches them to the draft (about 15 minutes).
-3. When the release has all six files, publish it: `gh release edit v3.1.0 --draft=false --latest`.
+3. When the release has all six files, publish it: `gh release edit v3.2.0 --draft=false --latest`.
 
 The workflow can also be started by hand for a tag that exists (Actions › Release › Run workflow).
 

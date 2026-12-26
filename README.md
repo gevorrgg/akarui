@@ -153,8 +153,11 @@ Use **‹** and **›** without opening Akarui. Each widget keeps its own place.
 by hand or let the system advance them periodically. Browsing works offline and never
 counts as a review or changes your study schedule.
 
-**Available in source builds.** Personal decks on Apple devices need a shared App Group.
-Mac builds without a signing team offer built-in decks only.
+**New in 3.2 for Android, iPhone, iPad and Mac.** The [Mac download](#download) offers
+built-in decks only. On Apple devices, personal decks require the app and widget to be
+[signed with the same App Group](docs/BUILDING.md#apple). If you sideload the iPhone
+or iPad app, make sure your signing tool keeps and signs the widget extension.
+
 [Add and configure a widget](docs/WIDGETS.md#add-a-deck) · [See all widget screenshots](docs/checks/widget/README.md)
 
 ### On phones, tablets and Linux
