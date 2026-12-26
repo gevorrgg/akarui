@@ -1,7 +1,9 @@
 #!/bin/bash
 # The README's screenshots of the Mac app, in the light theme, of a learner with 80 days of history.
 #
-#   tools/screenshots/mac.sh <folder>      from the repository's root, after npm run engine && npm run packs
+#   tools/screenshots/mac.sh <folder> [names…]   from the repository's root, after npm run engine && npm run packs
+#
+# With names (such as reader or session), only those screenshots are taken.
 #
 # Builds the Debug app, then launches it once per screenshot with the Debug launch arguments that open
 # a page, a kanji, a session or the Settings window, and captures its windows by number. Nothing is
@@ -11,6 +13,8 @@
 set -euo pipefail
 
 output_folder=$(cd "${1:?Give a folder for the screenshots.}" && pwd)
+shift
+chosen_screenshots=" $* "
 repository_root=$(cd "$(dirname "$0")/../.." && pwd)
 build_folder="${TMPDIR:-/tmp}/akarui-screenshots-build"
 app="$build_folder/Build/Products/Debug/Akarui-macOS.app/Contents/MacOS/Akarui-macOS"
@@ -35,12 +39,20 @@ build_app() {
     CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
 }
 
+# Whether the screenshot was asked for: every one, when no names were given.
+is_chosen() {
+  [ "$chosen_screenshots" = "  " ] || [[ "$chosen_screenshots" == *" $1 "* ]]
+}
+
 # take_screenshot <name> <window> <seconds to wait> [launch arguments…]: the window titled <window>,
 # or the largest one when it is "main", with any sheet on it. The flag without a value comes last:
 # AppKit reads "-name value" pairs, and would take the next argument for its value.
 take_screenshot() {
   local name=$1 window_title=$2 seconds=$3
   shift 3
+  if ! is_chosen "$name"; then
+    return
+  fi
   AKARUI_SAMPLE_BACKUP="$sample_backup" "$app" -AppleLanguages "(en)" -AppleLocale en_US "$@" -AkaruiFreshProgress >/dev/null 2>&1 &
   local app_process=$!
   sleep "$seconds"
@@ -50,7 +62,8 @@ take_screenshot() {
   local windows window_number
   windows=$(swift "$repository_root/tools/screenshots/WindowNumbers.swift" Akarui)
   if [ "$window_title" = main ]; then
-    window_number=$(echo "$windows" | sort -t$'\t' -k2,2nr | head -1 | cut -f1)
+    # The largest by area: the menu bar is wider than the window, but low.
+    window_number=$(echo "$windows" | awk -F'\t' '{ print $2 * $3 "\t" $1 }' | sort -nr | head -1 | cut -f2)
   else
     window_number=$(echo "$windows" | awk -F'\t' -v title="$window_title" '$4 == title { print $1; exit }')
   fi
@@ -68,6 +81,8 @@ take_screenshot cards main 12 -AkaruiStartPage Cards
 take_screenshot character main 14 -AkaruiOpenCharacter 水
 take_screenshot lessons main 12 -AkaruiStartPage Lessons
 take_screenshot reading main 12 -AkaruiStartPage Reading
+# The reader, with 蜘蛛の糸 by Akutagawa: furigana over every kanji the learner has not met.
+take_screenshot reader main 14 -AkaruiStartPage Reading -AkaruiOpenReadingText aozora:000092
 take_screenshot exercises main 12 -AkaruiStartPage Exercises
 take_screenshot progress main 12 -AkaruiStartPage Progress
 take_screenshot session main 16 -AkaruiStartSession YES
