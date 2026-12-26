@@ -57,7 +57,7 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/checks/polish/lessons.png" alt="Hiragana lessons with related rows such as Ka + Ga grouped together">
+      <img src="docs/screenshots/mac-hiragana-lessons.png" alt="Hiragana lessons with related rows such as Ka + Ga grouped together">
       <h3>Start with あいうえお</h3>
       Learn hiragana, then katakana, then kanji. Related sounds share a lesson: first
       かきくけこ, then がぎぐげご. Each alphabet has its own progress. Already know one?
