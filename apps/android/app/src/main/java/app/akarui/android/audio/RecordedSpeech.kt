@@ -1,12 +1,14 @@
 package app.akarui.android.audio
 
 import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.media.PlaybackParams
+import android.util.Log
 import android.util.LruCache
 import org.json.JSONObject
 import java.io.FileInputStream
@@ -28,6 +30,13 @@ import java.util.concurrent.Executors
  * AudioTrack, whose speed changes without changing the pitch.
  */
 class RecordedSpeech private constructor(
+    /**
+     * The recording's place in the APK, kept for as long as the voice: [channel] reads through its file
+     * descriptor, which its finalizer closes once nothing refers to it. Without it every read failed
+     * with "Bad file descriptor" a few moments after launch, and the voices fell silent. Nothing reads
+     * this field, so proguard-rules.pro tells R8 to keep it in release builds.
+     */
+    @Suppress("unused") private val recordingFile: AssetFileDescriptor,
     private val channel: FileChannel,
     private val dataStart: Long,
     private val packetOffsets: LongArray,
@@ -56,7 +65,9 @@ class RecordedSpeech private constructor(
         stopTrack()
 
         worker.execute {
-            val samples = runCatching { decoded[text] ?: decode(clip[0], clip[1]).also { decoded.put(text, it) } }.getOrNull()
+            val samples = runCatching { decoded[text] ?: decode(clip[0], clip[1]).also { decoded.put(text, it) } }
+                .onFailure { error -> Log.w(LOG_TAG, "Could not read the recording of \"$text\"", error) }
+                .getOrNull()
             // A newer phrase was asked for while this one was being read.
             if (samples == null || samples.isEmpty() || thisRequest != request) return@execute
             play(samples, speed, repetitions.coerceAtLeast(1), pauseMillis)
@@ -188,6 +199,7 @@ class RecordedSpeech private constructor(
     }
 
     companion object {
+        private const val LOG_TAG = "AkaruiSpeech"
         private const val FOLDER = "speech"
         private const val PREFIX = "akarui-speech-"
         private const val INDEX_SUFFIX = "-index.json"
@@ -288,7 +300,7 @@ class RecordedSpeech private constructor(
                 if (place.length() == 2) clips[phrase] = intArrayOf((place.getLong(0) * scale).toInt(), (place.getLong(1) * scale).toInt())
             }
 
-            RecordedSpeech(channel, dataStart, offsets, framesPerPacket, primingFrames, sampleRate, clips)
+            RecordedSpeech(file, channel, dataStart, offsets, framesPerPacket, primingFrames, sampleRate, clips)
         }.getOrNull()
 
         /** The identification header Android's Opus decoder expects (RFC 7845): mono, no pre-skip. */

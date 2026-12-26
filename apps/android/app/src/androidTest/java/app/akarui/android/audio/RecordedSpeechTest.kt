@@ -32,6 +32,24 @@ class RecordedSpeechTest {
         }
     }
 
+    /**
+     * The app opens its voices at launch and speaks long after: a garbage collection in between must not
+     * close the recording (it once did, and the voices fell silent while the checks above still passed).
+     */
+    @Test
+    fun aVoiceStillSpeaksAfterAGarbageCollection() {
+        val speech = RecordedSpeech.open(context, "female")
+        assertNotNull(speech)
+
+        repeat(3) {
+            Runtime.getRuntime().gc()
+            System.runFinalization()
+        }
+
+        val (samples, _) = speech!!.decodeForCheck("ねこ")!!
+        assertTrue("ねこ should still decode after a garbage collection", samples.isNotEmpty())
+    }
+
     private fun checkClips(voice: String) {
         val speech = RecordedSpeech.open(context, voice)
         assertNotNull("The $voice voice should open", speech)
