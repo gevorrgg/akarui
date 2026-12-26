@@ -179,7 +179,7 @@ library. Details per platform are in [docs/BUILDING.md](docs/BUILDING.md); makin
 | `spec/` | The engine protocol, the shared design tokens, and test vectors every platform checks |
 | `packaging/` | Flatpak, AppImage and MSIX packaging |
 | `scripts/` | Builds and starts each app |
-| `tools/` | Builds the content, the font, the voices, the engine test vectors; `tools/reading/` the reading library; `tools/simulation/` 90 days of a simulated learner |
+| `tools/` | Builds the content, the font, the voices, the engine test vectors; `tools/reading/` the reading library; `tools/simulation/` 90 days of a simulated learner; `tools/screenshots/` the README's screenshots |
 | `tests/` | Unit tests of the logic and the engine |
 
 How the pieces fit together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); what works, what has
@@ -190,6 +190,16 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
     npm run typecheck
     npm test                     logic, content and the built engine
     (cd apps/dotnet && dotnet test --project Akarui.Shared.Tests)
+
+### Take the screenshots
+
+    tools/screenshots/mac.sh <folder>
+
+On a Mac in the light theme, this builds the app, fills it with 80 simulated days of study and
+captures each page: learn, cards, a kanji, lessons, reading, exercises, progress, a study session and
+the Sound settings. Only Akarui's own window is captured. Resize them to at most 1,600 pixels wide
+(`sips -Z 1600 <file>`) and put them in `docs/screenshots/`. The other platforms are in
+[docs/RELEASING.md](docs/RELEASING.md#screenshots).
 
 ### Rebuild the content
 
