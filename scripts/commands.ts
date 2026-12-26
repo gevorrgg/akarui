@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import type { SpawnSyncReturns } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { PACK_FILE, PROJECT_DIRECTORY } from '../tools/reading/paths.ts';
+import { PROJECT_DIRECTORY } from '../tools/reading/paths.ts';
 
 export { PROJECT_DIRECTORY };
 export const IS_WINDOWS = process.platform === 'win32';
@@ -104,17 +104,11 @@ export function buildEngine(): void {
   runNpm('run', 'engine');
 }
 
-export function hasReadingLibrary(): boolean {
-  return existsSync(PACK_FILE);
-}
-
-/** Says how to add the reading library; the app works without it. */
-export function mentionMissingReadingLibrary(): void {
-  if (hasReadingLibrary()) {
-    return;
-  }
-
-  console.log('\nThe reading library is not built, so the Reading page will have no texts. To add them, run once:');
-  console.log('  npm run reading:acquire');
-  console.log('  npm run reading');
+/**
+ * Downloads the two natural voices and the reading library into content-packs/ (npm run packs), once:
+ * files already there and intact are kept. Every app bundles them.
+ */
+export function downloadContentPacks(): void {
+  announce('Getting the voices and the reading library (only once: about 190 MB)');
+  runNpm('run', 'packs');
 }

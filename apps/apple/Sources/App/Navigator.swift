@@ -101,8 +101,27 @@ final class Navigator {
         #endif
     }
 
-    var study: StudyRequest?
-    var openCharacter: String?
+    var study: StudyRequest? = Navigator.startsWithSession ? StudyRequest(onlySymbols: nil) : nil
+    var openCharacter: String? = Navigator.startCharacter
+
+    /// In Debug builds, `-AkaruiStartSession YES` starts a session at once, so that a session can be
+    /// looked at (and its screenshots taken) without clicking.
+    private static var startsWithSession: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "AkaruiStartSession")
+        #else
+        return false
+        #endif
+    }
+
+    /// In Debug builds, `-AkaruiOpenCharacter 水` opens that character's card at once.
+    private static var startCharacter: String? {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "AkaruiOpenCharacter")
+        #else
+        return nil
+        #endif
+    }
 
     /// Reading or Exercises opened from Learn, on a screen too narrow for them to be tabs.
     var pageOverLearn: AppPage?

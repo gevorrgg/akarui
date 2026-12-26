@@ -120,3 +120,6 @@ temporary one by that name, which a test can relaunch the app to find again. Wit
 `-AkaruiFreshProgress`, the environment variable `AKARUI_SAMPLE_BACKUP=<path>` restores that backup
 into the temporary database: the README's screenshots show 80 simulated days made with
 `node tests/makeSampleBackup.ts <path>` (see [RELEASING.md](RELEASING.md#screenshots)).
+Debug builds also open where a screenshot needs them: `-AkaruiStartPage <page>` on a page,
+`-AkaruiOpenSettings YES` with the Settings window, `-AkaruiStartSession YES` in a study session and
+`-AkaruiOpenCharacter <kanji>` on that character's page.

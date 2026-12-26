@@ -91,11 +91,13 @@ The README's screenshots show a learner with 80 simulated days of history. Make 
   (`xcrun simctl status_bar booted override --time 9:41 …`), run the UI test
   `StudyFlowUITests/testScreenshotsOfALearnerWithHistory` with `TEST_RUNNER_AKARUI_SAMPLE_BACKUP`
   (the backup) and `TEST_RUNNER_AKARUI_SHOTS` (a folder for the screenshots).
-- **Mac**: copy the backup into the app's container
-  (`~/Library/Containers/app.akarui.Akarui/Data/tmp/`), and run `ReadmeScreenshotsUITests` with
-  `TEST_RUNNER_AKARUI_SAMPLE_BACKUP` pointing there and `CODE_SIGN_IDENTITY=-`. The Mac test runner
-  cannot write outside its sandbox, so take the screenshots from the result bundle:
-  `xcrun xcresulttool export attachments --path <result>.xcresult --output-path <folder>`.
+- **Mac**, in the light theme: `tools/screenshots/mac.sh <folder>` builds a Debug app, restores the
+  sample into a temporary progress database, opens each page with the launch arguments of
+  [BUILDING.md](BUILDING.md#apple) and captures only Akarui's own window (`screencapture -l`).
+  Set System Settings › Appearance to Light first, and pick the Sound pane in Settings once by hand:
+  the Settings window reopens on the pane last used. The UI test `ReadmeScreenshotsUITests` does the
+  same through Xcode, once UI automation is allowed (`sudo automationmodetool
+  enable-automationmode-without-authentication`).
 - **Android**: push the backup to the emulator's Download folder, restore it in Settings › Restore,
   and take `adb exec-out screencap -p`.
 - **Linux**: run the app in Xvfb (the Docker image of [BUILDING.md](BUILDING.md#linux)) and capture

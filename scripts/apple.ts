@@ -5,11 +5,10 @@ import {
   RunError,
   announce,
   buildEngine,
-  hasReadingLibrary,
+  downloadContentPacks,
   readOutput,
   requireProgram,
   run,
-  runNpm,
 } from './commands.ts';
 
 const APPLE_DIRECTORY = join(PROJECT_DIRECTORY, 'apps', 'apple');
@@ -52,20 +51,9 @@ function prepareXcodeProject(): void {
   requireProgram('xcodebuild', ['-version'], 'Xcode is missing: install it from the App Store and open it once.');
   requireProgram('xcodegen', ['--version'], 'XcodeGen is missing: install it with: brew install xcodegen');
   buildEngine();
-  buildReadingLibraryWhenMissing();
+  downloadContentPacks();
   announce('Generating the Xcode project');
   run('xcodegen', [], { directory: APPLE_DIRECTORY });
-}
-
-/** Unlike the other apps, the Xcode project always bundles the reading library. */
-function buildReadingLibraryWhenMissing(): void {
-  if (hasReadingLibrary()) {
-    return;
-  }
-
-  announce('Building the reading library (only once: a download of about 100 MB, then a few minutes)');
-  runNpm('run', 'reading:acquire');
-  runNpm('run', 'reading');
 }
 
 function buildScheme(scheme: string, destination: string, buildSettings: string[] = []): void {

@@ -13,7 +13,7 @@ import {
   RunError,
   announce,
   buildEngine,
-  mentionMissingReadingLibrary,
+  downloadContentPacks,
   readOutput,
   run,
 } from './commands.ts';
@@ -43,7 +43,7 @@ interface AndroidTools {
 export async function runAndroid(): Promise<void> {
   const tools = findAndroidTools();
   buildEngine();
-  mentionMissingReadingLibrary();
+  downloadContentPacks();
 
   const hasDevice = findConnectedDevice(tools) !== null;
 

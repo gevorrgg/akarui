@@ -5,7 +5,7 @@ import {
   PROJECT_DIRECTORY,
   announce,
   buildEngine,
-  mentionMissingReadingLibrary,
+  downloadContentPacks,
   requireProgram,
   run,
 } from './commands.ts';
@@ -20,7 +20,7 @@ const LINUX_PACKAGES_ADVICE = `The Linux app needs the .NET 10 SDK, GTK 4 and li
 export function runWindows(): void {
   requireProgram('dotnet', ['--version'], DOTNET_ADVICE);
   buildEngine();
-  mentionMissingReadingLibrary();
+  downloadContentPacks();
   announce('Building and starting the Windows app');
   run('dotnet', ['run', '--project', 'Akarui.Windows', '-c', 'Release'], { directory: DOTNET_DIRECTORY });
 }
@@ -33,7 +33,7 @@ export function runLinux(): void {
 
   requireProgram('dotnet', ['--version'], LINUX_PACKAGES_ADVICE);
   buildEngine();
-  mentionMissingReadingLibrary();
+  downloadContentPacks();
   announce('Building and starting the Linux app');
   run('dotnet', ['run', '--project', 'Akarui.Linux', '-c', 'Release'], { directory: DOTNET_DIRECTORY });
 }
@@ -43,7 +43,7 @@ function runLinuxInsideWindows(): void {
   requireProgram('wsl.exe', ['--exec', 'true'], 'On Windows the Linux app runs in WSL. Install it with: wsl --install');
   requireLinuxPackagesInWsl();
   buildEngine();
-  mentionMissingReadingLibrary();
+  downloadContentPacks();
   announce('Building and starting the Linux app in WSL');
 
   // Build files stay inside Linux: faster there, and apart from those of the Windows app.

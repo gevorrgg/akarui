@@ -13,7 +13,7 @@ and keeps your progress on your own devices.
 [![CI](https://github.com/gevorrgg/akarui/actions/workflows/ci.yml/badge.svg)](https://github.com/gevorrgg/akarui/actions/workflows/ci.yml)
 ![Platforms](https://img.shields.io/badge/platforms-iOS%20·%20macOS%20·%20Android%20·%20Windows%20·%20Linux-555)
 
-<img src="docs/screenshots/mac-progress.png" width="820" alt="Akarui on a Mac: the Progress page">
+<img src="docs/screenshots/mac-cards.png" width="860" alt="Akarui on a Mac: every kanji of JLPT N5, those learned underlined">
 
 </div>
 
@@ -30,6 +30,24 @@ and keeps your progress on your own devices.
 
 Every download has everything inside: all 5,000 kanji, the two natural voices and the reading library.
 Nothing else is downloaded later. All files are on the [releases page](https://github.com/gevorrgg/akarui/releases).
+
+### Or build it and run it yourself
+
+One script builds any of the apps from this repository and starts it. It installs the packages,
+builds the learning engine, downloads the voices and the reading library once, and says exactly what
+to install when a tool is missing.
+
+| On | Command | Starts |
+| --- | --- | --- |
+| Windows | double-click `scripts\run.cmd`, or `.\scripts\run` | the Windows app |
+| Windows | `.\scripts\run linux` | the Linux app in WSL, its window on the Windows desktop |
+| Mac | `scripts/run.sh` | the Mac app |
+| Mac | `scripts/run.sh ios` | the iPhone app in the simulator |
+| Linux | `scripts/run.sh` | the Linux app |
+| any of them | `scripts/run.sh android` (`.\scripts\run android` on Windows) | the Android app on a connected phone, or else on an emulator, which it creates the first time |
+
+It needs Node.js, plus the platform's own tools: the .NET 10 SDK for Windows and Linux, Xcode and
+XcodeGen on a Mac, the Android SDK or Android Studio for Android. The steps are in `scripts/`.
 
 ## What makes it different
 
@@ -62,33 +80,53 @@ dictionaries; see [Data and licences](#data-and-licences).
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/iphone-learn.png" alt="Learn page on iPhone"></td>
-    <td><img src="docs/screenshots/iphone-character.png" alt="A kanji with its picture, readings, stars and stroke order"></td>
-    <td><img src="docs/screenshots/iphone-lessons.png" alt="Lessons of JLPT N5"></td>
-    <td><img src="docs/screenshots/iphone-settings-voice.png" alt="Choosing the female or male voice"></td>
+    <td width="50%"><img src="docs/screenshots/mac-learn.png" alt="Learn: what is due today and the days studied"></td>
+    <td width="50%"><img src="docs/screenshots/mac-character.png" alt="A kanji with its picture, readings, stars and stroke order"></td>
   </tr>
   <tr>
-    <td align="center">Today's study</td>
-    <td align="center">Every kanji explained</td>
-    <td align="center">Small themed lessons</td>
-    <td align="center">Female or male voice</td>
+    <td align="center"><b>Learn</b>: what is due today, and every day studied</td>
+    <td align="center"><b>Every kanji explained</b>: picture, readings, sound, stroke order</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/mac-session.png" alt="A question in a study session"></td>
+    <td><img src="docs/screenshots/mac-reading.png" alt="The reading library with Quick Reading"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Study sessions</b> of reading, listening, writing and meaning questions</td>
+    <td align="center"><b>Reading library</b>: 3,201 texts, and Quick Reading picks one for you</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/mac-exercises.png" alt="Exercises: sessions to start"></td>
+    <td><img src="docs/screenshots/mac-progress.png" alt="Progress: answers, retention and study days"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Exercises</b>: handwriting, listening, weak spots, one JLPT level</td>
+    <td align="center"><b>Progress</b>: what you know, how well you remember, when you studied</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/mac-settings-sound.png" alt="Settings: the female or male natural voice"></td>
+    <td><img src="docs/screenshots/mac-progress-dark.png" alt="Progress in the dark theme"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Two natural voices</b>, female and male</td>
+    <td align="center"><b>Light and dark</b>, in eight colours</td>
   </tr>
 </table>
 
-<img src="docs/screenshots/mac-reader.png" alt="Reading a text on the Mac" width="49%"> <img src="docs/screenshots/mac-session.png" alt="A question on the Mac: the reading of a word in a sentence" width="49%">
+On iPhone and iPad, Android and Linux:
 
 <table>
   <tr>
+    <td><img src="docs/screenshots/iphone-learn.png" alt="Learn page on iPhone"></td>
+    <td><img src="docs/screenshots/iphone-character.png" alt="A kanji on iPhone"></td>
+    <td><img src="docs/screenshots/iphone-lessons.png" alt="Lessons of JLPT N5 on iPhone"></td>
+    <td><img src="docs/screenshots/iphone-settings-voice.png" alt="Choosing the voice on iPhone"></td>
     <td><img src="docs/screenshots/android-progress.png" alt="Progress on Android"></td>
     <td><img src="docs/screenshots/android-voice-menu.png" alt="Voice menu on Android"></td>
-    <td width="60%"><img src="docs/screenshots/linux-reading.png" alt="The reading library on Linux"></td>
-  </tr>
-  <tr>
-    <td align="center">Android</td>
-    <td align="center">Android</td>
-    <td align="center">Linux</td>
   </tr>
 </table>
+
+<img src="docs/screenshots/linux-reading.png" alt="The reading library on Linux (GTK 4 and libadwaita)" width="100%">
 
 ## How it teaches
 
@@ -121,18 +159,8 @@ show what the engine returns and save the changes it reports.
     npm run engine     builds engine-dist/akarui-engine.js, which every app loads
     npm run packs      downloads the voices and the reading library (about 190 MB), which are not in git
 
-Then one command builds an app and starts it:
-
-| App | On Windows | On a Mac | On Linux |
-| --- | --- | --- | --- |
-| Windows | `.\scripts\run windows` | | |
-| Linux | `.\scripts\run linux` (in WSL) | | `scripts/run.sh linux` |
-| Mac | | `scripts/run.sh macos` | |
-| iPhone (simulator) | | `scripts/run.sh ios` | |
-| Android | `.\scripts\run android` | `scripts/run.sh android` | `scripts/run.sh android` |
-
-Without a name it runs the app for this computer, and it says what to install when a tool is missing.
-The apps also build without the packs: they then speak with the device's voice and have no reading
+`scripts/run.sh` and `scripts\run.cmd` do these steps themselves before they build and start an app
+(see [Or build it and run it yourself](#or-build-it-and-run-it-yourself)). The apps also build without the packs: they then speak with the device's voice and have no reading
 library. Details per platform are in [docs/BUILDING.md](docs/BUILDING.md); making a release is in
 [docs/RELEASING.md](docs/RELEASING.md).
 
@@ -179,6 +207,13 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 Hand-made content is in `tools/data/`: corrections such as which reading to teach first (`curated.ts`),
 the lessons of N5 to N2 (`curatedLessons.ts`), the sentences about the parts of kanji (`kanjiStories.ts`)
 and the pictures (`pictures.ts`, `picturesOfThings.ts`).
+
+## Licence
+
+Akarui's code and its own content are under the [PolyForm Noncommercial License 1.0.0](LICENSE.md):
+free to use, study, change and share for any noncommercial purpose, by individuals and by
+noncommercial organizations such as schools and charities. Commercial use needs the author's
+permission. The data and voices below keep their own licences and terms.
 
 ## Data and licences
 
