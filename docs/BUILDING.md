@@ -85,6 +85,9 @@ The device tests replay `spec/vectors/study-scenario.json` through QuickJS, stud
 open every page, and lay a session out on a simulated half-opened foldable (book and tabletop) with
 `androidx.window:window-testing`. **They erase the app's progress on the device they run on.**
 
+The APK includes the [Card Deck widget](WIDGETS.md). Use a disposable launcher profile for
+widget tests. Rebuild the shared answer catalogue with `npm run decks` after content changes.
+
 ## Apple
 
 Needs a Mac with Xcode 26 or later (for Liquid Glass and the Icon Composer icon) and
@@ -103,6 +106,14 @@ One SwiftUI code base builds the iPhone and iPad app (`Akarui-iOS`) and the Mac 
 The engine runs in JavaScriptCore; progress is kept in SQLite. Choose your team under Signing before
 running on a device. The app icon is `Resources/AppIcon.icon` (Icon Composer: light, dark, tinted and
 clear from one file).
+
+XcodeGen embeds a matching `CardWidget-iOS` or `CardWidget-macOS` extension. Set the **same**
+`DEVELOPMENT_TEAM` for the app and extension and, if needed, override `AKARUI_APP_ID` at project
+level. The extension ID is the app ID plus `.CardDeck`. For iOS devices, enable the App Groups
+capability for **both** identifiers and provision `group.<app ID>.cards`. On macOS the signed build
+uses the team-prefixed group `<team ID>.<app ID>.cards`. A Mac build without a team uses local
+sandbox entitlements instead: bundled decks only, no access to personal data. The iOS simulator
+can exercise sharing without a device certificate. See [widget checks and signing](WIDGETS.md).
 
 Tests:
 

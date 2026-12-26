@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="deck_radius">24dp</dimen>
+    <bool name="deck_loop">true</bool>
+    <color name="deck_background">@color/page</color>
+    <color name="deck_primary">#182033</color>
+    <color name="deck_secondary">#47546A</color>
+    <color name="deck_accent">@color/accent</color>
+    <string name="widget_title">Card deck</string>
+    <string name="widget_description">Swipe through one lesson or your difficult cards. Tap a character to reveal its answer.</string>
+    <string name="widget_edit">Choose a deck</string>
+    <string name="widget_previous">Previous card</string>
+    <string name="widget_next">Next card</string>
+</resources>

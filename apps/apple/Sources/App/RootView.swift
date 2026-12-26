@@ -36,6 +36,7 @@ struct RootView: View {
             state.useDeviceColorScheme(colorScheme)
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active && state.startup == .ready { state.engine.refreshWidgetDecks() }
             syncWhenGoingToBackground(phase)
         }
     }

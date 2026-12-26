@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="#features">Features</a> ·
+  <a href="#card-deck-widget">Card Deck widget</a> ·
   <a href="#download">Download</a> ·
   <a href="#or-build-it-and-run-it-yourself">Run it yourself</a> ·
   <a href="#how-it-teaches">How it teaches</a> ·
@@ -128,6 +129,33 @@
 - **Native controls.** Use a pen, finger, mouse or keyboard. Choose a light or [dark appearance](docs/screenshots/mac-progress-dark.png)
   and one of eight accent colours. On Mac, the [sidebar hides in narrow windows](docs/checks/sidebar/full-column-cards.png);
   [open it by hand](docs/checks/sidebar/manual-cards.png) and it stays open while you navigate.
+
+### Card Deck widget
+
+Keep **one card at a time** on your Home Screen or Mac desktop. Choose a lesson from
+**My Lessons**, follow **Difficult Cards** as it changes, or browse an alphabet or JLPT level.
+Tap きゅ to reveal *kyu*, or 水 to see *みず · water*. Tap again to hide the answer.
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/checks/widget/ios-configured.png" alt="iPhone widget settings with Difficult Cards, answers shown and a 30-minute interval"></td>
+    <td width="25%"><img src="docs/checks/widget/ios-both-visible.png" alt="Two independent iPhone widgets showing 水 from Difficult Cards and きゃ from a personal lesson"></td>
+    <td width="25%"><img src="docs/checks/widget/android-answer.png" alt="An Android widget showing the second card in a hiragana lesson, きゅ, with its reading kyu"></td>
+    <td width="25%"><img src="docs/checks/widget/android-dark.png" alt="Small and medium Android widgets in dark mode, each showing one card"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>iPhone · Choose a deck and when to show answers</sub></td>
+    <td colspan="2" align="center"><sub>Android · Swipe vertically or use the arrows</sub></td>
+  </tr>
+</table>
+
+Use **‹** and **›** without opening Akarui. Each widget keeps its own place. Turn cards
+by hand or let the system advance them periodically. Browsing works offline and never
+counts as a review or changes your study schedule.
+
+**Available in source builds.** Personal decks on Apple devices need a shared App Group.
+Mac builds without a signing team offer built-in decks only.
+[Add and configure a widget](docs/WIDGETS.md#add-a-deck) · [See all widget screenshots](docs/checks/widget/README.md)
 
 ### On phones, tablets and Linux
 
@@ -271,7 +299,7 @@ from `docs/checks/`. See [release screenshots](docs/RELEASING.md#screenshots).
 
     npm run data              downloads the datasets once, about 50 MB, and builds the content, lessons and parts
     npm run data:everyday     rebuilds only the everyday words written in kana
-    npm run decks             rebuilds only the lessons
+    npm run decks             rebuilds the lessons and the widget's offline card catalogue
     npm run breakdowns        rebuilds only the parts of each kanji and their sentences
     npm run pictures          rebuilds only the pictures of simple kanji
     npm run font              cuts the font down to the characters in use

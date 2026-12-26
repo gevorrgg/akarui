@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:minWidth="500dp"
+    android:minHeight="500dp"
+    android:orientation="vertical"
+    android:background="@color/deck_background"
+    android:paddingHorizontal="12dp"
+    android:paddingTop="8dp"
+    android:layoutDirection="ltr">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/deck_title"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:gravity="center_vertical"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="@color/deck_primary"
+            android:maxLines="1"
+            android:textSize="13sp"
+            android:ellipsize="end" />
+        <TextView
+            android:id="@+id/deck_number"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:textColor="@color/deck_secondary"
+            android:maxLines="1"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/deck_face"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:background="?android:attr/selectableItemBackgroundBorderless">
+        <TextView
+            android:id="@+id/deck_character"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="16sp"
+            android:autoSizeMaxTextSize="84sp"
+            android:autoSizeStepGranularity="2sp"
+            android:maxLines="1"
+            android:textColor="@color/deck_primary" />
+        <TextView
+            android:id="@+id/deck_answer"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:includeFontPadding="false"
+            android:gravity="center"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="10sp"
+            android:autoSizeMaxTextSize="17sp"
+            android:autoSizeStepGranularity="1sp"
+            android:maxLines="2"
+            android:textColor="@color/deck_secondary" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/deck_controls"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/deck_back"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:src="@drawable/deck_arrow"
+            android:rotation="180"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/widget_previous" />
+        <ImageButton
+            android:id="@+id/deck_next"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:src="@drawable/deck_arrow"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/widget_next" />
+    </LinearLayout>
+</LinearLayout>

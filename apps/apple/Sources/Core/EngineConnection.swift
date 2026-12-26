@@ -21,6 +21,7 @@ final class EngineConnection: @unchecked Sendable {
     private var hasAudio = false
     private var needsReload = false
     private var libraryPages = LibraryPages()
+    private var widgetPublisher: WidgetDeckPublisher?
 
     private init(progress: ProgressDatabase, bundle: Bundle) {
         self.progress = progress
@@ -28,8 +29,10 @@ final class EngineConnection: @unchecked Sendable {
     }
 
     /// Loads the engine and opens it with the saved progress.
-    static func start(progress: ProgressDatabase, hasAudio: Bool, bundle: Bundle = .main) async throws -> EngineConnection {
+    static func start(progress: ProgressDatabase, hasAudio: Bool, bundle: Bundle = .main,
+                      widgetPublisher: WidgetDeckPublisher? = nil) async throws -> EngineConnection {
         let connection = EngineConnection(progress: progress, bundle: bundle)
+        connection.widgetPublisher = widgetPublisher
 
         try await connection.onEngineQueue {
             try connection.load()
@@ -230,8 +233,29 @@ final class EngineConnection: @unchecked Sendable {
         if command == "open" || command == "audio.set" {
             hasAudio = arguments["hasAudio"]?.boolValue ?? false
         }
+        if command == "open" || response["changes"]?.arrayValue.isEmpty == false {
+            publishWidgetSnapshot()
+        }
 
         return response["result"] ?? .null
+    }
+
+    /// Recheck time-sensitive collections such as recent mix-ups on foreground,
+    /// even when there was no local edit and no sync file to merge.
+    func refreshWidgetDecks() {
+        queue.async { [weak self] in self?.publishWidgetSnapshot(recheckStorage: true) }
+    }
+
+    private func publishWidgetSnapshot(recheckStorage: Bool = false) {
+        guard !needsReload else { return }
+        widgetPublisher?.update(recheckStorage: recheckStorage) {
+            let request = try requestText("widget.snapshot", [:])
+            let response = try JSONDecoder().decode(PageResponse<WidgetDeckSnapshot>.self, from: invoke(request))
+            guard response.ok, response.changes.isEmpty, let snapshot = response.result else {
+                throw readError(response.error ?? .null)
+            }
+            return snapshot
+        }
     }
 
     private func invoke(_ requestText: String) throws -> Data {

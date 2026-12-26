@@ -435,6 +435,14 @@ combines both directions of a pair within one script. It requires three mix-ups 
 use their counts. The two real cards, their sounds and a six-question contrast drill are
 available on demand. Drilling the complete list creates separate rounds for each script.
 
+## Looking at a widget is not practice
+
+The [Card Deck widget](WIDGETS.md) uses the same Difficult Cards selection as the app.
+Often Confused contains the distinct members of qualifying pairs. Recently Learned uses the
+last 20 symbols with a learning date, not just an introduction. Viewing an unlearned card,
+revealing an answer or advancing the deck does not introduce a symbol, schedule a review,
+spend the daily allowance, count as activity or contribute to accuracy.
+
 ## Cards exams
 
 An exam snapshots the active shelf and intersects it with search and the selected strength

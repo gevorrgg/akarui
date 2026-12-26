@@ -76,12 +76,17 @@ function describeGroup(script: KanaScript, group: 'basic' | 'combined', enabled:
   return active.length === included.length ? scriptName : `${scriptName} · Only ${active[0]} rows in regular sessions.`;
 }
 
+/** Lessons and the offline card catalog use the same family IDs, names and sound boundaries. */
+export function listKanaLessons(library: ContentLibrary, script: KanaScript) {
+  return getKanaFamilies(script).map(family => makeLesson(library, family));
+}
+
 /** Every family can be opened explicitly, even outside the groups enabled for regular sessions. */
 export function describeKanaLessons<Summary extends { learnedCount: number; count: number }>(
   library: ContentLibrary, script: KanaScript, enabled: KanaGroup[], search: string, custom: Deck[],
   present: (lesson: Deck) => Summary,
 ) {
-  const lessons = getKanaFamilies(script).map(family => makeLesson(library, family));
+  const lessons = listKanaLessons(library, script);
 
   if (search) {
     // Search whole sounds and their prefixes. "ka" should find the Ka row, not every row of Katakana.

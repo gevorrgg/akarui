@@ -1,5 +1,6 @@
 /** Difficult cards: the ones the learner marked "Repeat more often", and the ones worth marking. */
 import { FEWEST_MISSES_TO_SUGGEST, LEAST_MISS_SHARE_TO_SUGGEST } from '../../training/learningPlan.ts';
+import { getScript } from '../../training/progress.ts';
 import { DAY } from '../../core/dates.ts';
 import { getMainSoundOf } from '../presentation.ts';
 import { sum } from '../../core/numbers.ts';
@@ -32,6 +33,24 @@ function repeatMoreOften(context: EngineContext, request: EngineRequest): unknow
 }
 
 export function describeRepeats(context: EngineContext) {
+  const { marked, suggested, confused, practiceSymbols } = difficultGroups(context);
+  context.ensureSymbolsLoaded(practiceSymbols);
+
+  return {
+    confused: confused.map(({ symbols, count }) => {
+      const cards = symbols.map(symbol => context.library.get(symbol));
+      const labels = cards.map(card => card.romaji || card.meanings[0] || '');
+      const sounds = cards.map(card => getMainSoundOf(context.library, context.requireLearner(), card));
+      return { symbols, count, labels, sounds };
+    }),
+    practiceSymbols,
+    marked: marked.map(symbol => presentDifficultCharacter(context, symbol)),
+    suggested: suggested.map(symbol => presentDifficultCharacter(context, symbol)),
+  };
+}
+
+/** The widget needs exactly the same selection as Difficult Cards, without loading dictionary levels. */
+export function difficultGroups(context: EngineContext) {
   const learner = context.requireLearner();
   const marked = learner.symbolsRepeatedMoreOften.filter(symbol => learner.isIntroduced(symbol));
   const examMisses = learner.exams.filter(exam => context.now - exam.finishedAt <= 30 * DAY)
@@ -49,14 +68,7 @@ export function describeRepeats(context: EngineContext) {
 
   const confused = confusionPairs(context);
   const practiceSymbols = [...new Set([...marked, ...suggested, ...confused.flatMap(pair => pair.symbols)])];
-  context.ensureSymbolsLoaded(practiceSymbols);
-
-  return {
-    confused,
-    practiceSymbols,
-    marked: marked.map(symbol => presentDifficultCharacter(context, symbol)),
-    suggested: suggested.map(symbol => presentDifficultCharacter(context, symbol)),
-  };
+  return { marked, suggested, confused, practiceSymbols };
 }
 
 /** Combine both directions. A one-off miss never interrupts study; old pairs fall away. */
@@ -81,13 +93,10 @@ function confusionPairs(context: EngineContext) {
       .map(memory => memory.reviewCount)));
     return count >= 5 || count >= attempts * 0.05;
   }).sort((first, second) => second.last - first.last || second.count - first.count)
-    .slice(0, MOST_SUGGESTIONS).flatMap(({ symbols, count }) => {
-      context.ensureSymbolsLoaded(symbols);
-      const cards = symbols.flatMap(symbol => context.library.find(symbol) ?? []);
-      if (cards.length !== 2 || cards[0].script !== cards[1].script) return [];
-      const labels = cards.map(card => card.romaji || card.meanings[0] || '');
-      const sounds = cards.map(card => getMainSoundOf(context.library, learner, card));
-      return [{ symbols, count, labels, sounds }];
+    .slice(0, MOST_SUGGESTIONS).filter(({ symbols }) => {
+      const { library } = context;
+      const bothInCourse = symbols.every(symbol => library.has(symbol) || library.getLevel(symbol) !== undefined);
+      return bothInCourse && getScript(symbols[0], library) === getScript(symbols[1], library);
     });
 }
 

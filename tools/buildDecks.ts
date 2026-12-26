@@ -3,16 +3,19 @@
  * (see tools/data/lessons.ts), and the meanings of every kanji, kept once, for searching lessons by them.
  *
  * The lessons are the learning plan, so this also puts the kanji of index.json in the order of the
- * lessons, which is the order in which the engine introduces them.
+ * lessons, which is the order in which the engine introduces them. Widget answers and sources
+ * are built from the same content, without bundling the full course in the widget.
  *
  *   npm run decks     (after npm run data, or after changing the lessons or topics)
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { findEnglishStem } from '../engine/core/englishStem.ts';
 import { normalizeReading, withoutOkuriganaDot } from '../engine/core/kana.ts';
+import { ContentLibrary, getLevelFileName } from '../engine/content/ContentLibrary.ts';
 import { DECK_TOPICS } from '../engine/content/deckTopics.ts';
-import type { IndexFile, KanjiLevel, KanjiLevelFile, Lesson } from '../engine/content/types.ts';
+import type { IndexFile, KanaFile, KanjiLevel, KanjiLevelFile, Lesson } from '../engine/content/types.ts';
 import { createLessons } from './data/lessons.ts';
+import { createWidgetCatalog } from './data/widgetCards.ts';
 
 const CONTENT = 'public/content';
 const LEVELS: KanjiLevel[] = [5, 4, 3, 2, 1, 0];
@@ -26,7 +29,14 @@ const LEVEL_DESCRIPTIONS: Record<KanjiLevel, string> = {
   0: 'Kanji beyond the JLPT lists: names, literature and rarer words',
 };
 
-const index = JSON.parse(readFileSync(`${CONTENT}/index.json`, 'utf8')) as IndexFile;
+function readContent(fileName: string): unknown {
+  return JSON.parse(readFileSync(`${CONTENT}/${fileName}`, 'utf8'));
+}
+
+const index = readContent('index.json') as IndexFile;
+const course = new ContentLibrary(async fileName => readContent(fileName));
+// Neither pictures nor breakdowns are needed for pronunciation. They may not be built yet.
+course.addBasics(readContent('kana.json') as KanaFile, index, { words: [] }, { pictures: {} }, { breakdowns: {} });
 const meanings: Record<string, string> = {};
 const lessons: Lesson[] = [];
 const wordSpellings = new Set<string>();
@@ -40,11 +50,13 @@ function indexTerms(symbol: string, terms: string[]) {
 }
 
 for (const level of LEVELS) {
-  const { characters, words } = JSON.parse(readFileSync(`${CONTENT}/kanji-level-${level}.json`, 'utf8')) as KanjiLevelFile;
+  const levelFile = readContent(getLevelFileName(level)) as KanjiLevelFile;
+  const { characters, words } = levelFile;
   words.forEach(word => wordSpellings.add(word.text));
   const lessonsOfLevel = createLessons(level, characters);
   lessons.push(...lessonsOfLevel);
   index.symbolsByLevel[level] = lessonsOfLevel.map(({ symbols }) => symbols).join('');
+  course.addLevel(level, levelFile);
 
   for (const character of characters) {
     meanings[character.symbol] = character.meanings.join('; ');
@@ -88,5 +100,6 @@ const library = {
 };
 
 writeFileSync(`${CONTENT}/decks.json`, JSON.stringify(library));
+writeFileSync(`${CONTENT}/widget-cards.json`, JSON.stringify(createWidgetCatalog(course, library.levels)));
 writeFileSync(`${CONTENT}/index.json`, JSON.stringify(index));
 console.log(`Wrote ${lessons.length} lessons of ${Object.keys(meanings).length} kanji`);

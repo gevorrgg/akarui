@@ -100,6 +100,15 @@ local SQLite database. A complete index by text uid supplies both read badges an
 only the Continue Reading list is shortened. History is not part of Akarui's progress backups or
 folder sync. See [READING.md](READING.md).
 
+### Card Deck widget
+
+The [system widget](WIDGETS.md) is a read-only consumer, not another engine host for studying.
+`npm run decks` projects fixed collections and short answers into `widget-cards.json`. One
+`widget.snapshot` from the learner's engine supplies the changing source IDs, titles and ordered
+symbol lists. Native stores reconcile small, per-widget bookmarks against this snapshot. Neither
+the projection nor the bookmarks are part of progress, sync or a backup. An unavailable widget
+store must never roll back a successful progress transaction.
+
 ## Sync without an account
 
 Each device writes one file, `<device>.akarui-sync.json`, to a folder chosen by the learner and shared

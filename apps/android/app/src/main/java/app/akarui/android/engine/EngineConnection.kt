@@ -49,6 +49,8 @@ class EngineConnection private constructor(
     private val requestLock = Mutex()
     private var hasAudio = false
     private var needsReload = false
+    private var readOnly = false
+    private var afterCommit: ((EngineConnection) -> Unit)? = null
 
     /** Isolated learners own a native runtime and its executor, both confined to this connection. */
     internal suspend fun close() {
@@ -174,11 +176,12 @@ class EngineConnection private constructor(
     internal suspend fun sendRaw(requestJson: String): JsonObject = runRequest { respond(requestJson) }
 
     private fun saveChanges(changes: JsonArray) {
-        if (changes.isEmpty()) {
+        if (readOnly || changes.isEmpty()) {
             return
         }
 
         progress.applyTogether(ProgressChange.readAll(changes))
+        afterCommit?.invoke(this)
     }
 
     private fun readError(error: JsonObject): EngineException {
@@ -201,14 +204,38 @@ class EngineConnection private constructor(
         }
 
         /** Loads the engine and opens it with the saved progress. */
-        suspend fun start(assets: AssetManager, progress: ProgressDao, hasAudio: Boolean): Pair<EngineConnection, JsonElement> {
+        suspend fun start(
+            assets: AssetManager,
+            progress: ProgressDao,
+            hasAudio: Boolean,
+            afterCommit: ((EngineConnection) -> Unit)? = null,
+        ): Pair<EngineConnection, JsonElement> {
             val connection = EngineConnection(assets, progress) { System.currentTimeMillis() }
             val home = withContext(connection.engineThread) {
                 connection.load()
                 connection.handle("open", connection.readSavedProgress(hasAudio))
             }
 
+            connection.afterCommit = afterCommit
+            afterCommit?.invoke(connection)
             return connection to home
+        }
+
+        /**
+         * The first widget can be added straight after an upgrade, before opening the app.
+         * Even the normal first-open or migration changes must stay in this temporary runtime.
+         */
+        internal suspend fun readWidgetSnapshot(assets: AssetManager, progress: ProgressDao): JsonElement {
+            val connection = load(assets, progress)
+            try {
+                return withContext(connection.engineThread) {
+                    connection.readOnly = true
+                    connection.handle("open", connection.readSavedProgress(false))
+                    connection.handle("widget.snapshot", JsonObject(emptyMap()))
+                }
+            } finally {
+                connection.close()
+            }
         }
     }
 

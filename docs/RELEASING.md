@@ -50,12 +50,19 @@ Without a Developer ID the app is not notarized, so the first launch needs **Ope
 Settings › Privacy & Security, as the README says. With a Developer ID, sign with it and notarize
 (`xcrun notarytool submit … --wait`, then `xcrun stapler staple`), and drop that line from the README.
 
+Ad-hoc Mac packages have **no App Group**. Do not advertise personal widget decks for those
+packages. For shared decks, build the app and its embedded Card Deck extension with the same
+team and verify both entitlements as described in [WIDGETS.md](WIDGETS.md#packaging-and-verification).
+
 The iPhone and iPad app, unsigned, for sideloading tools that sign it with the user's Apple ID:
 
     xcodebuild build -project Akarui.xcodeproj -scheme Akarui-iOS -configuration Release \
       -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO
     mkdir -p build/ipa/Payload && ditto build/ios/Build/Products/Release-iphoneos/Akarui-iOS.app build/ipa/Payload/Akarui.app
     (cd build/ipa && zip -qry ../../Akarui-iOS-unsigned.ipa Payload)
+
+On iOS a signing tool must retain and sign the embedded extension and provision the **same**
+App Group for both identifiers. An unsigned IPA alone does not demonstrate widget data sharing.
 
 The Android app, minified and signed:
 

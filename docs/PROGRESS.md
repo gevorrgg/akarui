@@ -3,6 +3,27 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## System Card Deck widget (27 December 2026)
+
+The [Card Deck widget](WIDGETS.md) uses one card at a time. The shared engine exports
+personal lessons, Difficult Cards, My List, Often Confused and Recently Learned without
+writing progress. The generated offline catalogue holds 5,208 short answers and 42 fixed
+sources. WidgetKit uses App Intent buttons; Android adds vertical StackView paging.
+Each selection has a local bookmark. See [actual system checks](checks/widget/README.md).
+
+Checked in SpringBoard on a fresh iPhone simulator and Pixel Launcher on a disposable
+Android emulator. Mac builds embed the signed extension; shared personal decks on a Mac
+still require a development team. No personal desktop was modified. iPad and physical
+devices, a signed Mac desktop, Android 8–11 and real-time alarm delivery remain unverified.
+Windows and Linux have no shell provider in this build.
+
+Type checking, 492 TypeScript tests, vector generation, 85 shared .NET tests and the
+Linux build passed. Android passed 34 local tests, two widget instrumentation tests
+and the debug APK build. XcodeGen, 37 Mac unit tests (nine widget tests), the Mac build,
+the iOS simulator build and an unsigned iPhone/iPad device build passed. The full WinUI
+build requires Windows: the Linux SDK could not execute the Windows XAML compiler.
+A separate C# compilation excluding the XAML entry point passed; it is not a Windows build.
+
 ## Compact Mac windows (27 December 2026)
 
 The native sidebar hides when the window opens or shrinks below 800 pt. It returns

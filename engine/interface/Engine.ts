@@ -18,6 +18,7 @@ import { createSessionCommands } from './commands/session.ts';
 import { createSettingsCommands } from './commands/settings.ts';
 import { createStatisticsCommands } from './commands/statistics.ts';
 import { createTextCommands } from './commands/text.ts';
+import { createWidgetCommands } from './commands/widget.ts';
 import { EngineContext, type CommandTable } from './EngineContext.ts';
 import { EngineFailure, type EngineHost, type EngineResponse } from './protocol.ts';
 import { describeError, parseRequest } from './requests.ts';
@@ -76,5 +77,6 @@ function createAllCommands(context: EngineContext): CommandTable {
     ...createDataCommands(context),
     ...createTextCommands(),
     ...createReadingCommands(context),
+    ...createWidgetCommands(context),
   };
 }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/deck_surface"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="12dp">
+    <TextView
+        android:id="@+id/deck_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_title"
+        android:textColor="@color/deck_primary"
+        android:textSize="16sp"
+        android:gravity="center"
+        android:fontFamily="sans-serif-medium" />
+    <TextView
+        android:id="@+id/deck_message"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="@string/widget_edit"
+        android:textColor="@color/deck_secondary"
+        android:paddingVertical="8dp"
+        android:textSize="14sp" />
+</LinearLayout>

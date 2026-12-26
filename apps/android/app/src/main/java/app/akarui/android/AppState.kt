@@ -44,6 +44,7 @@ sealed interface StartupState {
 class AppState(
     context: Context,
     readingHistory: app.akarui.android.reading.ReadingHistory? = null,
+    private val onProgressSaved: ((EngineConnection) -> Unit)? = null,
     openDatabase: (Context) -> ProgressDatabase = { ProgressDatabase.open(it) },
 ) {
     private val appContext = context.applicationContext
@@ -147,7 +148,9 @@ class AppState(
         this.deviceIsDark = deviceIsDark
 
         try {
-            val (connection, _) = EngineConnection.start(appContext.assets, database.progress(), speech.isAvailable)
+            val (connection, _) = EngineConnection.start(
+                appContext.assets, database.progress(), speech.isAvailable, onProgressSaved,
+            )
             engine = connection
             useSettings(readSettings(engine.send("settings")))
             startupFlow.value = StartupState.Ready

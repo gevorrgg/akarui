@@ -117160,6 +117160,47 @@
   },
   {
    "request": {
+    "command": "widget.snapshot",
+    "now": 1767949432000
+   },
+   "response": {
+    "ok": true,
+    "result": {
+     "version": 1,
+     "sources": [
+      {
+       "id": "difficult",
+       "name": "Difficult Cards",
+       "symbols": []
+      },
+      {
+       "id": "my-list",
+       "name": "My List",
+       "symbols": []
+      },
+      {
+       "id": "confused",
+       "name": "Often Confused",
+       "symbols": []
+      },
+      {
+       "id": "recent",
+       "name": "Recently Learned",
+       "symbols": [
+        "四",
+        "二",
+        "九",
+        "一",
+        "六"
+       ]
+      }
+     ]
+    },
+    "changes": []
+   }
+  },
+  {
+   "request": {
     "command": "settings.change",
     "now": 1767949432000,
     "group": "card",

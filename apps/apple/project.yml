@@ -16,14 +16,28 @@ settings:
   base:
     MARKETING_VERSION: "3.1.0"
     CURRENT_PROJECT_VERSION: "2"
+    AKARUI_APP_ID: app.akarui.Akarui
+    AKARUI_WIDGET_GROUP: group.$(AKARUI_APP_ID).cards
+    # With no team, keep the existing ad-hoc Mac build sandboxed and omit
+    # the App Group altogether. Never claim a shared container we cannot sign.
+    AKARUI_LOCAL_: "-Local"
+    AKARUI_MAC_VARIANT: "$(AKARUI_LOCAL_$(DEVELOPMENT_TEAM))"
+    AKARUI_MAC_GROUP: "$(DEVELOPMENT_TEAM).$(AKARUI_APP_ID).cards"
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
 targetTemplates:
+  MacCardSharing:
+    settings:
+      base:
+        AKARUI_WIDGET_GROUP: "$(AKARUI_MAC_GROUP$(AKARUI_MAC_VARIANT))"
+        CODE_SIGN_ENTITLEMENTS: "Signing/$(TARGET_NAME)$(AKARUI_MAC_VARIANT).entitlements"
+
   AkaruiApp:
     sources:
       - path: Sources
+      - path: WidgetShared
       - path: Resources/Assets.xcassets
       # The app icon, made with Icon Composer: layered for Liquid Glass, with light, dark, clear and
       # tinted appearances drawn by the system. actool also writes flat icons for older systems.
@@ -57,6 +71,7 @@ targetTemplates:
         CFBundleName: Akarui
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AkaruiWidgetGroup: $(AKARUI_WIDGET_GROUP)
         UIAppFonts: [klee-one.ttf]
         ATSApplicationFontsPath: "."
         UILaunchScreen: {}
@@ -65,28 +80,71 @@ targetTemplates:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
 
+  CardWidget:
+    type: app-extension
+    sources:
+      - path: CardWidget
+      - path: WidgetShared
+      - path: ../../public/content/widget-cards.json
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(AKARUI_APP_ID).CardDeck
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    info:
+      path: Resources/Info-${target_name}.plist
+      properties:
+        CFBundleDisplayName: Akarui Cards
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AkaruiWidgetGroup: $(AKARUI_WIDGET_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
 targets:
+  CardWidget-iOS:
+    platform: iOS
+    templates: [CardWidget]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+    entitlements:
+      path: Resources/CardWidget-iOS.entitlements
+      properties:
+        com.apple.security.application-groups: ["$(AKARUI_WIDGET_GROUP)"]
+
+  CardWidget-macOS:
+    platform: macOS
+    templates: [CardWidget, MacCardSharing]
+
   Akarui-iOS:
     type: application
     platform: iOS
     templates: [AkaruiApp]
+    dependencies:
+      - target: CardWidget-iOS
+        embed: true
+    entitlements:
+      path: Resources/Akarui-iOS.entitlements
+      properties:
+        com.apple.security.application-groups: ["$(AKARUI_WIDGET_GROUP)"]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.akarui.Akarui
+        PRODUCT_BUNDLE_IDENTIFIER: $(AKARUI_APP_ID)
         TARGETED_DEVICE_FAMILY: "1,2"
 
   Akarui-macOS:
     type: application
     platform: macOS
-    templates: [AkaruiApp]
-    entitlements:
-      path: Resources/Akarui-macOS.entitlements
-      properties:
-        com.apple.security.app-sandbox: true
-        com.apple.security.files.user-selected.read-write: true
+    templates: [AkaruiApp, MacCardSharing]
+    dependencies:
+      - target: CardWidget-macOS
+        embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.akarui.Akarui
+        PRODUCT_BUNDLE_IDENTIFIER: $(AKARUI_APP_ID)
 
   # The protocol, the saved progress and the shared engine vectors, on the Mac (JavaScriptCore and
   # SQLite are the same on every Apple system).

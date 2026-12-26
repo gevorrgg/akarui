@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="deck_radius">@android:dimen/system_app_widget_background_radius</dimen>
+    <bool name="deck_loop">false</bool>
+    <color name="deck_background">@android:color/system_neutral1_50</color>
+    <color name="deck_primary">@android:color/system_neutral1_900</color>
+    <color name="deck_secondary">@android:color/system_neutral2_700</color>
+    <color name="deck_accent">@android:color/system_accent1_700</color>
+</resources>

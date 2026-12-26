@@ -66,7 +66,9 @@ final class AppState {
 
         do {
             let database = try ProgressDatabase.openDefault()
-            let connection = try await EngineConnection.start(progress: database, hasAudio: speech.isAvailable)
+            let connection = try await EngineConnection.start(
+                progress: database, hasAudio: speech.isAvailable, widgetPublisher: .forApplication()
+            )
             engineConnection = connection
             #if DEBUG
             try await SampleProgressForScreenshots.restoreIfAsked(into: connection)

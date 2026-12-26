@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/deck_surface"
+    android:clipToOutline="true">
+
+    <!-- Compensate for StackView's perspective inset. Only the front card is visible at rest. -->
+    <StackView
+        android:id="@+id/deck_stack"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginRight="-22dp"
+        android:layout_marginTop="-18dp"
+        android:loopViews="@bool/deck_loop"
+        android:padding="0dp" />
+
+    <TextView
+        android:id="@+id/deck_edit"
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:contentDescription="@string/widget_edit"
+        android:background="?android:attr/selectableItemBackground" />
+</FrameLayout>

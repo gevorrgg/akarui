@@ -131,6 +131,7 @@ export function runStandardScenario(app: HarnessApp): void {
   app.call('character', { symbol: '日' });
   app.call('character.repeat-often', { symbol: '日', isRepeated: true });
   app.call('repeats');
+  app.call('widget.snapshot');
   app.send('settings.change', { group: 'card', key: 'readingOrder', value: 'sideways' });
   app.send('session.answer', { answer: null });
   app.call('text.to-kana', { text: 'shinbun', isFinished: false });

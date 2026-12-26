@@ -1,0 +1,65 @@
+package app.akarui.android.widget
+
+import android.os.Build
+import android.os.Parcel
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.akarui.android.data.ProgressDatabase
+import app.akarui.android.engine.EngineConnection
+import app.akarui.android.protocol.EngineJson
+import app.akarui.android.protocol.arguments
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** No launcher ids are allocated, and no study database or existing widget is modified. */
+@RunWith(AndroidJUnit4::class)
+class WidgetSnapshotTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test fun freshConfigurationReadsAnIsolatedLearnerWithoutSavingOpenOrMigrationChanges() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(context, ProgressDatabase::class.java).build()
+        val progress = database.progress()
+        try {
+            EngineConnection.readWidgetSnapshot(context.assets, progress)
+            assertNull(progress.general())
+            val (engine, _) = EngineConnection.start(context.assets, progress, false)
+            try {
+                engine.send("deck.create", arguments("name" to "Morning", "script" to "hiragana", "symbols" to "きゃきゅきょ"))
+                engine.send("character.mark-known", arguments("symbol" to "食"))
+                engine.send("character.repeat-often", arguments("symbol" to "食", "isRepeated" to true))
+            } finally {
+                engine.close()
+            }
+            val before = listOf(progress.general(), progress.allCharacters(), progress.allWords(), progress.allReviews())
+            val snapshot = EngineConnection.readWidgetSnapshot(context.assets, progress)
+            val decks = EngineJson.decodeFromJsonElement(WidgetDecks.serializer(), snapshot)
+            assertEquals(listOf("きゃ", "きゅ", "きょ"), decks.sources.first().symbols)
+            assertEquals(listOf("食"), decks.sources.single { it.id == "difficult" }.symbols)
+            assertEquals(before, listOf(progress.general(), progress.allCharacters(), progress.allWords(), progress.allReviews()))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test fun largeSourcesFitIntoALauncherUpdateAndTheCatalogIsInTheApk() {
+        val catalog = WidgetStore(context).catalog
+        assertEquals("kya", catalog.cards.getValue("キャ").text)
+        val source = catalog.sources.maxBy { it.symbols.size }
+        assertTrue(source.symbols.size > 1000)
+        if (Build.VERSION.SDK_INT < 31) return
+        val cursor = DeckCursor(source.id, true).reconcile(source)
+        val views = DeckViews(context, -1, cursor, catalog.cards).render(source)
+        val parcel = Parcel.obtain()
+        try {
+            views.writeToParcel(parcel, 0)
+            assertTrue("Widget parcel: ${parcel.dataSize()} bytes", parcel.dataSize() < 400_000)
+        } finally {
+            parcel.recycle()
+        }
+    }
+}
