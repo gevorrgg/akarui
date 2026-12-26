@@ -33,6 +33,23 @@
 
 <table>
   <tr>
+    <td width="33%" align="center">
+      <img src="docs/screenshots/mac-session.png" alt="A question in a study session">
+      <br><sub>Short study sessions</sub>
+    </td>
+    <td width="33%" align="center">
+      <img src="docs/screenshots/mac-character.png" alt="水 with its picture, readings and stroke order">
+      <br><sub>Every kanji explained</sub>
+    </td>
+    <td width="33%" align="center">
+      <img src="docs/screenshots/mac-cards.png" alt="Every kanji of JLPT N5, those learned underlined">
+      <br><sub>All 5,000 kanji, N5 to N1</sub>
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
     <td width="25%" valign="top">
       <h3>📖 Real Japanese, early</h3>
       3,201 texts with furigana, from short stories written for beginners to Akutagawa and Miyazawa Kenji.
