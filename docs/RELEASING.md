@@ -95,9 +95,7 @@ The README's screenshots show a learner with 80 simulated days of history. Make 
   sample into a temporary progress database, opens each page with the launch arguments of
   [BUILDING.md](BUILDING.md#apple) and captures only Akarui's own window (`screencapture -l`).
   Set System Settings › Appearance to Light first, and pick the Sound pane in Settings once by hand:
-  the Settings window reopens on the pane last used. The UI test `ReadmeScreenshotsUITests` does the
-  same through Xcode, once UI automation is allowed (`sudo automationmodetool
-  enable-automationmode-without-authentication`).
+  the Settings window reopens on the pane last used.
 - **Android**: push the backup to the emulator's Download folder, restore it in Settings › Restore,
   and take `adb exec-out screencap -p`.
 - **Linux**: run the app in Xvfb (the Docker image of [BUILDING.md](BUILDING.md#linux)) and capture
