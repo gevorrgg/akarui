@@ -12,6 +12,7 @@ TestResults/
 
 # Android
 apps/android/.gradle/
+apps/android/.kotlin/
 apps/android/build/
 apps/android/app/build/
 apps/android/local.properties
@@ -20,6 +21,9 @@ apps/android/.idea/
 *.aab
 
 # Apple
+apps/apple/build/
+apps/apple/*.dmg
+apps/apple/*.ipa
 apps/apple/*.xcodeproj/
 apps/apple/Resources/Info-*.plist
 apps/apple/Resources/*.entitlements
