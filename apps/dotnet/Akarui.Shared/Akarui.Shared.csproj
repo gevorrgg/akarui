@@ -22,9 +22,8 @@
     <None Include="$(RepositoryRoot)apps/shared/fonts/klee-one.ttf" Link="Fonts/klee-one.ttf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(RepositoryRoot)apps/shared/fonts/OFL.txt" Link="Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(RepositoryRoot)spec/design-tokens.json" Link="Tokens/design-tokens.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The reading library (npm run reading) and the natural voice (npm run speech), opened in place. Optional: the apps work without them. -->
+    <!-- The reading library (npm run reading) and the natural voices (npm run packs), opened in place. Optional: the apps work without them. -->
     <None Include="$(RepositoryRoot)content-packs/reading/akarui-reading.sqlite" Condition="Exists('$(RepositoryRoot)content-packs/reading/akarui-reading.sqlite')" Link="Content/akarui-reading.sqlite" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(RepositoryRoot)content-packs/speech/akarui-speech.caf" Condition="Exists('$(RepositoryRoot)content-packs/speech/akarui-speech.caf')" Link="Speech/akarui-speech.caf" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(RepositoryRoot)content-packs/speech/akarui-speech-index.json" Condition="Exists('$(RepositoryRoot)content-packs/speech/akarui-speech-index.json')" Link="Speech/akarui-speech-index.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(RepositoryRoot)content-packs/speech/akarui-speech-*.caf;$(RepositoryRoot)content-packs/speech/akarui-speech-*-index.json" Link="Speech/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

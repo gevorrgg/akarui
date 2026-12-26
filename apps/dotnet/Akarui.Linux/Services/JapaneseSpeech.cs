@@ -7,8 +7,8 @@ using Akarui.Shared.Speech;
 namespace Akarui.Linux.Services;
 
 /// <summary>
-/// Japanese speech on Linux, without a network. The app carries its own natural voice (the speech pack,
-/// <see cref="RecordedSpeech"/>): the default voice says every phrase it has recorded. The rest, and
+/// Japanese speech on Linux, without a network. The app carries its own natural voices, female and male
+/// (the speech pack, <see cref="RecordedVoices"/>): the chosen one says every phrase it has recorded. The rest, and
 /// everything when a voice is chosen in the settings, is said by Open JTalk, or eSpeak NG's Japanese
 /// voices when Open JTalk is missing. Speech is rendered to WAV files in ~/.cache/akarui/speech once and
 /// played from there afterwards.
@@ -23,7 +23,7 @@ public sealed partial class JapaneseSpeech : IDisposable
     private const int PauseBetweenRepetitionsMilliseconds = 450;
 
     private readonly List<Voice> voices;
-    private readonly RecordedSpeech? recorded;
+    private readonly RecordedVoices recordedVoices = new();
     private readonly string cacheFolder;
     private Gtk.MediaFile? currentPlayer;
     private int playbackNumber;
@@ -31,7 +31,6 @@ public sealed partial class JapaneseSpeech : IDisposable
     public JapaneseSpeech()
     {
         voices = FindVoices();
-        recorded = RecordedSpeech.OpenBundled();
         var cacheHome = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
         var hasCacheHome = !string.IsNullOrEmpty(cacheHome);
         var cacheRoot = hasCacheHome ? cacheHome! : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
@@ -41,10 +40,13 @@ public sealed partial class JapaneseSpeech : IDisposable
     /// <summary>A way of speaking Japanese that this computer has.</summary>
     private sealed record Voice(string Name, string Engine, string Program, string? Model, string? Dictionary);
 
-    public bool IsAvailable => recorded is not null || voices.Count > 0;
+    public bool IsAvailable => !recordedVoices.IsEmpty || voices.Count > 0;
 
-    /// <summary>Whether the app's own voice is in it: then the default voice is that one.</summary>
-    public bool HasRecordedVoice => recorded is not null;
+    /// <summary>Whether the app's own voices are in it: then the default voice is one of them.</summary>
+    public bool HasRecordedVoice => !recordedVoices.IsEmpty;
+
+    /// <summary>The app's own voices in this build, by their value in the settings.</summary>
+    public IReadOnlyList<string> RecordedVoiceNames => recordedVoices.Names;
 
     public IReadOnlyList<string> VoiceNames => voices.Select(voice => voice.Name).ToList();
 
@@ -61,7 +63,8 @@ public sealed partial class JapaneseSpeech : IDisposable
 
         // The app's voice, unless a voice of this computer was chosen, for every phrase it has.
         var isChosenVoiceHere = voices.Any(voice => voice.Name == voiceName);
-        var usesRecordedVoice = recorded is not null && !isChosenVoiceHere && recorded.CanSay(text);
+        var recorded = isChosenVoiceHere ? null : recordedVoices.Find(voiceName);
+        var usesRecordedVoice = recorded is not null && recorded.CanSay(text);
         var voice = usesRecordedVoice ? null : ChooseVoice(voiceName);
 
         if (!usesRecordedVoice && voice is null)
@@ -74,7 +77,7 @@ public sealed partial class JapaneseSpeech : IDisposable
 
         try
         {
-            var clipPath = usesRecordedVoice ? await RenderRecordedClipAsync(text, speed) : await RenderClipAsync(voice!, text, speed);
+            var clipPath = usesRecordedVoice ? await RenderRecordedClipAsync(recorded!, text, speed) : await RenderClipAsync(voice!, text, speed);
 
             for (var repetition = 0; repetition < repetitions; repetition++)
             {
@@ -140,6 +143,6 @@ public sealed partial class JapaneseSpeech : IDisposable
     public void Dispose()
     {
         Stop();
-        recorded?.Dispose();
+        recordedVoices.Dispose();
     }
 }

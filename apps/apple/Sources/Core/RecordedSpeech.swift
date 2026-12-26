@@ -1,9 +1,9 @@
 import AVFoundation
 
-/// The speech pack (npm run speech): every kana, reading and word the app says, recorded in advance
-/// with a natural neural voice and shipped with the app, so that it speaks well from the first launch
-/// with nothing to download. Each phrase is a clip of one long recording, found by its exact text;
-/// phrases that are not in the pack (sentences, reading texts) are left to the device's voice.
+/// One natural voice of the speech pack (npm run speech, or npm run packs): every kana, reading and
+/// word the app says, recorded in advance and shipped with the app, so that it speaks well from the
+/// first launch with nothing to download. Each phrase is a clip of one long recording, found by its
+/// exact text; phrases that are not in the pack (sentences, reading texts) are left to the device's voice.
 @MainActor
 final class RecordedSpeech {
     private struct Index: Decodable {
@@ -18,10 +18,31 @@ final class RecordedSpeech {
     /// Changes the speed without changing the pitch, as the device's voice does.
     private let speedChange = AVAudioUnitTimePitch()
 
-    /// Nil when the pack is not in the app (a build without npm run speech).
-    init?(bundle: Bundle = .main) {
-        guard let recordingURL = bundle.url(forResource: "akarui-speech", withExtension: "caf", subdirectory: "speech"),
-              let indexURL = bundle.url(forResource: "akarui-speech-index", withExtension: "json", subdirectory: "speech"),
+    /// The recorded voices in the app's speech folder, by their value in the settings ("female",
+    /// "male"), sorted; each voice is a pair of files, akarui-speech-<voice>.caf and its index.
+    static func voicesInBundle(_ bundle: Bundle = .main) -> [String] {
+        let indexFiles = bundle.urls(forResourcesWithExtension: "json", subdirectory: "speech") ?? []
+        let voices = indexFiles.compactMap { url in voiceName(ofIndexFile: url.lastPathComponent) }
+
+        return voices.sorted()
+    }
+
+    /// "akarui-speech-male-index.json" → "male"; nil for any other file.
+    private static func voiceName(ofIndexFile fileName: String) -> String? {
+        let prefix = "akarui-speech-"
+        let suffix = "-index.json"
+        guard fileName.hasPrefix(prefix), fileName.hasSuffix(suffix), fileName.count > prefix.count + suffix.count else {
+            return nil
+        }
+
+        return String(fileName.dropFirst(prefix.count).dropLast(suffix.count))
+    }
+
+    /// - Parameter voice: the voice's value in the settings, which names its files.
+    /// - Returns: nil when the voice is not in the app (a build without the speech pack).
+    init?(voice: String, bundle: Bundle = .main) {
+        guard let recordingURL = bundle.url(forResource: "akarui-speech-\(voice)", withExtension: "caf", subdirectory: "speech"),
+              let indexURL = bundle.url(forResource: "akarui-speech-\(voice)-index", withExtension: "json", subdirectory: "speech"),
               let recording = try? AVAudioFile(forReading: recordingURL),
               let indexData = try? Data(contentsOf: indexURL),
               let index = try? JSONDecoder().decode(Index.self, from: indexData) else {

@@ -16,8 +16,8 @@ import java.nio.channels.FileChannel
 import java.util.concurrent.Executors
 
 /**
- * The speech pack (npm run speech): every kana, reading and word the app says, recorded in advance with
- * a natural neural voice and shipped with the app, so that it speaks well from the first launch with
+ * One natural voice of the speech pack (npm run speech, or npm run packs): every kana, reading and word
+ * the app says, recorded in advance and shipped with the app, so that it speaks well from the first launch with
  * nothing to download. The same pack as the Apple apps': one long Opus recording in a CAF file, and an
  * index of where each phrase's clip starts and how long it is. Phrases that are not in the pack
  * (sentences, reading texts) are left to the phone's voice.
@@ -188,16 +188,35 @@ class RecordedSpeech private constructor(
     }
 
     companion object {
-        private const val PACK = "speech/akarui-speech.caf"
-        private const val INDEX = "speech/akarui-speech-index.json"
+        private const val FOLDER = "speech"
+        private const val PREFIX = "akarui-speech-"
+        private const val INDEX_SUFFIX = "-index.json"
         /** Opus needs a few packets before a clip to settle; 4 × 20 ms is what its seeking advice asks. */
         private const val PRE_ROLL_PACKETS = 4
 
-        fun isBundled(context: Context): Boolean = runCatching { context.assets.openFd(PACK).close() }.isSuccess
+        private fun recordingPath(voice: String) = "$FOLDER/$PREFIX$voice.caf"
+        private fun indexPath(voice: String) = "$FOLDER/$PREFIX$voice$INDEX_SUFFIX"
 
-        /** Null when the pack is not in the app (a build without npm run speech) or cannot be read. */
-        fun open(context: Context): RecordedSpeech? = runCatching {
-            val file = context.assets.openFd(PACK)
+        /**
+         * The recorded voices in the app, by their value in the settings ("female", "male"), sorted: each
+         * is a pair of files, akarui-speech-<voice>.caf and its index.
+         */
+        fun voicesInApp(context: Context): List<String> {
+            val files = runCatching { context.assets.list(FOLDER) }.getOrNull().orEmpty()
+
+            return files
+                .filter { name -> name.startsWith(PREFIX) && name.endsWith(INDEX_SUFFIX) }
+                .map { name -> name.removePrefix(PREFIX).removeSuffix(INDEX_SUFFIX) }
+                .filter { voice -> voice.isNotEmpty() && files.contains("$PREFIX$voice.caf") }
+                .sorted()
+        }
+
+        /**
+         * @param voice the voice's value in the settings, which names its files.
+         * @return null when the voice is not in the app (a build without the speech pack) or cannot be read.
+         */
+        fun open(context: Context, voice: String): RecordedSpeech? = runCatching {
+            val file = context.assets.openFd(recordingPath(voice))
             val channel = FileInputStream(file.fileDescriptor).channel
             val base = file.startOffset
             var position = base + 8
@@ -259,7 +278,7 @@ class RecordedSpeech private constructor(
                 offsets[packet + 1] = offsets[packet] + value
             }
 
-            val index = JSONObject(context.assets.open(INDEX).bufferedReader().use { it.readText() })
+            val index = JSONObject(context.assets.open(indexPath(voice)).bufferedReader().use { it.readText() })
             val indexRate = index.getDouble("sampleRate")
             val scale = sampleRate / indexRate
             val clipsJson = index.getJSONObject("clips")

@@ -6,8 +6,8 @@ using Concentus;
 namespace Akarui.Shared.Speech;
 
 /// <summary>
-/// The speech pack (npm run speech): every kana, reading and word the app says, recorded in advance with
-/// a natural neural voice and shipped with the app, so that it speaks well from the first launch with
+/// One natural voice of the speech pack (npm run speech, or npm run packs; see <see cref="RecordedVoices"/>):
+/// every kana, reading and word the app says, recorded in advance and shipped with the app, so that it speaks well from the first launch with
 /// nothing to download. The same pack as the Apple and Android apps': one long Opus recording in a CAF
 /// file, and an index of where each phrase's clip starts and how long it is. Phrases that are not in the
 /// pack (sentences, reading texts) are left to the computer's voice.
@@ -40,8 +40,9 @@ public sealed class RecordedSpeech : IDisposable
     private readonly Lock gate = new();
     private int cachedSamples;
 
-    private RecordedSpeech(FileStream file, long dataStart, long[] packetOffsets, int framesPerPacket, int primingFrames, int sampleRate, Dictionary<string, (long, long)> clips)
+    private RecordedSpeech(string name, FileStream file, long dataStart, long[] packetOffsets, int framesPerPacket, int primingFrames, int sampleRate, Dictionary<string, (long, long)> clips)
     {
+        Name = name;
         this.file = file;
         this.dataStart = dataStart;
         this.packetOffsets = packetOffsets;
@@ -51,6 +52,9 @@ public sealed class RecordedSpeech : IDisposable
         streamRate = sampleRate;
     }
 
+    /// <summary>The voice's value in the settings ("female", "male"), or empty when opened without one.</summary>
+    public string Name { get; }
+
     /// <summary>The rate of the decoded samples.</summary>
     public int SampleRate => DecodingRate;
 
@@ -58,16 +62,9 @@ public sealed class RecordedSpeech : IDisposable
 
     public bool CanSay(string text) => clips.ContainsKey(text);
 
-    /// <summary>The pack next to the app, in its Speech folder: null when it is not there.</summary>
-    public static RecordedSpeech? OpenBundled()
-    {
-        var folder = Path.Combine(AppContext.BaseDirectory, "Speech");
-
-        return Open(Path.Combine(folder, "akarui-speech.caf"), Path.Combine(folder, "akarui-speech-index.json"));
-    }
-
     /// <summary>Null when the pack is missing or cannot be read.</summary>
-    public static RecordedSpeech? Open(string packPath, string indexPath)
+    /// <param name="name">The voice's value in the settings, which names its files.</param>
+    public static RecordedSpeech? Open(string packPath, string indexPath, string name = "")
     {
         if (!File.Exists(packPath) || !File.Exists(indexPath))
         {
@@ -79,7 +76,7 @@ public sealed class RecordedSpeech : IDisposable
         try
         {
             file = new FileStream(packPath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.RandomAccess);
-            var speech = Read(file, indexPath);
+            var speech = Read(name, file, indexPath);
 
             if (speech is null)
             {
@@ -97,7 +94,7 @@ public sealed class RecordedSpeech : IDisposable
         }
     }
 
-    private static RecordedSpeech? Read(FileStream file, string indexPath)
+    private static RecordedSpeech? Read(string name, FileStream file, string indexPath)
     {
         var header = new byte[12];
         long position = 8;
@@ -189,7 +186,7 @@ public sealed class RecordedSpeech : IDisposable
             }
         }
 
-        return new RecordedSpeech(file, dataStart, offsets, framesPerPacket, primingFrames, sampleRate, clips);
+        return new RecordedSpeech(name, file, dataStart, offsets, framesPerPacket, primingFrames, sampleRate, clips);
     }
 
     private static void ReadAt(FileStream file, long position, byte[] buffer)

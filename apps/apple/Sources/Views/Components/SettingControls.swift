@@ -139,7 +139,7 @@ struct SettingFormRow: View {
         case "choice":
             ChoicePicker(choices: setting.control.choices ?? [], value: value, change: change) { label }
         case "voice":
-            VoiceChoice(value: value, change: change) { label }
+            VoiceChoice(recordedVoices: setting.control.choices ?? [], value: value, change: change) { label }
         case "slider":
             #if os(macOS)
             // As in System Settings: the slider at the end of its row.
@@ -328,33 +328,33 @@ struct SliderControl: View {
     }
 }
 
-/// The device's Japanese voices, after the app's own natural voice where it has one (the Mac). Without
-/// any, where to add one.
+/// The app's own natural voices that this build has (female and male, as the engine names them), then
+/// the device's Japanese voices. Without any voice, where to add one.
 struct VoiceChoice<Label: View>: View {
     @Environment(AppState.self) private var state
+    /// The recorded voices the engine offers; only those in this build are shown.
+    let recordedVoices: [Choice]
     let value: JSONValue
     let change: (JSONValue) -> Void
     @ViewBuilder let label: () -> Label
 
+    private var recordedVoicesInThisBuild: [Choice] {
+        recordedVoices.filter { voice in state.speech.recordedVoiceNames.contains(voice.valueText) }
+    }
+
     var body: some View {
         if state.speech.isAvailable {
             Picker(selection: Binding(get: { value.text }, set: { change(.string($0)) })) {
-                if state.speech.hasRecordedVoice {
-                    Text("Natural (built in)").tag("")
+                ForEach(recordedVoicesInThisBuild, id: \.valueText) { voice in
+                    Text(voice.label).tag(voice.valueText)
+                }
 
-                    if !state.speech.voiceNames.isEmpty {
-                        Section("Device voices") {
-                            ForEach(state.speech.voiceNames, id: \.self) { name in
-                                Text(name).tag(name)
-                            }
-                        }
-                    }
-                } else {
-                    Text("Default").tag("")
-
-                    ForEach(state.speech.voiceNames, id: \.self) { name in
-                        Text(name).tag(name)
-                    }
+                if recordedVoicesInThisBuild.isEmpty {
+                    // A build without the speech pack: the default value then means the device's best voice.
+                    Text("Best on this device").tag(recordedVoices.first?.valueText ?? "")
+                    deviceVoices
+                } else if !state.speech.voiceNames.isEmpty {
+                    Section("Device voices") { deviceVoices }
                 }
             } label: {
                 label()
@@ -370,6 +370,11 @@ struct VoiceChoice<Label: View>: View {
         }
     }
 
+    private var deviceVoices: some View {
+        ForEach(state.speech.voiceNames, id: \.self) { name in
+            Text(name).tag(name)
+        }
+    }
 }
 
 #if os(macOS)

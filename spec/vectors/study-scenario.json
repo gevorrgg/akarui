@@ -1103,7 +1103,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -1171,7 +1171,7 @@
        "playsAutomatically": true,
        "speed": 0.9,
        "repetitions": 1,
-       "voiceName": "",
+       "voiceName": "female",
        "playsEffects": false
       },
       "card": {
@@ -1476,7 +1476,17 @@
          "title": "Voice",
          "description": "",
          "control": {
-          "type": "voice"
+          "type": "voice",
+          "choices": [
+           {
+            "value": "female",
+            "label": "Natural, female"
+           },
+           {
+            "value": "male",
+            "label": "Natural, male"
+           }
+          ]
          }
         },
         {
@@ -3302,7 +3312,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -3847,7 +3857,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -4324,7 +4334,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -4759,7 +4769,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -5667,7 +5677,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -6634,7 +6644,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -7641,7 +7651,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -8565,7 +8575,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -9358,7 +9368,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -10686,7 +10696,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -12415,7 +12425,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -14396,7 +14406,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -15783,7 +15793,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -18011,7 +18021,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -18624,7 +18634,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -19637,7 +19647,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -20282,7 +20292,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -20865,7 +20875,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -21583,7 +21593,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -22669,7 +22679,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -24225,7 +24235,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -25275,7 +25285,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -25730,7 +25740,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -27732,7 +27742,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -28660,7 +28670,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -29531,7 +29541,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -30452,7 +30462,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -31182,7 +31192,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -31887,7 +31897,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -32551,7 +32561,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -33170,7 +33180,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -33849,7 +33859,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -34478,7 +34488,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -35157,7 +35167,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -35670,7 +35680,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -36048,7 +36058,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -36712,7 +36722,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -37492,7 +37502,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -38278,7 +38288,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -38988,7 +38998,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -39710,7 +39720,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -40420,7 +40430,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -40918,7 +40928,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -42731,7 +42741,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -43465,7 +43475,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -44202,7 +44212,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -44899,7 +44909,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -45651,7 +45661,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -46303,7 +46313,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -47044,7 +47054,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -47706,7 +47716,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -48261,7 +48271,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -48974,7 +48984,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -49775,7 +49785,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -50533,7 +50543,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -51340,7 +51350,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -52112,7 +52122,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -52870,7 +52880,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -53386,7 +53396,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -54759,7 +54769,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -55196,7 +55206,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -55802,7 +55812,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -56603,7 +56613,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -57418,7 +57428,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -58933,7 +58943,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -59847,7 +59857,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -61353,7 +61363,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -63378,7 +63388,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -65577,7 +65587,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -66659,7 +66669,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -68337,7 +68347,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -69143,7 +69153,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -70665,7 +70675,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -71377,7 +71387,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -72224,7 +72234,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -73001,7 +73011,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -74523,7 +74533,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -75318,7 +75328,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -76840,7 +76850,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -78959,7 +78969,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -80363,7 +80373,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -81082,7 +81092,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -81971,7 +81981,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -82712,7 +82722,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -83530,7 +83540,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -84364,7 +84374,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -85223,7 +85233,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -86027,7 +86037,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -86841,7 +86851,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -87636,7 +87646,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -88479,7 +88489,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -89271,7 +89281,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -90082,7 +90092,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -90824,7 +90834,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -91637,7 +91647,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -92492,7 +92502,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -93303,7 +93313,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -94143,7 +94153,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -94953,7 +94963,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -95744,7 +95754,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -96555,7 +96565,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -97140,7 +97150,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -100375,7 +100385,7 @@
        "playsAutomatically": true,
        "speed": 0.9,
        "repetitions": 1,
-       "voiceName": "",
+       "voiceName": "female",
        "playsEffects": false
       },
       "card": {
@@ -100751,7 +100761,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -103719,7 +103729,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -105284,7 +105294,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -105979,7 +105989,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -107071,7 +107081,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -107901,7 +107911,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -108503,7 +108513,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -108977,7 +108987,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -109625,7 +109635,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -110439,7 +110449,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -111331,7 +111341,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -113016,7 +113026,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -115391,7 +115401,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -116750,7 +116760,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -118796,7 +118806,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -120393,7 +120403,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -121886,7 +121896,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -123128,7 +123138,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -124946,7 +124956,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -125872,7 +125882,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -126676,7 +126686,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -127546,7 +127556,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -128300,7 +128310,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -129077,7 +129087,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -129605,7 +129615,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -130048,7 +130058,7 @@
          "playsAutomatically": true,
          "speed": 0.9,
          "repetitions": 1,
-         "voiceName": "",
+         "voiceName": "female",
          "playsEffects": false
         },
         "card": {
@@ -130103,7 +130113,7 @@
     "ok": true,
     "result": {
      "fileName": "akarui-backup-2026-01-09.json",
-     "text": "{\"app\":\"akarui\",\"version\":4,\"exportedAt\":\"2026-01-09T09:06:40.000Z\",\"characters\":[{\"symbol\":\"一\",\"introducedAt\":1767603604000,\"learnedAt\":1767603720000,\"memories\":{\"recognition\":{\"stability\":9.67528474661861,\"difficulty\":5.243326179461585,\"lastReviewedAt\":1767949442000,\"reviewCount\":14,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":5},\"writing\":{\"stability\":11.34018704248225,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949520000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"meaning\":{\"stability\":5.836380539571602,\"difficulty\":5.275813104099963,\"lastReviewedAt\":1767949520000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"onyomi\":{\"stability\":11.484639941312308,\"difficulty\":5.255597903822892,\"lastReviewedAt\":1767949570000,\"reviewCount\":7,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":3},\"kunyomi\":{\"stability\":10.907143930897991,\"difficulty\":5.249043456486555,\"lastReviewedAt\":1767949442000,\"reviewCount\":7,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":4},\"vocabulary\":{\"stability\":27.72073920843032,\"difficulty\":5.208990812562676,\"lastReviewedAt\":1767949570000,\"reviewCount\":14,\"lapseCount\":0,\"unaidedSuccessCount\":6,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":4},\"listening\":{\"stability\":6.288314203327381,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949398000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"listen-type\",\"rightDayCount\":1}}},{\"symbol\":\"二\",\"introducedAt\":1767603608000,\"learnedAt\":1767603750000,\"memories\":{\"recognition\":{\"stability\":7.43981121236059,\"difficulty\":5.251707234328056,\"lastReviewedAt\":1767949432000,\"reviewCount\":11,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":5},\"writing\":{\"stability\":11.340135652593109,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949530000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"meaning\":{\"stability\":5.836263509578564,\"difficulty\":5.275813104099963,\"lastReviewedAt\":1767949530000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"kunyomi\":{\"stability\":2.8363459808336353,\"difficulty\":8.413072591953611,\"lastReviewedAt\":1767949480000,\"reviewCount\":9,\"lapseCount\":3,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":3},\"onyomi\":{\"stability\":4.613877696462223,\"difficulty\":5.2767584468273565,\"lastReviewedAt\":1767862962000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":2},\"vocabulary\":{\"stability\":0.12746525790293722,\"difficulty\":9.245041282743387,\"lastReviewedAt\":1767949530000,\"reviewCount\":12,\"lapseCount\":5,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":1},\"listening\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949388000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"listen-type\",\"rightDayCount\":1}}},{\"symbol\":\"四\",\"introducedAt\":1767603612000,\"learnedAt\":1767603770000,\"memories\":{\"recognition\":{\"stability\":1.2750216539885462,\"difficulty\":8.715515961718767,\"lastReviewedAt\":1767949590000,\"reviewCount\":16,\"lapseCount\":4,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":5},\"writing\":{\"stability\":0.9764587643092353,\"difficulty\":8.907562214100825,\"lastReviewedAt\":1767949490000,\"reviewCount\":7,\"lapseCount\":4,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":2},\"meaning\":{\"stability\":5.835733633948818,\"difficulty\":5.275813104099963,\"lastReviewedAt\":1767949490000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"kunyomi\":{\"stability\":13.669383190156852,\"difficulty\":5.254642779971728,\"lastReviewedAt\":1767949590000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":3},\"onyomi\":{\"stability\":10.322987497692154,\"difficulty\":5.255120285740683,\"lastReviewedAt\":1767949560000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":4},\"vocabulary\":{\"stability\":8.84070487471693,\"difficulty\":5.241220231564416,\"lastReviewedAt\":1767949560000,\"reviewCount\":9,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":3},\"listening\":{\"stability\":4.466858064362218,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949358000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"listen-type\",\"rightDayCount\":1}}},{\"symbol\":\"六\",\"introducedAt\":1767603616000,\"learnedAt\":1767603730000,\"memories\":{\"recognition\":{\"stability\":7.589523080473535,\"difficulty\":5.251707234328056,\"lastReviewedAt\":1767949422000,\"reviewCount\":11,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":5},\"writing\":{\"stability\":11.339400919518487,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949510000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"meaning\":{\"stability\":5.8362486339982045,\"difficulty\":5.275813104099963,\"lastReviewedAt\":1767949510000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"kunyomi\":{\"stability\":3.404432197232147,\"difficulty\":8.983450518217873,\"lastReviewedAt\":1767949470000,\"reviewCount\":8,\"lapseCount\":4,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":3},\"onyomi\":{\"stability\":8.893416639092452,\"difficulty\":5.261210044020083,\"lastReviewedAt\":1767949278000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":4},\"vocabulary\":{\"stability\":5.103655992401702,\"difficulty\":5.255161306795586,\"lastReviewedAt\":1767949510000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":2},\"listening\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949318000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"listen-type\",\"rightDayCount\":1}}},{\"symbol\":\"九\",\"introducedAt\":1767603620000,\"learnedAt\":1767603620000,\"memories\":{\"recognition\":{\"stability\":40.74598408076345,\"difficulty\":3.224501589371367,\"lastReviewedAt\":1767949600000,\"reviewCount\":11,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\"},\"meaning\":{\"stability\":26.148375619099,\"difficulty\":3.2245015893713673,\"lastReviewedAt\":1767949550000,\"reviewCount\":4,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\"},\"writing\":{\"stability\":27.87930594615328,\"difficulty\":3.224501589371367,\"lastReviewedAt\":1767949550000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\"},\"onyomi\":{\"stability\":27.18915234358449,\"difficulty\":3.2245015893713664,\"lastReviewedAt\":1767949238000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\"},\"kunyomi\":{\"stability\":1.0881316340019558,\"difficulty\":7.902814545884399,\"lastReviewedAt\":1767949600000,\"reviewCount\":8,\"lapseCount\":4,\"unaidedSuccessCount\":4,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1},\"listening\":{\"stability\":27.898581982136932,\"difficulty\":3.2245015893713673,\"lastReviewedAt\":1767949338000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"listen-type\"},\"vocabulary\":{\"stability\":34.47847148700978,\"difficulty\":3.224501589371367,\"lastReviewedAt\":1767949550000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\"}}}],\"words\":[{\"text\":\"一つ\",\"shownAt\":1767690140000,\"reading\":{\"stability\":8.190007149718694,\"difficulty\":5.254165386489613,\"lastReviewedAt\":1767862982000,\"reviewCount\":4,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":3},\"meaning\":null,\"unaidedDayCount\":3,\"lastUnaidedDay\":\"2026-01-08\"},{\"text\":\"一二\",\"shownAt\":1767690144000,\"reading\":{\"stability\":10.660035603662536,\"difficulty\":5.244828933022869,\"lastReviewedAt\":1767949298000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":4,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":4},\"meaning\":null,\"unaidedDayCount\":4,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"四\",\"shownAt\":1767776494000,\"reading\":{\"stability\":7.184275123351869,\"difficulty\":5.25744824635837,\"lastReviewedAt\":1767949560000,\"reviewCount\":4,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":3},\"meaning\":null,\"unaidedDayCount\":2,\"lastUnaidedDay\":\"2026-01-08\"},{\"text\":\"六\",\"shownAt\":1767862804000,\"reading\":{\"stability\":5.622951461193129,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949278000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":2},\"meaning\":null,\"unaidedDayCount\":2,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"九\",\"shownAt\":1767862808000,\"reading\":{\"stability\":5.620830930093502,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949238000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":2},\"meaning\":null,\"unaidedDayCount\":2,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"二つ\",\"shownAt\":1767862812000,\"reading\":{\"stability\":0.12489523011094182,\"difficulty\":9.250347498916685,\"lastReviewedAt\":1767949480000,\"reviewCount\":8,\"lapseCount\":5,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-08\"},{\"text\":\"四つ\",\"shownAt\":1767949204000,\"reading\":{\"stability\":2.903457741835442,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949268000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"一時\",\"shownAt\":1767949208000,\"reading\":{\"stability\":3.62628022783933,\"difficulty\":5.266843016925117,\"lastReviewedAt\":1767949570000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"六つ\",\"shownAt\":1767949446000,\"reading\":{\"stability\":2.06245,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949470000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":0,\"lastUnaidedDay\":\"\"},{\"text\":\"九つ\",\"shownAt\":1767949450000,\"reading\":{\"stability\":0.10590585011277127,\"difficulty\":8.81610459417915,\"lastReviewedAt\":1767949580000,\"reviewCount\":4,\"lapseCount\":4,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":false,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":0},\"meaning\":null,\"unaidedDayCount\":0,\"lastUnaidedDay\":\"\"}],\"general\":{\"version\":4,\"days\":{\"2026-01-05\":{\"answerCount\":18,\"correctCount\":14,\"activeMilliseconds\":0,\"introducedCount\":4,\"introducedWordCount\":0,\"learnedCount\":5},\"2026-01-06\":{\"answerCount\":18,\"correctCount\":14,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":2,\"learnedCount\":0},\"2026-01-07\":{\"answerCount\":15,\"correctCount\":12,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":1,\"learnedCount\":0},\"2026-01-08\":{\"answerCount\":18,\"correctCount\":14,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":3,\"learnedCount\":0},\"2026-01-09\":{\"answerCount\":38,\"correctCount\":29,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":4,\"learnedCount\":0}},\"exercises\":{\"kanji-meaning\":{\"answerCount\":9,\"correctCount\":5,\"totalMilliseconds\":54000,\"followUpCount\":2,\"followUpSurprise\":0.39858094214266715},\"trace\":{\"answerCount\":4,\"correctCount\":4,\"totalMilliseconds\":24000,\"followUpCount\":4,\"followUpSurprise\":-0.2738502831772378},\"type-meaning\":{\"answerCount\":5,\"correctCount\":5,\"totalMilliseconds\":30000,\"followUpCount\":8,\"followUpSurprise\":0.5336873154377717},\"type-reading\":{\"answerCount\":30,\"correctCount\":23,\"totalMilliseconds\":180000,\"followUpCount\":19,\"followUpSurprise\":-0.6069106637979487},\"reading-in-word\":{\"answerCount\":16,\"correctCount\":12,\"totalMilliseconds\":96000,\"followUpCount\":1,\"followUpSurprise\":0.02833680555902729},\"type-word\":{\"answerCount\":21,\"correctCount\":16,\"totalMilliseconds\":126000,\"followUpCount\":27,\"followUpSurprise\":0.09249884653184004},\"write-meaning\":{\"answerCount\":9,\"correctCount\":5,\"totalMilliseconds\":54000,\"followUpCount\":11,\"followUpSurprise\":0.633282066591507},\"listen-type\":{\"answerCount\":8,\"correctCount\":8,\"totalMilliseconds\":48000,\"followUpCount\":0,\"followUpSurprise\":0},\"write-in-japanese\":{\"answerCount\":5,\"correctCount\":5,\"totalMilliseconds\":30000,\"followUpCount\":0,\"followUpSurprise\":0}},\"traps\":{},\"confusions\":{},\"notes\":{},\"preferredReadings\":{},\"profiles\":[{\"id\":\"smart\",\"name\":\"Smart session\",\"description\":\"A bit of everything, more of what you forget\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":20,\"writing\":20,\"listening\":15,\"vocabulary\":15,\"structure\":5,\"recall\":10},\"adaptsToWeakSkills\":true,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"writer\",\"name\":\"Handwriting\",\"description\":\"From guided strokes to writing from memory\",\"questionCount\":20,\"categoryShares\":{\"recognition\":10,\"reading\":5,\"writing\":75,\"listening\":0,\"vocabulary\":0,\"structure\":10,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":60,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"reader\",\"name\":\"Reading\",\"description\":\"Readings and words in context\",\"questionCount\":20,\"categoryShares\":{\"recognition\":10,\"reading\":45,\"writing\":0,\"listening\":5,\"vocabulary\":30,\"structure\":0,\"recall\":10},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"listener\",\"name\":\"Listening\",\"description\":\"Ears first, text second\",\"questionCount\":20,\"categoryShares\":{\"recognition\":0,\"reading\":10,\"writing\":5,\"listening\":75,\"vocabulary\":10,\"structure\":0,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"five-way\",\"name\":\"Five-way mix\",\"description\":\"Writing 30, reading 25, listening 20, recognition 15, words 10\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":25,\"writing\":30,\"listening\":20,\"vocabulary\":10,\"structure\":0,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"rescue\",\"name\":\"Weak spots\",\"description\":\"Only what you have missed before\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":20,\"writing\":20,\"listening\":15,\"vocabulary\":15,\"structure\":5,\"recall\":10},\"adaptsToWeakSkills\":true,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":60,\"source\":\"missed\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false}],\"activeProfileId\":\"smart\",\"settings\":{\"study\":{\"script\":\"kanji\",\"levels\":[5],\"kanaGroups\":[\"basic\"],\"newPerDay\":10,\"questionsPerDay\":200,\"desiredRetention\":0.9,\"relearningMinutes\":0,\"longestIntervalDays\":365,\"questionsBeforeRetry\":3},\"exercises\":{\"liked\":[],\"disliked\":[],\"dislikedHandling\":\"less\",\"favorsLiked\":true},\"appearance\":{\"colorMode\":\"device\",\"palette\":\"blue\",\"characterFont\":\"textbook\",\"characterSize\":\"medium\",\"layout\":\"comfortable\",\"usesAnimations\":true},\"sound\":{\"playsAutomatically\":true,\"speed\":0.9,\"repetitions\":1,\"voiceName\":\"\",\"playsEffects\":false},\"card\":{\"showsMeaning\":true,\"showsReadings\":true,\"showsRomaji\":false,\"readingOrder\":\"kun-first\"},\"drawing\":{\"showsGrid\":true,\"helpsWithOrder\":true,\"showsDirection\":true,\"judging\":\"adaptive\",\"strictness\":\"normal\",\"canvasSize\":\"medium\",\"clearsAutomatically\":false}},\"decks\":[],\"repeatMarks\":{\"日\":{\"isMarked\":true,\"changedAt\":1767949412000}}},\"reviews\":[{\"symbol\":\"一\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603630000},{\"symbol\":\"二\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603640000},{\"symbol\":\"六\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603650000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603660000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767603670000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767603680000},{\"symbol\":\"六\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767603690000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603700000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767603710000},{\"symbol\":\"一\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603720000},{\"symbol\":\"六\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603730000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603740000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603750000},{\"symbol\":\"九\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603760000},{\"symbol\":\"四\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603770000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603780000},{\"symbol\":\"九\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603790000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603800000},{\"symbol\":\"一\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690014000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690028000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690042000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767690056000},{\"symbol\":\"一\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690066000},{\"symbol\":\"四\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690076000},{\"symbol\":\"二\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690086000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767690096000},{\"symbol\":\"九\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690106000},{\"symbol\":\"六\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690116000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690126000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767690136000},{\"symbol\":\"一\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767690154000},{\"symbol\":\"一\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767690164000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767690174000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767690184000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767690194000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690204000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776410000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776420000},{\"symbol\":\"一\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776430000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767776440000},{\"symbol\":\"六\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776450000},{\"symbol\":\"四\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776460000},{\"symbol\":\"九\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776470000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767776480000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776490000},{\"symbol\":\"四\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767776504000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767776514000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767776524000},{\"symbol\":\"四\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767776534000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767776544000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776554000},{\"symbol\":\"九\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767862822000},{\"symbol\":\"六\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767862832000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767862842000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":0,\"reviewedAt\":1767862852000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862862000},{\"symbol\":\"六\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862872000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862882000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":0,\"reviewedAt\":1767862892000},{\"symbol\":\"九\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862902000},{\"symbol\":\"六\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862912000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862922000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":0,\"reviewedAt\":1767862932000},{\"symbol\":\"九\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862942000},{\"symbol\":\"四\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862952000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862962000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":0,\"reviewedAt\":1767862972000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862982000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862992000},{\"symbol\":\"一\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949218000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949228000},{\"symbol\":\"九\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767949238000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":0,\"reviewedAt\":1767949248000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767949258000},{\"symbol\":\"四\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767949268000},{\"symbol\":\"六\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767949278000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":0,\"reviewedAt\":1767949288000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767949298000},{\"symbol\":\"四\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949308000},{\"symbol\":\"六\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949318000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":0,\"reviewedAt\":1767949328000},{\"symbol\":\"九\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949338000},{\"symbol\":\"一\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949348000},{\"symbol\":\"四\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949358000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":0,\"reviewedAt\":1767949368000},{\"symbol\":\"一\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949378000},{\"symbol\":\"二\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949388000},{\"symbol\":\"一\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949398000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":0,\"reviewedAt\":1767949408000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949422000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949432000},{\"symbol\":\"一\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949442000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":0,\"reviewedAt\":1767949460000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949470000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949480000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-in-japanese\",\"score\":1,\"reviewedAt\":1767949490000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":0,\"reviewedAt\":1767949500000},{\"symbol\":\"六\",\"skill\":\"writing\",\"exerciseId\":\"write-in-japanese\",\"score\":1,\"reviewedAt\":1767949510000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"write-in-japanese\",\"score\":1,\"reviewedAt\":1767949520000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"write-in-japanese\",\"score\":1,\"reviewedAt\":1767949530000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":0,\"reviewedAt\":1767949540000},{\"symbol\":\"九\",\"skill\":\"writing\",\"exerciseId\":\"write-in-japanese\",\"score\":1,\"reviewedAt\":1767949550000},{\"symbol\":\"四\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949560000},{\"symbol\":\"一\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949570000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":0,\"reviewedAt\":1767949580000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949590000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949600000}]}",
+     "text": "{\"app\":\"akarui\",\"version\":4,\"exportedAt\":\"2026-01-09T09:06:40.000Z\",\"characters\":[{\"symbol\":\"一\",\"introducedAt\":1767603604000,\"learnedAt\":1767603720000,\"memories\":{\"recognition\":{\"stability\":9.67528474661861,\"difficulty\":5.243326179461585,\"lastReviewedAt\":1767949442000,\"reviewCount\":14,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":5},\"writing\":{\"stability\":11.34018704248225,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949520000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"meaning\":{\"stability\":5.836380539571602,\"difficulty\":5.275813104099963,\"lastReviewedAt\":1767949520000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"onyomi\":{\"stability\":11.484639941312308,\"difficulty\":5.255597903822892,\"lastReviewedAt\":1767949570000,\"reviewCount\":7,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":3},\"kunyomi\":{\"stability\":10.907143930897991,\"difficulty\":5.249043456486555,\"lastReviewedAt\":1767949442000,\"reviewCount\":7,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":4},\"vocabulary\":{\"stability\":27.72073920843032,\"difficulty\":5.208990812562676,\"lastReviewedAt\":1767949570000,\"reviewCount\":14,\"lapseCount\":0,\"unaidedSuccessCount\":6,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":4},\"listening\":{\"stability\":6.288314203327381,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949398000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"listen-type\",\"rightDayCount\":1}}},{\"symbol\":\"二\",\"introducedAt\":1767603608000,\"learnedAt\":1767603750000,\"memories\":{\"recognition\":{\"stability\":7.43981121236059,\"difficulty\":5.251707234328056,\"lastReviewedAt\":1767949432000,\"reviewCount\":11,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":5},\"writing\":{\"stability\":11.340135652593109,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949530000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"meaning\":{\"stability\":5.836263509578564,\"difficulty\":5.275813104099963,\"lastReviewedAt\":1767949530000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"kunyomi\":{\"stability\":2.8363459808336353,\"difficulty\":8.413072591953611,\"lastReviewedAt\":1767949480000,\"reviewCount\":9,\"lapseCount\":3,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":3},\"onyomi\":{\"stability\":4.613877696462223,\"difficulty\":5.2767584468273565,\"lastReviewedAt\":1767862962000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":2},\"vocabulary\":{\"stability\":0.12746525790293722,\"difficulty\":9.245041282743387,\"lastReviewedAt\":1767949530000,\"reviewCount\":12,\"lapseCount\":5,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":1},\"listening\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949388000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"listen-type\",\"rightDayCount\":1}}},{\"symbol\":\"四\",\"introducedAt\":1767603612000,\"learnedAt\":1767603770000,\"memories\":{\"recognition\":{\"stability\":1.2750216539885462,\"difficulty\":8.715515961718767,\"lastReviewedAt\":1767949590000,\"reviewCount\":16,\"lapseCount\":4,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":5},\"writing\":{\"stability\":0.9764587643092353,\"difficulty\":8.907562214100825,\"lastReviewedAt\":1767949490000,\"reviewCount\":7,\"lapseCount\":4,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":2},\"meaning\":{\"stability\":5.835733633948818,\"difficulty\":5.275813104099963,\"lastReviewedAt\":1767949490000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"kunyomi\":{\"stability\":13.669383190156852,\"difficulty\":5.254642779971728,\"lastReviewedAt\":1767949590000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":3},\"onyomi\":{\"stability\":10.322987497692154,\"difficulty\":5.255120285740683,\"lastReviewedAt\":1767949560000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":4},\"vocabulary\":{\"stability\":8.84070487471693,\"difficulty\":5.241220231564416,\"lastReviewedAt\":1767949560000,\"reviewCount\":9,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":3},\"listening\":{\"stability\":4.466858064362218,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949358000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"listen-type\",\"rightDayCount\":1}}},{\"symbol\":\"六\",\"introducedAt\":1767603616000,\"learnedAt\":1767603730000,\"memories\":{\"recognition\":{\"stability\":7.589523080473535,\"difficulty\":5.251707234328056,\"lastReviewedAt\":1767949422000,\"reviewCount\":11,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":5},\"writing\":{\"stability\":11.339400919518487,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949510000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"meaning\":{\"stability\":5.8362486339982045,\"difficulty\":5.275813104099963,\"lastReviewedAt\":1767949510000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":3},\"kunyomi\":{\"stability\":3.404432197232147,\"difficulty\":8.983450518217873,\"lastReviewedAt\":1767949470000,\"reviewCount\":8,\"lapseCount\":4,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":3},\"onyomi\":{\"stability\":8.893416639092452,\"difficulty\":5.261210044020083,\"lastReviewedAt\":1767949278000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":4},\"vocabulary\":{\"stability\":5.103655992401702,\"difficulty\":5.255161306795586,\"lastReviewedAt\":1767949510000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\",\"rightDayCount\":2},\"listening\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949318000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"listen-type\",\"rightDayCount\":1}}},{\"symbol\":\"九\",\"introducedAt\":1767603620000,\"learnedAt\":1767603620000,\"memories\":{\"recognition\":{\"stability\":40.74598408076345,\"difficulty\":3.224501589371367,\"lastReviewedAt\":1767949600000,\"reviewCount\":11,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\"},\"meaning\":{\"stability\":26.148375619099,\"difficulty\":3.2245015893713673,\"lastReviewedAt\":1767949550000,\"reviewCount\":4,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\"},\"writing\":{\"stability\":27.87930594615328,\"difficulty\":3.224501589371367,\"lastReviewedAt\":1767949550000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\"},\"onyomi\":{\"stability\":27.18915234358449,\"difficulty\":3.2245015893713664,\"lastReviewedAt\":1767949238000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\"},\"kunyomi\":{\"stability\":1.0881316340019558,\"difficulty\":7.902814545884399,\"lastReviewedAt\":1767949600000,\"reviewCount\":8,\"lapseCount\":4,\"unaidedSuccessCount\":4,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1},\"listening\":{\"stability\":27.898581982136932,\"difficulty\":3.2245015893713673,\"lastReviewedAt\":1767949338000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"listen-type\"},\"vocabulary\":{\"stability\":34.47847148700978,\"difficulty\":3.224501589371367,\"lastReviewedAt\":1767949550000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-in-japanese\"}}}],\"words\":[{\"text\":\"一つ\",\"shownAt\":1767690140000,\"reading\":{\"stability\":8.190007149718694,\"difficulty\":5.254165386489613,\"lastReviewedAt\":1767862982000,\"reviewCount\":4,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":3},\"meaning\":null,\"unaidedDayCount\":3,\"lastUnaidedDay\":\"2026-01-08\"},{\"text\":\"一二\",\"shownAt\":1767690144000,\"reading\":{\"stability\":10.660035603662536,\"difficulty\":5.244828933022869,\"lastReviewedAt\":1767949298000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":4,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":4},\"meaning\":null,\"unaidedDayCount\":4,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"四\",\"shownAt\":1767776494000,\"reading\":{\"stability\":7.184275123351869,\"difficulty\":5.25744824635837,\"lastReviewedAt\":1767949560000,\"reviewCount\":4,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":3},\"meaning\":null,\"unaidedDayCount\":2,\"lastUnaidedDay\":\"2026-01-08\"},{\"text\":\"六\",\"shownAt\":1767862804000,\"reading\":{\"stability\":5.622951461193129,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949278000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":2},\"meaning\":null,\"unaidedDayCount\":2,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"九\",\"shownAt\":1767862808000,\"reading\":{\"stability\":5.620830930093502,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949238000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":2},\"meaning\":null,\"unaidedDayCount\":2,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"二つ\",\"shownAt\":1767862812000,\"reading\":{\"stability\":0.12489523011094182,\"difficulty\":9.250347498916685,\"lastReviewedAt\":1767949480000,\"reviewCount\":8,\"lapseCount\":5,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-08\"},{\"text\":\"四つ\",\"shownAt\":1767949204000,\"reading\":{\"stability\":2.903457741835442,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949268000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"一時\",\"shownAt\":1767949208000,\"reading\":{\"stability\":3.62628022783933,\"difficulty\":5.266843016925117,\"lastReviewedAt\":1767949570000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"六つ\",\"shownAt\":1767949446000,\"reading\":{\"stability\":2.06245,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949470000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":0,\"lastUnaidedDay\":\"\"},{\"text\":\"九つ\",\"shownAt\":1767949450000,\"reading\":{\"stability\":0.10590585011277127,\"difficulty\":8.81610459417915,\"lastReviewedAt\":1767949580000,\"reviewCount\":4,\"lapseCount\":4,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":false,\"lastExerciseId\":\"reading-in-word\",\"rightDayCount\":0},\"meaning\":null,\"unaidedDayCount\":0,\"lastUnaidedDay\":\"\"}],\"general\":{\"version\":4,\"days\":{\"2026-01-05\":{\"answerCount\":18,\"correctCount\":14,\"activeMilliseconds\":0,\"introducedCount\":4,\"introducedWordCount\":0,\"learnedCount\":5},\"2026-01-06\":{\"answerCount\":18,\"correctCount\":14,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":2,\"learnedCount\":0},\"2026-01-07\":{\"answerCount\":15,\"correctCount\":12,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":1,\"learnedCount\":0},\"2026-01-08\":{\"answerCount\":18,\"correctCount\":14,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":3,\"learnedCount\":0},\"2026-01-09\":{\"answerCount\":38,\"correctCount\":29,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":4,\"learnedCount\":0}},\"exercises\":{\"kanji-meaning\":{\"answerCount\":9,\"correctCount\":5,\"totalMilliseconds\":54000,\"followUpCount\":2,\"followUpSurprise\":0.39858094214266715},\"trace\":{\"answerCount\":4,\"correctCount\":4,\"totalMilliseconds\":24000,\"followUpCount\":4,\"followUpSurprise\":-0.2738502831772378},\"type-meaning\":{\"answerCount\":5,\"correctCount\":5,\"totalMilliseconds\":30000,\"followUpCount\":8,\"followUpSurprise\":0.5336873154377717},\"type-reading\":{\"answerCount\":30,\"correctCount\":23,\"totalMilliseconds\":180000,\"followUpCount\":19,\"followUpSurprise\":-0.6069106637979487},\"reading-in-word\":{\"answerCount\":16,\"correctCount\":12,\"totalMilliseconds\":96000,\"followUpCount\":1,\"followUpSurprise\":0.02833680555902729},\"type-word\":{\"answerCount\":21,\"correctCount\":16,\"totalMilliseconds\":126000,\"followUpCount\":27,\"followUpSurprise\":0.09249884653184004},\"write-meaning\":{\"answerCount\":9,\"correctCount\":5,\"totalMilliseconds\":54000,\"followUpCount\":11,\"followUpSurprise\":0.633282066591507},\"listen-type\":{\"answerCount\":8,\"correctCount\":8,\"totalMilliseconds\":48000,\"followUpCount\":0,\"followUpSurprise\":0},\"write-in-japanese\":{\"answerCount\":5,\"correctCount\":5,\"totalMilliseconds\":30000,\"followUpCount\":0,\"followUpSurprise\":0}},\"traps\":{},\"confusions\":{},\"notes\":{},\"preferredReadings\":{},\"profiles\":[{\"id\":\"smart\",\"name\":\"Smart session\",\"description\":\"A bit of everything, more of what you forget\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":20,\"writing\":20,\"listening\":15,\"vocabulary\":15,\"structure\":5,\"recall\":10},\"adaptsToWeakSkills\":true,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"writer\",\"name\":\"Handwriting\",\"description\":\"From guided strokes to writing from memory\",\"questionCount\":20,\"categoryShares\":{\"recognition\":10,\"reading\":5,\"writing\":75,\"listening\":0,\"vocabulary\":0,\"structure\":10,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":60,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"reader\",\"name\":\"Reading\",\"description\":\"Readings and words in context\",\"questionCount\":20,\"categoryShares\":{\"recognition\":10,\"reading\":45,\"writing\":0,\"listening\":5,\"vocabulary\":30,\"structure\":0,\"recall\":10},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"listener\",\"name\":\"Listening\",\"description\":\"Ears first, text second\",\"questionCount\":20,\"categoryShares\":{\"recognition\":0,\"reading\":10,\"writing\":5,\"listening\":75,\"vocabulary\":10,\"structure\":0,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"five-way\",\"name\":\"Five-way mix\",\"description\":\"Writing 30, reading 25, listening 20, recognition 15, words 10\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":25,\"writing\":30,\"listening\":20,\"vocabulary\":10,\"structure\":0,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"rescue\",\"name\":\"Weak spots\",\"description\":\"Only what you have missed before\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":20,\"writing\":20,\"listening\":15,\"vocabulary\":15,\"structure\":5,\"recall\":10},\"adaptsToWeakSkills\":true,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":60,\"source\":\"missed\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false}],\"activeProfileId\":\"smart\",\"settings\":{\"study\":{\"script\":\"kanji\",\"levels\":[5],\"kanaGroups\":[\"basic\"],\"newPerDay\":10,\"questionsPerDay\":200,\"desiredRetention\":0.9,\"relearningMinutes\":0,\"longestIntervalDays\":365,\"questionsBeforeRetry\":3},\"exercises\":{\"liked\":[],\"disliked\":[],\"dislikedHandling\":\"less\",\"favorsLiked\":true},\"appearance\":{\"colorMode\":\"device\",\"palette\":\"blue\",\"characterFont\":\"textbook\",\"characterSize\":\"medium\",\"layout\":\"comfortable\",\"usesAnimations\":true},\"sound\":{\"playsAutomatically\":true,\"speed\":0.9,\"repetitions\":1,\"voiceName\":\"female\",\"playsEffects\":false},\"card\":{\"showsMeaning\":true,\"showsReadings\":true,\"showsRomaji\":false,\"readingOrder\":\"kun-first\"},\"drawing\":{\"showsGrid\":true,\"helpsWithOrder\":true,\"showsDirection\":true,\"judging\":\"adaptive\",\"strictness\":\"normal\",\"canvasSize\":\"medium\",\"clearsAutomatically\":false}},\"decks\":[],\"repeatMarks\":{\"日\":{\"isMarked\":true,\"changedAt\":1767949412000}}},\"reviews\":[{\"symbol\":\"一\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603630000},{\"symbol\":\"二\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603640000},{\"symbol\":\"六\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603650000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603660000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767603670000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767603680000},{\"symbol\":\"六\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767603690000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603700000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767603710000},{\"symbol\":\"一\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603720000},{\"symbol\":\"六\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603730000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603740000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603750000},{\"symbol\":\"九\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603760000},{\"symbol\":\"四\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603770000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603780000},{\"symbol\":\"九\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603790000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603800000},{\"symbol\":\"一\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690014000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690028000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690042000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767690056000},{\"symbol\":\"一\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690066000},{\"symbol\":\"四\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690076000},{\"symbol\":\"二\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690086000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767690096000},{\"symbol\":\"九\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690106000},{\"symbol\":\"六\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690116000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690126000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767690136000},{\"symbol\":\"一\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767690154000},{\"symbol\":\"一\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767690164000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767690174000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767690184000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767690194000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767690204000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776410000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776420000},{\"symbol\":\"一\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776430000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767776440000},{\"symbol\":\"六\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776450000},{\"symbol\":\"四\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776460000},{\"symbol\":\"九\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776470000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767776480000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776490000},{\"symbol\":\"四\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767776504000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767776514000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767776524000},{\"symbol\":\"四\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767776534000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767776544000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776554000},{\"symbol\":\"九\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767862822000},{\"symbol\":\"六\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767862832000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767862842000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":0,\"reviewedAt\":1767862852000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862862000},{\"symbol\":\"六\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862872000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862882000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":0,\"reviewedAt\":1767862892000},{\"symbol\":\"九\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862902000},{\"symbol\":\"六\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862912000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862922000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":0,\"reviewedAt\":1767862932000},{\"symbol\":\"九\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862942000},{\"symbol\":\"四\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862952000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862962000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":0,\"reviewedAt\":1767862972000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767862982000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862992000},{\"symbol\":\"一\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949218000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949228000},{\"symbol\":\"九\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767949238000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":0,\"reviewedAt\":1767949248000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767949258000},{\"symbol\":\"四\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767949268000},{\"symbol\":\"六\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767949278000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":0,\"reviewedAt\":1767949288000},{\"symbol\":\"一\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":1,\"reviewedAt\":1767949298000},{\"symbol\":\"四\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949308000},{\"symbol\":\"六\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949318000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":0,\"reviewedAt\":1767949328000},{\"symbol\":\"九\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949338000},{\"symbol\":\"一\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949348000},{\"symbol\":\"四\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949358000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":0,\"reviewedAt\":1767949368000},{\"symbol\":\"一\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949378000},{\"symbol\":\"二\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949388000},{\"symbol\":\"一\",\"skill\":\"listening\",\"exerciseId\":\"listen-type\",\"score\":1,\"reviewedAt\":1767949398000},{\"symbol\":\"二\",\"skill\":\"vocabulary\",\"exerciseId\":\"type-word\",\"score\":0,\"reviewedAt\":1767949408000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949422000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949432000},{\"symbol\":\"一\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949442000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":0,\"reviewedAt\":1767949460000},{\"symbol\":\"六\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949470000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949480000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-in-japanese\",\"score\":1,\"reviewedAt\":1767949490000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":0,\"reviewedAt\":1767949500000},{\"symbol\":\"六\",\"skill\":\"writing\",\"exerciseId\":\"write-in-japanese\",\"score\":1,\"reviewedAt\":1767949510000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"write-in-japanese\",\"score\":1,\"reviewedAt\":1767949520000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"write-in-japanese\",\"score\":1,\"reviewedAt\":1767949530000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":0,\"reviewedAt\":1767949540000},{\"symbol\":\"九\",\"skill\":\"writing\",\"exerciseId\":\"write-in-japanese\",\"score\":1,\"reviewedAt\":1767949550000},{\"symbol\":\"四\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949560000},{\"symbol\":\"一\",\"skill\":\"onyomi\",\"exerciseId\":\"reading-in-word\",\"score\":1,\"reviewedAt\":1767949570000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"reading-in-word\",\"score\":0,\"reviewedAt\":1767949580000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949590000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949600000}]}",
      "characterCount": 5
     },
     "changes": []

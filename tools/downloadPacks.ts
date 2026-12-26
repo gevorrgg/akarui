@@ -1,0 +1,72 @@
+/**
+ * Downloads the finished content packs that are not kept in git, so that the apps can be built with
+ * everything in them without making the packs (which needs VOICEVOX, or the reading sources and time):
+ *
+ *   npm run packs
+ *
+ *   content-packs/speech    both natural voices, from the GitHub release voices-1 (made by npm run speech)
+ *   content-packs/reading   the reading library, from the GitHub release reading-1 (made by npm run reading)
+ *
+ * Each file is checked against its SHA-256 before it is kept; files already in place and intact are
+ * not downloaded again.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const RELEASES = 'https://github.com/gevorrgg/akarui/releases/download';
+
+interface PackFile {
+  release: string;
+  folder: string;
+  name: string;
+  sha256: string;
+}
+
+/** The releases' files and their SHA-256. */
+const PACK_FILES: PackFile[] = [
+  { release: 'voices-1', folder: 'content-packs/speech', name: 'akarui-speech-female.caf', sha256: 'fa43af6f19c65ed7ec0cf55a8b29d747520806170c5d32b746084910aaf988c5' },
+  { release: 'voices-1', folder: 'content-packs/speech', name: 'akarui-speech-female-index.json', sha256: '6724e188d686acb0f32e841ccd1f851de5a01f85a9088c609305f004b5cf03f0' },
+  { release: 'voices-1', folder: 'content-packs/speech', name: 'akarui-speech-male.caf', sha256: '634aa9049564c0aee528e9f64a20ba3dab34bd18d0ea41fa0c647a96e272254f' },
+  { release: 'voices-1', folder: 'content-packs/speech', name: 'akarui-speech-male-index.json', sha256: 'e79985c97a186bbff4551e7085e05102e1f54ceadb1300f59440f6c3b7b334e6' },
+  { release: 'reading-1', folder: 'content-packs/reading', name: 'akarui-reading.sqlite', sha256: '77eb2ed9ecbdda048d4af8adcacad5a13150dd0099f77760adedaa48f4650656' },
+];
+
+function sha256(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function isAlreadyInPlace(file: string, expectedHash: string): boolean {
+  return existsSync(file) && sha256(readFileSync(file)) === expectedHash;
+}
+
+async function download({ release, folder, name, sha256: expectedHash }: PackFile): Promise<void> {
+  const file = join(folder, name);
+
+  if (isAlreadyInPlace(file, expectedHash)) {
+    console.log(`${name}: already here`);
+    return;
+  }
+
+  console.log(`${name}: downloading`);
+  const response = await fetch(`${RELEASES}/${release}/${name}`);
+
+  if (!response.ok) {
+    throw new Error(`${name}: the release answered ${response.status}.`);
+  }
+
+  const bytes = new Uint8Array(await response.arrayBuffer());
+
+  if (sha256(bytes) !== expectedHash) {
+    throw new Error(`${name}: the download is damaged (its SHA-256 differs). Try again.`);
+  }
+
+  // Written under another name first, so that a stopped download leaves no half file.
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(`${file}.partial`, bytes);
+  renameSync(`${file}.partial`, file);
+}
+
+for (const packFile of PACK_FILES) {
+  await download(packFile);
+}

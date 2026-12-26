@@ -6,7 +6,7 @@ using Akarui.Shared.Speech;
 
 namespace Akarui.Linux.Services;
 
-/// <summary>Rendering speech to WAV clips: the app's natural voice, Open JTalk or eSpeak NG, kept in a cache.</summary>
+/// <summary>Rendering speech to WAV clips: the app's natural voices, Open JTalk or eSpeak NG, kept in a cache.</summary>
 public sealed partial class JapaneseSpeech
 {
     private string ClipPath(string voiceName, string text, double speed)
@@ -32,16 +32,15 @@ public sealed partial class JapaneseSpeech
     }
 
     /// <summary>The recorded phrase, decoded and at the chosen pace, as a WAV file.</summary>
-    private async Task<string> RenderRecordedClipAsync(string text, double speed)
+    private async Task<string> RenderRecordedClipAsync(RecordedSpeech speech, string text, double speed)
     {
-        var clipPath = ClipPath("akarui-recorded", text, speed);
+        var clipPath = ClipPath($"akarui-recorded-{speech.Name}", text, speed);
 
         if (IsCached(clipPath))
         {
             return clipPath;
         }
 
-        var speech = recorded!;
         var temporaryPath = clipPath + ".part";
         await Task.Run(() =>
         {

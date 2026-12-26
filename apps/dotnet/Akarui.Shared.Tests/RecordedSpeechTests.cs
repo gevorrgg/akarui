@@ -4,10 +4,12 @@ using Xunit;
 
 namespace Akarui.Shared.Tests;
 
-/// <summary>The speech pack next to the app: read, decoded at the right places, paced and written out.</summary>
+/// <summary>The speech pack next to the app: both voices found, read, decoded at the right places, paced and written out.</summary>
 public sealed class RecordedSpeechTests
 {
-    private static string IndexPath => Path.Combine(AppContext.BaseDirectory, "Speech", "akarui-speech-index.json");
+    private const string Voice = "female";
+
+    private static string IndexPath => Path.Combine(AppContext.BaseDirectory, "Speech", $"akarui-speech-{Voice}-index.json");
 
     private static (long Start, long Length) IndexEntry(string phrase)
     {
@@ -21,13 +23,36 @@ public sealed class RecordedSpeechTests
     /// Opens the speech pack, or skips the test where it was not made (npm run speech): the pack is
     /// not in git, so CI has none.
     /// </summary>
-    /// <returns>The opened pack; the caller disposes it.</returns>
-    private static RecordedSpeech OpenPackOrSkip()
+    /// <returns>The opened voice; the caller disposes it.</returns>
+    private static RecordedSpeech OpenPackOrSkip(string voice = Voice)
     {
-        var speech = RecordedSpeech.OpenBundled();
-        Assert.SkipWhen(speech is null, "The speech pack was not made (npm run speech).");
+        var folder = Path.Combine(AppContext.BaseDirectory, "Speech");
+        var speech = RecordedSpeech.Open(Path.Combine(folder, $"akarui-speech-{voice}.caf"), Path.Combine(folder, $"akarui-speech-{voice}-index.json"), voice);
+        Assert.SkipWhen(speech is null, "The speech pack was not downloaded (npm run packs).");
 
         return speech!;
+    }
+
+    [Fact]
+    public void BothVoicesAreFoundAndAnUnknownOneFallsBackToTheFirst()
+    {
+        using var voices = new RecordedVoices();
+        Assert.SkipWhen(voices.IsEmpty, "The speech pack was not downloaded (npm run packs).");
+
+        Assert.Equal(["female", "male"], voices.Names);
+        Assert.Equal("male", voices.Find("male")!.Name);
+        Assert.Equal("female", voices.Find("Microsoft Haruka")!.Name);
+    }
+
+    [Fact]
+    public void TheMaleVoiceSaysAPhraseToo()
+    {
+        using var speech = OpenPackOrSkip("male");
+
+        var samples = speech.Samples("あいさつ");
+
+        Assert.NotNull(samples);
+        Assert.True(samples.Max(sample => Math.Abs((int)sample)) > 10000);
     }
 
     [Fact]

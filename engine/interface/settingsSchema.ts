@@ -20,8 +20,14 @@ export type SettingControl =
   | { type: 'choice'; choices: Choice[] }
   | { type: 'multiple-choice'; choices: Choice[]; atLeastOne: boolean }
   | { type: 'slider'; minimum: number; maximum: number; step: number; format: 'count' | 'percent' | 'speed' }
-  /** The app fills the choices with the Japanese voices of the device. An empty value means the best one. */
-  | { type: 'voice' }
+  /**
+   * The natural voices recorded for Akarui come first, as choices; the app adds the Japanese voices of
+   * the device after them. A recorded voice's value names its files in the speech pack:
+   * akarui-speech-<value>.caf and akarui-speech-<value>-index.json. When the chosen voice is missing
+   * (a build without the pack, or a device voice since removed), the app uses the first recorded voice
+   * it has, or else the device's best Japanese voice.
+   */
+  | { type: 'voice'; choices: Choice[] }
   /** Colour themes, drawn as swatches. */
   | { type: 'palette'; choices: Choice[] };
 
@@ -60,6 +66,12 @@ function setting(group: SettingGroup, key: string, title: string, control: Setti
 }
 
 const TOGGLE: SettingControl = { type: 'toggle' };
+
+/** The voices of the speech pack (npm run speech), the default first. */
+export const RECORDED_VOICES: Choice[] = [
+  { value: 'female', label: 'Natural, female' },
+  { value: 'male', label: 'Natural, male' },
+];
 
 export function describeSettings(): SettingsSection[] {
   const levelChoices = ALL_LEVELS.map(level => ({ value: level, label: getLevelName(level) }));
@@ -120,7 +132,7 @@ export function describeSettings(): SettingsSection[] {
         setting('sound', 'playsAutomatically', 'Play automatically', TOGGLE, 'Says the most important reading when a card appears'),
         setting('sound', 'speed', 'Speed', { type: 'slider', minimum: 0.5, maximum: 1.3, step: 0.1, format: 'speed' }),
         setting('sound', 'repetitions', 'Repetitions', { type: 'slider', minimum: 1, maximum: 4, step: 1, format: 'count' }),
-        setting('sound', 'voiceName', 'Voice', { type: 'voice' }),
+        setting('sound', 'voiceName', 'Voice', { type: 'voice', choices: RECORDED_VOICES }),
         setting('sound', 'playsEffects', 'Sound effects', TOGGLE, 'A soft tone after each answer'),
       ],
     },

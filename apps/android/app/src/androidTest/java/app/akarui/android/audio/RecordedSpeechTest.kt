@@ -12,19 +12,30 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * The natural voice on Android: the pack is read from the APK, and clips decode to the length the index
- * gives, with sound in them. The decoded samples are also written to the app's files (speech-check), so
- * that they can be compared with the recording the pack was made from.
+ * The natural voices on Android: both are found in the APK, and each voice's clips decode to the length
+ * the index gives, with sound in them. The decoded samples are also written to the app's files
+ * (speech-check/<voice>), so that they can be compared with the recording the pack was made from.
  */
 @RunWith(AndroidJUnit4::class)
 class RecordedSpeechTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun clipsDecodeToTheirLengthWithSound() {
-        val speech = RecordedSpeech.open(context)
-        assertNotNull("The speech pack should be in the app", speech)
-        val folder = File(context.filesDir, "speech-check").apply { mkdirs() }
+    fun bothVoicesAreInTheApp() {
+        assertEquals(listOf("female", "male"), RecordedSpeech.voicesInApp(context))
+    }
+
+    @Test
+    fun clipsOfEachVoiceDecodeToTheirLengthWithSound() {
+        for (voice in RecordedSpeech.voicesInApp(context)) {
+            checkClips(voice)
+        }
+    }
+
+    private fun checkClips(voice: String) {
+        val speech = RecordedSpeech.open(context, voice)
+        assertNotNull("The $voice voice should open", speech)
+        val folder = File(context.filesDir, "speech-check/$voice").apply { mkdirs() }
 
         for ((number, phrase) in listOf("あ", "ねこ", "がっこう", "やま").withIndex()) {
             assertTrue("$phrase should be in the pack", speech!!.canSay(phrase))
@@ -38,7 +49,5 @@ class RecordedSpeechTest {
             File(folder, "$number.pcm").writeBytes(bytes.array())
             File(folder, "$number.txt").writeText("$phrase\n$rate\n")
         }
-
-        assertEquals(true, true)
     }
 }

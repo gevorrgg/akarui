@@ -108,7 +108,7 @@ Strokes are judged by order, direction and shape against KanjiVG stroke data, ne
 | `character.prefer-reading` | `symbol`, `kind` (`on` or `kun`), `reading` | the character |
 | `browse` | `script`, `level`, `filter`, `search` | tiles of characters. A search finds a character by itself, a reading, or a whole word of its meaning in any form: "hesitation" finds "hesitate" (English stems, `engine/core/englishStem.ts`) |
 | `statistics` | `metric` (`time`, `answers`, `learned`), `range` (`week`, `month`, `year`) | statistics |
-| `settings` | | `{ values, sections }`: the values and how to show each setting. Each section has a `scope`: `application` (shown in the app's settings) or `learning` (shown with the exercises) |
+| `settings` | | `{ values, sections }`: the values and how to show each setting. Each section has a `scope`: `application` (shown in the app's settings) or `learning` (shown with the exercises). The `voice` control's `choices` are the recorded voices (`female`, `male`); a value names the voice's files in the speech pack, `akarui-speech-<value>.caf` and `akarui-speech-<value>-index.json`, and the app lists the device's Japanese voices after them |
 | `settings.change` | `group`, `key`, `value` | `{ values }` |
 | `profiles` | | `{ activeProfileId, profiles }`: the session types; Start Learning uses the active one |
 | `profile.activate` | `id` | as `profiles` |

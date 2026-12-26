@@ -3,18 +3,23 @@ import AVFoundation
 /// Japanese pronunciation through the system's own voices (Kyoko, Otoya and the enhanced ones),
 /// which speak offline. Speed and repetitions follow the settings.
 ///
-/// The app also carries its own natural voice (RecordedSpeech): the default voice says every phrase
-/// that it has recorded, and the device's voice says the rest. A device voice chosen in the settings
-/// says everything.
+/// The app also carries its own natural voices (RecordedSpeech), female and male: the chosen one says
+/// every phrase that it has recorded, and the device's voice says the rest. A device voice chosen in
+/// the settings says everything.
 @MainActor
 final class JapaneseSpeech {
     private let synthesizer = AVSpeechSynthesizer()
     private static let pauseBetweenRepetitions: TimeInterval = 0.45
 
-    private let recorded = RecordedSpeech()
+    /// The natural voices in this build, by their value in the settings, sorted.
+    let recordedVoiceNames = RecordedSpeech.voicesInBundle()
 
-    /// Whether the app has a natural voice of its own; it is then the default voice.
-    var hasRecordedVoice: Bool { recorded != nil }
+    /// Each recorded voice is opened the first time it speaks, so that only the one in use is in memory.
+    private var openedRecordedVoices: [String: RecordedSpeech] = [:]
+    private var playingRecordedVoice: RecordedSpeech?
+
+    /// Whether the app has a natural voice of its own; one is then the default voice.
+    var hasRecordedVoice: Bool { !recordedVoiceNames.isEmpty }
 
     /// Whether a Japanese voice can be used; without one, speaker buttons are not offered.
     var isAvailable: Bool { hasRecordedVoice || !japaneseVoices().isEmpty }
@@ -59,9 +64,10 @@ final class JapaneseSpeech {
         stop()
         prepareAudioSession()
 
-        let usesRecordedVoice = voiceName.isEmpty || chooseVoice(named: voiceName)?.name != voiceName
-        if usesRecordedVoice, let recorded,
+        let isDeviceVoice = japaneseVoices().contains { voice in voice.name == voiceName }
+        if !isDeviceVoice, let recorded = recordedVoice(for: voiceName),
            recorded.say(text, speed: speed, repetitions: repetitions, pause: Self.pauseBetweenRepetitions) {
+            playingRecordedVoice = recorded
             return
         }
 
@@ -82,6 +88,22 @@ final class JapaneseSpeech {
 
             synthesizer.speak(utterance)
         }
+    }
+
+    /// The recorded voice of that name, or another one when this build does not have it.
+    private func recordedVoice(for voiceName: String) -> RecordedSpeech? {
+        let hasChosenVoice = recordedVoiceNames.contains(voiceName)
+        guard let name = hasChosenVoice ? voiceName : recordedVoiceNames.first else {
+            return nil
+        }
+
+        if let opened = openedRecordedVoices[name] {
+            return opened
+        }
+
+        let opened = RecordedSpeech(voice: name)
+        openedRecordedVoices[name] = opened
+        return opened
     }
 
     private func chooseVoice(named voiceName: String) -> AVSpeechSynthesisVoice? {
@@ -113,6 +135,6 @@ final class JapaneseSpeech {
 
     func stop() {
         synthesizer.stopSpeaking(at: .immediate)
-        recorded?.stop()
+        playingRecordedVoice?.stop()
     }
 }

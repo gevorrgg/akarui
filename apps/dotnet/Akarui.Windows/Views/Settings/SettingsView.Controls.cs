@@ -1,5 +1,6 @@
 using Akarui.Shared;
 using Akarui.Shared.Protocol;
+using Akarui.Shared.Speech;
 using Akarui.Windows.Controls;
 using Akarui.Windows.Services;
 using Microsoft.UI.Xaml;
@@ -118,7 +119,7 @@ public sealed partial class SettingsView
         }
     }
 
-    /// <summary>The Japanese voices of Windows. Without one, how to add it.</summary>
+    /// <summary>The app's natural voices, then the Japanese voices of Windows. Without any, how to add one.</summary>
     private FrameworkElement CreateVoiceChoice(SettingDescription setting)
     {
         if (!App.Speech.IsAvailable)
@@ -132,19 +133,16 @@ public sealed partial class SettingsView
             return column;
         }
 
+        var entries = VoiceMenu.List(setting.Control.Choices ?? [], App.Speech.RecordedVoiceNames, App.Speech.VoiceNames);
         var currentVoice = ReadValue(setting).GetString() ?? "";
         var comboBox = new ComboBox { MinWidth = 220 };
-        // The first choice is the app's own natural voice when it has one, else the first voice found.
-        var defaultName = App.Speech.HasRecordedVoice ? "Akarui Natural Voice" : "Automatic";
-        comboBox.Items.Add(new ComboBoxItem { Content = defaultName, Tag = "" });
 
-        foreach (var voiceName in App.Speech.VoiceNames)
+        foreach (var entry in entries)
         {
-            comboBox.Items.Add(new ComboBoxItem { Content = voiceName, Tag = voiceName });
+            comboBox.Items.Add(new ComboBoxItem { Content = entry.Label, Tag = entry.Value });
         }
 
-        var currentIndex = App.Speech.VoiceNames.ToList().IndexOf(currentVoice) + 1;
-        comboBox.SelectedIndex = Math.Max(0, currentIndex);
+        comboBox.SelectedIndex = VoiceMenu.IndexOf(entries, currentVoice);
         comboBox.SelectionChanged += async (_, _) =>
         {
             var voiceName = (string)((ComboBoxItem)comboBox.SelectedItem).Tag;

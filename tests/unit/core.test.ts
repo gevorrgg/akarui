@@ -319,6 +319,13 @@ describe('saved data', () => {
     expect(completed.settings.drawing).toEqual(DEFAULT_SETTINGS.drawing);
   });
 
+  test('the natural voice saved by earlier versions becomes the female voice', () => {
+    const earlier = completeGeneralData({ settings: { sound: { voiceName: '' } } } as never);
+    const deviceVoice = completeGeneralData({ settings: { sound: { voiceName: 'Kyoko' } } } as never);
+    expect(earlier.settings.sound.voiceName).toBe('female');
+    expect(deviceVoice.settings.sound.voiceName).toBe('Kyoko');
+  });
+
   test('time in the app adds up per day', () => {
     const learner = createLearner();
     learner.addActiveTime(5000, START);

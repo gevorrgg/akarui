@@ -28,6 +28,7 @@ export interface SoundSettings {
   playsAutomatically: boolean;
   speed: number;
   repetitions: number;
+  /** A recorded voice ("female", "male"; see RECORDED_VOICES) or the name of a device voice. */
   voiceName: string;
   playsEffects: boolean;
 }
@@ -100,7 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
     playsAutomatically: true,
     speed: 0.9,
     repetitions: 1,
-    voiceName: '',
+    voiceName: 'female',
     playsEffects: false,
   },
   card: {
@@ -120,13 +121,19 @@ export const DEFAULT_SETTINGS: Settings = {
   },
 };
 
-/** Fills in anything a file from an earlier version does not have yet. */
+/**
+ * Fills in anything a file from an earlier version does not have yet. Earlier versions saved an empty
+ * voice name for "the natural voice", which is now the female one.
+ */
 export function completeSettings(saved: Partial<Settings> | undefined): Settings {
+  const sound = { ...DEFAULT_SETTINGS.sound, ...saved?.sound };
+  const savedTheEarlierNaturalVoice = sound.voiceName === '';
+
   return {
     study: { ...DEFAULT_SETTINGS.study, ...saved?.study },
     exercises: { ...DEFAULT_SETTINGS.exercises, ...saved?.exercises },
     appearance: { ...DEFAULT_SETTINGS.appearance, ...saved?.appearance },
-    sound: { ...DEFAULT_SETTINGS.sound, ...saved?.sound },
+    sound: savedTheEarlierNaturalVoice ? { ...sound, voiceName: DEFAULT_SETTINGS.sound.voiceName } : sound,
     card: { ...DEFAULT_SETTINGS.card, ...saved?.card },
     drawing: { ...DEFAULT_SETTINGS.drawing, ...saved?.drawing },
   };

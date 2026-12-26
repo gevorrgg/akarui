@@ -18,6 +18,7 @@
     "engine": "vite build --config vite.engine.config.ts",
     "vectors": "node tools/buildEngineVectors.ts",
     "speech": "node tools/speech/build.ts",
+    "packs": "node tools/downloadPacks.ts",
     "pretest": "npm run engine"
   },
   "devDependencies": {

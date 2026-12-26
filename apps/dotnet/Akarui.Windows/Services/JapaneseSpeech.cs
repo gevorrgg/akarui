@@ -8,8 +8,8 @@ using Windows.Storage.Streams;
 namespace Akarui.Windows.Services;
 
 /// <summary>
-/// Japanese pronunciation. The app carries its own natural voice (the speech pack,
-/// <see cref="RecordedSpeech"/>): the default voice says every kana, reading and word it has recorded.
+/// Japanese pronunciation. The app carries its own natural voices, female and male (the speech pack,
+/// <see cref="RecordedVoices"/>): the chosen one says every kana, reading and word it has recorded.
 /// The voices of Windows say the rest, and everything when one of them is chosen in the settings.
 /// Spoken audio is kept in memory, so a reading heard once plays again at once. Without the pack and
 /// without a Japanese voice, IsAvailable is false and the app says how to add one.
@@ -20,7 +20,7 @@ public sealed class JapaneseSpeech : IDisposable
     private static readonly TimeSpan PauseBetweenRepetitions = TimeSpan.FromMilliseconds(450);
 
     private readonly SpeechSynthesizer synthesizer = new();
-    private readonly RecordedSpeech? recorded = RecordedSpeech.OpenBundled();
+    private readonly RecordedVoices recordedVoices = new();
     private readonly MediaPlayer player = new();
     private readonly Dictionary<string, byte[]> cachedClips = [];
     private readonly LinkedList<string> clipsByAge = new();
@@ -34,10 +34,13 @@ public sealed class JapaneseSpeech : IDisposable
 
     public IReadOnlyList<VoiceInformation> Voices { get; }
 
-    public bool IsAvailable => recorded is not null || Voices.Count > 0;
+    public bool IsAvailable => !recordedVoices.IsEmpty || Voices.Count > 0;
 
-    /// <summary>Whether the app's own voice is in it: then the default voice is that one.</summary>
-    public bool HasRecordedVoice => recorded is not null;
+    /// <summary>Whether the app's own voices are in it: then the default voice is one of them.</summary>
+    public bool HasRecordedVoice => !recordedVoices.IsEmpty;
+
+    /// <summary>The app's own voices in this build, by their value in the settings.</summary>
+    public IReadOnlyList<string> RecordedVoiceNames => recordedVoices.Names;
 
     public IReadOnlyList<string> VoiceNames => Voices.Select(voice => voice.DisplayName).ToList();
 
@@ -80,14 +83,15 @@ public sealed class JapaneseSpeech : IDisposable
         {
             // The app's voice, unless a voice of Windows was chosen, for every phrase it has.
             var isChosenVoiceHere = Voices.Any(voice => voice.DisplayName == voiceName);
-            var usesRecordedVoice = recorded is not null && !isChosenVoiceHere && recorded.CanSay(text);
+            var recorded = isChosenVoiceHere ? null : recordedVoices.Find(voiceName);
+            var usesRecordedVoice = recorded is not null && recorded.CanSay(text);
 
             if (!usesRecordedVoice && Voices.Count == 0)
             {
                 return;
             }
 
-            var clip = usesRecordedVoice ? await GetRecordedClipAsync(text, speed) : await GetClipAsync(text, speed, ChooseVoice(voiceName));
+            var clip = usesRecordedVoice ? await GetRecordedClipAsync(recorded!, text, speed) : await GetClipAsync(text, speed, ChooseVoice(voiceName));
 
             for (var repetition = 0; repetition < Math.Max(1, repetitions); repetition++)
             {
@@ -120,16 +124,15 @@ public sealed class JapaneseSpeech : IDisposable
     }
 
     /// <summary>The recorded phrase, decoded and at the chosen pace, as WAV bytes.</summary>
-    private async Task<byte[]> GetRecordedClipAsync(string text, double speed)
+    private async Task<byte[]> GetRecordedClipAsync(RecordedSpeech speech, string text, double speed)
     {
-        var cacheKey = $"recorded|{speed:0.00}|{text}";
+        var cacheKey = $"recorded-{speech.Name}|{speed:0.00}|{text}";
 
         if (cachedClips.TryGetValue(cacheKey, out var cachedClip))
         {
             return cachedClip;
         }
 
-        var speech = recorded!;
         var clip = await Task.Run(() =>
         {
             var samples = speech.Samples(text) ?? [];
@@ -217,6 +220,6 @@ public sealed class JapaneseSpeech : IDisposable
         Stop();
         player.Dispose();
         synthesizer.Dispose();
-        recorded?.Dispose();
+        recordedVoices.Dispose();
     }
 }

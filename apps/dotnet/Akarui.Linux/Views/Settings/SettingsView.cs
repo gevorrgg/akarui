@@ -137,7 +137,7 @@ public sealed partial class SettingsView(AppState app, INavigator navigator) : A
     private static Gtk.Box CreateAboutSection()
     {
         var column = Ui.Column(6, Ui.Heading("About"));
-        column.Append(Ui.Muted("Akarui 3.0 for Linux. Kanji data: KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0), stroke order: KanjiVG (Ulrich Apel, CC BY-SA 3.0), components: KRADFILE (CC BY-SA 4.0), example sentences: Tatoeba and the Tanaka Corpus (CC BY), font: Klee One (Fontworks, SIL OFL 1.1). Reading texts: each with its source and licence, shown under the text. Natural voice: VOICEVOX:四国めたん, with pitch accents from Kanjium (CC BY-SA 4.0), decoded with Concentus (BSD); other speech: Open JTalk (BSD) or eSpeak NG (GPL), when installed.", "caption-text"));
+        column.Append(Ui.Muted("Akarui 3.0 for Linux. Kanji data: KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0), stroke order: KanjiVG (Ulrich Apel, CC BY-SA 3.0), components: KRADFILE (CC BY-SA 4.0), example sentences: Tatoeba and the Tanaka Corpus (CC BY), font: Klee One (Fontworks, SIL OFL 1.1). Reading texts: each with its source and licence, shown under the text. Natural voices: VOICEVOX:四国めたん and VOICEVOX:青山龍星, with pitch accents from Kanjium (CC BY-SA 4.0), decoded with Concentus (BSD); other speech: Open JTalk (BSD) or eSpeak NG (GPL), when installed.", "caption-text"));
         column.Append(Ui.Muted("Keys while studying: Enter continues · Esc ends the session · 1–9 choose an answer · 1–4 choose a rating · Space turns a card.", "caption-text"));
 
         return column;

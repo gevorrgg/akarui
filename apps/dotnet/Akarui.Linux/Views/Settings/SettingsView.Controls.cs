@@ -2,6 +2,7 @@ using Akarui.Linux.Controls;
 using Akarui.Linux.Services;
 using Akarui.Shared;
 using Akarui.Shared.Protocol;
+using Akarui.Shared.Speech;
 
 namespace Akarui.Linux.Views;
 
@@ -163,7 +164,7 @@ public sealed partial class SettingsView
         }
     }
 
-    /// <summary>The Japanese voices found on this computer. Without one, what to install.</summary>
+    /// <summary>The app's natural voices, then the Japanese voices found on this computer. Without any, what to install.</summary>
     private Gtk.Widget CreateVoiceChoice(SettingDescription setting)
     {
         if (!App.Speech.IsAvailable)
@@ -175,18 +176,14 @@ public sealed partial class SettingsView
             return row;
         }
 
-        var voiceNames = App.Speech.VoiceNames;
+        var entries = VoiceMenu.List(setting.Control.Choices ?? [], App.Speech.RecordedVoiceNames, App.Speech.VoiceNames);
         var currentVoice = ReadValue(setting).GetString() ?? "";
-        // The first choice is the app's own natural voice when it has one, else the first voice found.
-        var defaultName = App.Speech.HasRecordedVoice ? "Akarui Natural Voice" : "Automatic";
-        string[] labels = [defaultName, .. voiceNames];
-        var currentIndex = voiceNames.ToList().IndexOf(currentVoice) + 1;
 
         var comboRow = Adw.ComboRow.New();
         comboRow.SetTitle(Ui.Escape(setting.Title));
         comboRow.SetSubtitle(Ui.Escape(setting.Description));
-        comboRow.SetModel(Gtk.StringList.New(labels));
-        comboRow.SetSelected((uint)Math.Max(0, currentIndex));
+        comboRow.SetModel(Gtk.StringList.New(entries.Select(entry => entry.Label).ToArray()));
+        comboRow.SetSelected((uint)VoiceMenu.IndexOf(entries, currentVoice));
         comboRow.OnNotify += async (_, args) =>
         {
             if (args.Pspec.GetName() != "selected")
@@ -194,9 +191,8 @@ public sealed partial class SettingsView
                 return;
             }
 
-            var selectedIndex = (int)comboRow.GetSelected();
-            var voiceName = selectedIndex == 0 ? "" : voiceNames[selectedIndex - 1];
-            await ChangeAsync(setting, voiceName);
+            var chosenEntry = entries[(int)comboRow.GetSelected()];
+            await ChangeAsync(setting, chosenEntry.Value);
             App.Say("にほんご");
         };
 

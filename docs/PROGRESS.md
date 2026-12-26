@@ -30,10 +30,19 @@ katakana", and a task screen with nothing on it but the task.
 | iPhone, iPad, Mac | built on a Mac (December 2026): the Mac unit tests pass, the shared engine vectors among them, and the iOS app builds. The Mac app was opened on the Lessons page; a whole session has not been studied in it yet |
 
 The everyday kana words came later and live in the engine only. They were looked at in the
-Windows app: the word card, recalling a word, a miss and the summary. Linux and Android were built, and later the Apple apps too. The recorded
-voice does not have the new words yet (`npm run speech`), so the device's voice says them.
+Windows app: the word card, recalling a word, a miss and the summary. Linux and Android were built, and later the Apple apps too. The two
+recorded voices (female and male, December 2026) have every kana, reading and word, these words among
+them: 12,276 phrases each.
 
 The UI tests of the Apple apps were last run before this change.
+
+## Voices
+
+Two recorded voices, female (VOICEVOX:四国めたん) and male (VOICEVOX:青山龍星), chosen in Settings ›
+Sound › Voice; the engine names them (`RECORDED_VOICES`) and each app lists those its build has, then
+the device's voices. Verified in December 2026: the menu on iPhone, Android and Linux (screenshots),
+both voices decoding with sound on Android (device test) and in the .NET shared tests, the Mac and
+iOS builds with both packs inside, and the Windows app compiled. Not listened to by a person yet.
 
 ## Settings and Exercises
 

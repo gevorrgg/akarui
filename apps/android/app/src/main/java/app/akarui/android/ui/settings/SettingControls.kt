@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
+import app.akarui.android.protocol.Choice
 import app.akarui.android.protocol.SettingControl
 import app.akarui.android.protocol.SettingDescription
 import app.akarui.android.protocol.SettingsSection
@@ -111,7 +113,7 @@ private fun SettingControlView(setting: SettingDescription, value: JsonElement, 
         "choice" -> ChoiceMenuControl(setting.control, value, change)
         "multiple-choice" -> CheckboxListControl(setting.control, value, change)
         "slider" -> SliderControl(setting.control, value, change)
-        "voice" -> VoiceMenu(state, value, change)
+        "voice" -> VoiceMenu(state, setting.control.choices.orEmpty(), value, change)
         "palette" -> PaletteSwatches(state, value, change)
         else -> MutedText("Unknown control ${setting.control.type}")
     }
@@ -200,9 +202,12 @@ private fun formatSliderValue(value: Double, format: String?): String = when (fo
     else -> Math.round(value).toString()
 }
 
-/** The phone's Japanese voices; without one, a button that opens the system's speech settings to add it. */
+/**
+ * The app's own natural voices that this build has (female and male, as the engine names them), then the
+ * phone's Japanese voices; without any, a button that opens the system's speech settings to add one.
+ */
 @Composable
-private fun VoiceMenu(state: AppState, value: JsonElement, change: (JsonElement) -> Unit) {
+private fun VoiceMenu(state: AppState, recordedVoices: List<Choice>, value: JsonElement, change: (JsonElement) -> Unit) {
     val context = LocalContext.current
 
     if (!state.speech.isAvailable) {
@@ -213,17 +218,28 @@ private fun VoiceMenu(state: AppState, value: JsonElement, change: (JsonElement)
     }
 
     var isOpen by remember { mutableStateOf(false) }
-    // An empty name is the system's default voice.
-    val chosenName = value.jsonPrimitive.content.ifEmpty { "Default" }
+    val chosenName = value.jsonPrimitive.content
+    val recordedVoicesInThisBuild = recordedVoices.filter { voice -> voice.value.jsonPrimitive.content in state.speech.recordedVoiceNames }
+    // Without the speech pack, the default value means the phone's best voice.
+    val defaultChoices = recordedVoicesInThisBuild.ifEmpty {
+        recordedVoices.take(1).map { voice -> Choice(voice.value, "Best on this phone") }
+    }
+    val chosenLabel = defaultChoices.firstOrNull { voice -> voice.value.jsonPrimitive.content == chosenName }?.label ?: chosenName
 
     Box {
-        MenuButtonText(chosenName, open = { isOpen = true })
+        MenuButtonText(chosenLabel, open = { isOpen = true })
 
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            DropdownMenuItem(text = { Text("Default") }, onClick = {
-                isOpen = false
-                change(JsonPrimitive(""))
-            })
+            for (voice in defaultChoices) {
+                DropdownMenuItem(text = { Text(voice.label) }, onClick = {
+                    isOpen = false
+                    change(voice.value)
+                })
+            }
+
+            if (defaultChoices.isNotEmpty() && state.speech.voiceNames.isNotEmpty()) {
+                HorizontalDivider()
+            }
 
             for (name in state.speech.voiceNames) {
                 DropdownMenuItem(text = { Text(name) }, onClick = {
