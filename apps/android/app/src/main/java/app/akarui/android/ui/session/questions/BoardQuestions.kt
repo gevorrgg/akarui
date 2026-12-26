@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +52,7 @@ private fun BoardTile(
     isDone: Boolean = false,
     isWrong: Boolean = false,
     isRight: Boolean = false,
+    hideResult: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
@@ -56,6 +60,7 @@ private fun BoardTile(
     val colors = Akarui.colors
     val shape = RoundedCornerShape(Radius.control)
     val (background, edge) = when {
+        isDone && hideResult -> colors.ghost to colors.ghost
         isWrong -> colors.missedSoft to colors.missed
         isDone || isRight -> colors.goodSoft to colors.good
         isChosen -> colors.accentSoft to colors.accent
@@ -80,57 +85,64 @@ private fun BoardTile(
 @Composable
 fun PairingView(context: QuestionContext, question: Question.Pairing) {
     val pairsById = question.pairs.associateBy { it.id }
-    val matched = remember(question) { mutableStateListOf<String>() }
-    val mistaken = remember(question) { mutableStateListOf<String>() }
+    val matched = remember(question) { mutableStateMapOf<String, String>() }
+    val isExam = context.step.isExam
+    val hideResult = isExam && !context.isAnswered
+    // Preserve the first wrong label, not just a flag or the eventual correct answer.
+    val mistaken = remember(question) { linkedMapOf<String, String>() }
     var chosenLeft by remember(question) { mutableStateOf<String?>(null) }
     var wrongRight by remember(question) { mutableStateOf<String?>(null) }
 
     fun chooseRight(rightId: String) {
         val leftId = chosenLeft ?: return
-
-        if (leftId == rightId) {
-            matched.add(leftId)
-            chosenLeft = null
-            wrongRight = null
-
-            if (matched.size == question.pairs.size) {
-                context.answer(Answers.pairing(mistaken.toList()))
+        if (leftId in matched || rightId in matched.values) return
+        if (leftId != rightId) {
+            mistaken.putIfAbsent(leftId, pairsById.getValue(rightId).right)
+            if (!isExam) {
+                wrongRight = rightId
+                return
             }
-        } else {
-            if (leftId !in mistaken) {
-                mistaken.add(leftId)
-            }
-            wrongRight = rightId
+        }
+
+        // Exams lock both tiles after one attempt. Never reveal a mistake by asking for a correction.
+        matched[leftId] = rightId
+        chosenLeft = null
+        wrongRight = null
+        if (matched.size == question.pairs.size) {
+            context.answer(Answers.pairing(mistaken.keys, mistaken))
         }
     }
 
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (id in question.leftOrder) {
-                val pair = pairsById.getValue(id)
+    // Equal weights fix the widths before measuring text. Both tiles grow with the taller label.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((leftId, rightId) in question.leftOrder.zip(question.rightOrder)) {
+            val left = pairsById.getValue(leftId).left
+            val right = pairsById.getValue(rightId).right
 
-                BoardTile(Modifier.fillMaxWidth(), isChosen = chosenLeft == id, isDone = id in matched, enabled = !context.isAnswered, onClick = {
-                    chosenLeft = id
-                    wrongRight = null
-                }) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val cell = Modifier.weight(1f).fillMaxHeight()
+                BoardTile(
+                    cell, isChosen = chosenLeft == leftId, isDone = leftId in matched,
+                    isWrong = isExam && context.isAnswered && leftId in mistaken,
+                    hideResult = hideResult, enabled = !context.isAnswered,
+                    onClick = { chosenLeft = leftId; wrongRight = null },
+                ) {
                     if (question.leftIsMarkup) {
-                        Furigana(FuriganaMarkup.parse(pair.left), fontSize = 22.sp, showsReadings = question.showsReadings)
+                        Furigana(FuriganaMarkup.parse(left), fontSize = 22.sp, showsReadings = question.showsReadings, wraps = true)
                     } else {
-                        JapaneseText(pair.left, fontSize = 26.sp)
+                        JapaneseText(left, fontSize = 26.sp)
                     }
                 }
-            }
-        }
 
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (id in question.rightOrder) {
-                val pair = pairsById.getValue(id)
-
-                BoardTile(Modifier.fillMaxWidth(), isDone = id in matched, isWrong = wrongRight == id, enabled = !context.isAnswered, onClick = { chooseRight(id) }) {
+                val isWrongInExam = isExam && context.isAnswered && matched.any { (left, right) -> right == rightId && left != right }
+                BoardTile(
+                    cell, isDone = rightId in matched.values, isWrong = wrongRight == rightId || isWrongInExam,
+                    hideResult = hideResult, enabled = !context.isAnswered, onClick = { chooseRight(rightId) },
+                ) {
                     if (question.rightIsJapanese) {
-                        JapaneseText(pair.right, fontSize = 22.sp)
+                        JapaneseText(right, fontSize = 22.sp)
                     } else {
-                        Text(pair.right, color = Akarui.colors.ink, textAlign = TextAlign.Center)
+                        Text(right, color = Akarui.colors.ink, textAlign = TextAlign.Center)
                     }
                 }
             }

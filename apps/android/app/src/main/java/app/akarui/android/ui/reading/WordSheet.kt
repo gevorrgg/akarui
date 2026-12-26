@@ -25,7 +25,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,15 +58,18 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPiece, dismiss: () -> Unit, openCharacter: (String) -> Unit) {
+internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPiece, dismiss: () -> Unit, practise: (List<String>) -> Unit, openCharacter: (String) -> Unit) {
     var word by remember(piece) { mutableStateOf<ReadingVocabulary?>(null) }
     /** The kanji of the word that AKARUI teaches, as the engine describes them. */
     val taughtKanji = remember(piece) { mutableStateMapOf<String, CharacterDetail>() }
     val notTaughtKanji = remember(piece) { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
 
+    var available by remember(piece) { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(piece) {
         piece.vocabularyId?.let { id -> word = reading.library?.vocabulary(id) }
+        val forms = listOfNotNull(word?.lemma, piece.text).distinct()
+        available = state.attempt("Looking up this word") { state.practiceWords(forms) }.orEmpty()
 
         for (symbol in piece.kanji) {
             val detail = loadTaughtKanji(state, reading, symbol)
@@ -82,7 +86,7 @@ internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPie
         toggleKanjiInMyList(state, symbol)?.let { taughtKanji[symbol] = it }
     }
 
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(), containerColor = Akarui.colors.surface) {
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)), containerColor = Akarui.colors.surface) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -90,6 +94,9 @@ internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPie
             WordHeading(state, piece, word)
 
             word?.let { WordMeaning(it, writtenHere = piece.text) }
+            if (available.isNotEmpty()) {
+                app.akarui.android.ui.components.LinkButton("Practise this word", onClick = { practise(available.take(1)) })
+            }
 
             for (symbol in piece.kanji) {
                 KanjiOfWordRow(
@@ -100,6 +107,18 @@ internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPie
                     toggleInMyList = { scope.launch { toggleInMyList(symbol) } },
                     open = { openCharacter(symbol) },
                 )
+                taughtKanji[symbol]?.takeIf { it.isIntroduced }?.let { card ->
+                    val label = if (card.isRepeatedOften) "Stop repeating $symbol more often" else "Repeat $symbol more often"
+                    app.akarui.android.ui.components.LinkButton(label, onClick = {
+                        scope.launch {
+                            state.attempt("Changing how often $symbol is repeated") {
+                                val request = arguments("symbol" to symbol, "isRepeated" to !card.isRepeatedOften)
+                                taughtKanji[symbol] = state.engine.send("character.repeat-often", request, CharacterDetail.serializer())
+                                state.reloadAfterProgressChange()
+                            }
+                        }
+                    })
+                }
             }
 
             val taughtSymbols = piece.kanji.filter { taughtKanji[it] != null }

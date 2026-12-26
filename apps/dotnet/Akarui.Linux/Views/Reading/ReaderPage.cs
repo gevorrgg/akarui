@@ -31,6 +31,7 @@ public sealed partial class ReaderPage
     private readonly Gtk.Label sizeLabel = Ui.Centered(Ui.Text(""));
     private readonly List<FuriganaParagraph> paragraphs = [];
     private ReadingDocument? document;
+    private readonly Gtk.Box vocabulary = Ui.Column(6);
     private FuriganaParagraph? chosenParagraph;
     private uint positionTimer;
     private int lastRecordedParagraph = -1;
@@ -137,6 +138,7 @@ public sealed partial class ReaderPage
         ShowFinished();
         BuildText();
         RestorePosition();
+        _ = ShowVocabularyAsync(document.Summary);
     }
 
     // The text
@@ -154,6 +156,7 @@ public sealed partial class ReaderPage
         paragraphs.Clear();
         column.SetSpacing((int)Math.Round(TextSize * 0.7));
         column.Append(ReaderTextFrame.Header(document, Reading, Theme, TextSize));
+        column.Append(vocabulary);
 
         foreach (var paragraph in document.Paragraphs)
         {
@@ -205,6 +208,45 @@ public sealed partial class ReaderPage
         BuildFooterButton();
 
         return ReaderTextFrame.Footer(opened, footerButtonHost);
+    }
+
+    /// <summary>Only offer a session when this text actually has words the engine can practise.</summary>
+    private async Task ShowVocabularyAsync(ReadingTextSummary summary)
+    {
+        try
+        {
+            var study = await Reading.PracticeWordsAsync(app.Engine, summary);
+            if (study is null)
+            {
+                return;
+            }
+
+            if (study.KanjiCount > 0)
+            {
+                vocabulary.Append(Ui.Muted($"{study.StrongKanji} / {study.KanjiCount} strong kanji"));
+            }
+
+            if (study.WordCount > 0)
+            {
+                vocabulary.Append(Ui.Muted($"{study.KnownWords} / {study.WordCount} words recalled"));
+            }
+
+            if (study.EligibleWords.Count == 0)
+            {
+                return;
+            }
+
+            var practice = Ui.TextButton("Practice words from this text", () =>
+            {
+                Reading.PendingText = uid;
+                navigator.StartSession(focus: new SessionFocus(Words: study.EligibleWords));
+            });
+            vocabulary.Append(practice);
+        }
+        catch (Exception error) when (error is EngineException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            // Reading still works when optional vocabulary is unavailable.
+        }
     }
 
     // Words

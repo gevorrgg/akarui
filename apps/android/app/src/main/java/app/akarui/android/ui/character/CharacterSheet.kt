@@ -98,7 +98,7 @@ private fun CharacterDetailContent(state: AppState, navigator: Navigator, detail
         CharacterCard(detail.card.copy(words = emptyList()), speak)
         detail.mastery?.let { MasteryStarsWithDescription(it) }
 
-        if (detail.card.isKanji) {
+        if (detail.strokes.paths.isNotEmpty()) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 StrokeOrder(detail.strokes)
             }
@@ -156,7 +156,7 @@ private fun RepeatSwitch(state: AppState, detail: CharacterDetail, onChanged: (C
 }
 
 @Composable
-private fun StrokeOrder(strokes: StrokePresentation) {
+internal fun StrokeOrder(strokes: StrokePresentation) {
     val paths = rememberStrokePaths(strokes.paths)
     var playCount by remember { mutableIntStateOf(0) }
     val progress = rememberStrokeOrderAnimation(paths, playCount, Akarui.appearance.usesAnimations)

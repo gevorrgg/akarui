@@ -36,10 +36,11 @@ data class WordPresentation(
     val meaning: String,
     val segments: List<FuriganaSegment> = emptyList(),
     val example: ExampleSentence? = null,
+    val kanji: List<WordKanji> = emptyList(),
 )
 
 @Serializable
-data class KanaPresentation(val romaji: String, val counterpartLabel: String, val counterpart: String)
+data class KanaPresentation(val romaji: String)
 
 @Serializable
 data class CardPresentation(
@@ -133,6 +134,10 @@ data class ActivitySquares(
 @Serializable
 data class KanaToConfirm(val script: String, val buttonLabel: String, val title: String, val question: String, val confirmLabel: String)
 
+/** The remaining steps in the engine's automatic course. */
+@Serializable
+data class AutomaticRoute(val description: String)
+
 @Serializable
 data class HomeState(
     val script: String,
@@ -147,6 +152,15 @@ data class HomeState(
     val today: TodaySummary,
     val activity: ActivitySquares,
     val hasStarted: Boolean,
+    val lessonName: String = "",
+    val lessonPreview: String = "",
+    val lessonProgress: Double = 0.0,
+    val sessionText: String = "",
+    val goalText: String = "",
+    val goalProgress: Double = 0.0,
+    val streakText: String = "",
+    val quickPractice: List<Practice> = emptyList(),
+    val automaticRoute: AutomaticRoute? = null,
     val kanaToConfirm: KanaToConfirm? = null,
 )
 
@@ -185,10 +199,19 @@ data class DifficultCard(val symbol: String, val meaning: String, val missText: 
 
 /** The cards marked "Repeat more often", and those the learner often misses without a mark. */
 @Serializable
-data class RepeatsState(val marked: List<DifficultCard>, val suggested: List<DifficultCard>)
+data class RepeatsState(
+    val marked: List<DifficultCard>,
+    val suggested: List<DifficultCard>,
+    val confused: List<ConfusedPair> = emptyList(),
+    val practiceSymbols: List<String> = emptyList(),
+)
 
 @Serializable
 data class CharacterTile(val symbol: String, val isIntroduced: Boolean, val strength: Double)
+
+/** One row of the kana chart, with only the sounds that match the current filter. */
+@Serializable
+data class KanaRow(val name: String, val groupName: String, val symbols: List<String>)
 
 @Serializable
 data class BrowseState(
@@ -203,6 +226,9 @@ data class BrowseState(
     /** "0 of 79 learned", as on the other platforms; absent from older engines. */
     val learnedCount: Int? = null,
     val totalCount: Int? = null,
+    /** Absent for kanji and for searches, whose results can span scripts. */
+    val kanaRows: List<KanaRow>? = null,
+    val lastExamText: String = "",
 )
 
 // Statistics
@@ -243,7 +269,7 @@ data class LevelProgress(val name: String, val learnedCount: Int, val startedCou
 data class ForecastDay(val label: String, val count: Int)
 
 @Serializable
-data class SkillStrength(val skill: String, val name: String, val strength: Double)
+data class SkillStrength(val skill: String, val name: String, val strength: Double, val quickId: String = "")
 
 @Serializable
 data class DifficultCharacter(val symbol: String, val missCount: Int, val weakestSkill: String)
@@ -272,6 +298,9 @@ data class StatisticsState(
     val skills: List<SkillStrength> = emptyList(),
     val difficultCharacters: List<DifficultCharacter> = emptyList(),
     val traps: List<TrapCount> = emptyList(),
+    val streakText: String = "",
+    val knownWordCount: Int = 0,
+    val examHistory: List<ExamRecord> = emptyList(),
 )
 
 // Settings, profiles and data
@@ -285,6 +314,7 @@ data class SettingControl(
     val maximum: Double? = null,
     val step: Double? = null,
     val format: String? = null,
+    val recommended: Double? = null,
 )
 
 @Serializable

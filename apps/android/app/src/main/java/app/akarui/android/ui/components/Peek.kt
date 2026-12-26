@@ -261,7 +261,7 @@ fun DeckPeekCard(state: AppState, id: String, name: String) {
                             .then(if (outline != null) Modifier.border(1.5.dp, outline, RoundedCornerShape(10.dp)) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
-                        JapaneseText(kanji.symbol, fontSize = 22.sp)
+                        JapaneseText(kanji.symbol, fontSize = if (kanji.symbol.length > 1) 18.sp else 22.sp)
                     }
                 }
             }
@@ -297,7 +297,7 @@ private fun characterSummary(detail: CharacterDetail): String = buildList {
 
 /** "40 kanji (16 more) · 12 learned · 3 learning · in My list" */
 private fun deckSummary(detail: DeckDetail): String = buildList {
-    var count = if (detail.count == 1) "1 kanji" else "${detail.count} kanji"
+    var count = detail.countText ?: "${detail.count} kanji"
 
     if (detail.count > PEEK_SHOWN_KANJI) count += " (${detail.count - PEEK_SHOWN_KANJI} more)"
 

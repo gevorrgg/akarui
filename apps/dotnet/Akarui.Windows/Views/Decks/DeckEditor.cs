@@ -13,8 +13,7 @@ using Windows.System;
 namespace Akarui.Windows.Views;
 
 /// <summary>
-/// The name, description and kanji of a deck of the learner's own, in a dialog. Kanji are typed or
-/// pasted; the engine keeps each known kanji once and drops anything else.
+/// The name, description and symbols of a lesson. The engine reads the pasted text for its script.
 /// </summary>
 public static class DeckEditor
 {
@@ -22,6 +21,7 @@ public static class DeckEditor
         INavigator navigator,
         Theme theme,
         string heading,
+        DeckEditorFields editor,
         string name,
         string description,
         string symbols,
@@ -29,9 +29,10 @@ public static class DeckEditor
     {
         var nameBox = new TextBox { Header = "Name", Text = name };
         var descriptionBox = new TextBox { Header = "Description (optional)", Text = description };
-        var kanjiBox = new TextBox
+        var symbolBox = new TextBox
         {
-            Header = "Kanji",
+            Header = editor.Label,
+            PlaceholderText = editor.Placeholder,
             Text = symbols,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
@@ -40,14 +41,14 @@ public static class DeckEditor
             FontSize = 22,
             Language = "ja",
         };
-        var note = Ui.Muted("Type or paste kanji. Only kanji are kept, each once. Progress with them is shared with every other lesson.", theme, Ui.CaptionSize);
+        var note = Ui.Muted(editor.Hint, theme, Ui.CaptionSize);
         var error = Ui.Text("", theme, Ui.CaptionSize, theme.Missed);
         error.Visibility = Visibility.Collapsed;
 
         var dialog = new ContentDialog
         {
             Title = heading,
-            Content = Ui.Column(12, nameBox, descriptionBox, kanjiBox, note, error),
+            Content = Ui.Column(12, nameBox, descriptionBox, symbolBox, note, error),
             PrimaryButtonText = "Save",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
@@ -66,7 +67,7 @@ public static class DeckEditor
 
             try
             {
-                saved = await save(nameBox.Text.Trim(), descriptionBox.Text.Trim(), kanjiBox.Text);
+                saved = await save(nameBox.Text.Trim(), descriptionBox.Text.Trim(), symbolBox.Text);
             }
             catch (Exception failure)
             {

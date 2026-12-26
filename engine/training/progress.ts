@@ -1,6 +1,8 @@
 /** What to study today, and finding characters by what the learner knows about them. */
 import type { ContentLibrary } from '../content/ContentLibrary.ts';
+import { getNextKanaRow, getStudyKanaRows, type KanaScript } from '../content/kanaRows.ts';
 import type { Character, Script } from '../content/types.ts';
+import { toDayKey } from '../core/dates.ts';
 import { findEnglishStem } from '../core/englishStem.ts';
 import { normalizeReading, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
@@ -61,26 +63,59 @@ function listStudiedSymbols(library: ContentLibrary, learner: Learner): string[]
     return listStudiedKanji(library, learner);
   }
 
-  const kana: Character[] = library.getKana(script).filter(({ kanaGroup }) => kanaGroups.includes(kanaGroup));
+  return getStudyKanaRows(script, kanaGroups).flatMap(row => row.symbols);
+}
 
-  return kana.map(({ symbol }) => symbol);
+export function remainingIntroductions(learner: Learner, now: number): number {
+  return Math.max(0, learner.settings.study.newPerDay - learner.getDay(now).introducedCount);
+}
+
+export function listCharactersMetToday(library: ContentLibrary, learner: Learner, now: number): Character[] {
+  const today = toDayKey(now);
+
+  return learner.introducedSymbols
+    .filter(symbol => toDayKey(learner.getProgress(symbol)!.introducedAt) === today)
+    .flatMap(symbol => library.find(symbol) ?? []);
+}
+
+export function lookAlike(first: Character, second: Character): boolean {
+  return first.similar.includes(second.symbol) || second.similar.includes(first.symbol);
+}
+
+/** One row per session, even inside a longer lesson. Only the daily limit can split it. Similar shapes within it are
+ * taught together; a conflict with another row met today postpones the row instead of skipping ahead. */
+export function listNewKanaToday(library: ContentLibrary, learner: Learner, script: KanaScript, now: number): Character[] {
+  const remaining = remainingIntroductions(learner, now);
+  const row = getNextKanaRow(script, learner.settings.study.kanaGroups, symbol => learner.isIntroduced(symbol));
+
+  if (!row || remaining === 0) {
+    return [];
+  }
+
+  const unseen = row.symbols.filter(symbol => !learner.isIntroduced(symbol)).map(symbol => library.get(symbol));
+  const otherRowsToday = listCharactersMetToday(library, learner, now).filter(character => !row.symbols.includes(character.symbol));
+  const conflictsWithEarlierRow = unseen.some(candidate => otherRowsToday.some(met => lookAlike(met, candidate)));
+
+  return conflictsWithEarlierRow ? [] : unseen.slice(0, remaining);
 }
 
 export function getTodaysWork(library: ContentLibrary, learner: Learner, now: number, hasAudio: boolean): TodaysWork {
+  const { script } = learner.settings.study;
   const studiedSymbols = listStudiedSymbols(library, learner);
-  const remainingNewCount = Math.max(0, learner.settings.study.newPerDay - learner.getDay(now).introducedCount);
-  const unseenSymbols = studiedSymbols.filter(symbol => !learner.isIntroduced(symbol));
+  const newSymbols = script === 'kanji'
+    ? studiedSymbols.filter(symbol => !learner.isIntroduced(symbol)).slice(0, remainingIntroductions(learner, now))
+    : listNewKanaToday(library, learner, script, now).map(character => character.symbol);
   const introducedSymbols = studiedSymbols.filter(symbol => learner.isIntroduced(symbol));
 
   const dueSymbols = introducedSymbols.filter(symbol => {
-    const nextReviewAt = getNextReviewOf(learner, library, symbol, learner.settings.study.script, hasAudio);
+    const nextReviewAt = getNextReviewOf(learner, library, symbol, script, hasAudio);
 
     return nextReviewAt !== null && nextReviewAt <= now;
   });
 
-  const dueEverydayWords = learner.settings.study.script === 'kanji' ? listDueEverydayWords(library, learner, now) : [];
+  const dueEverydayWords = script === 'kanji' ? listDueEverydayWords(library, learner, now) : [];
 
-  return { dueSymbols, newSymbols: unseenSymbols.slice(0, remainingNewCount), dueEverydayWords };
+  return { dueSymbols, newSymbols, dueEverydayWords };
 }
 
 function listDueEverydayWords(library: ContentLibrary, learner: Learner, now: number): string[] {
@@ -91,9 +126,7 @@ function listDueEverydayWords(library: ContentLibrary, learner: Learner, now: nu
   });
 }
 
-export function matchesFilter(symbol: string, filter: CardFilter, learner: Learner, library: ContentLibrary, now: number): boolean {
-  const isIntroduced = learner.isIntroduced(symbol);
-
+export function matchesFilter(filter: CardFilter, isIntroduced: boolean, strength: number): boolean {
   if (filter === 'all') {
     return true;
   }
@@ -106,7 +139,7 @@ export function matchesFilter(symbol: string, filter: CardFilter, learner: Learn
     return false;
   }
 
-  const isStrong = getOverallStrength(learner, library, symbol, now) >= MASTERED_STRENGTH;
+  const isStrong = strength >= MASTERED_STRENGTH;
 
   return filter === 'strong' ? isStrong : !isStrong;
 }
@@ -140,10 +173,21 @@ function hasMeaning(meaning: string, search: Search): boolean {
   return meaning === search.text || words.some(word => word === search.text || findEnglishStem(word) === search.stem);
 }
 
-export function searchCharacters(library: ContentLibrary, searchText: string): string[] {
+export function searchCharacters(library: ContentLibrary, searchText: string, index?: Record<string, string>): string[] {
   const text = searchText.trim().toLowerCase();
   const search: Search = { text, reading: normalizeReading(text), stem: findEnglishStem(text) };
-  const characters = [...library.getKana('hiragana'), ...library.getKana('katakana'), ...library.getLoadedKanji()];
+  const kana = [...library.getKana('hiragana'), ...library.getKana('katakana')];
+  if (index) {
+    const kanji = new Set([
+      ...[...text].filter(symbol => library.getLevel(symbol) !== undefined),
+      ...(index['r:' + search.reading] ?? ''),
+      ...(index['m:' + search.text] ?? ''),
+      ...(index['s:' + search.stem] ?? ''),
+    ]);
+    return [...kana.filter(character => matchesSearch(character, search)).map(card => card.symbol), ...kanji];
+  }
+
+  const characters = [...kana, ...library.getLoadedKanji()];
   const matches = characters.filter(character => matchesSearch(character, search));
 
   return matches.map(({ symbol }) => symbol);

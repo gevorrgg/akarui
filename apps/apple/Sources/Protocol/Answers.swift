@@ -23,8 +23,9 @@ enum Answers {
 
     static func strokeOrder(_ strokeIndex: Int) -> JSONValue { .number(Double(strokeIndex)) }
 
-    static func pairing(mistakenPairIds: [String]) -> JSONValue {
-        .object(["mistakenIds": texts(mistakenPairIds)])
+    static func pairing(mistakenPairIds: [String], mistakenAnswers: [String: String] = [:]) -> JSONValue {
+        .object(["mistakenIds": texts(mistakenPairIds),
+                 "mistakenAnswers": .object(mistakenAnswers.mapValues(JSONValue.string))])
     }
 
     static func tiles(_ tilesInOrder: [String]) -> JSONValue { texts(tilesInOrder) }

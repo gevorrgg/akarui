@@ -65,8 +65,8 @@ public sealed record QuickReadingChoice(
 /// The same rules as the Mac and iPhone (apps/apple/Sources/Reading/QuickReading.swift):
 ///
 /// 1. The learner's level comes from how many kanji are strong in Cards (JLPT-sized steps).
-/// 2. Candidates: texts of the wanted level and the one easier, of a fitting length and topic, nearest
-///    the target difficulty; when too few, the length, then the topic, then the level widen.
+/// 2. Keep the chosen filters while any matching text remains. Automatic difficulty also accepts
+///    one level easier. Never change the script, even if that leaves no match.
 /// 3. Each candidate is scored: known kanji 45%, known words 25%, level 15%, length 10%, topic 5%, and
 ///    less for texts already finished (much less) or opened (a little).
 /// 4. The best score wins; ties go to the lower id (the easier text).
@@ -76,7 +76,6 @@ public static class QuickReading
     private const double IdealKanjiShare = 0.95;
     private const double IdealWordShare = 0.9;
     private const int CandidateCount = 300;
-    private const int EnoughCandidates = 12;
 
     /// <summary>JLPT-sized steps of strong kanji: about 100 for N5, 300 for N4, 650 for N3, 1,000 for N2, 2,000 for N1.</summary>
     public static ReadingLevel LearnerLevel(int strongKanji) => strongKanji switch
@@ -102,56 +101,51 @@ public static class QuickReading
         _ => 67,
     };
 
-    private sealed record Attempt(HashSet<ReadingLevel> Levels, (int First, int Last)? Minutes, string? Category, IReadOnlyList<string> Relaxed);
+    private sealed record Attempt(IReadOnlyCollection<ReadingLevel> Levels, (int First, int Last)? Minutes, string? Category);
 
     public static async Task<QuickReadingChoice?> ChooseAsync(
         ReadingLibrary library,
         ReaderProfile profile,
-        IReadOnlyList<ReadingHistory.Entry> history,
+        ReadingHistory.Snapshot history,
         QuickReadingSettings settings,
         IReadOnlySet<int> skipped)
     {
         var learnerLevel = LearnerLevel(profile.StrongKanjiCount);
         var target = settings.Level ?? learnerLevel;
-        var historyByUid = history.GroupBy(entry => entry.Uid).ToDictionary(group => group.Key, group => group.First());
-
-        // Widen step by step until there are enough texts to choose from.
+        var minutes = settings.Length.Minutes(target);
         var easier = ReadingLevels.FromStep(target.Step() - 1);
         var harder = ReadingLevels.FromStep(target.Step() + 1);
-        var wantedMinutes = settings.Length.Minutes(target);
-        var allLevels = ReadingLevels.All.ToHashSet();
-        Attempt[] attempts =
-        [
-            new([target, easier], wantedMinutes, settings.Category, []),
-            new([target, easier], null, settings.Category, ["length"]),
-            new([target, easier, harder], null, settings.Category, ["length", "level"]),
-            new([target, easier], wantedMinutes, null, ["topic"]),
-            new([target, easier, harder], null, null, ["length", "level", "topic"]),
-            new(allLevels, null, null, ["length", "level", "topic"]),
-        ];
+        HashSet<ReadingLevel> preferred = settings.Level is null ? [target, easier] : [target];
+        HashSet<ReadingLevel> nearby = [target, easier, harder];
+
+        // Try nearby levels before dropping a topic. At each distance try the topic before
+        // omitting it, so we know whether the winning text really missed that preference.
+        string?[] topics = settings.Category is null ? [null] : [settings.Category, null];
+        var attempts = new List<Attempt>();
+        foreach (var topic in topics)
+        {
+            attempts.Add(new(preferred, minutes, topic));
+            attempts.Add(new(preferred, null, topic));
+            attempts.Add(new(nearby, null, topic));
+        }
+
+        foreach (var topic in topics)
+        {
+            attempts.Add(new(ReadingLevels.All, null, topic));
+        }
 
         IReadOnlyList<ReadingTextSummary> candidates = [];
-        IReadOnlyList<string> relaxed = [];
-
+        var changedTopic = false;
         foreach (var attempt in attempts)
         {
-            var found = (await library.CandidatesAsync(attempt.Levels, attempt.Minutes, attempt.Category, settings.Script, TargetDifficulty(target), CandidateCount))
-                .Where(text => !skipped.Contains(text.Id))
-                .ToList();
-            var isWidest = attempt.Levels.Count == allLevels.Count;
-
-            if (found.Count >= EnoughCandidates || (isWidest && found.Count > 0))
+            // Skipped texts must not use up the query's limit and hide further exact matches.
+            var found = await library.CandidatesAsync(
+                attempt.Levels, attempt.Minutes, attempt.Category, settings.Script, TargetDifficulty(target), CandidateCount + skipped.Count);
+            candidates = found.Where(text => !skipped.Contains(text.Id)).Take(CandidateCount).ToList();
+            if (candidates.Count > 0)
             {
-                candidates = found;
-                relaxed = attempt.Relaxed;
-
+                changedTopic = attempt.Category != settings.Category;
                 break;
-            }
-
-            if (found.Count > 0 && candidates.Count == 0)
-            {
-                candidates = found;
-                relaxed = attempt.Relaxed;
             }
         }
 
@@ -162,8 +156,7 @@ public static class QuickReading
 
         var profiles = await library.ProfilesAsync(candidates.Select(text => text.Id).ToList(), withVocabulary: true);
         var words = await library.VocabularyFactsTableAsync();
-        var likedCategories = await RecentlyFinishedCategoriesAsync(history, library);
-        var minutes = settings.Length.Minutes(target);
+        var likedCategories = await RecentlyFinishedCategoriesAsync(history.NewestFirst, library);
 
         var bestScore = double.NegativeInfinity;
         QuickReadingChoice? best = null;
@@ -185,7 +178,7 @@ public static class QuickReading
             var topicFit = text.PrimaryCategory is not null && likedCategories.Contains(text.PrimaryCategory) ? 1 : 0;
             var score = 0.45 * kanjiFit + 0.25 * wordFit + 0.15 * levelFit + 0.10 * lengthFit + 0.05 * topicFit;
 
-            if (historyByUid.TryGetValue(text.Uid, out var entry))
+            if (history.ByUid.TryGetValue(text.Uid, out var entry))
             {
                 score -= entry.FinishedAt is not null ? 0.6 : 0.15;
             }
@@ -195,6 +188,22 @@ public static class QuickReading
             if (isBetter)
             {
                 var isHarder = kanjiShare < IdealKanjiShare - 0.12 || text.Level.Step() > target.Step() || wordShare < IdealWordShare - 0.15;
+                var relaxed = new List<string>();
+                if (!isInLength)
+                {
+                    relaxed.Add("length");
+                }
+
+                if (!preferred.Contains(text.Level))
+                {
+                    relaxed.Add("level");
+                }
+
+                if (changedTopic)
+                {
+                    relaxed.Add("topic");
+                }
+
                 bestScore = score;
                 best = new QuickReadingChoice(
                     Text: text,
@@ -304,9 +313,18 @@ public static class QuickReading
         }
 
         reasons.Add($"About {(int)Math.Round(wordShare * 100, MidpointRounding.AwayFromZero)}% of its words should be familiar.");
-        reasons.Add(isAutomatic
-            ? $"Chosen for your level ({learnerLevel.Label()}, from the kanji you know)."
-            : $"At the level you chose ({target.Label()}).");
+        if (isAutomatic)
+        {
+            reasons.Add($"Your estimated level is {learnerLevel.Label()}, based on the kanji you know.");
+        }
+        else if (text.Level == target)
+        {
+            reasons.Add($"At the level you chose ({target.Label()}).");
+        }
+        else
+        {
+            reasons.Add($"You chose {target.Label()}; this text is {text.Level.Label()}.");
+        }
 
         return reasons;
     }

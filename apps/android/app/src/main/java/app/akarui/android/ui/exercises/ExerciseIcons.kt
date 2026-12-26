@@ -61,31 +61,6 @@ private val Green = Color(0xFF2FB452)
 private val Brown = Color(0xFF9C7A56)
 private val Gray = Color(0xFF82828A)
 
-/** The JLPT levels from the easiest, N5, to the hardest, N1. */
-internal val JLPT_LEVELS_EASIEST_FIRST = listOf(5, 4, 3, 2, 1)
-
-/** A JLPT level's number on its colour, from green for N5 to purple for N1. */
-internal fun jlptLevelIcon(level: Int): ExerciseIcon {
-    val color = when (level) {
-        5 -> Green
-        4 -> Teal
-        3 -> Blue
-        2 -> Indigo
-        else -> Purple
-    }
-
-    return ExerciseIcon(text = "$level", color = color)
-}
-
-/** What the kanji of a JLPT level are used for. */
-internal fun jlptLevelDescription(level: Int): String = when (level) {
-    5 -> "The first kanji, for everyday basics"
-    4 -> "Kanji of daily life and simple texts"
-    3 -> "Kanji for everyday reading and conversation"
-    2 -> "Kanji of newspapers, work and general writing"
-    else -> "The full set for advanced reading"
-}
-
 /** The icon of a built-in session type; session types the learner made get the sliders icon. */
 internal fun sessionTypeIcon(sessionTypeId: String): ExerciseIcon = when (sessionTypeId) {
     "smart" -> ExerciseIcon(Icons.Filled.AutoAwesome, color = Blue)

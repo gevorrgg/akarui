@@ -141,7 +141,7 @@ public sealed partial class MainWindow
 
     public void StartSession(IReadOnlyList<string>? onlySymbols = null, SessionFocus? focus = null)
     {
-        ShowView(new SessionView(app!, this, onlySymbols, focus), SessionPosition);
+        ShowView(new SessionView(app!, this, onlySymbols, focus, currentPage), SessionPosition);
     }
 
     public async Task OpenCharacterAsync(string symbol)

@@ -64,7 +64,7 @@ public sealed class DeckPage
         column.Children.Add(AboutTheDeck());
         column.Children.Add(DeckActions());
 
-        var isPartlyInStudy = detail.StudyCount > 0 && !detail.IsInStudy;
+        var isPartlyInStudy = !detail.IsKana && detail.StudyCount > 0 && !detail.IsInStudy;
 
         if (isPartlyInStudy)
         {
@@ -73,7 +73,7 @@ public sealed class DeckPage
 
         if (detail.Kanji.Count == 0)
         {
-            column.Children.Add(Ui.Muted("No kanji yet. Add kanji to this lesson with Edit Lesson.", Theme));
+            column.Children.Add(Ui.Muted(DeckWording.EmptyLesson(detail), Theme));
         }
         else
         {
@@ -97,6 +97,9 @@ public sealed class DeckPage
 
         about.Children.Add(Ui.Muted(DeckWording.Progress(detail), Theme));
 
+        var progress = new ProgressBar { Maximum = Math.Max(1, detail.Count), Value = detail.LearnedCount };
+        about.Children.Add(progress);
+
         return about;
     }
 
@@ -105,27 +108,51 @@ public sealed class DeckPage
     {
         var hasKanji = detail.Kanji.Count > 0;
 
-        var start = Ui.PrimaryButton("Start Lesson", (_, _) => navigator.StartSession(detail.Kanji.Select(kanji => kanji.Symbol).ToList()));
+        var start = Ui.PrimaryButton(detail.ActionLabel, (_, _) => navigator.StartSession(detail.LessonSymbols));
         start.IsEnabled = hasKanji;
+
+        var actions = Ui.Column(8);
+        var main = Ui.Row(12, start);
+        actions.Children.Add(main);
+
+        if (detail.DifficultSymbols is { Count: > 0 } difficult)
+        {
+            var practice = Ui.TextButton($"Practice difficult cards ({difficult.Count})", (_, _) => navigator.StartSession(difficult));
+            actions.Children.Add(practice);
+        }
+
+        if (detail.IsKana)
+        {
+            return actions;
+        }
 
         var studyLabel = detail.IsInStudy ? "Remove from Study" : "Add to Study";
         var study = Ui.QuietButton(studyLabel, (_, _) => _ = ToggleStudyAsync());
         study.IsEnabled = hasKanji;
 
-        return Ui.Row(12, start, study);
+        main.Children.Add(study);
+
+        return actions;
     }
 
-    /// <summary>The deck's kanji in centred rows.</summary>
-    private WrapPanel KanjiGrid()
+    /// <summary>Each row starts a fresh line even when a narrow window wraps the preceding one.</summary>
+    private StackPanel KanjiGrid()
     {
-        var tiles = new WrapPanel { Spacing = 6, CentersLines = true };
+        var rows = Ui.Column(10);
 
-        foreach (var kanji in detail.Kanji)
+        foreach (var row in detail.TileRows())
         {
-            tiles.Children.Add(CreateKanjiItem(kanji));
+            var tiles = new WrapPanel { Spacing = 6, CentersLines = true };
+
+            foreach (var character in row)
+            {
+                tiles.Children.Add(CreateKanjiItem(character));
+            }
+
+            rows.Children.Add(tiles);
         }
 
-        return tiles;
+        return rows;
     }
 
     /// <summary>Common words that use the kanji of the lesson, as on the page of a character.</summary>
@@ -208,8 +235,10 @@ public sealed class DeckPage
         readingText.TextWrapping = TextWrapping.NoWrap;
         readingText.TextTrimming = TextTrimming.CharacterEllipsis;
         readingText.MaxWidth = 80;
+        readingText.Visibility = detail.IsKana ? Visibility.Collapsed : Visibility.Visible;
 
         var symbol = Ui.Centered(Ui.Japanese(kanji.Symbol, Theme, 36));
+        symbol.TextWrapping = TextWrapping.NoWrap;
         var color = KanjiTiles.StateColor(kanji.State, Theme);
         var button = new Button
         {
@@ -222,8 +251,7 @@ public sealed class DeckPage
             CornerRadius = new CornerRadius(12),
         };
 
-        var stateName = kanji.State switch { "learned" => "learned", "learning" => "learning", _ => "not started" };
-        var description = $"{kanji.Symbol}, {kanji.Meaning}, {reading}, {stateName}, {MasteryWording.Stars(kanji.StarCount, kanji.MostStars)}";
+        var description = DeckWording.TileDescription(kanji, reading);
         AutomationProperties.SetName(button, description);
         ToolTipService.SetToolTip(button, description);
         button.Click += (_, _) =>
@@ -241,8 +269,8 @@ public sealed class DeckPage
             var remove = new MenuFlyoutItem { Text = "Remove from Lesson" };
             remove.Click += (_, _) =>
             {
-                var symbols = string.Concat(detail.Kanji.Where(other => other.Symbol != kanji.Symbol).Select(other => other.Symbol));
-                _ = SaveAsync(new { id = detail.Id, symbols }, $"{kanji.Symbol} could not be removed");
+                var symbols = detail.EditorText(excluding: kanji.Symbol);
+                _ = SaveAsync(new { id = detail.Id, script = detail.Script, symbols }, $"{kanji.Symbol} could not be removed");
             };
             menu.Items.Add(remove);
             button.ContextFlyout = menu;
@@ -293,10 +321,9 @@ public sealed class DeckPage
 
     private async Task EditAsync()
     {
-        var symbols = string.Concat(detail.Kanji.Select(kanji => kanji.Symbol));
-        await DeckEditor.EditAsync(navigator, Theme, "Edit Lesson", detail.Name, detail.Description, symbols, async (name, description, chosen) =>
+        await DeckEditor.EditAsync(navigator, Theme, "Edit Lesson", detail.Editor, detail.Name, detail.Description, detail.EditorText(), async (name, description, symbols) =>
         {
-            detail = await app.Engine.SendAsync<DeckDetail>("deck.save", new { id = detail.Id, name, description, symbols = chosen });
+            detail = await app.Engine.SendAsync<DeckDetail>("deck.save", new { id = detail.Id, script = detail.Script, name, description, symbols });
             Show();
 
             return detail;
@@ -305,7 +332,7 @@ public sealed class DeckPage
 
     private async Task DeleteAsync()
     {
-        var isConfirmed = await navigator.ConfirmAsync($"Delete “{detail.Name}”?", "The kanji and your progress with them stay.", "Delete", isDestructive: true);
+        var isConfirmed = await navigator.ConfirmAsync($"Delete “{detail.Name}”?", DeckWording.DeleteExplanation(detail), "Delete", isDestructive: true);
 
         if (!isConfirmed)
         {

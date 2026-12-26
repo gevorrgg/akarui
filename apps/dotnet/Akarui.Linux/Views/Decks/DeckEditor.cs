@@ -5,8 +5,7 @@ using Akarui.Shared.Protocol;
 namespace Akarui.Linux.Views;
 
 /// <summary>
-/// The name, description and kanji of a deck of the learner's own, in a dialog. Kanji are typed or
-/// pasted; the engine keeps each known kanji once and drops anything else.
+/// The name, description and symbols of a lesson. The engine reads the pasted text for its script.
 /// </summary>
 public static class DeckEditor
 {
@@ -14,6 +13,7 @@ public static class DeckEditor
         Gtk.Window parent,
         Theme theme,
         string heading,
+        DeckEditorFields editor,
         string name,
         string description,
         string symbols,
@@ -38,25 +38,14 @@ public static class DeckEditor
         fields.Append(nameRow);
         fields.Append(descriptionRow);
 
-        var kanjiText = Gtk.TextView.New();
-        kanjiText.GetBuffer().SetText(symbols, -1);
-        kanjiText.SetWrapMode(Gtk.WrapMode.Char);
-        kanjiText.AddCssClass("japanese");
-        kanjiText.AddCssClass("kanji-entry");
-        kanjiText.SetTopMargin(10);
-        kanjiText.SetBottomMargin(10);
-        kanjiText.SetLeftMargin(12);
-        kanjiText.SetRightMargin(12);
-        kanjiText.SetSizeRequest(-1, 110);
+        var text = Gtk.TextView.New();
+        var buffer = text.GetBuffer();
+        buffer.SetText(symbols, -1);
+        var entry = CreateSymbolEntry(text, editor.Placeholder);
+        var title = Ui.Text(editor.Label, "heading");
+        var note = Ui.Muted(editor.Hint, "caption-text");
 
-        var kanjiFrame = Gtk.Frame.New(null);
-        kanjiFrame.AddCssClass("card");
-        kanjiFrame.SetChild(kanjiText);
-
-        var kanjiTitle = Ui.Text("Kanji", "heading");
-        var note = Ui.Muted("Type or paste kanji. Only kanji are kept, each once. Progress with them is shared with every other lesson.", "caption-text");
-
-        var column = Ui.Column(12, fields, kanjiTitle, kanjiFrame, note);
+        var column = Ui.Column(12, fields, title, entry, note);
         column.SetMarginTop(12);
         column.SetMarginBottom(24);
         column.SetMarginStart(24);
@@ -77,7 +66,6 @@ public static class DeckEditor
         saveButton.OnClicked += async (_, _) =>
         {
             saveButton.SetSensitive(false);
-            var buffer = kanjiText.GetBuffer();
             buffer.GetBounds(out var start, out var end);
             var typed = buffer.GetText(start, end, false);
 
@@ -110,5 +98,40 @@ public static class DeckEditor
         dialog.Present(parent);
 
         return finished.Task;
+    }
+
+    /// <summary>A multiline field whose placeholder is never part of the text sent to the engine.</summary>
+    private static Gtk.Frame CreateSymbolEntry(Gtk.TextView text, string placeholder)
+    {
+        text.SetWrapMode(Gtk.WrapMode.WordChar);
+        text.AddCssClass("japanese");
+        text.SetTopMargin(10);
+        text.SetBottomMargin(10);
+        text.SetLeftMargin(12);
+        text.SetRightMargin(12);
+        text.SetTooltipText(placeholder);
+
+        var scroll = Gtk.ScrolledWindow.New();
+        scroll.SetMinContentHeight(110);
+        scroll.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        scroll.SetChild(text);
+
+        var prompt = Ui.Muted(placeholder);
+        prompt.SetMarginTop(12);
+        prompt.SetMarginStart(12);
+        prompt.SetValign(Gtk.Align.Start);
+        prompt.SetCanTarget(false);
+        var buffer = text.GetBuffer();
+        prompt.SetVisible(buffer.GetCharCount() == 0);
+        buffer.OnChanged += (_, _) => prompt.SetVisible(buffer.GetCharCount() == 0);
+
+        var overlay = Gtk.Overlay.New();
+        overlay.SetChild(scroll);
+        overlay.AddOverlay(prompt);
+        var frame = Gtk.Frame.New(null);
+        frame.AddCssClass("card");
+        frame.SetChild(overlay);
+
+        return frame;
     }
 }

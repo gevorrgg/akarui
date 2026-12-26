@@ -1,10 +1,19 @@
 namespace Akarui.Shared.Protocol;
 
 /// <summary>
-/// What a session started from Exercises is about: another session type than the one in use, one kind
-/// of exercise, one exercise, or the kanji of one JLPT level (5 to 1). The same as the Mac's.
+/// Optional session entry points. Sending one never changes the active course or profile.
 /// </summary>
-public sealed record SessionFocus(string? ProfileId = null, string? Category = null, string? ExerciseId = null, int? Level = null)
+public sealed record SessionFocus(
+    string? ProfileId = null,
+    string? Category = null,
+    string? ExerciseId = null,
+    int? Level = null,
+    string? QuickId = null,
+    IReadOnlyList<string>? Words = null,
+    IReadOnlyList<string>? Compare = null,
+    ExamRequest? Exam = null,
+    bool Retake = false,
+    bool ExamMistakes = false)
 {
     /// <summary>The fields of "session.start" that say so; only those given are sent.</summary>
     public void AddTo(IDictionary<string, object?> request)
@@ -27,6 +36,36 @@ public sealed record SessionFocus(string? ProfileId = null, string? Category = n
         if (ExerciseId is not null)
         {
             request["exerciseId"] = ExerciseId;
+        }
+
+        if (QuickId is not null)
+        {
+            request["quickId"] = QuickId;
+        }
+
+        if (Words is not null)
+        {
+            request["words"] = Words;
+        }
+
+        if (Compare is not null)
+        {
+            request["compare"] = Compare;
+        }
+
+        if (Exam is not null)
+        {
+            request["exam"] = Exam;
+        }
+
+        if (Retake)
+        {
+            request["retake"] = true;
+        }
+
+        if (ExamMistakes)
+        {
+            request["examMistakes"] = true;
         }
     }
 }

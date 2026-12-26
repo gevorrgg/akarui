@@ -28,7 +28,7 @@ struct ProgressPage: View {
         if case .failed = loaded, alreadyShowsStatistics {
             return
         }
-        statistics = loaded
+        if !Task.isCancelled { statistics = loaded }
     }
 }
 
@@ -74,6 +74,9 @@ private struct StatisticsContent: View {
     var body: some View {
         Page {
             TotalsSection(totals: statistics.totals)
+            Text(statistics.streakText).font(.callout).foregroundStyle(.secondary)
+            Text("\(statistics.knownWordCount) words recalled on different days").foregroundStyle(.secondary)
+            if !statistics.examHistory.isEmpty { ExamHistory(records: statistics.examHistory) }
             if let coverage = statistics.coverage {
                 CoverageSection(coverage: coverage)
             }

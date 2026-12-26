@@ -192,7 +192,7 @@ private const val CONTINUE_READING_COUNT = 4
 /** The texts opened lately and not yet finished, to go back to; nothing when there are none. */
 @Composable
 internal fun ContinueReadingSection(reading: ReadingState, open: (String) -> Unit) {
-    val unfinished = reading.recent.filter { it.finishedAt == null }.take(CONTINUE_READING_COUNT)
+    val unfinished = reading.historySnapshot.newestFirst.asSequence().filter { it.finishedAt == null }.take(CONTINUE_READING_COUNT).toList()
 
     if (unfinished.isEmpty()) {
         return

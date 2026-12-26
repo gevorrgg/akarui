@@ -25,10 +25,14 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
     private var vocabularyFacts: Map<Int, VocabularyFacts>? = null
     private var cachedCategories: List<ReadingCategory>? = null
 
+    internal suspend fun close() = withContext(thread) { database.close() }
+
     /** What Quick Reading needs to know of each word to judge whether the learner can read it. */
     data class VocabularyFacts(val kanji: List<String>, val isAkaruiWord: Boolean, val isCommon: Boolean, val isKanaOnly: Boolean)
 
     data class TextProfile(val kanji: List<Pair<String, Int>>, val vocabulary: List<Pair<Int, Int>>)
+
+    data class StudyVocabulary(val kanji: List<String>, val words: List<String>)
 
     data class Page(val texts: List<ReadingTextSummary>, val total: Int)
 
@@ -320,6 +324,21 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
     suspend fun categories(ofText: Int): List<String> = withContext(thread) { categoriesNow(ofText) }
 
     // Opening a text
+
+    /** Content words in frequency order. Resolve a single text, not the whole dictionary. */
+    suspend fun studyVocabulary(textId: Int): StudyVocabulary = withContext(thread) {
+        val profile = profiles(listOf(textId), withVocabulary = true)[textId]
+        val counts = profile?.vocabulary.orEmpty()
+        val lemmas = mutableMapOf<Int, String>()
+        for (chunk in counts.map { it.first }.chunked(500)) {
+            val marks = chunk.joinToString(",") { "?" }
+            query("SELECT id, lemma FROM vocabulary WHERE is_content_word = 1 AND id IN ($marks)", chunk) {
+                lemmas[it.getInt(0)] = it.getString(1)
+            }
+        }
+        val words = counts.sortedByDescending { it.second }.mapNotNull { lemmas[it.first] }.distinct()
+        StudyVocabulary(profile?.kanji.orEmpty().map { it.first }, words)
+    }
 
     suspend fun vocabulary(id: Int): ReadingVocabulary? = withContext(thread) {
         var found: ReadingVocabulary? = null

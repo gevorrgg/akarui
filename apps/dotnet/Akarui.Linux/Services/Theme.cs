@@ -102,7 +102,8 @@ public sealed class Theme(ThemeColors colors)
             .headline-text { font-size: 28px; font-weight: 600; }
             .japanese { font-family: "{{CharacterFamily}}", "{{FontSetup.GothicFamily}}"; }
             .gothic { font-family: {{FontSetup.GothicFamily}}; }
-            .start-button { border-radius: 28px; padding: 16px 40px; min-width: 260px; font-size: 17px; font-weight: 600; }
+            button.start-button { border-radius: 28px; min-height: 30px; padding: 12px 26px; font-size: 17px; font-weight: 600; }
+            .segmented.compact > button { padding: 6px 7px; min-width: 22px; }
             .option { border-radius: 19px; padding: 14px 18px; background: {{c.Surface}}; border: 1px solid {{c.Ghost}}; font-size: 16px; }
             .option.chosen { border-color: {{c.Accent}}; background: {{c.AccentSoft}}; }
             .option.right { border-color: {{c.Good}}; background: {{c.GoodSoft}}; color: {{c.Ink}}; }
@@ -118,13 +119,14 @@ public sealed class Theme(ThemeColors colors)
             .surface { background: {{c.Surface}}; border-radius: 19px; border: 1px solid {{c.Ghost}}; }
             .tile { border-radius: 12px; padding: 6px; min-width: 64px; min-height: 72px; }
             gridview > child, gridview > child:hover, gridview > child:selected { background: none; padding: 0; }
-            .card-tile { border-radius: 16px; transition: background-color 120ms ease-out; }
+            .card-tile { border-radius: 16px; padding: 0; transition: background-color 120ms ease-out; }
             .card-tile:hover { background: mix({{c.Surface}}, {{c.Ink}}, 0.07); }
             .card-tile:active { background: mix({{c.Surface}}, {{c.Ink}}, 0.12); }
             .speaker { color: {{c.Accent}}; min-width: 36px; min-height: 36px; }
             .divider { background: {{c.Ghost}}; min-height: 1px; }
             .progress-track trough { min-height: 3px; background: {{c.Ghost}}; }
             .progress-track progress { min-height: 3px; background: {{c.Accent}}; }
+            progressbar.lesson-progress, progressbar.lesson-progress trough { min-width: 62px; }
             .rating:checked { background: {{c.Accent}}; color: {{c.OnAccent}}; }
             .swatch { min-width: 30px; min-height: 30px; border-radius: 15px; padding: 0; }
             .swatch:checked { box-shadow: 0 0 0 3px {{c.Page}}, 0 0 0 5px {{c.Ink}}; }
@@ -138,6 +140,7 @@ public sealed class Theme(ThemeColors colors)
             .legend-swatch { min-width: 14px; min-height: 14px; border-radius: 4px; border: 2px solid transparent; }
             .level-badge { border-radius: 999px; padding: 2px 10px; background: {{c.AccentSoft}}; color: {{c.Accent}}; font-size: 12px; font-weight: 600; }
             .reading-row { padding: 14px 16px; }
+            .reading-source { padding-left: 0; padding-right: 0; }
             .chosen-row { background: alpha({{c.Accent}}, 0.12); }
             .navigation-sidebar > row:selected { background: {{c.AccentSoft}}; color: {{c.Accent}}; }
             .navigation-sidebar > row:selected:hover { background: mix({{c.AccentSoft}}, {{c.Accent}}, 0.08); }

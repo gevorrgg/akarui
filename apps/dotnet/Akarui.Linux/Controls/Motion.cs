@@ -21,12 +21,22 @@ public static class Motion
     /// </summary>
     public static void SlideTo(Gtk.Stack stack, Gtk.Widget next, bool forward, bool animates)
     {
+        var direction = forward ? Gtk.StackTransitionType.SlideLeft : Gtk.StackTransitionType.SlideRight;
+        ReplaceContent(stack, next, direction, SlideMilliseconds, animates);
+    }
+
+    /// <summary>Fade between complete bodies of a page without moving its persistent header.</summary>
+    public static void CrossfadeTo(Gtk.Stack stack, Gtk.Widget next, bool animates)
+    {
+        ReplaceContent(stack, next, Gtk.StackTransitionType.Crossfade, 180, animates);
+    }
+
+    private static void ReplaceContent(Gtk.Stack stack, Gtk.Widget next, Gtk.StackTransitionType transition, uint duration, bool animates)
+    {
         var previous = stack.GetVisibleChild();
         stack.AddChild(next);
-        stack.SetTransitionDuration(SlideMilliseconds);
-        stack.SetTransitionType(!animates || previous is null
-            ? Gtk.StackTransitionType.None
-            : forward ? Gtk.StackTransitionType.SlideLeft : Gtk.StackTransitionType.SlideRight);
+        stack.SetTransitionDuration(duration);
+        stack.SetTransitionType(!animates || previous is null ? Gtk.StackTransitionType.None : transition);
         stack.SetVisibleChild(next);
 
         if (previous is null)
@@ -41,7 +51,7 @@ public static class Motion
             return;
         }
 
-        GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT, SlideMilliseconds + 60, () =>
+        GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT, duration + 60, () =>
         {
             if (previous.GetParent() == stack && stack.GetVisibleChild() != previous)
             {

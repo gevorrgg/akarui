@@ -7,8 +7,9 @@ import app.akarui.android.protocol.EngineJson
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.function
 import com.dokar.quickjs.evaluate
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.JsonArray
@@ -40,11 +41,23 @@ class EngineConnection private constructor(
      * than the older app.cash binding) is used because its native library is aligned for devices
      * with 16 KB memory pages, which Android 15 and later require.
      */
-    private val engineThread: CoroutineDispatcher = Executors.newSingleThreadExecutor { work ->
+    private val engineThread = Executors.newSingleThreadExecutor { work ->
         Thread(null, work, "Akarui engine", ENGINE_STACK_BYTES)
     }.asCoroutineDispatcher()
 
     private lateinit var quickJs: QuickJs
+    private val requestLock = Mutex()
+    private var hasAudio = false
+    private var needsReload = false
+
+    /** Isolated learners own a native runtime and its executor, both confined to this connection. */
+    internal suspend fun close() {
+        try {
+            withContext(engineThread) { requestLock.withLock { quickJs.close() } }
+        } finally {
+            engineThread.close()
+        }
+    }
 
     /** The request being handled, which JavaScript takes through the host instead of as source text. */
     private var pendingRequest: String = ""
@@ -59,6 +72,10 @@ class EngineConnection private constructor(
             function("akaruiTakeRequest") { _ -> pendingRequest.also { pendingRequest = "" } }
         }
         quickJs.evaluate<Any?>(bundle, "akarui-engine.js")
+        createEngine()
+    }
+
+    private suspend fun createEngine() {
         quickJs.evaluate<Any?>(
             """
             var akaruiEngine = AkaruiEngine.create({
@@ -96,13 +113,31 @@ class EngineConnection private constructor(
 
     /** Sends a request and returns its result, after its changes have been saved. */
     suspend fun send(command: String, arguments: JsonObject = JsonObject(emptyMap())): JsonElement {
-        return withContext(engineThread) { handle(command, arguments) }
+        return runRequest { handle(command, arguments) }
     }
 
     suspend fun <Result> send(command: String, arguments: JsonObject, reader: DeserializationStrategy<Result>): Result {
         val result = send(command, arguments)
 
         return EngineJson.decodeFromJsonElement(reader, result)
+    }
+
+    /**
+     * QuickJS evaluation can suspend even on its own thread. Keep the request and save together,
+     * releasing the lock there before dispatching the result back to a possibly paused UI.
+     * If Room rolled back, discard the unsaved learner and session before allowing another request.
+     */
+    private suspend fun <Result> runRequest(work: suspend () -> Result): Result = withContext(engineThread) {
+        requestLock.withLock {
+            if (needsReload) {
+                val savedProgress = readSavedProgress(hasAudio)
+                createEngine()
+                handle("open", savedProgress)
+                needsReload = false
+            }
+
+            work()
+        }
     }
 
     private suspend fun handle(command: String, arguments: JsonObject): JsonElement {
@@ -114,22 +149,29 @@ class EngineConnection private constructor(
             throw readError(response.getValue("error").jsonObject)
         }
 
+        if (command == "open" || command == "audio.set") {
+            hasAudio = arguments["hasAudio"] == JsonPrimitive(true)
+        }
+
         return response.getValue("result")
     }
 
     /** Hands a whole request to the engine and saves the changes of its response, which it returns. */
     private suspend fun respond(requestJson: String): JsonObject {
-        pendingRequest = requestJson
-        val responseJson = quickJs.evaluate<String>("akaruiEngine.handle(akaruiTakeRequest())", "request.js")
-        val response = EngineJson.parseToJsonElement(responseJson).jsonObject
-
-        saveChanges(response.getValue("changes").jsonArray)
-
-        return response
+        try {
+            pendingRequest = requestJson
+            val responseJson = quickJs.evaluate<String>("akaruiEngine.handle(akaruiTakeRequest())", "request.js")
+            val response = EngineJson.parseToJsonElement(responseJson).jsonObject
+            saveChanges(response.getValue("changes").jsonArray)
+            return response
+        } catch (error: Exception) {
+            needsReload = true
+            throw error
+        }
     }
 
     /** Sends a request exactly as written, clock included, and returns the whole response; for the shared test vectors. */
-    internal suspend fun sendRaw(requestJson: String): JsonObject = withContext(engineThread) { respond(requestJson) }
+    internal suspend fun sendRaw(requestJson: String): JsonObject = runRequest { respond(requestJson) }
 
     private fun saveChanges(changes: JsonArray) {
         if (changes.isEmpty()) {

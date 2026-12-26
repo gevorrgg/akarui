@@ -15,7 +15,7 @@ public sealed partial class SettingsView
     private StackPanel CreateDataSection()
     {
         var column = Ui.Column(10, Ui.Heading("Your data", Theme));
-        column.Children.Add(Ui.Muted($"Progress is saved on this computer as you study, in {AppState.DataFolder}. Nothing is sent anywhere.", Theme));
+        column.Children.Add(Ui.Muted($"Study progress is saved in {AppState.DataFolder}. Reading history is not backed up or synced.", Theme));
 
         var backupRow = new WrapPanel { Spacing = 8 };
         backupRow.Children.Add(Ui.QuietButton("Export a backup…", async (_, _) => await ExportBackupAsync()));
@@ -82,7 +82,7 @@ public sealed partial class SettingsView
     private Flyout CreateEraseConfirmation()
     {
         var flyout = new Flyout();
-        var message = Ui.Text("Every character, review and setting is removed from this computer. Export a backup first if you might want it back.", Theme);
+        var message = Ui.Text("All study progress on this computer is removed. Your settings are kept. Export a backup first if you might want your progress back.", Theme);
         message.MaxWidth = 320;
         var eraseButton = Ui.PrimaryButton("Erase everything", async (_, _) =>
         {

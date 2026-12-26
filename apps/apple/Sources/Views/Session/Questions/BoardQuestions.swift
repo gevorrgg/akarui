@@ -1,15 +1,16 @@
 import SwiftUI
 
 /// A tile to tap in the board questions: quiet, rounded, and clear about its state.
-private struct BoardTile<Content: View>: View {
+struct BoardTile<Content: View>: View {
     @Environment(\.akarui) private var akarui
     @State private var isHovered = false
     var isChosen = false
     var isDone = false
+    var isCommitted = false
     var isRight = false
     var isWrong = false
     var isEnabled = true
-    var fillsWidth = false
+    var fillsCell = false
     let tap: () -> Void
     @ViewBuilder let content: Content
 
@@ -21,7 +22,8 @@ private struct BoardTile<Content: View>: View {
             content
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: 52)
+                .frame(minWidth: fillsCell ? 0 : nil, maxWidth: fillsCell ? .infinity : nil,
+                       minHeight: 52, maxHeight: fillsCell ? .infinity : nil)
                 .background(shape.fill(colors.background))
                 .overlay(shape.strokeBorder(colors.edge, lineWidth: 1.5))
                 .contentShape(shape)
@@ -37,6 +39,8 @@ private struct BoardTile<Content: View>: View {
         if isWrong {
             return (akarui.colors.missedSoft, akarui.colors.missed)
         }
+
+        if isCommitted { return (akarui.colors.accentSoft, akarui.colors.accent) }
 
         if isDone || isRight {
             return (akarui.colors.goodSoft, akarui.colors.good)
@@ -57,39 +61,42 @@ struct PairingView: View {
     let context: QuestionContext
     let question: Question.Pairing
     @State private var matched: Set<String> = []
+    @State private var usedRight: Set<String> = []
     @State private var mistaken: [String] = []
+    @State private var mistakenAnswers: [String: String] = [:]
     @State private var chosenLeft: String?
     @State private var wrongRight: String?
 
     var body: some View {
         let pairsById = Dictionary(uniqueKeysWithValues: question.pairs.map { ($0.id, $0) })
 
-        HStack(alignment: .top, spacing: 12) {
-            VStack(spacing: 8) {
-                ForEach(question.leftOrder, id: \.self) { id in
-                    if let pair = pairsById[id] {
-                        leftTile(pair)
-                    }
-                }
-            }
-
-            VStack(spacing: 8) {
-                ForEach(question.rightOrder, id: \.self) { id in
-                    if let pair = pairsById[id] {
-                        rightTile(pair)
+        VStack(spacing: 8) {
+            ForEach(question.leftOrder.indices, id: \.self) { row in
+                if let left = pairsById[question.leftOrder[row]], let right = pairsById[question.rightOrder[row]] {
+                    PairingRow {
+                        leftTile(left)
+                        rightTile(right)
                     }
                 }
             }
         }
+        .lineLimit(nil)
+        .multilineTextAlignment(.center)
     }
 
     private func leftTile(_ pair: MatchingPair) -> some View {
-        BoardTile(isChosen: chosenLeft == pair.id, isDone: matched.contains(pair.id), isEnabled: !context.isAnswered, fillsWidth: true) {
+        BoardTile(isChosen: chosenLeft == pair.id, isDone: matched.contains(pair.id), isCommitted: committed(pair.id, in: matched), isWrong: context.isAnswered && mistaken.contains(pair.id), isEnabled: !context.isAnswered, fillsCell: true) {
             chosenLeft = pair.id
             wrongRight = nil
         } content: {
             if question.leftIsMarkup {
-                Furigana(segments: FuriganaMarkup.parse(pair.left), size: 22, showsReadings: question.showsReadings)
+                let segments = FuriganaMarkup.parse(pair.left)
+                if question.showsReadings && segments.contains(where: { $0.reading != nil }) {
+                    Furigana(segments: segments, size: 22, wraps: true)
+                } else {
+                    // A kana word can be a single long segment. Let Text break it between signs.
+                    JapaneseText(segments.map(\.text).joined(), size: 22)
+                }
             } else {
                 JapaneseText(pair.left, size: 26)
             }
@@ -97,7 +104,7 @@ struct PairingView: View {
     }
 
     private func rightTile(_ pair: MatchingPair) -> some View {
-        BoardTile(isDone: matched.contains(pair.id), isWrong: wrongRight == pair.id, isEnabled: !context.isAnswered, fillsWidth: true) {
+        BoardTile(isDone: usedRight.contains(pair.id), isCommitted: committed(pair.id, in: usedRight), isWrong: wrongRight == pair.id, isEnabled: !context.isAnswered, fillsCell: true) {
             chooseRight(pair.id)
         } content: {
             if question.rightIsJapanese {
@@ -108,6 +115,10 @@ struct PairingView: View {
         }
     }
 
+    private func committed(_ id: String, in used: Set<String>) -> Bool {
+        context.step.isExam && !context.isAnswered && used.contains(id)
+    }
+
     private func chooseRight(_ rightId: String) {
         guard let leftId = chosenLeft else {
             return
@@ -115,15 +126,20 @@ struct PairingView: View {
 
         let isMatch = leftId == rightId
 
-        guard isMatch else {
+        if !isMatch {
             if !mistaken.contains(leftId) {
                 mistaken.append(leftId)
+                mistakenAnswers[leftId] = question.pairs.first { $0.id == rightId }?.right
             }
 
-            wrongRight = rightId
-            return
+            if !context.step.isExam {
+                wrongRight = rightId
+                return
+            }
         }
 
+        // In an exam each tile is committed exactly once, even when the match was wrong.
+        usedRight.insert(rightId)
         matched.insert(leftId)
         chosenLeft = nil
         wrongRight = nil
@@ -131,7 +147,34 @@ struct PairingView: View {
         let hasMatchedAll = matched.count == question.pairs.count
 
         if hasMatchedAll {
-            context.answer(Answers.pairing(mistakenPairIds: mistaken))
+            context.answer(Answers.pairing(mistakenPairIds: mistaken, mistakenAnswers: mistakenAnswers))
+        }
+    }
+}
+
+/// Split the available width first. A long label can make its row taller, never its column wider.
+struct PairingRow: Layout {
+    private let gap: CGFloat = 12
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width: CGFloat
+        if let offered = proposal.width, offered.isFinite {
+            width = offered
+        } else {
+            let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+            width = 2 * widest + gap
+        }
+        let tile = ProposedViewSize(width: max(0, width - gap) / 2, height: nil)
+        let height = subviews.map { $0.sizeThatFits(tile).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = max(0, bounds.width - gap) / 2
+        let tile = ProposedViewSize(width: width, height: bounds.height)
+        for (column, view) in subviews.enumerated() {
+            let left = bounds.minX + CGFloat(column) * (width + gap)
+            view.place(at: CGPoint(x: left, y: bounds.minY), proposal: tile)
         }
     }
 }

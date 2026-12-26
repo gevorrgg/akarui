@@ -1,41 +1,24 @@
 package app.akarui.android.ui.components
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,15 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -63,9 +42,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,134 +61,6 @@ fun BackToLearnButton() {
     val close = LocalCloseToLearn.current ?: return
     IconButton(onClick = close) {
         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Learn", tint = Akarui.colors.ink)
-    }
-}
-
-/**
- * The page's title, with a magnifying glass at the end of the line that grows into a search field
- * when tapped, and shrinks back when the field loses focus (a tap elsewhere, scrolling, the
- * keyboard's search key). A search still typed in keeps filtering, and the glass is then tinted.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun SearchTitleLine(
-    title: String,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    prompt: String,
-    modifier: Modifier = Modifier,
-    actions: @Composable RowScope.() -> Unit = {},
-) {
-    val colors = Akarui.colors
-    var isOpen by remember { mutableStateOf(false) }
-    var hadFocus by remember { mutableStateOf(false) }
-    val focus = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-
-    BoxWithConstraints(modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)) {
-        // The field takes what the line leaves beside the title, up to its usual width.
-        val openWidth = (maxWidth - 150.dp).coerceIn(160.dp, 280.dp)
-        val width by animateDpAsState(if (isOpen) openWidth else 40.dp, spring(dampingRatio = 0.9f, stiffness = 500f), label = "search")
-
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BackToLearnButton()
-            Text(title, Modifier.weight(1f), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = colors.ink, maxLines = 1)
-
-            Row(
-                Modifier
-                    .width(width)
-                    .height(40.dp)
-                    .clip(CircleShape)
-                    .background(colors.surface, CircleShape)
-                    .border(1.dp, colors.ghost, CircleShape)
-                    .clickable(enabled = !isOpen) { isOpen = true }
-                    .semantics {
-                        if (!isOpen) {
-                            role = Role.Button
-                            contentDescription = "Search"
-                            if (query.isNotEmpty()) stateDescription = "Searching $query"
-                        }
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Outlined.Search,
-                        contentDescription = null,
-                        tint = when {
-                            isOpen -> colors.muted
-                            query.isNotEmpty() -> colors.accent
-                            else -> colors.ink
-                        },
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
-                if (isOpen) {
-                    Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) Text(prompt, color = colors.muted, fontSize = 15.sp, maxLines = 1)
-                        BasicTextField(
-                            value = query,
-                            onValueChange = onQueryChange,
-                            singleLine = true,
-                            textStyle = TextStyle(color = colors.ink, fontSize = 15.sp),
-                            cursorBrush = SolidColor(colors.accent),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(focus)
-                                // Closes once focus, had, is lost; not on the first report, before it is focused.
-                                .onFocusChanged { state ->
-                                    if (state.isFocused) {
-                                        hadFocus = true
-                                    } else if (hadFocus) {
-                                        hadFocus = false
-                                        isOpen = false
-                                    }
-                                },
-                        )
-                    }
-
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = {
-                            onQueryChange("")
-                            focusManager.clearFocus()
-                        }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Outlined.Cancel, contentDescription = "Clear the search", tint = colors.muted, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-            }
-
-            actions()
-        }
-    }
-
-    // The keyboard put away (Back, or its own key) closes the field, as on the iPhone; so does Back
-    // while the field is open without it.
-    val isImeVisible = WindowInsets.isImeVisible
-    var hadIme by remember { mutableStateOf(false) }
-    LaunchedEffect(isImeVisible) {
-        if (isImeVisible) {
-            hadIme = true
-        } else if (hadIme) {
-            hadIme = false
-            focusManager.clearFocus()
-            isOpen = false
-        }
-    }
-    BackHandler(enabled = isOpen) {
-        focusManager.clearFocus()
-        isOpen = false
-    }
-
-    LaunchedEffect(isOpen) {
-        if (isOpen) {
-            // Once the field has mostly grown, so the caret does not jump in while it moves.
-            kotlinx.coroutines.delay(180)
-            runCatching { focus.requestFocus() }
-        }
     }
 }
 

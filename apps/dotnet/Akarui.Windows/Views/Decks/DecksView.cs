@@ -8,39 +8,44 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.System;
 
 namespace Akarui.Windows.Views;
 
 /// <summary>
-/// The deck library, as on the Mac: the JLPT levels side by side, each level's decks in a list, and the
-/// learner's own decks above them. Search finds decks by name, topic and the meanings of their kanji.
+/// Lessons for the chosen script: rows grouped by kana type, or JLPT levels and the learner's own decks.
 /// A deck opens on a page of its own, with Start Exercise, Add to Study and its kanji; a right click
 /// or a long press shows a deck at a glance.
 /// </summary>
 public sealed class DecksView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
-    private readonly Grid levelHost = new();
-    private readonly StackPanel searchResults = Ui.Column(12);
-    private readonly StackPanel levelControls = Ui.Column(10);
-    private readonly SearchField searchField = new("Search Lessons", "Names, topics, meanings or kanji", app.Theme);
-    private readonly Grid contentHost = new();
+    private readonly Grid scriptHost = new();
+    private readonly Border levelSlot = new();
+    private readonly global::Windows.UI.ViewManagement.UISettings system = new();
+    private bool AnimateChanges => Theme.UsesAnimations && system.AnimationsEnabled;
     private PageStack? stack;
-    private ScrollViewer? libraryPage;
-    private ScrollViewer? searchPage;
-    private DeckLibrary? library;
+    private SearchField searchField = null!;
+    private Grid levelHost = null!;
+    private Grid contentHost = null!;
+    private StackPanel searchResults = null!;
+    private readonly WrapPanel selectors = new() { Spacing = 12, LineSpacing = 8, CentersLines = true };
+    private ScrollViewer libraryPage = null!;
+    private ScrollViewer searchPage = null!;
+    private TextBlock learnedLine = null!;
+    private readonly LessonBrowser browser = new(app.Engine);
+    private SegmentedChoice scriptChoice = null!;
     private SegmentedChoice? levelChoice;
-    private TextBlock? learnedLine;
     private int chosenLevel;
-    private CancellationTokenSource? searchDelay;
-    /// <summary>Counts searches, so the answer to an older one that arrives late is not shown.</summary>
-    private int latestSearchNumber;
     private DeckPage? openDeck;
 
     public override async Task LoadAsync()
     {
-        chosenLevel = App.Preferences.DecksLevel;
-        library = await App.Engine.SendAsync<DeckLibrary>("decks");
+        if (!await browser.LoadAsync(App.LibraryScript))
+        {
+            return;
+        }
+
         stack = new PageStack(Theme);
         stack.Popped += () =>
         {
@@ -48,7 +53,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
             _ = ReloadLibraryAsync();
         };
         stack.SetRoot(CreateLibraryPage());
-        ShowLibrary(slide: null);
+        ShowScript();
         Content = stack.Host;
     }
 
@@ -66,45 +71,85 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
         if (isControlDown && args.Key == VirtualKey.F && openDeck is null)
         {
-            searchField.FocusText();
+            searchField?.FocusText();
             args.Handled = true;
         }
     }
 
     // The library
 
+    private async Task ChangeScriptAsync(string script)
+    {
+        App.LibraryScript = script;
+
+        try
+        {
+            if (await browser.LoadAsync(script))
+            {
+                ShowScript();
+            }
+        }
+        catch (Exception error)
+        {
+            App.LibraryScript = browser.ShownScript;
+            scriptChoice.Show(browser.ShownScript);
+            await Navigator.ShowErrorAsync("The lessons could not be loaded", error);
+        }
+    }
+
+    public override void Leave() => browser.Leave();
+
     private FrameworkElement CreateLibraryPage()
     {
-        searchField.MaxWidth = 560;
-        searchField.Changed += text => SearchSoon(text.Trim());
-
-        var libraryColumn = Ui.Column(14, levelControls, levelHost);
-        libraryPage = CreatePage(libraryColumn, 820);
-        searchPage = CreatePage(searchResults, 820);
-        contentHost.Children.Add(libraryPage);
-
-        // The search field stays above the library or the results, whichever is shown.
-        var searchRow = CreateCenteredColumns(Ui.WithMargin(new Border { Child = searchField }, 24, 4, 24, 0), 820);
+        searchField = new SearchField("Search Lessons", DeckWording.SearchPlaceholder(browser.Library.IsKana), Theme);
+        searchField.Changed += async _ => await SearchAsync(afterTyping: true);
+        scriptChoice = new SegmentedChoice("Script", BrowseState.ScriptChoices, App.LibraryScript, Theme)
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        scriptChoice.Changed += async script => await ChangeScriptAsync(script);
+        // Keep both hosts alive. Reposition the actual measured controls rather than reserving
+        // the wider JLPT size for kana, including when the controls wrap onto two lines.
+        selectors.Children.Add(scriptChoice);
+        selectors.Children.Add(levelSlot);
+        learnedLine = Ui.Centered(Ui.Muted("", Theme, Ui.CaptionSize));
+        var header = Ui.Column(10, selectors, learnedLine);
+        var searchRow = CreateCenteredColumns(Ui.WithMargin(header, 24, 4, 24, 0), 820);
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         layout.Children.Add(searchRow);
-        Grid.SetRow(contentHost, 1);
-        layout.Children.Add(contentHost);
+        Grid.SetRow(scriptHost, 1);
+        layout.Children.Add(scriptHost);
 
-        var add = Ui.IconButton(Glyphs.Add, "New Lesson", (_, _) => _ = CreateDeckAsync(), 36);
+        var addButton = Ui.IconButton(Glyphs.Add, "New Lesson", (_, _) => _ = CreateDeckAsync(), 36);
+        return stack!.CreatePage("Lessons", layout, [addButton], showsBack: false, search: searchField);
+    }
 
-        return stack!.CreatePage("Lessons", layout, [add], showsBack: false);
+    /// <summary>Keep the header and script picker alive; only replace the current group picker and list.</summary>
+    private void ShowScript()
+    {
+        chosenLevel = browser.Library.InitialLevel(App.Preferences.DecksLevel);
+        levelChoice = null;
+        selectors.ChildrenTransitions = AnimateChanges ? [new RepositionThemeTransition()] : [];
+        levelSlot.Child = null;
+        levelSlot.Visibility = browser.Library.Levels?.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        levelHost = new Grid();
+        searchResults = Ui.Column(12);
+        libraryPage = CreatePage(levelHost, 820);
+        searchPage = CreatePage(searchResults, 820);
+        contentHost = new Grid { Background = Theme.PageBrush };
+        contentHost.Children.Add(libraryPage);
+        ShowLibrary(slide: null);
+
+        searchField.Reset(DeckWording.SearchPlaceholder(browser.Library.IsKana));
+        Motion.CrossfadeTo(scriptHost, contentHost, AnimateChanges);
     }
 
     private void ShowLibrary(SlideDirection? slide)
     {
-        if (library is null)
-        {
-            return;
-        }
-
-        var levels = library.Levels ?? [];
+        var levels = browser.Library.Levels ?? [];
         var level = levels.FirstOrDefault(entry => entry.Level == chosenLevel) ?? levels.FirstOrDefault();
 
         if (levelChoice is null && levels.Count > 0)
@@ -114,11 +159,11 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
         ShowLearnedCount(level);
 
-        var list = CreateLevelList(library.Custom ?? [], level);
+        var list = CreateLevelList(browser.Library.Custom ?? [], level);
 
         if (slide is SlideDirection direction)
         {
-            Motion.SlideTo(levelHost, list, direction, Theme.UsesAnimations);
+            Motion.SlideTo(levelHost, list, direction, AnimateChanges);
         }
         else
         {
@@ -127,25 +172,19 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         }
     }
 
-    /// <summary>The N5…N1 picker and the line under it, made once the first library arrives.</summary>
+    /// <summary>The kanji level or kana group picker and the line under it.</summary>
     private void AddLevelControls(IReadOnlyList<DeckLevel> levels, DeckLevel? shownLevel)
     {
         var choices = levels.Select(entry => new Choice(AkaruiJson.ToElement(entry.Level), entry.Name.Replace("JLPT ", ""))).ToList();
-        levelChoice = new SegmentedChoice("Level", choices, (shownLevel?.Level ?? 5).ToString(), Theme) { HorizontalAlignment = HorizontalAlignment.Center };
+        var label = browser.Library.IsKana ? "Group" : "Level";
+        levelChoice = new SegmentedChoice(label, choices, (shownLevel?.Level ?? 5).ToString(), Theme, compact: choices.Count > 3) { HorizontalAlignment = HorizontalAlignment.Center };
         levelChoice.Changed += value => ChooseLevel(int.Parse(value));
-        learnedLine = Ui.Centered(Ui.Muted("", Theme, Ui.CaptionSize));
-        levelControls.Children.Add(levelChoice);
-        levelControls.Children.Add(learnedLine);
+        levelSlot.Child = levelChoice;
     }
 
     /// <summary>"120 of 300 learned" under the picker, hidden when the engine sent no counts.</summary>
     private void ShowLearnedCount(DeckLevel? level)
     {
-        if (learnedLine is null)
-        {
-            return;
-        }
-
         var hasCounts = level?.LearnedCount is not null && level.TotalCount is not null;
         learnedLine.Text = hasCounts ? $"{level!.LearnedCount} of {level.TotalCount} learned" : "";
         learnedLine.Visibility = hasCounts ? Visibility.Visible : Visibility.Collapsed;
@@ -153,10 +192,20 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
     private void ChooseLevel(int level)
     {
-        var order = (library?.Levels ?? []).Select(entry => entry.Level).ToList();
+        if (browser.IsLoading)
+        {
+            return;
+        }
+
+        var order = (browser.Library.Levels ?? []).Select(entry => entry.Level).ToList();
         var isForward = order.IndexOf(level) >= order.IndexOf(chosenLevel);
         chosenLevel = level;
-        App.SavePreferences(App.Preferences with { DecksLevel = level });
+
+        if (!browser.Library.IsKana)
+        {
+            App.SavePreferences(App.Preferences with { DecksLevel = level });
+        }
+
         ShowLibrary(isForward ? SlideDirection.FromRight : SlideDirection.FromLeft);
     }
 
@@ -171,14 +220,16 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
         if (level is not null)
         {
-            column.Children.Add(CreateDeckGroup(level.Name, level.Decks, showsLevel: false));
+            var group = Ui.Column(10, CreateDeckGroup(level.Name, level.Decks, showsLevel: false));
 
             if (level.Description.Length > 0)
             {
                 var description = Ui.Muted(level.Description, Theme, Ui.CaptionSize);
-                description.Margin = new Thickness(4, -12, 0, 0);
-                column.Children.Add(description);
+                description.Margin = new Thickness(4, 0, 0, 0);
+                group.Children.Add(description);
             }
+
+            column.Children.Add(group);
         }
 
         return column;
@@ -189,7 +240,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         return ListGroup.Create(title, decks.Select(deck => (UIElement)CreateDeckRow(deck, showsLevel)), Theme);
     }
 
-    /// <summary>A deck in the library: its first kanji, its name, its size and how much of it is learned.</summary>
+    /// <summary>A lesson in the library: a preview, its name, its size and how much of it is learned.</summary>
     private Button CreateDeckRow(DeckSummary deck, bool showsLevel)
     {
         var suffixes = new List<UIElement>();
@@ -199,12 +250,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
             suffixes.Add(InStudyCheckmark());
         }
 
-        var isStarted = deck.LearnedCount > 0 || deck.LearningCount > 0;
-
-        if (isStarted)
-        {
-            suffixes.Add(LearnedOfTotal(deck));
-        }
+        suffixes.Add(LearnedOfTotal(deck));
 
         var row = ListRow.Create(Theme, deck.Name, DeckWording.RowDetail(deck, showsLevel), FirstKanjiPreview(deck), suffixes,
             open: () => _ = OpenDeckAsync(deck.Id),
@@ -215,11 +261,10 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         return row;
     }
 
-    /// <summary>The deck's first three kanji, at the start of its row.</summary>
+    /// <summary>A few characters at the start of the row.</summary>
     private TextBlock FirstKanjiPreview(DeckSummary deck)
     {
-        var firstThree = string.Concat(deck.Preview.EnumerateRunes().Take(3).Select(rune => rune.ToString()));
-        var preview = Ui.Japanese(firstThree, Theme, 20);
+        var preview = Ui.Japanese(deck.RowPreview, Theme, 20);
         preview.TextWrapping = TextWrapping.NoWrap;
         preview.Width = 70;
 
@@ -236,26 +281,36 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
     }
 
     /// <summary>"12/80": how many of the deck's kanji are learned.</summary>
-    private TextBlock LearnedOfTotal(DeckSummary deck)
+    private StackPanel LearnedOfTotal(DeckSummary deck)
     {
         var count = ListRow.Detail($"{deck.LearnedCount}/{deck.Count}", Theme);
         ToolTipService.SetToolTip(count, $"{deck.LearnedCount} of {deck.Count} learned");
 
-        return count;
+        var progress = new ProgressBar { Maximum = Math.Max(1, deck.Count), Value = deck.LearnedCount };
+        var result = Ui.Column(4, count, progress);
+        result.Width = 62;
+
+        return result;
     }
 
     private async Task ReloadLibraryAsync()
     {
         try
         {
-            library = await App.Engine.SendAsync<DeckLibrary>("decks");
-            ShowLibrary(slide: null);
+            var changedScript = App.LibraryScript != browser.ShownScript;
 
-            var query = searchField.Text.Trim();
-
-            if (query.Length > 0)
+            if (await browser.LoadAsync(App.LibraryScript))
             {
-                await SearchAsync(query);
+                if (changedScript)
+                {
+                    scriptChoice.Show(browser.ShownScript);
+                    ShowScript();
+
+                    return;
+                }
+
+                ShowLibrary(slide: null);
+                await SearchAsync(afterTyping: false);
             }
         }
         catch (Exception error)
@@ -264,48 +319,38 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         }
     }
 
-    // Search
+    private string SearchText => searchField.Text.Trim();
 
-    /// <summary>Searches when typing pauses, not on every key.</summary>
-    private void SearchSoon(string query)
+    private async Task SearchAsync(bool afterTyping)
     {
-        searchDelay?.Cancel();
+        var query = SearchText;
+        DeckLibrary? found;
 
-        if (query.Length == 0)
+        try
         {
-            ShowContent(libraryPage!);
+            found = await browser.SearchAsync(query, afterTyping);
+        }
+        catch (Exception error)
+        {
+            await Navigator.ShowErrorAsync("The lessons could not be searched", error);
 
             return;
         }
 
-        var delay = new CancellationTokenSource();
-        searchDelay = delay;
-        _ = SearchAfterPauseAsync(query, delay.Token);
-    }
-
-    private async Task SearchAfterPauseAsync(string query, CancellationToken cancellation)
-    {
-        try
+        if (browser.IsLoading || query != SearchText)
         {
-            await Task.Delay(200, cancellation);
-            await SearchAsync(query);
+            return;
         }
-        catch (TaskCanceledException)
-        {
-            // More was typed.
-        }
-        catch (EngineException error)
-        {
-            await Navigator.ShowErrorAsync("The lessons could not be searched", error);
-        }
-    }
 
-    private async Task SearchAsync(string query)
-    {
-        var number = ++latestSearchNumber;
-        var found = await App.Engine.SendAsync<DeckLibrary>("decks", new { search = query });
+        if (query.Length == 0)
+        {
+            SetSearching(false);
+            ShowContent(libraryPage);
 
-        if (number != latestSearchNumber)
+            return;
+        }
+
+        if (found is null)
         {
             return;
         }
@@ -317,7 +362,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         if (results.Count == 0)
         {
             var title = Ui.Centered(Ui.Heading("No Lessons Found", Theme, Ui.BodyLargeSize));
-            var explanation = Ui.Centered(Ui.Muted("Searched in lesson names, topics and related words, and in what each kanji means.", Theme));
+            var explanation = Ui.Centered(Ui.Muted(DeckWording.EmptySearch(found.IsKana), Theme));
             explanation.TextAlignment = TextAlignment.Center;
             searchResults.Children.Add(Ui.WithMargin(Ui.Column(6, title, explanation), 0, 40, 0, 0));
         }
@@ -326,7 +371,18 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
             searchResults.Children.Add(CreateDeckGroup("Lessons", results, showsLevel: true));
         }
 
-        ShowContent(searchPage!);
+        SetSearching(true);
+        ShowContent(searchPage);
+    }
+
+    private void SetSearching(bool searching)
+    {
+        if (levelChoice is not null)
+        {
+            levelSlot.Visibility = searching ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        learnedLine.Visibility = !searching && learnedLine.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowContent(ScrollViewer page)
@@ -345,11 +401,23 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
     private async Task OpenDeckAsync(string id)
     {
+        if (browser.IsLoading)
+        {
+            return;
+        }
+
+        var revision = browser.Revision;
+
         try
         {
             var detail = await App.Engine.SendAsync<DeckDetail>("deck", new { id });
-            openDeck = new DeckPage(App, Navigator, stack!, detail, deleted: () => stack!.Pop());
-            stack!.Push(openDeck.Element);
+
+            if (revision != browser.Revision)
+            {
+                return;
+            }
+
+            ShowDeck(detail);
         }
         catch (Exception error)
         {
@@ -357,15 +425,28 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         }
     }
 
+    private void ShowDeck(DeckDetail detail)
+    {
+        openDeck = new DeckPage(App, Navigator, stack!, detail, deleted: () => stack!.Pop());
+        stack!.Push(openDeck.Element);
+    }
+
     private async Task CreateDeckAsync()
     {
-        var made = await DeckEditor.EditAsync(Navigator, Theme, "New Lesson", "", "", "", async (name, description, symbols) =>
-            await App.Engine.SendAsync<DeckDetail>("deck.create", new { name, description, symbols }));
-
-        if (made is not null)
+        if (browser.IsLoading || browser.Library.Editor is not { } editor)
         {
-            await ReloadLibraryAsync();
-            await OpenDeckAsync(made.Id);
+            return;
+        }
+
+        var revision = browser.Revision;
+        var script = browser.Library.Script;
+        var made = await DeckEditor.EditAsync(Navigator, Theme, "New Lesson", editor, "", "", "", (name, description, symbols) =>
+            App.Engine.SendAsync<DeckDetail>("deck.create", new { script, name, description, symbols }));
+
+        if (made is not null && revision == browser.Revision)
+        {
+            // Creation already returns the complete lesson. Refresh the list once, when we go back.
+            ShowDeck(made);
         }
     }
 }

@@ -46,7 +46,7 @@ public static class FolderSync
     }
 
     /// <summary>Merges the other devices' progress into this one and writes this device's file for them.</summary>
-    public static async Task<SyncResult> SyncAsync(EngineConnection engine, string folder, string deviceId)
+    public static async Task<SyncResult> SyncAsync(EngineConnection engine, string folder, string deviceId, Func<Task> onProgressChanged)
     {
         if (!Directory.Exists(folder))
         {
@@ -55,6 +55,12 @@ public static class FolderSync
 
         var otherDeviceFiles = await Task.Run(() => ReadOtherDeviceFiles(folder, deviceId));
         var result = await engine.SendAsync<SyncResult>("sync.merge", new { texts = otherDeviceFiles });
+        // The local merge is committed even if writing this device's copy fails.
+        if (result.HasChanges)
+        {
+            await onProgressChanged();
+        }
+
         var ownFilePath = GetDeviceFilePath(folder, deviceId);
 
         await Task.Run(() => FileWriting.WriteAtomically(ownFilePath, result.DeviceFileText));

@@ -35,6 +35,11 @@ export class CardsToShow {
     this.learner = learner;
   }
 
+  /** Put a missed card before the rest of the row without counting another introduction. */
+  repeatCharacter(character: Character): void {
+    this.waitingCards.unshift({ kind: 'introduction', character });
+  }
+
   addNew(characters: Character[], words: Word[]): void {
     this.waitingCards.push(
       ...characters.map((character): CardStep => ({ kind: 'introduction', character })),

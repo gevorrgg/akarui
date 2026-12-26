@@ -59,6 +59,11 @@ export function getNextReviewOf(learner: Learner, library: ContentLibrary, symbo
   const memories = skills.flatMap(skill => learner.getMemory(symbol, skill) ?? []).filter(memory => !isOnlyTraced(memory));
   const characterTimes = memories.map((memory: Memory) => getNextReviewTime(memory, learner.getReviewPolicy([symbol])));
   const wordTimes = learner.shownWordsWith(symbol).filter(word => isCountedWith(learner, word, symbol)).flatMap(word => {
+    // Words can teach dictionary entries outside any kana card's vocabulary. They return
+    // in Words, not as a permanent overdue item that Start Learning could never ask.
+    if (script !== 'kanji' && !library.isKanaCourseWord(word.text)) {
+      return [];
+    }
     return word.reading ? [getNextReviewTime(word.reading, learner.getReviewPolicy([...word.text]))] : [];
   });
   const times = [...characterTimes, ...wordTimes];

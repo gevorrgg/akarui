@@ -149,7 +149,20 @@ public sealed partial class SettingsView
         keys.OnKeyReleased += async (_, _) => await ChangeSliderAsync(setting, slider.GetValue());
         slider.AddController(keys);
 
-        return CreateActionRow(setting, Ui.Row(12, slider, valueText));
+        var column = Ui.Column(0, Ui.Row(12, slider, valueText));
+
+        if (control.Recommended is double target && SliderSetting.RecommendationText(control) is string recommendation)
+        {
+            var reset = Ui.TextButton(recommendation, async () =>
+            {
+                slider.SetValue(target);
+                await ChangeSliderAsync(setting, target);
+            });
+            reset.SetTooltipText($"Reset {setting.Title} to the recommended value");
+            column.Append(reset);
+        }
+
+        return CreateActionRow(setting, column);
     }
 
     /// <summary>Saves where the slider stands, moved to its nearest step, unless that is the saved value.</summary>

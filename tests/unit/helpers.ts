@@ -77,7 +77,7 @@ interface SimulationOptions {
   onStep?: (step: SessionStep, session: Session) => void;
 }
 
-/** Studies one session a day, or more, and returns every question asked. */
+/** Studies one session a day, or more, and returns scheduled questions. onStep also sees the ungraded checks. */
 export function simulateLearner(options: SimulationOptions): QuestionStep[] {
   const { library, learner, dayCount, firstDay = 0, seed = 1, hasAudio = true, sessionsPerDay = 1, getSuccessChance, includesExtraExercises, onStep } = options;
   const random = new RandomSource(seed);
@@ -95,6 +95,11 @@ export function simulateLearner(options: SimulationOptions): QuestionStep[] {
       onStep?.(step, session);
 
       if (step.kind !== 'question') {
+        continue;
+      }
+
+      if (step.introductionCheck) {
+        session.recordAnswer(step, evaluateAnswer(step.question, getPerfectAnswer(step.question)), 'good', 5000);
         continue;
       }
 

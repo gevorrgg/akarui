@@ -47,13 +47,15 @@ public sealed partial class ProgressView(AppState app, INavigator navigator) : A
         }
 
         var statistics = await App.Engine.SendAsync<StatisticsState>("statistics", request);
-        Content = CreatePage(CreateContent(statistics), 820);
+        Content = PageStack.WithHeader(PageHeader.Create("Progress", Theme), CreatePage(CreateContent(statistics), 820));
     }
 
     private StackPanel CreateContent(StatisticsState statistics)
     {
         var column = Ui.Column(Theme.Gap * 2);
         column.Children.Add(CreateTotals(statistics.Totals));
+        column.Children.Add(Ui.Text(statistics.StreakText, Theme));
+        column.Children.Add(Ui.Text($"Known words: {statistics.KnownWordCount:N0}", Theme));
 
         if (statistics.Coverage is StatisticsCoverage coverage)
         {
@@ -70,6 +72,19 @@ public sealed partial class ProgressView(AppState app, INavigator navigator) : A
         }
 
         column.Children.Add(CreateSkills(statistics.Skills));
+
+        if (statistics.ExamHistory is { Count: > 0 } history)
+        {
+            var rows = Ui.Column(10);
+            foreach (var exam in history)
+            {
+                var change = exam.ChangeText.Length > 0 ? $" · {exam.ChangeText}" : "";
+                rows.Children.Add(Ui.Text($"{exam.Date} · {exam.Category} · {exam.Mode} · {exam.ScoreText} ({exam.RightCount}/{exam.QuestionCount}){change}", Theme));
+            }
+
+            column.Children.Add(CreateSection("Exam history", rows, Theme));
+        }
+
         column.Children.Add(CreateDifficultCharacters(statistics.DifficultCharacters));
         column.Children.Add(CreateTraps(statistics.Traps));
 
@@ -255,7 +270,7 @@ public sealed partial class ProgressView(AppState app, INavigator navigator) : A
             rows.Children.Add(CreateBarRow(level.Name, learnedShare, detail));
         }
 
-        return CreateSection("By JLPT level", rows, Theme);
+        return CreateSection("By script and JLPT level", rows, Theme);
     }
 
     private Grid CreateBarRow(string name, double share, string detail)
@@ -305,6 +320,12 @@ public sealed partial class ProgressView(AppState app, INavigator navigator) : A
         {
             var percentage = Math.Round(skill.Strength * 100);
             rows.Children.Add(CreateBarRow(skill.Name, skill.Strength, $"{percentage}% average strength"));
+            if (!string.IsNullOrEmpty(skill.QuickId))
+            {
+                var practice = Ui.TextButton($"Practice {skill.Name}", (_, _) => Navigator.StartSession(focus: new SessionFocus(QuickId: skill.QuickId)));
+
+                rows.Children.Add(practice);
+            }
         }
 
         return CreateSection("Skills", rows, Theme);

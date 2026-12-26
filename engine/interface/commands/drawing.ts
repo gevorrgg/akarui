@@ -4,7 +4,7 @@
  */
 import type { DrawingSettings } from '../../core/settings.ts';
 import { chooseDrawingMode, DrawingJudge, getTolerance, type DrawingMode } from '../../questions/drawingJudge.ts';
-import type { WordDrawingQuestion } from '../../questions/types.ts';
+import type { DrawingQuestion, WordDrawingQuestion } from '../../questions/types.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { presentStrokes } from '../presentation.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
@@ -19,6 +19,7 @@ interface DrawingPlan {
   mode: DrawingMode;
   tolerance: number;
   isTraced: boolean;
+  allowsHints?: boolean;
 }
 
 export function createDrawingCommands(context: EngineContext): CommandTable {
@@ -27,6 +28,11 @@ export function createDrawingCommands(context: EngineContext): CommandTable {
     'drawing.stroke': request => judgeStroke(context, request),
     'drawing.hint': request => giveDrawingHint(context, request),
     'drawing.check': request => checkFreehandDrawing(context, request),
+    'drawing.undo': () => {
+      const { judge } = context.requireDrawing();
+      judge.undo();
+      return { nextStrokeIndex: judge.nextStrokeIndex, drawnCount: judge.drawnCount };
+    },
     'drawing.restart': () => restartDrawing(context),
   };
 }
@@ -39,15 +45,16 @@ function startDrawing(context: EngineContext, request: EngineRequest): unknown {
   const strokes = presentStrokes(context.library, plan.symbol);
   const allStrokeIndexes = strokes.points.map((_, index) => index);
   const strokesToDraw = plan.strokesToDraw ?? allStrokeIndexes;
+  const allowsHints = plan.allowsHints !== false;
   const judge = new DrawingJudge({
     references: strokes.points,
     strokesToDraw,
     tolerance: plan.tolerance,
     isTraced: plan.isTraced,
-    helpsWithOrder: preferences.helpsWithOrder,
+    helpsWithOrder: allowsHints && preferences.helpsWithOrder,
   });
 
-  context.drawing = { judge, mode: plan.mode };
+  context.drawing = { judge, mode: plan.mode, allowsHints };
   const isPractice = plan.mode === 'practice';
 
   return {
@@ -58,7 +65,8 @@ function startDrawing(context: EngineContext, request: EngineRequest): unknown {
     strokes,
     strokesToDraw,
     nextStrokeIndex: judge.nextStrokeIndex,
-    showsGrid: preferences.showsGrid,
+    ...(!allowsHints ? { allowsHints } : {}),
+    showsGrid: allowsHints && preferences.showsGrid,
     showsDirection: plan.isTraced && preferences.showsDirection,
     canvasSize: preferences.canvasSize,
     clearsAutomatically: isPractice && preferences.clearsAutomatically,
@@ -91,7 +99,17 @@ function planQuestionDrawing(context: EngineContext, preferences: DrawingSetting
   return {
     symbol: question.symbol,
     strokesToDraw: question.strokesToDraw,
-    mode: chooseDrawingMode(question, preferences.judging),
+    ...describeQuestionDrawing(preferences, question, step.introductionCheck === 'independent' || step.isExam === true),
+  };
+}
+
+/** Freehand judgement waits until the end: even accepted model strokes would be a guide. */
+export function describeQuestionDrawing(preferences: DrawingSettings, question: DrawingQuestion, isIndependent: boolean) {
+  const mode: DrawingMode = isIndependent ? 'when-finished' : chooseDrawingMode(question, preferences.judging);
+
+  return {
+    mode,
+    ...(isIndependent ? { allowsHints: false } : {}),
     tolerance: getTolerance(preferences.strictness, question.difficulty),
     isTraced: question.guidance === 'trace',
   };
@@ -114,7 +132,12 @@ function planWordDrawing(question: WordDrawingQuestion, preferences: DrawingSett
 }
 
 function judgeStroke(context: EngineContext, request: EngineRequest): unknown {
-  const { judge } = context.requireDrawing();
+  const { judge, allowsHints } = context.requireDrawing();
+
+  if (!allowsHints) {
+    throw new EngineFailure('invalid-request', 'Finish writing before checking the drawing.');
+  }
+
   const points = readPoints(request.points, 'points');
   const verdict = judge.judgeStroke(points);
 
@@ -122,7 +145,12 @@ function judgeStroke(context: EngineContext, request: EngineRequest): unknown {
 }
 
 function giveDrawingHint(context: EngineContext, request: EngineRequest): unknown {
-  const { judge, mode } = context.requireDrawing();
+  const { judge, mode, allowsHints } = context.requireDrawing();
+
+  if (!allowsHints) {
+    return { hintStrokeIndex: null };
+  }
+
   const isFreehand = mode === 'when-finished';
   const freehandStrokeCount = readOptionalNumber(request, 'freehandStrokeCount') ?? 0;
   const hintStrokeIndex = judge.requestHint(isFreehand ? freehandStrokeCount : undefined);

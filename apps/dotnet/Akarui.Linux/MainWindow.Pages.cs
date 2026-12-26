@@ -103,7 +103,7 @@ public sealed partial class MainWindow
 
     public void StartSession(IReadOnlyList<string>? onlySymbols = null, SessionFocus? focus = null)
     {
-        var session = new SessionView(app!, this, onlySymbols, focus);
+        var session = new SessionView(app!, this, onlySymbols, focus, currentPage);
         currentView?.Leave();
         currentView = session;
 

@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.ExerciseInfo
+import app.akarui.android.protocol.PracticeLibrary
+import app.akarui.android.ui.learn.PracticeEditorSheet
 import app.akarui.android.protocol.NamedChoice
 import app.akarui.android.protocol.ProfilesState
 import app.akarui.android.protocol.RepeatsState
@@ -44,6 +46,7 @@ internal data class ExercisesState(
     val categories: List<NamedChoice>,
     /** The cards marked "Repeat more often", and those often missed. */
     val repeats: RepeatsState,
+    val practice: PracticeLibrary,
 ) {
     /** The settings sections that shape every session, shown at the end of Exercise Settings. */
     val learningSections: List<SettingsSection>
@@ -118,7 +121,7 @@ internal sealed interface ExercisesSubpage {
  * and beside the title a gear that opens every setting of automatic sessions.
  */
 @Composable
-fun ExercisesScreen(state: AppState, navigator: Navigator) {
+fun ExercisesScreen(state: AppState, navigator: Navigator, opensSettings: Boolean = false) {
     val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
     val sessionTypesVersion by state.sessionTypesVersion.collectAsStateWithLifecycle()
     // The script decides which exercises exist.
@@ -128,7 +131,7 @@ fun ExercisesScreen(state: AppState, navigator: Navigator) {
     val loaded = rememberLoaded(progressVersion, sessionTypesVersion, script) { loadExercisesState(state) }
 
     ShowLoaded(loaded.value) { shown ->
-        ExercisesPages(state, navigator, shown)
+        ExercisesPages(state, navigator, shown, opensSettings)
     }
 }
 
@@ -139,7 +142,8 @@ private suspend fun loadExercisesState(state: AppState): ExercisesState {
     val activeSessionType = state.engine.send("profile.get", arguments("id" to profiles.activeProfileId), SessionTypeDetail.serializer())
     val repeats = state.engine.send("repeats", arguments(), RepeatsState.serializer())
 
-    return ExercisesState(profiles, exercises, settings, activeSessionType.categories, repeats)
+    val practice = state.engine.send("quick.list", arguments(), PracticeLibrary.serializer())
+    return ExercisesState(profiles, exercises, settings, activeSessionType.categories, repeats, practice)
 }
 
 /**
@@ -147,8 +151,10 @@ private suspend fun loadExercisesState(state: AppState): ExercisesState {
  * returns to the page below. A like or dislike shows at once and is then replaced by what the engine saved.
  */
 @Composable
-private fun ExercisesPages(state: AppState, navigator: Navigator, loaded: ExercisesState) {
-    var openSubpageNames by rememberSaveable { mutableStateOf(listOf<String>()) }
+private fun ExercisesPages(state: AppState, navigator: Navigator, loaded: ExercisesState, opensSettings: Boolean) {
+    var openSubpageNames by rememberSaveable {
+        mutableStateOf(if (opensSettings) listOf(ExercisesSubpage.Settings.savedName) else emptyList())
+    }
     var exercises by remember(loaded) { mutableStateOf(loaded.exercises) }
     val shown = loaded.copy(exercises = exercises)
     val scope = rememberCoroutineScope()
@@ -177,16 +183,21 @@ private fun ExercisesPages(state: AppState, navigator: Navigator, loaded: Exerci
     BackHandler(enabled = openSubpageNames.isNotEmpty()) { back() }
 
     val activeSessionTypeId = shown.profiles.activeProfileId
+    var editingPractice by rememberSaveable { mutableStateOf<String?>(null) }
+    val pins = PinActions(shown.practice.pinned.map { it.id }) { editingPractice = it }
+    editingPractice?.let { requested ->
+        PracticeEditorSheet(state, shown.practice, requested) { editingPractice = null }
+    }
 
     when (val subpage = openSubpageNames.lastOrNull()?.let(ExercisesSubpage::fromSavedName)) {
-        null -> ExercisesHome(shown, navigator, open = ::open, changePreference = ::changePreference)
+        null -> ExercisesHome(shown, navigator, pins, open = ::open, changePreference = ::changePreference)
 
         is ExercisesSubpage.Category -> {
             val category = shown.categories.firstOrNull { it.value == subpage.category } ?: NamedChoice(subpage.category, subpage.category)
-            Subpage(category.label, ::back) { ExerciseCategoryPage(shown, category, navigator, ::changePreference) }
+            Subpage(category.label, ::back) { ExerciseCategoryPage(shown, category, navigator, ::changePreference, pins) }
         }
 
-        ExercisesSubpage.DifficultCards -> Subpage("Difficult cards", ::back) { DifficultCardsPage(state, shown.repeats, navigator) }
+        ExercisesSubpage.DifficultCards -> Subpage("Difficult cards", ::back) { DifficultCardsPage(state, shown.repeats, navigator, pins) }
 
         ExercisesSubpage.Settings -> Subpage("Exercise Settings", ::back) { ExerciseSettingsPage(state, shown, open = ::open) }
 

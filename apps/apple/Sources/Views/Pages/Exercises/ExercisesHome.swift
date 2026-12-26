@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Exercises page, the same on the Mac, iPad and iPhone. It lists what can be started — session
-/// types, the JLPT levels, difficult cards, liked exercises, then the library of exercises by kind — and every row
+/// types, difficult cards, liked exercises, then the library of exercises by kind — and every row
 /// starts its session at once. The gear opens Exercise Settings as a page of its own; Back returns
 /// here. On the Mac it is one column beside the app's own sidebar, never a second sidebar.
 struct ExercisesHome: View {
@@ -20,6 +20,9 @@ struct ExercisesHome: View {
         PageNavigationStack(path: $openedPages) {
             startList
                 .pageTitle("Exercises")
+                #if os(iOS)
+                .toolbarTitleDisplayMode(.inline)
+                #endif
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
                         ExerciseSettingsButton { openedPages.append(.settings) }
@@ -34,7 +37,6 @@ struct ExercisesHome: View {
     private var startList: some View {
         Form {
             SessionTypesSection(profiles: loaded.profiles)
-            JLPTLevelsSection(activeSessionTypeName: activeSessionTypeName)
             DifficultCardsSection(repeats: loaded.repeats)
             FavoritesSection(favorites: likedExercises, sessionType: activeSessionType, prefer: prefer)
             LibrarySection(categories: categoriesWithExercises, exerciseCount: { exercises(in: $0).count })
@@ -66,10 +68,6 @@ struct ExercisesHome: View {
     }
 
     // MARK: - What the page reads
-
-    private var activeSessionTypeName: String {
-        loaded.profiles.profiles.first { $0.id == loaded.profiles.activeProfileId }?.name ?? ""
-    }
 
     private var activeSessionType: SessionType {
         SessionType(json: loaded.active.profile)
@@ -170,37 +168,6 @@ private struct SessionTypesSection: View {
                     badge: profile.id == profiles.activeProfileId ? "Start Learning" : nil
                 ) {
                     navigator.startSession(focus: SessionFocus(profileId: profile.id))
-                }
-            }
-        }
-    }
-}
-
-/// A session of only one JLPT level's kanji, for each level.
-private struct JLPTLevelsSection: View {
-    private static let levels = [5, 4, 3, 2, 1]
-    private static let colors: [Int: Color] = [5: .green, 4: .teal, 3: .blue, 2: .indigo, 1: .purple]
-    private static let descriptions: [Int: String] = [
-        5: "The first kanji, for everyday basics",
-        4: "Kanji of daily life and simple texts",
-        3: "Kanji for everyday reading and conversation",
-        2: "Kanji of newspapers, work and general writing",
-        1: "The full set for advanced reading",
-    ]
-
-    @Environment(Navigator.self) private var navigator
-    let activeSessionTypeName: String
-
-    var body: some View {
-        FormSection(title: "JLPT", footer: "Only the kanji of that level, new and known, in the mix of \(activeSessionTypeName).") {
-            ForEach(Self.levels, id: \.self) { level in
-                LaunchRow(
-                    icon: ExerciseIcon(symbol: "\(level).square", color: Self.colors[level] ?? .gray),
-                    title: "JLPT N\(level)",
-                    detail: Self.descriptions[level] ?? "",
-                    badge: nil
-                ) {
-                    navigator.startSession(focus: SessionFocus(level: level))
                 }
             }
         }

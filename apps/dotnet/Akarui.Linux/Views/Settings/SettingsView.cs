@@ -50,10 +50,9 @@ public sealed partial class SettingsView(AppState app, INavigator navigator) : A
     }
 
     /// <summary>One group of the settings every session uses, for the Exercises page.</summary>
-    public async Task<Gtk.Widget> CreateLearningSectionAsync(string sectionId)
+    public Gtk.Widget CreateLearningSection(SettingsSection section, JsonElement currentValues)
     {
-        var sections = await LoadSettingsAsync();
-        var section = sections.First(section => section.Id == sectionId);
+        values = currentValues;
 
         return CreateSection(section with { Title = "" });
     }
@@ -76,12 +75,12 @@ public sealed partial class SettingsView(AppState app, INavigator navigator) : A
     /// Asks the engine for the settings: keeps their current values for the controls, and returns
     /// the sections that describe them.
     /// </summary>
-    private async Task<List<SettingsSection>> LoadSettingsAsync()
+    private async Task<IReadOnlyList<SettingsSection>> LoadSettingsAsync()
     {
-        var state = await App.Engine.SendAsync("settings");
-        values = state.GetProperty("values");
+        var state = await App.Engine.SendAsync<SettingsForm>("settings");
+        values = state.Values;
 
-        return state.GetProperty("sections").Deserialize<List<SettingsSection>>(AkaruiJson.Options)!;
+        return state.Sections;
     }
 
     /// <summary>The setting's current value, as the engine last reported it.</summary>
@@ -137,7 +136,7 @@ public sealed partial class SettingsView(AppState app, INavigator navigator) : A
     private static Gtk.Box CreateAboutSection()
     {
         var column = Ui.Column(6, Ui.Heading("About"));
-        column.Append(Ui.Muted("Akarui 3.0 for Linux. Kanji data: KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0), stroke order: KanjiVG (Ulrich Apel, CC BY-SA 3.0), components: KRADFILE (CC BY-SA 4.0), example sentences: Tatoeba and the Tanaka Corpus (CC BY), font: Klee One (Fontworks, SIL OFL 1.1). Reading texts: each with its source and licence, shown under the text. Natural voices: VOICEVOX:四国めたん and VOICEVOX:青山龍星, with pitch accents from Kanjium (CC BY-SA 4.0), decoded with Concentus (BSD); other speech: Open JTalk (BSD) or eSpeak NG (GPL), when installed.", "caption-text"));
+        column.Append(Ui.Muted("Akarui 3.1 for Linux. Kanji data: KANJIDIC2 and JMdict (EDRDG, CC BY-SA 4.0), stroke order: KanjiVG (Ulrich Apel, CC BY-SA 3.0), components: KRADFILE (CC BY-SA 4.0), example sentences: Tatoeba and the Tanaka Corpus (CC BY), font: Klee One (Fontworks, SIL OFL 1.1). Reading texts: each with its source and licence, shown under the text. Natural voices: VOICEVOX:四国めたん and VOICEVOX:青山龍星, with pitch accents from Kanjium (CC BY-SA 4.0), decoded with Concentus (BSD); other speech: Open JTalk (BSD) or eSpeak NG (GPL), when installed.", "caption-text"));
         column.Append(Ui.Muted("Keys while studying: Enter continues · Esc ends the session · 1–9 choose an answer · 1–4 choose a rating · Space turns a card.", "caption-text"));
 
         return column;

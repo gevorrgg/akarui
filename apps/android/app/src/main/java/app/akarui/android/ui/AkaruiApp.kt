@@ -16,10 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +38,7 @@ import app.akarui.android.ui.session.SessionScreen
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.AkaruiTheme
 
-/** The pages, in the order of the navigation bar. A later page slides in from the right. */
+/** Page identities are independent of their position in the rail or bottom bar. */
 enum class Page(val title: String) {
     Learn("Learn"),
     Cards("Cards"),
@@ -53,18 +55,26 @@ enum class Page(val title: String) {
          * from Learn's top bar there. The rail of a wide window has every page.
          */
         val compactPages = listOf(Learn, Cards, Decks, Progress, Settings)
+        val sidebarPages = listOf(Learn, Decks, Cards, Exercises, Reading, Progress, Settings)
     }
 }
 
 /** What fills the window: one of the pages, or a study session over everything. */
 sealed interface Screen {
-    data class OnPage(val page: Page) : Screen
-    data class Studying(val onlySymbols: List<String>?, val focus: SessionFocus? = null) : Screen
+    data class OnPage(val page: Page, val opensSettings: Boolean = false) : Screen
+    data class Studying(
+        val onlySymbols: List<String>?,
+        val focus: SessionFocus?,
+        val source: OnPage,
+        val round: Int,
+    ) : Screen
 }
 
 /** What views may ask of the app shell, the same on every platform (see INavigator). */
 interface Navigator {
-    fun showLearn()
+    fun finishSession()
+    fun openSessionSettings()
+    fun openReader(uid: String)
     fun startSession(onlySymbols: List<String>? = null, focus: SessionFocus? = null)
     fun openCharacter(symbol: String)
 }
@@ -111,15 +121,28 @@ private fun AppShell(state: AppState) {
     val firstPage = Page.entries.firstOrNull { it.name == state.launchPage } ?: Page.Learn
     var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.OnPage(firstPage)) }
     var openCharacter by rememberSaveable { mutableStateOf<String?>(null) }
+    val savedPages = rememberSaveableStateHolder()
 
     val navigator = object : Navigator {
-        override fun showLearn() {
-            screen = Screen.OnPage(Page.Learn)
+        override fun finishSession() {
+            screen = (screen as? Screen.Studying)?.source ?: return
+        }
+
+        override fun openSessionSettings() {
+            screen = Screen.OnPage(Page.Exercises, opensSettings = true)
+        }
+
+        override fun openReader(uid: String) {
+            savedPages.removeState("pages")
+            state.reading.pendingText = uid
+            screen = Screen.OnPage(Page.Reading)
         }
 
         override fun startSession(onlySymbols: List<String>?, focus: SessionFocus?) {
             openCharacter = null
-            screen = Screen.Studying(onlySymbols, focus)
+            val previous = screen as? Screen.Studying
+            val source = previous?.source ?: screen as Screen.OnPage
+            screen = Screen.Studying(onlySymbols, focus, source, (previous?.round ?: 0) + 1)
         }
 
         override fun openCharacter(symbol: String) {
@@ -141,10 +164,14 @@ private fun AppShell(state: AppState) {
                 label = "screen",
             ) { shownScreen ->
                 when (shownScreen) {
-                    is Screen.Studying -> SessionScreen(state, navigator, shownScreen.onlySymbols, shownScreen.focus)
+                    is Screen.Studying -> key(shownScreen.round) {
+                        SessionScreen(state, navigator, shownScreen.onlySymbols, shownScreen.focus)
+                    }
 
-                    is Screen.OnPage -> PagesWithNavigation(state, navigator, shownScreen.page) { page ->
-                        screen = Screen.OnPage(page)
+                    is Screen.OnPage -> savedPages.SaveableStateProvider("pages") {
+                        PagesWithNavigation(state, navigator, shownScreen) { page ->
+                            screen = Screen.OnPage(page)
+                        }
                     }
                 }
             }
@@ -186,19 +213,18 @@ private fun SystemBarsFollowTheApp(isDark: Boolean) {
 }
 
 /** Pages slide by their order in the bar; a session comes from the right and leaves to it. */
-internal fun slideBetween(from: Screen, to: Screen, usesAnimations: Boolean): ContentTransform {
+internal fun slideBetween(from: Screen, to: Screen, usesAnimations: Boolean, pageOrder: List<Page> = Page.entries): ContentTransform {
+    fun position(screen: Screen): Int = when (screen) {
+        is Screen.OnPage -> pageOrder.indexOf(screen.page)
+        is Screen.Studying -> pageOrder.size
+    }
+
     val movesForward = position(to) >= position(from)
-
     return sideSlide(movesForward, usesAnimations, shareOfWidth = 5, slideMillis = 240, fadeInMillis = 240, fadeOutMillis = 180)
-}
-
-private fun position(screen: Screen): Int = when (screen) {
-    is Screen.OnPage -> screen.page.ordinal
-    is Screen.Studying -> Page.entries.size
 }
 
 /** Keeps the shown page across rotation; a session restarts from the engine's own state. */
 private val ScreenSaver = Saver<Screen, String>(
-    save = { screen -> if (screen is Screen.OnPage) screen.page.name else Page.Learn.name },
+    save = { screen -> if (screen is Screen.OnPage) screen.page.name else (screen as Screen.Studying).source.page.name },
     restore = { name -> Screen.OnPage(Page.valueOf(name)) },
 )

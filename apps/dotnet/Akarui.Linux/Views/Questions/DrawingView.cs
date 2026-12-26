@@ -12,6 +12,7 @@ public sealed class DrawingView : QuestionView
     private readonly Gtk.Box padArea = Ui.Column(0);
     private DrawingPad? pad;
     private CancellationTokenSource? studyTime;
+    private bool hasLeft;
 
     public DrawingView(QuestionContext context) : base(context)
     {
@@ -38,7 +39,7 @@ public sealed class DrawingView : QuestionView
             }
         }
 
-        if (!IsAnswered)
+        if (!hasLeft && !IsAnswered)
         {
             await ShowPadAsync();
         }
@@ -70,6 +71,11 @@ public sealed class DrawingView : QuestionView
     private async Task ShowPadAsync()
     {
         var drawing = await App.Engine.SendAsync<DrawingState>("drawing.start");
+        if (hasLeft || IsAnswered)
+        {
+            return;
+        }
+
         pad = new DrawingPad(App, drawing, isLocked: false, onFinished: SubmitDrawingAsync);
         Ui.RemoveAllChildren(padArea);
         padArea.Append(pad.Widget);
@@ -80,7 +86,11 @@ public sealed class DrawingView : QuestionView
         await SubmitAsync(Answers.Drawing(judgedDrawing));
     }
 
-    public override void Stop() => studyTime?.Cancel();
+    public override void Stop()
+    {
+        hasLeft = true;
+        studyTime?.Cancel();
+    }
 
     public override void ShowResult(Feedback feedback)
     {

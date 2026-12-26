@@ -59,8 +59,11 @@ final class SettingsWindowUITests: XCTestCase {
         let window = settingsWindow
         let search = window.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.click()
-        search.typeText("Voice")
+        search.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).click()
+        // Japanese input methods can enter full-width Latin letters. This also exercises the
+        // Unicode path through XCTest on a Mac whose current keyboard has no Latin keys.
+        search.typeText("Ｖｏｉｃｅ")
+        keepScreenshot(of: window, named: "search-query")
 
         wait(for: [expectation(for: NSPredicate(format: "title == 'Sound'"), evaluatedWith: settingsWindow)], timeout: 5)
         XCTAssertTrue(window.descendants(matching: .any)["setting.sound.voiceName"].waitForExistence(timeout: 5))

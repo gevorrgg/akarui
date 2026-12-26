@@ -46,7 +46,7 @@ struct DeckPage: View {
         .confirmationDialog("Delete “\(deck?.name ?? "")”?", isPresented: $isConfirmingDelete) {
             Button("Delete", role: .destructive) { Task { await deleteDeck() } }
         } message: {
-            Text("The kanji and your progress with them stay.")
+            Text("The characters and your progress with them stay.")
         }
     }
 
@@ -59,9 +59,10 @@ struct DeckPage: View {
                 }
 
                 if deck.kanji.isEmpty {
-                    EmptyDeckMessage()
+                    EmptyDeckMessage(script: deck.editor.label)
                 } else {
-                    DeckKanjiGrid(kanji: deck.kanji, open: openCharacter, remove: kanjiRemoval(in: deck))
+                    DeckKanjiGrid(kanji: deck.kanji, kanaRowLengths: deck.kanaRowLengths,
+                                  open: openCharacter, remove: characterRemoval(in: deck))
                     KnowledgeLegend(starsExplanation: deck.starsExplanation, showsOutlines: deck.hasStartedKanji)
                     LessonWords(words: deck.words)
                 }
@@ -71,12 +72,12 @@ struct DeckPage: View {
         }
     }
 
-    /// Only a deck of the learner's own can lose a kanji.
-    private func kanjiRemoval(in deck: DeckDetail) -> ((String) -> Void)? {
+    /// Only lessons made by the learner can be edited.
+    private func characterRemoval(in deck: DeckDetail) -> ((String) -> Void)? {
         guard deck.isCustom else {
             return nil
         }
-        return { symbol in removeKanji(symbol) }
+        return { symbol in removeCharacter(symbol) }
     }
 
     // MARK: - Talking to the engine
@@ -114,11 +115,11 @@ struct DeckPage: View {
         return true
     }
 
-    private func removeKanji(_ symbol: String) {
+    private func removeCharacter(_ symbol: String) {
         guard let deck else {
             return
         }
-        let remainingSymbols = deck.kanji.map(\.symbol).filter { $0 != symbol }.joined()
+        let remainingSymbols = deck.kanji.map(\.symbol).filter { $0 != symbol }.joined(separator: " ")
         Task { _ = await save(["symbols": .string(remainingSymbols)], while: "Removing \(symbol) from the lesson") }
     }
 
@@ -139,7 +140,7 @@ private struct DeckDescription: View {
     let deck: DeckDetail
 
     private var summary: String {
-        let size = deck.count == 1 ? "1 kanji" : "\(deck.count) kanji"
+        let size = deck.countText ?? "\(deck.count) kanji"
         let notStartedCount = deck.count - deck.learnedCount - deck.learningCount
         return "\(size) · \(deck.learnedCount) learned · \(deck.learningCount) learning · \(notStartedCount) not started"
     }
@@ -158,7 +159,7 @@ private struct DeckDescription: View {
     }
 }
 
-/// Start Exercise with only this deck's kanji, and Add to Study or Remove from Study.
+/// Start only this lesson. Kanji lessons can also be added to or removed from My list.
 private struct DeckActions: View {
     @Environment(Navigator.self) private var navigator
     let deck: DeckDetail
@@ -168,16 +169,23 @@ private struct DeckActions: View {
     private var isPartlyInStudyList: Bool { deck.studyCount > 0 && !deck.isInStudy }
 
     var body: some View {
-        HStack(spacing: 12) {
+        WrappingRow(spacing: 12, lineSpacing: 8) {
             Button {
                 navigator.startSession(onlySymbols: deck.kanji.map(\.symbol))
             } label: {
-                Label("Start Lesson", systemImage: "play.fill")
+                Label(deck.actionLabel, systemImage: "play.fill")
             }
             .prominentAction()
-            .help("Practise only the kanji of this lesson")
+            .help("Practise only the characters of this lesson")
 
-            studyListButton
+            if !deck.difficultSymbols.isEmpty {
+                Button("Practise Difficult Characters") {
+                    navigator.startSession(onlySymbols: deck.difficultSymbols)
+                }
+            }
+            if !deck.isKana {
+                studyListButton
+            }
 
             if isPartlyInStudyList {
                 Text("\(deck.studyCount) of \(deck.count) already in My list")
@@ -219,15 +227,18 @@ private struct EditOrDeleteMenu: View {
             Label("Lesson", systemImage: "ellipsis.circle")
         }
         .help("Edit or delete this lesson")
+        .accessibilityIdentifier("lesson-actions")
     }
 }
 
 private struct EmptyDeckMessage: View {
+    let script: String
+
     var body: some View {
         ContentUnavailableView {
-            Label("No Kanji Yet", systemImage: "character.book.closed")
+            Label("No \(script) Yet", systemImage: "character.book.closed")
         } description: {
-            Text("Add kanji to this lesson with Edit Lesson.")
+            Text("Add \(script.lowercased()) to this lesson with Edit Lesson.")
         }
     }
 }

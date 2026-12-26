@@ -16,9 +16,9 @@ public sealed partial class ExercisesView
     {
         var row = Adw.ActionRow.New();
         row.SetTitle("Difficult cards");
-        row.SetSubtitle("Repeated more often, and often missed");
+        row.SetSubtitle("Marked, often missed and confused pairs");
         row.AddPrefix(ExerciseIcons.DifficultCards());
-        var markedCount = Ui.Muted(repeats.Marked.Count.ToString(CultureInfo.CurrentCulture), "numeric");
+        var markedCount = Ui.Muted(repeats.PracticeSymbols.Count.ToString(CultureInfo.CurrentCulture), "numeric");
         row.AddSuffix(markedCount);
         row.AddSuffix(Gtk.Image.NewFromIconName(Ui.Icons.Next));
         row.SetActivatable(true);
@@ -41,6 +41,17 @@ public sealed partial class ExercisesView
     private void FillDifficultCards(Gtk.Box column)
     {
         Ui.RemoveAllChildren(column);
+        var practice = Ui.PrimaryButton($"Practice all ({repeats.PracticeSymbols.Count})", () =>
+            Navigator.StartSession(focus: new SessionFocus(QuickId: "difficult")));
+        practice.SetSensitive(repeats.PracticeSymbols.Count > 0);
+        var pin = Ui.TextButton("Pin to Quick Practice", async () => await PinDifficultAsync());
+        column.Append(Ui.Row(8, practice, pin));
+
+        if (repeats.Confused.Count > 0)
+        {
+            column.Append(ConfusedPairs());
+        }
+
         column.Append(MarkedCardsSection(column));
         column.Append(OftenMissedSection(column));
     }

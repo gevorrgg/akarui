@@ -294,7 +294,7 @@ sealed class Question {
         override val wordText: String? = null,
         override val note: String? = null,
         val goalCount: Int,
-        val timeLimitSeconds: Int,
+        val timeLimitSeconds: Int? = null,
         val acceptedWords: List<SprintWord>,
     ) : Question()
 }
@@ -319,6 +319,12 @@ data class SessionSummary(
     val newWords: List<String> = emptyList(),
     val missedSymbols: List<String> = emptyList(),
     val categories: List<CategoryResult> = emptyList(),
+    val accuracyText: String = "",
+    val durationText: String = "",
+    val readableWordCount: Int = 0,
+    val missedWords: List<String> = emptyList(),
+    val isQuick: Boolean = false,
+    val exam: ExamRecord? = null,
 )
 
 /** What comes next in a session: a new character or word, a question, the summary, or nothing. */
@@ -335,6 +341,7 @@ data class SessionStep(
     val exercise: ExerciseInfo? = null,
     val question: Question? = null,
     val isRetry: Boolean = false,
+    val isExam: Boolean = false,
     val resources: QuestionResources? = null,
     val drawing: QuestionDrawing? = null,
     val speakNow: String? = null,
@@ -388,6 +395,8 @@ data class DrawingState(
     val showsDirection: Boolean,
     val canvasSize: String,
     val clearsAutomatically: Boolean,
+    /** The first independent attempt is made without a model or help. */
+    val allowsHints: Boolean = true,
 ) {
     val isFreehand: Boolean get() = mode == "when-finished"
     val isPractice: Boolean get() = mode == "practice"
@@ -413,3 +422,6 @@ data class FreehandResult(val drawing: JsonElement, val acceptedStrokes: List<Bo
 
 @Serializable
 data class RestartResult(val nextStrokeIndex: Int? = null)
+
+@Serializable
+data class UndoResult(val nextStrokeIndex: Int? = null, val drawnCount: Int)

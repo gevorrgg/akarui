@@ -12,12 +12,12 @@ public sealed partial class SettingsView
     {
         var group = Adw.PreferencesGroup.New();
         group.SetTitle("Your data");
-        group.SetDescription(Ui.Escape($"Progress is saved on this computer as you study, in {AppState.DataFolder}. Nothing is sent anywhere."));
+        group.SetDescription(Ui.Escape($"Study progress is saved in {AppState.DataFolder}. Reading history is not backed up or synced."));
 
         group.Add(CreateButtonRow("Export a backup", "A file with every character and review", "Export…", ExportBackupAsync));
         group.Add(CreateButtonRow("Restore a backup", "Replaces the progress on this computer", "Restore…", ImportBackupAsync));
         group.Add(CreateSyncRow());
-        group.Add(CreateButtonRow("Erase all progress", "Every character, review and setting", "Erase…", EraseProgressAsync, isDestructive: true));
+        group.Add(CreateButtonRow("Erase all progress", "Every learned character and review", "Erase…", EraseProgressAsync, isDestructive: true));
 
         return group;
     }
@@ -106,7 +106,7 @@ public sealed partial class SettingsView
 
     private async Task EraseProgressAsync()
     {
-        var body = "Every character, review and setting is removed from this computer. Export a backup first if you might want it back.";
+        var body = "All study progress on this computer is removed. Your settings are kept. Export a backup first if you might want your progress back.";
         var isConfirmed = await Navigator.ConfirmAsync("Erase all progress?", body, "Erase everything", isDestructive: true);
 
         if (isConfirmed)

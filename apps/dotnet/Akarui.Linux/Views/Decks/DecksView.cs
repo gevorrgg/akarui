@@ -1,3 +1,4 @@
+using Akarui.Shared;
 using Akarui.Linux.Controls;
 using Akarui.Linux.Services;
 using Akarui.Shared.Protocol;
@@ -5,42 +6,44 @@ using Akarui.Shared.Protocol;
 namespace Akarui.Linux.Views;
 
 /// <summary>
-/// The deck library, as on the Mac: the JLPT levels side by side, each level's decks in a list, and the
-/// learner's own decks above them. Search finds decks by name, topic and the meanings of their kanji.
+/// Lessons for the chosen script: rows grouped by kana type, or JLPT levels and the learner's own decks.
 /// A deck opens on a page of its own, with Start Exercise, Add to Study and its kanji; a long press
 /// or a right click shows a deck at a glance.
 /// </summary>
 public sealed class DecksView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
     private readonly Adw.NavigationView navigation = Adw.NavigationView.New();
-    private readonly Gtk.Stack levelSlides = Gtk.Stack.New();
-    private readonly Gtk.Stack contentStack = Gtk.Stack.New();
-    private readonly Gtk.Box searchResults = Ui.Column(0);
-    private readonly Gtk.SearchBar searchBar = Gtk.SearchBar.New();
-    private readonly Gtk.SearchEntry searchEntry = Gtk.SearchEntry.New();
-    private readonly Gtk.Box levelControls = Ui.Column(10);
-    private DeckLibrary? library;
+    private readonly Gtk.Stack scriptHost = Gtk.Stack.New();
+    private readonly Gtk.Stack levelSlot = Gtk.Stack.New();
+    private bool AnimateChanges => Theme.UsesAnimations && Gtk.Settings.GetDefault()?.GtkEnableAnimations != false;
+    private PageHeader pageHeader = null!;
+    private Gtk.Stack levelSlides = null!;
+    private Gtk.Stack contentStack = null!;
+    private Gtk.Box searchResults = null!;
+    private readonly SelectorPair selectors = new();
+    private readonly Gtk.Label learnedLine = Ui.Centered(Ui.Muted("", "caption-text"));
+    private readonly LessonBrowser browser = new(app.Engine);
+    private SegmentedChoice scriptChoice = null!;
     private SegmentedChoice? levelChoice;
-    private Gtk.Label? learnedLine;
     private int chosenLevel;
-    private CancellationTokenSource? searchDelay;
-    /// <summary>Counts searches, so the answer to an older one that arrives late is not shown.</summary>
-    private int latestSearchNumber;
     private DeckPage? openDeck;
 
     public override string Title => "Lessons";
 
     public override async Task LoadAsync()
     {
-        chosenLevel = App.Preferences.DecksLevel;
-        library = await App.Engine.SendAsync<DeckLibrary>("decks");
+        if (!await browser.LoadAsync(App.LibraryScript))
+        {
+            return;
+        }
+
         navigation.Add(CreateLibraryPage());
         navigation.OnPopped += (_, _) =>
         {
             openDeck = null;
             _ = ReloadLibraryAsync();
         };
-        ShowLibrary(slide: null);
+        ShowScript();
         SetContentWithoutHeader(navigation);
     }
 
@@ -50,8 +53,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
         if (isControl && key == Gdk.Constants.KEY_f && openDeck is null)
         {
-            searchBar.SetSearchMode(true);
-            searchEntry.GrabFocus();
+            pageHeader.Open();
 
             return true;
         }
@@ -61,50 +63,52 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
     // The library
 
+    private async Task ChangeScriptAsync(string script)
+    {
+        App.LibraryScript = script;
+
+        try
+        {
+            if (await browser.LoadAsync(script))
+            {
+                ShowScript();
+            }
+        }
+        catch (Exception error)
+        {
+            App.LibraryScript = browser.ShownScript;
+            scriptChoice.Show(browser.ShownScript);
+            await Navigator.ShowErrorAsync("The lessons could not be loaded", error);
+        }
+    }
+
+    public override void Leave() => browser.Leave();
+
     private Adw.NavigationPage CreateLibraryPage()
     {
         var header = Navigator.CreateHeaderBar("Lessons");
 
-        var searchButton = Gtk.ToggleButton.New();
-        searchButton.SetIconName(Ui.Icons.Search);
-        searchButton.SetTooltipText("Search Lessons (Ctrl+F)");
-        searchButton.BindProperty("active", searchBar, "search-mode-enabled", GObject.BindingFlags.Bidirectional | GObject.BindingFlags.SyncCreate);
-
         var addButton = Ui.IconButton(Ui.Icons.Add, "New Lesson", () => _ = CreateDeckAsync());
-        header.PackEnd(addButton);
-        header.PackEnd(searchButton);
+        pageHeader = new PageHeader(header, "Search Lessons", DeckWording.SearchPlaceholder(browser.Library.IsKana),
+            Theme.UsesAnimations, addButton);
+        pageHeader.Entry.OnSearchChanged += async (_, _) => await SearchAsync(afterTyping: true);
 
-        searchEntry.SetPlaceholderText("Names, topics, meanings or kanji");
-        searchEntry.SetHexpand(true);
-        var searchClamp = Adw.Clamp.New();
-        searchClamp.SetMaximumSize(560);
-        searchClamp.SetChild(searchEntry);
-        searchBar.SetChild(searchClamp);
-        searchBar.ConnectEntry(searchEntry);
-        searchEntry.OnSearchChanged += (_, _) => SearchSoon(searchEntry.GetText().Trim());
-        searchBar.OnNotify += (_, args) =>
-        {
-            if (args.Pspec.GetName() == "search-mode-enabled" && !searchBar.GetSearchMode())
-            {
-                searchEntry.SetText("");
-            }
-        };
-
-        levelSlides.SetVexpand(true);
-        levelSlides.SetHhomogeneous(false);
-        levelSlides.SetVhomogeneous(false);
-        levelSlides.SetInterpolateSize(true);
-
-        var libraryColumn = Ui.Column(14, levelControls, levelSlides);
-        contentStack.AddNamed(Ui.Page(libraryColumn, 820), "library");
-        contentStack.AddNamed(Ui.Page(searchResults, 820), "search");
-        contentStack.SetTransitionType(Gtk.StackTransitionType.Crossfade);
-        contentStack.SetTransitionDuration(150);
+        scriptHost.SetVexpand(true);
+        scriptHost.SetHhomogeneous(false);
+        scriptHost.SetVhomogeneous(false);
 
         var toolbar = Adw.ToolbarView.New();
-        toolbar.AddTopBar(header);
-        toolbar.AddTopBar(searchBar);
-        toolbar.SetContent(contentStack);
+        toolbar.AddTopBar(pageHeader.Widget);
+        scriptChoice = new SegmentedChoice("Script", BrowseState.ScriptChoices, App.LibraryScript);
+        scriptChoice.Changed += async script => await ChangeScriptAsync(script);
+        // Interpolate the actual picker width. The short kana picker never reserves the JLPT width.
+        levelSlot.SetHhomogeneous(false);
+        levelSlot.SetVhomogeneous(false);
+        levelSlot.SetHalign(Gtk.Align.Center);
+        selectors.Row.Append(scriptChoice.Widget);
+        selectors.Row.Append(levelSlot);
+        selectors.Widget.SetMarginTop(12);
+        toolbar.SetContent(Ui.Column(0, Ui.Column(6, selectors.Widget, learnedLine), scriptHost));
 
         var page = Adw.NavigationPage.New(toolbar, "Lessons");
         page.SetTag("library");
@@ -112,14 +116,35 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         return page;
     }
 
+    /// <summary>Keep the header and script picker alive; only replace the current group picker and list.</summary>
+    private void ShowScript()
+    {
+        chosenLevel = browser.Library.InitialLevel(App.Preferences.DecksLevel);
+        levelChoice = null;
+        levelSlot.SetInterpolateSize(AnimateChanges);
+        levelSlot.SetVisible(browser.Library.Levels?.Count > 0);
+
+        levelSlides = Gtk.Stack.New();
+        levelSlides.SetVexpand(true);
+        levelSlides.SetHhomogeneous(false);
+        levelSlides.SetVhomogeneous(false);
+        levelSlides.SetInterpolateSize(AnimateChanges);
+
+        searchResults = Ui.Column(0);
+        contentStack = Gtk.Stack.New();
+        contentStack.AddNamed(Ui.Page(levelSlides, 820), "library");
+        contentStack.AddNamed(Ui.Page(searchResults, 820), "search");
+        contentStack.SetTransitionType(AnimateChanges ? Gtk.StackTransitionType.Crossfade : Gtk.StackTransitionType.None);
+        contentStack.SetTransitionDuration(150);
+        ShowLibrary(slide: null);
+
+        pageHeader.Reset(DeckWording.SearchPlaceholder(browser.Library.IsKana));
+        Motion.CrossfadeTo(scriptHost, contentStack, AnimateChanges);
+    }
+
     private void ShowLibrary(bool? slide)
     {
-        if (library is null)
-        {
-            return;
-        }
-
-        var levels = library.Levels ?? [];
+        var levels = browser.Library.Levels ?? [];
         var level = levels.FirstOrDefault(entry => entry.Level == chosenLevel) ?? levels.FirstOrDefault();
 
         if (levelChoice is null && levels.Count > 0)
@@ -129,31 +154,31 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
         ShowLearnedCount(level);
 
-        var list = CreateLevelList(library.Custom ?? [], level);
+        var list = CreateLevelList(browser.Library.Custom ?? [], level);
         var movesForward = slide ?? true;
-        var animates = slide is not null && Theme.UsesAnimations;
+        var animates = slide is not null && AnimateChanges;
         Motion.SlideTo(levelSlides, list, movesForward, animates);
     }
 
-    /// <summary>The N5…N1 picker and the line under it, made once the first library arrives.</summary>
+    /// <summary>The kanji level or kana group picker and the line under it.</summary>
     private void AddLevelControls(IReadOnlyList<DeckLevel> levels, DeckLevel? shownLevel)
     {
         var choices = levels.Select(entry => new Choice(AkaruiJson.ToElement(entry.Level), entry.Name.Replace("JLPT ", ""))).ToList();
-        levelChoice = new SegmentedChoice("Level", choices, (shownLevel?.Level ?? 5).ToString());
+        var label = browser.Library.IsKana ? "Group" : "Level";
+        levelChoice = new SegmentedChoice(label, choices, (shownLevel?.Level ?? 5).ToString());
         levelChoice.Changed += value => ChooseLevel(int.Parse(value));
-        learnedLine = Ui.Centered(Ui.Muted("", "caption-text"));
-        levelControls.Append(levelChoice.Widget);
-        levelControls.Append(learnedLine);
+        if (choices.Count > 3)
+        {
+            levelChoice.Widget.AddCssClass("compact");
+        }
+
+        Motion.CrossfadeTo(levelSlot, levelChoice.Widget, AnimateChanges);
+        selectors.Fit();
     }
 
     /// <summary>"120 of 300 learned" under the picker, hidden when the engine sent no counts.</summary>
     private void ShowLearnedCount(DeckLevel? level)
     {
-        if (learnedLine is null)
-        {
-            return;
-        }
-
         var hasCounts = level?.LearnedCount is not null && level.TotalCount is not null;
         learnedLine.SetText(hasCounts ? $"{level!.LearnedCount} of {level.TotalCount} learned" : "");
         learnedLine.SetVisible(hasCounts);
@@ -161,10 +186,20 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
     private void ChooseLevel(int level)
     {
-        var order = (library?.Levels ?? []).Select(entry => entry.Level).ToList();
+        if (browser.IsLoading)
+        {
+            return;
+        }
+
+        var order = (browser.Library.Levels ?? []).Select(entry => entry.Level).ToList();
         var isForward = order.IndexOf(level) >= order.IndexOf(chosenLevel);
         chosenLevel = level;
-        App.SavePreferences(App.Preferences with { DecksLevel = level });
+
+        if (!browser.Library.IsKana)
+        {
+            App.SavePreferences(App.Preferences with { DecksLevel = level });
+        }
+
         ShowLibrary(isForward);
     }
 
@@ -179,15 +214,16 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
         if (level is not null)
         {
-            column.Append(CreateDeckGroup(level.Name, level.Decks, showsLevel: false));
+            var group = Ui.Column(10, CreateDeckGroup(level.Name, level.Decks, showsLevel: false));
 
             if (level.Description.Length > 0)
             {
                 var description = Ui.Muted(level.Description, "caption-text");
-                description.SetMarginTop(-12);
                 description.SetMarginStart(4);
-                column.Append(description);
+                group.Append(description);
             }
+
+            column.Append(group);
         }
 
         return column;
@@ -206,7 +242,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         return group;
     }
 
-    /// <summary>A deck in the library: its first kanji, its name, its size and how much of it is learned.</summary>
+    /// <summary>A lesson in the library: a preview, its name, its size and how much of it is learned.</summary>
     private Adw.ActionRow CreateDeckRow(DeckSummary deck, bool showsLevel)
     {
         var row = Adw.ActionRow.New();
@@ -221,12 +257,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
             row.AddSuffix(InStudyCheckmark());
         }
 
-        var isStarted = deck.LearnedCount > 0 || deck.LearningCount > 0;
-
-        if (isStarted)
-        {
-            row.AddSuffix(LearnedOfTotal(deck));
-        }
+        row.AddSuffix(LearnedOfTotal(deck));
 
         row.AddSuffix(Gtk.Image.NewFromIconName(Ui.Icons.Next));
         row.OnActivated += (_, _) => _ = OpenDeckAsync(deck.Id);
@@ -237,11 +268,10 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         return row;
     }
 
-    /// <summary>The deck's first three kanji, at the start of its row.</summary>
+    /// <summary>A few characters at the start of the row.</summary>
     private Gtk.Label FirstKanjiPreview(DeckSummary deck)
     {
-        var firstThree = string.Concat(deck.Preview.EnumerateRunes().Take(3).Select(rune => rune.ToString()));
-        var preview = Ui.Japanese(firstThree, Theme, 20);
+        var preview = Ui.Japanese(deck.RowPreview, Theme, 20);
         preview.SetWrap(false);
         preview.SetSizeRequest(70, -1);
         preview.SetXalign(0);
@@ -259,26 +289,42 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
     }
 
     /// <summary>"12/80": how many of the deck's kanji are learned.</summary>
-    private static Gtk.Label LearnedOfTotal(DeckSummary deck)
+    private static Gtk.Box LearnedOfTotal(DeckSummary deck)
     {
         var count = Ui.Muted($"{deck.LearnedCount}/{deck.Count}", "caption-text", "numeric");
         count.SetWrap(false);
         count.SetTooltipText($"{deck.LearnedCount} of {deck.Count} learned");
         count.SetValign(Gtk.Align.Center);
 
-        return count;
+        var progress = Gtk.ProgressBar.New();
+        progress.AddCssClass("progress-track");
+        progress.AddCssClass("lesson-progress");
+        progress.SetFraction(deck.LearnedCount / (double)Math.Max(1, deck.Count));
+        var result = Ui.Column(4, count, progress);
+        result.SetSizeRequest(62, -1);
+        result.SetValign(Gtk.Align.Center);
+
+        return result;
     }
 
     private async Task ReloadLibraryAsync()
     {
         try
         {
-            library = await App.Engine.SendAsync<DeckLibrary>("decks");
-            ShowLibrary(slide: null);
+            var changedScript = App.LibraryScript != browser.ShownScript;
 
-            if (searchEntry.GetText().Trim().Length > 0)
+            if (await browser.LoadAsync(App.LibraryScript))
             {
-                await SearchAsync(searchEntry.GetText().Trim());
+                if (changedScript)
+                {
+                    scriptChoice.Show(browser.ShownScript);
+                    ShowScript();
+
+                    return;
+                }
+
+                ShowLibrary(slide: null);
+                await SearchAsync(afterTyping: false);
             }
         }
         catch (Exception error)
@@ -287,37 +333,38 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         }
     }
 
-    // Search
+    private string SearchText => pageHeader.Entry.GetText().Trim();
 
-    /// <summary>Searches when typing pauses, not on every key.</summary>
-    private void SearchSoon(string query)
+    private async Task SearchAsync(bool afterTyping)
     {
-        searchDelay?.Cancel();
+        var query = SearchText;
+        DeckLibrary? found;
+
+        try
+        {
+            found = await browser.SearchAsync(query, afterTyping);
+        }
+        catch (Exception error)
+        {
+            await Navigator.ShowErrorAsync("The lessons could not be searched", error);
+
+            return;
+        }
+
+        if (browser.IsLoading || query != SearchText)
+        {
+            return;
+        }
 
         if (query.Length == 0)
         {
+            SetSearching(false);
             contentStack.SetVisibleChildName("library");
 
             return;
         }
 
-        var delay = new CancellationTokenSource();
-        searchDelay = delay;
-        _ = Task.Delay(200, delay.Token).ContinueWith(task =>
-        {
-            if (!task.IsCanceled)
-            {
-                _ = SearchAsync(query);
-            }
-        }, TaskScheduler.FromCurrentSynchronizationContext());
-    }
-
-    private async Task SearchAsync(string query)
-    {
-        var number = ++latestSearchNumber;
-        var found = await App.Engine.SendAsync<DeckLibrary>("decks", new { search = query });
-
-        if (number != latestSearchNumber)
+        if (found is null)
         {
             return;
         }
@@ -330,7 +377,7 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
             var status = Adw.StatusPage.New();
             status.SetIconName(Ui.Icons.Search);
             status.SetTitle("No Lessons Found");
-            status.SetDescription("Searched in lesson names, topics and related words, and in what each kanji means.");
+            status.SetDescription(DeckWording.EmptySearch(found.IsKana));
             searchResults.Append(status);
         }
         else
@@ -338,7 +385,19 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
             searchResults.Append(CreateDeckGroup("Lessons", results, showsLevel: true));
         }
 
+        SetSearching(true);
         contentStack.SetVisibleChildName("search");
+    }
+
+    private void SetSearching(bool searching)
+    {
+        if (levelChoice is not null)
+        {
+            levelSlot.SetVisible(!searching);
+            selectors.Fit();
+        }
+
+        learnedLine.SetVisible(!searching && learnedLine.GetText().Length > 0);
     }
 
 
@@ -346,11 +405,23 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
 
     private async Task OpenDeckAsync(string id)
     {
+        if (browser.IsLoading)
+        {
+            return;
+        }
+
+        var revision = browser.Revision;
+
         try
         {
             var detail = await App.Engine.SendAsync<DeckDetail>("deck", new { id });
-            openDeck = new DeckPage(App, Navigator, detail, deleted: () => navigation.Pop());
-            navigation.Push(openDeck.Page);
+
+            if (revision != browser.Revision)
+            {
+                return;
+            }
+
+            ShowDeck(detail);
         }
         catch (Exception error)
         {
@@ -358,15 +429,28 @@ public sealed class DecksView(AppState app, INavigator navigator) : AppView(app,
         }
     }
 
+    private void ShowDeck(DeckDetail detail)
+    {
+        openDeck = new DeckPage(App, Navigator, detail, deleted: () => navigation.Pop());
+        navigation.Push(openDeck.Page);
+    }
+
     private async Task CreateDeckAsync()
     {
-        var made = await DeckEditor.EditAsync(Navigator.Window, Theme, "New Lesson", "", "", "", async (name, description, symbols) =>
-            await App.Engine.SendAsync<DeckDetail>("deck.create", new { name, description, symbols }));
-
-        if (made is not null)
+        if (browser.IsLoading || browser.Library.Editor is not { } editor)
         {
-            await ReloadLibraryAsync();
-            await OpenDeckAsync(made.Id);
+            return;
+        }
+
+        var revision = browser.Revision;
+        var script = browser.Library.Script;
+        var made = await DeckEditor.EditAsync(Navigator.Window, Theme, "New Lesson", editor, "", "", "", (name, description, symbols) =>
+            App.Engine.SendAsync<DeckDetail>("deck.create", new { script, name, description, symbols }));
+
+        if (made is not null && revision == browser.Revision)
+        {
+            // Creation already returns the complete lesson. Refresh the list once, when we go back.
+            ShowDeck(made);
         }
     }
 }

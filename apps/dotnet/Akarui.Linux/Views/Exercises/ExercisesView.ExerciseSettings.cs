@@ -58,10 +58,10 @@ public sealed partial class ExercisesView
             profiles = await App.Engine.SendAsync<ProfilesState>("profiles");
             var detailJson = await App.Engine.SendAsync("profile.get", new { id = profiles.ActiveProfileId });
             var sessionType = new SessionTypeEditing(App.Engine, detailJson, saved: () => homeIsStale = true, failed: Navigator.ShowErrorAsync);
-            var settingsValues = (await App.Engine.SendAsync("settings")).GetProperty("values").Clone();
-            var everySessionGroups = await CreateEverySessionGroupsAsync();
+            var settings = await App.Engine.SendAsync<SettingsForm>("settings");
+            var everySessionGroups = CreateEverySessionGroups(settings);
 
-            return new ExerciseSettingsContent(sessionType, LikingRules.FromSettingsValues(settingsValues), everySessionGroups);
+            return new ExerciseSettingsContent(sessionType, LikingRules.FromSettingsValues(settings.Values), everySessionGroups);
         }
         catch (Exception error)
         {
@@ -72,14 +72,14 @@ public sealed partial class ExercisesView
     }
 
     /// <summary>The learning groups of Settings, titled here because this page has no other heading for them.</summary>
-    private async Task<List<Gtk.Widget>> CreateEverySessionGroupsAsync()
+    private List<Gtk.Widget> CreateEverySessionGroups(SettingsForm settings)
     {
         var settingsView = new SettingsView(App, Navigator);
         var groups = new List<Gtk.Widget>();
 
-        foreach (var section in learningSections)
+        foreach (var section in settings.Sections.Where(section => section.IsForLearning))
         {
-            var group = await settingsView.CreateLearningSectionAsync(section.Id);
+            var group = settingsView.CreateLearningSection(section, settings.Values);
 
             if (group is Adw.PreferencesGroup preferences)
             {
@@ -216,7 +216,7 @@ public sealed partial class ExercisesView
         group.Add(SettingRows.ChoiceRow("Difficulty", sessionType.Choices("difficulty"), sessionType.Text("difficulty", "adaptive"), value =>
             _ = sessionType.SaveAsync(profile => profile["difficulty"] = value, "The difficulty could not be changed")));
         group.Add(SettingRows.SliderRow("Recall from Memory", "Low: mostly choosing from options. High: mostly answering with nothing to choose from.",
-            sessionType.Number("recallShare", 50), 0, 10, value => $"{value}%", value =>
+            sessionType.Number("recallShare", 50), sessionType.Recommended?.RecallShare, 0, 10, value => $"{value}%", value =>
                 _ = sessionType.SaveAsync(profile => profile["recallShare"] = value, "Recall from memory could not be changed")));
         group.Add(SettingRows.SwitchRow("Lean toward Weak Skills", "Moves the mix toward what you forget", sessionType.Flag("adaptsToWeakSkills"), isOn =>
             _ = sessionType.SaveAsync(profile => profile["adaptsToWeakSkills"] = isOn, "The mix could not be changed")));
@@ -248,7 +248,7 @@ public sealed partial class ExercisesView
 
         foreach (var category in sessionType.Categories)
         {
-            categoriesGroup.Add(CategorySwitchRow(sessionType, category, weights.ShowAgain));
+            categoriesGroup.Add(CategorySwitchRow(sessionType, category, weights));
         }
 
         weights.ShowAgain();
@@ -261,17 +261,18 @@ public sealed partial class ExercisesView
     }
 
     /// <summary>One kind on or off; a kind turned on starts with a modest weight.</summary>
-    private static Adw.SwitchRow CategorySwitchRow(SessionTypeEditing sessionType, NamedChoice category, Action weightsChanged)
+    private static Adw.SwitchRow CategorySwitchRow(SessionTypeEditing sessionType, NamedChoice category, SelectionWeights weights)
     {
         var row = SettingRows.SwitchRow(category.Label, category.Description, sessionType.Share(category.Value) > 0, isOn => _ = TurnCategoryAsync(isOn));
         row.AddPrefix(ExerciseIcons.Category(category.Value));
+        weights.SwitchOff[category.Value] = () => row.SetActive(false);
 
         async Task TurnCategoryAsync(bool isOn)
         {
             var share = isOn ? ShareWhenTurnedOn : 0;
             var failure = isOn ? $"{category.Label} could not be turned on" : $"{category.Label} could not be turned off";
             await sessionType.SaveAsync(profile => SessionTypeEditing.SetEntry(profile, "categoryShares", category.Value, share), failure);
-            weightsChanged();
+            weights.ShowAgain();
         }
 
         return row;
@@ -281,6 +282,7 @@ public sealed partial class ExercisesView
     private sealed class SelectionWeights
     {
         private readonly SessionTypeEditing sessionType;
+        public Dictionary<string, Action> SwitchOff { get; } = [];
         private readonly Adw.PreferencesGroup group = ExerciseRows.Group("Selection Weights");
         private readonly List<Gtk.Widget> sliderRows = [];
 
@@ -316,8 +318,17 @@ public sealed partial class ExercisesView
         {
             var value = category.Value;
 
-            return SettingRows.SliderRow(category.Label, "", sessionType.Share(value), 5, 5, share => sessionType.DescribeShare(value, share), share =>
-                _ = sessionType.SaveAsync(profile => SessionTypeEditing.SetEntry(profile, "categoryShares", value, share), "The weights could not be changed"));
+            return SettingRows.SliderRow(category.Label, "", sessionType.Share(value), sessionType.Recommended?.CategoryShares[value],
+                5, 5, share => sessionType.DescribeShare(value, share), share =>
+                {
+                    if (share == 0)
+                    {
+                        SwitchOff[value]();
+                        return;
+                    }
+
+                    _ = sessionType.SaveAsync(profile => SessionTypeEditing.SetEntry(profile, "categoryShares", value, share), "The weights could not be changed");
+                });
         }
     }
 

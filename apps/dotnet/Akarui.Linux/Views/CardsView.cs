@@ -2,39 +2,43 @@ using System.Globalization;
 using Akarui.Linux.Controls;
 using Akarui.Linux.Services;
 using Akarui.Linux.Views.Cards;
+using Akarui.Shared;
 using Akarui.Shared.Protocol;
 
 namespace Akarui.Linux.Views;
 
 /// <summary>
-/// All characters, by level, with a line under each that grows as it becomes familiar. Search finds
+/// Kanji by level and kana by row, with a line under each that grows as it becomes familiar. Search finds
 /// characters by meaning, reading or the character itself. The controls are made once; choosing a
 /// level, script or filter slides the new cards in like the next slide.
 /// </summary>
-public sealed class CardsView(AppState app, INavigator navigator) : AppView(app, navigator)
+public sealed partial class CardsView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
     public override string Title => "Cards";
 
     private readonly Gtk.Box controls = Ui.Column(12);
-    private readonly Gtk.Box choiceRow = Ui.Row(12);
+    private readonly SelectorPair choiceRow = new();
     private readonly Gtk.Label countText = Ui.Muted("", "caption-text");
     private readonly Gtk.Stack slides = Gtk.Stack.New();
-    private readonly Gtk.SearchBar searchBar = Gtk.SearchBar.New();
-    private readonly Gtk.SearchEntry searchEntry = Gtk.SearchEntry.New();
+    private PageHeader pageHeader = null!;
     private TileGrid[] grids = [];
     private int shownGridIndex;
     private SegmentedChoice? levelChoice;
     private BrowseState? state;
-    private string script = "kanji";
     private int level = 5;
     private string filter = "all";
     private string search = "";
-    private CancellationTokenSource? searchDelay;
-    private int browseRequestNumber;
+    private readonly CardBrowser browser = new(app.Engine);
 
     public override async Task LoadAsync()
     {
-        script = App.Settings.Study.Script;
+        if (App.LastCardSelection is { } previous && previous.Script == App.LibraryScript)
+        {
+            level = previous.Level;
+            filter = previous.Filter;
+            search = previous.Search;
+        }
+
         BuildLayout();
 
         var firstState = await RequestBrowseAsync();
@@ -55,7 +59,8 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         slides.SetTransitionDuration(Motion.SlideMilliseconds);
         slides.SetVexpand(true);
 
-        var column = Ui.Column(14, controls, countText, slides);
+        var counts = Ui.Column(2, Ui.Centered(countText), Ui.Centered(lastExam));
+        var column = Ui.Column(14, controls, counts, Ui.Column(0, WatchGridWidth(), slides));
         column.SetMarginTop(20);
         column.SetMarginStart(24);
         column.SetMarginEnd(24);
@@ -64,35 +69,46 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         clamp.SetMaximumSize(980);
         clamp.SetChild(column);
 
-        // Search as in Decks: a button at the end of the header bar, or Ctrl+F, brings a search bar under it.
         var header = Navigator.CreateHeaderBar(Title);
-        var searchButton = Gtk.ToggleButton.New();
-        searchButton.SetIconName(Ui.Icons.Search);
-        searchButton.SetTooltipText("Search Cards (Ctrl+F)");
-        searchButton.BindProperty("active", searchBar, "search-mode-enabled", GObject.BindingFlags.Bidirectional | GObject.BindingFlags.SyncCreate);
-        header.PackEnd(searchButton);
-
-        searchEntry.SetPlaceholderText("Meaning, reading or character");
-        searchEntry.SetHexpand(true);
-        var searchClamp = Adw.Clamp.New();
-        searchClamp.SetMaximumSize(560);
-        searchClamp.SetChild(searchEntry);
-        searchBar.SetChild(searchClamp);
-        searchBar.ConnectEntry(searchEntry);
-        searchEntry.OnSearchChanged += async (_, _) => await SearchSoonAsync(searchEntry.GetText().Trim());
-        searchBar.OnNotify += (_, args) =>
+        header.PackStart(CreateExamButton());
+        pageHeader = new PageHeader(header, "Search Cards", "Meaning, reading or character", Theme.UsesAnimations);
+        if (search.Length > 0)
         {
-            if (args.Pspec.GetName() == "search-mode-enabled" && !searchBar.GetSearchMode())
+            pageHeader.Open();
+            pageHeader.Entry.SetText(search);
+        }
+
+        // SearchChanged is itself delayed; invalidate the old exam on the actual edit.
+        pageHeader.Entry.OnNotify += async (_, args) =>
+        {
+            if (args.Pspec.GetName() == "text")
             {
-                searchEntry.SetText("");
+                await SearchSoonAsync(pageHeader.Entry.GetText());
             }
         };
 
         var toolbar = Adw.ToolbarView.New();
-        toolbar.AddTopBar(header);
-        toolbar.AddTopBar(searchBar);
-        toolbar.SetContent(clamp);
+        toolbar.AddTopBar(pageHeader.Widget);
+        toolbar.SetContent(Ui.Column(0, WatchHeaderWidth(), clamp));
         SetContentWithoutHeader(toolbar);
+    }
+
+    /// <summary>Fit both the current and incoming slide without fetching the cards again.</summary>
+    private Gtk.DrawingArea WatchGridWidth()
+    {
+        var width = Gtk.DrawingArea.New();
+        width.SetHexpand(true);
+        width.OnResize += (_, _) => GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_HIGH_IDLE, () =>
+        {
+            foreach (var grid in grids)
+            {
+                grid.Fit(width.GetWidth());
+            }
+
+            return false;
+        });
+
+        return width;
     }
 
     public override bool HandleKey(uint key, Gdk.ModifierType modifiers)
@@ -101,8 +117,7 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
 
         if (isControl && key == Gdk.Constants.KEY_f)
         {
-            searchBar.SetSearchMode(true);
-            searchEntry.GrabFocus();
+            pageHeader.Open();
 
             return true;
         }
@@ -114,35 +129,30 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     /// Asks the engine for the cards to show. When the learner has already asked for something
     /// else in the meantime, the older answer is dropped so it cannot replace the newer one.
     /// </summary>
-    private async Task<BrowseState?> RequestBrowseAsync()
+    private Task<BrowseState?> RequestBrowseAsync(bool afterTyping = false)
     {
-        var requestNumber = ++browseRequestNumber;
-        var answer = await App.Engine.SendAsync<BrowseState>("browse", new { script, level, filter, search });
-        var isLatestRequest = requestNumber == browseRequestNumber;
+        examButton.SetSensitive(false);
+        countText.SetOpacity(0);
+        lastExam.SetOpacity(0);
 
-        return isLatestRequest ? answer : null;
+        return browser.LoadAsync(new ExamCategory(App.LibraryScript, level, filter, search), afterTyping);
     }
+
+    public override void Leave() => browser.Invalidate();
 
     private void BuildControls(BrowseState browse)
     {
-        Choice[] scripts =
-        [
-            new(AkaruiJson.ToElement("kanji"), "Kanji"),
-            new(AkaruiJson.ToElement("hiragana"), "Hiragana"),
-            new(AkaruiJson.ToElement("katakana"), "Katakana"),
-        ];
-
+        var scripts = BrowseState.ScriptChoices;
         var scriptChoice = new SegmentedChoice("Script", scripts, browse.Script);
-        scriptChoice.Changed += async value => await ChangeAsync(() => script = value, scripts, value);
-        scriptChoice.Widget.SetHalign(Gtk.Align.Start);
+        scriptChoice.Changed += async value => await ChangeAsync(() => App.LibraryScript = value, scripts, value);
 
         var filterChoice = new SegmentedChoice("Show", browse.Filters, browse.Filter);
         filterChoice.Changed += async value => await ChangeAsync(() => filter = value, browse.Filters, value);
-        choiceRow.Append(filterChoice.Widget);
+        filterChoice.Widget.AddCssClass("compact");
+        choiceRow.Row.Append(filterChoice.Widget);
 
         controls.Append(scriptChoice.Widget);
-        controls.Append(choiceRow);
-        ShowLevelChoiceFor(browse);
+        controls.Append(choiceRow.Widget);
     }
 
     /// <summary>
@@ -153,7 +163,8 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     {
         if (levelChoice is not null)
         {
-            choiceRow.Remove(levelChoice.Widget);
+            choiceRow.Row.Remove(levelChoice.Widget);
+            choiceRow.Fit();
             levelChoice = null;
         }
 
@@ -167,7 +178,9 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         var chosenLevel = browse.Level.ToString(CultureInfo.InvariantCulture);
         levelChoice = new SegmentedChoice("Level", browse.Levels, chosenLevel);
         levelChoice.Changed += async value => await ChangeAsync(() => level = int.Parse(value, CultureInfo.InvariantCulture), browse.Levels, value);
-        choiceRow.Prepend(levelChoice.Widget);
+        levelChoice.Widget.AddCssClass("compact");
+        choiceRow.Row.Prepend(levelChoice.Widget);
+        choiceRow.Fit();
     }
 
     private async Task ChangeAsync(Action change, IReadOnlyList<Choice> choices, string chosenValue)
@@ -183,13 +196,6 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         }
 
         var slide = ChooseSlide(previousState, choices, chosenValue);
-        var scriptHasChanged = previousState?.Script != nextState.Script;
-
-        if (scriptHasChanged)
-        {
-            ShowLevelChoiceFor(nextState);
-        }
-
         ShowTiles(nextState, slide);
     }
 
@@ -218,6 +224,13 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     /// <summary>"12 of 79 learned", the learned number brighter, and how many are shown when a filter hides some.</summary>
     private void ShowCount(BrowseState browse)
     {
+        App.LastCardSelection = ExamCategory.From(browse);
+        lastExam.SetText(browse.LastExamText);
+        lastExam.SetVisible(browse.LastExamText.Length > 0);
+        countText.SetOpacity(1);
+        lastExam.SetOpacity(1);
+        examButton.SetSensitive(browser.CanStartExam);
+
         if (browse.LearnedCount is int learned && browse.TotalCount is int total && total > 0)
         {
             var shown = browse.Tiles.Count != total ? $" · {Ui.Escape(browse.CountText)} shown" : "";
@@ -235,6 +248,11 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     /// </summary>
     private void ShowTiles(BrowseState browse, Gtk.StackTransitionType? slide)
     {
+        if (state?.Script != browse.Script)
+        {
+            ShowLevelChoiceFor(browse);
+        }
+
         state = browse;
         ShowCount(browse);
 
@@ -242,13 +260,13 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
 
         if (!slidesIn)
         {
-            grids[shownGridIndex].Show(browse.Tiles);
+            grids[shownGridIndex].Show(browse);
 
             return;
         }
 
         var nextGridIndex = 1 - shownGridIndex;
-        grids[nextGridIndex].Show(browse.Tiles);
+        grids[nextGridIndex].Show(browse);
         slides.SetVisibleChildFull(nextGridIndex == 0 ? "first" : "second", slide!.Value);
         shownGridIndex = nextGridIndex;
     }
@@ -256,21 +274,13 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     /// <summary>Searches when typing pauses, not on every key.</summary>
     private async Task SearchSoonAsync(string text)
     {
-        searchDelay?.Cancel();
-        var delay = new CancellationTokenSource();
-        searchDelay = delay;
-
-        try
-        {
-            await Task.Delay(250, delay.Token);
-        }
-        catch (TaskCanceledException)
+        if (search == text.Trim())
         {
             return;
         }
 
-        search = text;
-        var nextState = await RequestBrowseAsync();
+        search = text.Trim();
+        var nextState = await RequestBrowseAsync(afterTyping: true);
 
         if (nextState is not null)
         {

@@ -55,8 +55,8 @@ data class QuickReadingChoice(
  * The same rules as the Mac and iPhone (apps/apple/Sources/Reading/QuickReading.swift):
  *
  * 1. The learner's level comes from how many kanji are strong in Cards (JLPT-sized steps).
- * 2. Candidates: texts of the wanted level and the one easier, of a fitting length and topic, nearest
- *    the target difficulty; when too few, the length, then the topic, then the level widen.
+ * 2. Keep the chosen filters while any matching text remains. Automatic difficulty also accepts
+ *    one level easier. Never change the script, even if that leaves no match.
  * 3. Each candidate is scored: known kanji 45%, known words 25%, level 15%, length 10%, topic 5%, and
  *    less for texts already finished (much less) or opened (a little).
  * 4. The best score wins; ties go to the lower id (the easier text).
@@ -65,7 +65,6 @@ object QuickReading {
     private const val IDEAL_KANJI_SHARE = 0.95
     private const val IDEAL_WORD_SHARE = 0.9
     private const val CANDIDATE_COUNT = 300
-    private const val ENOUGH_CANDIDATES = 12
 
     /** JLPT-sized steps of strong kanji: about 100 for N5, 300 for N4, 650 for N3, 1,000 for N2, 2,000 for N1. */
     fun learnerLevel(strongKanji: Int): ReadingLevel = when {
@@ -89,57 +88,65 @@ object QuickReading {
         ReadingLevel.Advanced -> 67.0
     }
 
-    private data class Attempt(val levels: Set<ReadingLevel>, val minutes: IntRange?, val category: String?, val relaxed: List<String>)
+    internal data class Attempt(val levels: Set<ReadingLevel>, val minutes: IntRange?, val category: String?)
+
+    /** A pack query must include skipped texts in its limit so they cannot hide further exact matches. */
+    internal class CandidateSearch(private val settings: QuickReadingSettings, target: ReadingLevel) {
+        val minutes = settings.length.minutes(target)
+        private val easier = ReadingLevel.fromStep(target.step - 1)
+        private val harder = ReadingLevel.fromStep(target.step + 1)
+        private val preferred = if (settings.level == null) setOf(target, easier) else setOf(target)
+        private val nearby = setOf(target, easier, harder)
+
+        // Try nearby levels before dropping a topic. At each distance try the topic before
+        // omitting it, so we know whether the winning text really missed that preference.
+        private val attempts = buildList {
+            val topics = listOf(settings.category, null).distinct()
+            for (topic in topics) {
+                add(Attempt(preferred, minutes, topic))
+                add(Attempt(preferred, null, topic))
+                add(Attempt(nearby, null, topic))
+            }
+            for (topic in topics) add(Attempt(ReadingLevel.entries.toSet(), null, topic))
+        }
+
+        suspend fun find(
+            skipped: Set<Int>,
+            query: suspend (Attempt, Int) -> List<ReadingTextSummary>,
+        ): Pair<List<ReadingTextSummary>, Attempt>? {
+            for (attempt in attempts) {
+                val found = query(attempt, CANDIDATE_COUNT + skipped.size)
+                val candidates = found.asSequence().filter { it.id !in skipped }.take(CANDIDATE_COUNT).toList()
+                if (candidates.isNotEmpty()) return candidates to attempt
+            }
+            return null
+        }
+
+        fun relaxed(text: ReadingTextSummary, attempt: Attempt): List<String> = buildList {
+            if (text.readingMinutes !in minutes) add("length")
+            if (text.level !in preferred) add("level")
+            if (attempt.category != settings.category) add("topic")
+        }
+    }
 
     suspend fun choose(
         library: ReadingLibrary,
         profile: ReaderProfile,
-        history: List<ReadingHistory.Entry>,
+        history: ReadingHistory.Snapshot,
         settings: QuickReadingSettings,
         skipped: Set<Int>,
     ): QuickReadingChoice? {
         val learnerLevel = learnerLevel(profile.strongKanjiCount)
         val target = settings.level ?: learnerLevel
-        val historyByUid = history.associateBy { it.uid }
-
-        // Widen step by step until there are enough texts to choose from.
-        val easier = ReadingLevel.fromStep(target.step - 1)
-        val harder = ReadingLevel.fromStep(target.step + 1)
-        val attempts = listOf(
-            Attempt(setOf(target, easier), settings.length.minutes(target), settings.category, emptyList()),
-            Attempt(setOf(target, easier), null, settings.category, listOf("length")),
-            Attempt(setOf(target, easier, harder), null, settings.category, listOf("length", "level")),
-            Attempt(setOf(target, easier), settings.length.minutes(target), null, listOf("topic")),
-            Attempt(setOf(target, easier, harder), null, null, listOf("length", "level", "topic")),
-            Attempt(ReadingLevel.entries.toSet(), null, null, listOf("length", "level", "topic")),
-        )
-
-        var candidates = emptyList<ReadingTextSummary>()
-        var relaxed = emptyList<String>()
-
-        for (attempt in attempts) {
-            val found = library.candidates(
-                attempt.levels, attempt.minutes, attempt.category, settings.script, targetDifficulty(target), CANDIDATE_COUNT,
-            ).filter { it.id !in skipped }
-
-            if (found.size >= ENOUGH_CANDIDATES || (attempt.levels.size == ReadingLevel.entries.size && found.isNotEmpty())) {
-                candidates = found
-                relaxed = attempt.relaxed
-                break
-            }
-
-            if (found.isNotEmpty() && candidates.isEmpty()) {
-                candidates = found
-                relaxed = attempt.relaxed
-            }
-        }
-
-        if (candidates.isEmpty()) return null
+        val search = CandidateSearch(settings, target)
+        val (candidates, attempt) = search.find(skipped) { filters, limit ->
+            library.candidates(filters.levels, filters.minutes, filters.category, settings.script, targetDifficulty(target), limit)
+        } ?: return null
 
         val profiles = library.profiles(candidates.map { it.id }, withVocabulary = true)
         val words = library.vocabularyFactsTable()
-        val likedCategories = recentlyFinishedCategories(history, library)
-        val minutes = settings.length.minutes(target)
+        val likedCategories = recentlyFinishedCategories(history.newestFirst, library)
+        val minutes = search.minutes
 
         var bestScore = Double.NEGATIVE_INFINITY
         var best: QuickReadingChoice? = null
@@ -155,7 +162,7 @@ object QuickReading {
             val topicFit = if (text.primaryCategory != null && text.primaryCategory in likedCategories) 1.0 else 0.0
             var score = 0.45 * kanjiFit + 0.25 * wordFit + 0.15 * levelFit + 0.10 * lengthFit + 0.05 * topicFit
 
-            historyByUid[text.uid]?.let { entry -> score -= if (entry.finishedAt != null) 0.6 else 0.15 }
+            history.byUid[text.uid]?.let { entry -> score -= if (entry.finishedAt != null) 0.6 else 0.15 }
 
             val current = best
             val isBetter = current == null || score > bestScore + 1e-9 || (abs(score - bestScore) <= 1e-9 && text.id < current.text.id)
@@ -167,7 +174,7 @@ object QuickReading {
                     text = text, targetLevel = target, knownKanjiShare = kanjiShare, newKanji = newKanji, knownWordShare = wordShare,
                     isHarderThanWanted = isHarder,
                     reasons = reasons(text, target, settings.level == null, kanjiShare, newKanji, wordShare, learnerLevel),
-                    relaxed = relaxed,
+                    relaxed = search.relaxed(text, attempt),
                 )
             }
         }
@@ -218,7 +225,7 @@ object QuickReading {
 
     private suspend fun recentlyFinishedCategories(history: List<ReadingHistory.Entry>, library: ReadingLibrary): Set<String> {
         val categories = HashSet<String>()
-        for (entry in history.filter { it.finishedAt != null }.take(10)) {
+        for (entry in history.asSequence().filter { it.finishedAt != null }.take(10)) {
             library.summary(entry.uid)?.let { categories += library.categories(it.id) }
         }
         return categories
@@ -240,6 +247,10 @@ object QuickReading {
             add("You know about $percent% of its kanji" + if (newKanji.isEmpty()) "." else "; ${newKanji.size} are new to you.")
         }
         add("About ${(wordShare * 100).roundToInt()}% of its words should be familiar.")
-        add(if (isAutomatic) "Chosen for your level (${learnerLevel.label}, from the kanji you know)." else "At the level you chose (${target.label}).")
+        when {
+            isAutomatic -> add("Your estimated level is ${learnerLevel.label}, based on the kanji you know.")
+            text.level == target -> add("At the level you chose (${target.label}).")
+            else -> add("You chose ${target.label}; this text is ${text.level.label}.")
+        }
     }
 }

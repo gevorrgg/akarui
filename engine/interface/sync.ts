@@ -10,17 +10,21 @@
  *
  * How conflicts are resolved:
  *   memories          per character and skill, the one reviewed last wins; it already contains the earlier history
- *   words             the reading reviewed last wins, like a memory; the days it was read right keep the higher count
+ *   words             each skill merges independently; the days it was read right keep the higher count
  *   repeat marks      per character, the choice made last wins
  *   review history    the union of both, without duplicates
  *   daily activity    the higher count per day and field: never inflated by syncing again, but two devices used
  *                     on the same day count as the busier one
- *   notes, readings, session types   this device wins; the others fill in what is missing here
+ *   notes, readings   this device wins; the others fill in what is missing here
+ *   custom lessons and session types   latest edit or deletion wins; My list merges each kanji independently
  *   settings          stay per device: a phone and a desktop may well want different ones
  *
  * Known limitation: forgetting a character on one device does not remove it from the others; the next
- * merge brings it back. spec/SYNC.md describes the file format.
+ * merge brings it back.
  */
+import { mergeExamHistory } from '../core/exams.ts';
+import { mergeCollections } from './syncCollections.ts';
+import { compareText, toCanonicalJson } from './syncOrdering.ts';
 import type { CharacterProgress, DayActivity, ExerciseStatistics, ExportFile, GeneralData, RepeatMark, ReviewRecord, WordProgress } from '../core/learnerData.ts';
 import type { Memory } from '../core/memory.ts';
 import type { Skill } from '../core/skills.ts';
@@ -34,15 +38,6 @@ export interface MergeResult {
 
 function getReviewKey(review: ReviewRecord): string {
   return `${review.reviewedAt}|${review.symbol}|${review.skill}|${review.exerciseId}`;
-}
-
-/** Plain character order, not the locale's: every device must sort the same way. */
-function compareText(first: string, second: string): number {
-  if (first === second) {
-    return 0;
-  }
-
-  return first < second ? -1 : 1;
 }
 
 function compareReviews(first: ReviewRecord, second: ReviewRecord): number {
@@ -109,6 +104,8 @@ function mergeWord(local: WordProgress, other: WordProgress): WordProgress {
     shownAt: Math.min(local.shownAt, other.shownAt),
     reading: chooseMemory(local.reading ?? undefined, other.reading ?? undefined) ?? null,
     meaning: chooseMemory(local.meaning ?? undefined, other.meaning ?? undefined) ?? null,
+    listening: chooseMemory(local.listening, other.listening),
+    writing: chooseMemory(local.writing, other.writing),
     unaidedDayCount: Math.max(local.unaidedDayCount, other.unaidedDayCount),
     lastUnaidedDay: local.lastUnaidedDay > other.lastUnaidedDay ? local.lastUnaidedDay : other.lastUnaidedDay,
   };
@@ -186,36 +183,19 @@ function fillIn<Value>(local: Record<string, Value>, other: Record<string, Value
 }
 
 function mergeGeneral(local: GeneralData, other: GeneralData): GeneralData {
-  const localProfileIds = new Set(local.profiles.map(profile => profile.id));
-  const missingProfiles = other.profiles.filter(profile => !localProfileIds.has(profile.id));
-
   return {
     ...local,
     days: mergeRecords<DayActivity>(local.days, other.days),
     exercises: mergeRecords<ExerciseStatistics>(local.exercises, other.exercises),
     traps: keepHigherValues(local.traps, other.traps),
     confusions: mergeRecords(local.confusions, other.confusions),
+    ...(local.exams || other.exams ? { exams: mergeExamHistory(local.exams, other.exams) } : {}),
+    ...(local.confusedAt || other.confusedAt ? { confusedAt: keepHigherValues(local.confusedAt ?? {}, other.confusedAt ?? {}) } : {}),
     notes: fillIn(local.notes, other.notes),
     preferredReadings: fillIn(local.preferredReadings, other.preferredReadings),
-    profiles: [...local.profiles, ...missingProfiles],
+    ...mergeCollections(local, other),
     repeatMarks: mergeRepeatMarks(local.repeatMarks, other.repeatMarks),
-    decks: [...local.decks, ...other.decks.filter(deck => !local.decks.some(({ id }) => id === deck.id))],
   };
-}
-
-/** JSON with the keys of every object in order, so that equal content always reads the same. */
-function toCanonicalJson(value: unknown): string {
-  return JSON.stringify(value, (_key, nestedValue: unknown) => {
-    const isPlainObject = nestedValue !== null && typeof nestedValue === 'object' && !Array.isArray(nestedValue);
-
-    if (!isPlainObject) {
-      return nestedValue;
-    }
-
-    const sortedEntries = Object.entries(nestedValue).sort(([first], [second]) => compareText(first, second));
-
-    return Object.fromEntries(sortedEntries);
-  });
 }
 
 function describeContent(file: ExportFile): string {
@@ -250,7 +230,7 @@ export function mergeProgressFiles(local: ExportFile, others: ExportFile[], now:
     words: mergeWords(local.words, []),
     reviews: mergeReviews(local.reviews, []),
   };
-  const hasChanges = describeContent(sortedLocal) !== describeContent(file);
+  const hasChanges = others.length > 0 && describeContent(sortedLocal) !== describeContent(file);
 
   return {
     file,

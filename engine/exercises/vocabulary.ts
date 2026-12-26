@@ -3,7 +3,7 @@ import type { Character, Word } from '../content/types.ts';
 import { getNearMisses, readingStem, toHiragana } from '../core/kana.ts';
 import { meaningsOverlap } from '../questions/meanings.ts';
 import type { AnswerOption, Trap } from '../questions/types.ts';
-import { chooseOtherCharacters, chooseOtherWords, chooseWord, FEWEST_WRONG_OPTIONS, getWrongOptionCount, rankWords } from './distractors.ts';
+import { chooseOtherCharacters, chooseOtherWords, chooseWord, chooseWrongWordReadings, rankWords, WRONG_OPTION_COUNT } from './distractors.ts';
 import { createCharacterOption, createWordMeaningOption, createWordOption, describeMeaning } from './options.ts';
 import { isKanjiCompound } from './reading.ts';
 import { listReadingsOfLoneKanji } from './readings.ts';
@@ -93,9 +93,9 @@ export const vocabularyExercises: Exercise[] = [
         return null;
       }
 
-      const others = chooseOtherWords(context, character, word, getWrongOptionCount(difficulty), difficulty);
+      const others = chooseOtherWords(context, character, word, WRONG_OPTION_COUNT, difficulty);
 
-      if (others.length < FEWEST_WRONG_OPTIONS) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -188,14 +188,14 @@ export const vocabularyExercises: Exercise[] = [
       }
 
       const similarity = Math.max(0.5, difficulty);
-      const others = chooseOtherCharacters(context, character, getWrongOptionCount(difficulty), similarity, candidate => {
+      const others = chooseOtherCharacters(context, character, WRONG_OPTION_COUNT, similarity, candidate => {
         const formedWord = word.text.replaceAll(symbol, candidate.symbol);
 
         // A kanji that already stands in the word is too easy to rule out.
         return !word.text.includes(candidate.symbol) && context.library.findWord(formedWord) === undefined;
       });
 
-      if (others.length < FEWEST_WRONG_OPTIONS) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -238,21 +238,17 @@ export const vocabularyExercises: Exercise[] = [
         return null;
       }
 
-      const mistakenReadings: [string, Trap][] = [...listMistakenReadings(context, word)];
-      const nearMisses: [string, Trap][] = difficulty < 0.3 ? [] : [...getNearMisses(word.reading)];
-      const candidates = new Map([...mistakenReadings, ...nearMisses]);
-      candidates.delete(toHiragana(word.reading));
+      const mistakes = listMistakenReadings(context, word);
+      mistakes.delete(toHiragana(word.reading));
+      const nearMisses = difficulty < 0.3 && mistakes.size >= WRONG_OPTION_COUNT ? [] : [...getNearMisses(word.reading)];
+      const candidates = new Map([...mistakes, ...nearMisses]);
+      const wrongOptions = chooseWrongWordReadings(context, word.reading, context.random.shuffle([...candidates]));
 
-      const wrongReadings = context.random.shuffle([...candidates]).slice(0, getWrongOptionCount(difficulty));
-
-      if (wrongReadings.length < FEWEST_WRONG_OPTIONS) {
+      if (wrongOptions.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
       const correctOption: AnswerOption = { value: word.reading, label: word.reading, style: 'kana' };
-      const wrongOptions = wrongReadings.map(([reading, trap]): AnswerOption => {
-        return { value: reading, label: reading, style: 'kana', trap };
-      });
 
       return {
         kind: 'choice',
@@ -371,12 +367,11 @@ export const vocabularyExercises: Exercise[] = [
       }
 
       const { word, segments, translation, text } = sentence;
-      const wrongCount = getWrongOptionCount(difficulty);
-      const others = chooseOtherWords(context, character, word, wrongCount, difficulty * 0.6, candidate => {
+      const others = chooseOtherWords(context, character, word, WRONG_OPTION_COUNT, difficulty * 0.6, candidate => {
         return candidate.wordClass === word.wordClass;
       });
 
-      if (others.length < FEWEST_WRONG_OPTIONS) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 

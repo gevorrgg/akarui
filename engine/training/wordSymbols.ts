@@ -14,6 +14,12 @@ export function listSymbolsInWord(library: ContentLibrary, word: Word): string[]
     return [...new Set(kanji)].filter(symbol => library.has(symbol));
   }
 
+  return listSpellingSymbols(library, word.text);
+}
+
+/** Unlike scheduling, readability also requires the kana in a mixed spelling, including contracted sounds. */
+export function listSpellingSymbols(library: ContentLibrary, spelling: string): string[] {
+  const letters = [...spelling];
   const symbols: string[] = [];
 
   for (let index = 0; index < letters.length; index++) {
@@ -27,7 +33,7 @@ export function listSymbolsInWord(library: ContentLibrary, word: Word): string[]
     }
   }
 
-  return [...new Set(symbols)].filter(symbol => symbol !== 'ー');
+  return [...new Set(symbols)].filter(symbol => symbol !== 'ー' && symbol !== '々');
 }
 
 const LARGE_FORMS: Record<string, string> = {

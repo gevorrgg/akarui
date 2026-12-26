@@ -12,6 +12,10 @@ export interface TrainingOptions {
   hasAudio: boolean;
   /** Practise only these characters. */
   onlySymbols?: string[];
+  /** Always offer the other member of this confusing pair when it has a distinct answer. */
+  contrastPair?: string[];
+  /** A built-in lesson may span sessions. Look it up lazily, only for new kanji. */
+  getKanjiLesson?: (symbol: string) => string[];
   /** Practise the kanji of this level only, whatever the learner studies otherwise. */
   onlyLevel?: KanjiLevel;
   /** The learner started one kind of exercise on its own, so its extra exercises take part too. */

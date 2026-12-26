@@ -16,6 +16,18 @@
          WinUI 3     GTK 4/Adw       Compose          SwiftUI
 ```
 
+The engine has three entry paths sharing the same step and answer protocol. Ordinary sessions
+plan reviews and introductions. Quick Practice supplies a focused profile or a word-only queue;
+neither overwrites the saved course. The engine projects saved pins onto four slots; clients
+edit their draft against the returned catalogue and defaults, persisting it only on Done.
+Cards exams snapshot the visible category and use a finite
+assessment plan with separate history. Only learning paths write FSRS reviews. Reading still
+owns its offline SQLite pack: it passes selected spellings to the engine, never the entire book.
+
+The content build also creates a lazy character search index and a compact spelling list.
+They let Cards search every level and Progress measure coverage without parsing all dictionary
+entries or expanding the active study pool. Old content packs fall back to the full scan.
+
 The learning logic exists once. Every app loads the same bundle into its platform's JavaScript engine
 and talks to it through one function: `handle(requestJson)` returns `responseJson`. The engine never
 reads the clock, touches files or opens a database:
@@ -34,7 +46,7 @@ JavaScript engines would show up as a failing test.
 
 `engine/interface/Engine.ts` only parses requests and dispatches them. The commands live in
 `engine/interface/commands/`, one file per group: `home`, `session` (with `sessionPresentation`),
-`drawing`, `characters`, `repeats`, `statistics`, `settings`, `data` (backups, erase, sync) and `text`. What
+`drawing`, `characters`, `reading`, `repeats`, `statistics`, `settings`, `data` (backups, erase, sync) and `text`. What
 they share (the content library, the learner, the running session and drawing) is the
 `EngineContext`.
 
@@ -44,13 +56,23 @@ What to teach, and when, is `engine/training/`; the plan itself is described in 
 | --- | --- |
 | `learningPlan.ts` | the thresholds, and which exercises are core |
 | `StudyAgenda.ts` | what could be practised now: the stage and urgency of every memory |
+| `studyRoute.ts` | which alphabet a new learner studies, and when to move on without changing any card's memory |
 | `NewMaterial.ts` | which new characters and words a session brings |
+| `../content/kanaRows.ts` | one chart per alphabet: 26 rows for content and Cards, grouped into 17 families for Lessons and the training plan |
+| `IntroductionRound.ts`, `introductionDrawing.ts`, `introductionQuestions.ts` | trace, write from memory and choose for each new card, then match the set, apart from graded reviews |
 | `SessionPlan.ts` | the kinds of exercise, their blocks and sizes |
 | `QuestionPicker.ts` | the next question of one kind |
 | `Session.ts` | the flow: cards, blocks, asking again |
 | `answerReviews.ts` | the rating of an answer and which memories it counts for |
 
 `tools/simulation/` studies 90 simulated days with the engine to find piled-up reviews.
+
+The library pages are read-only presentations, not a second study plan. `decks` returns the
+editor text and lessons for one script. `engine/interface/commands/customLessons.ts` parses
+symbols for creation and editing, including complete combined kana. Native clients send text
+to the engine and launch the returned array of symbols rather than splitting strings themselves.
+Clients can reuse decoded catalogue pages across tab changes, invalidating them on progress,
+settings and lesson changes. Neither a cache hit nor a search selects a study script.
 
 ## Progress and content are separate
 
@@ -60,24 +82,34 @@ tables:
 
 | Table | Holds |
 | --- | --- |
-| `characters` | one row per character: the memory of each skill, readings chosen, notes |
+| `characters` | one row per character: introduction and learning dates, and the memory of each skill |
 | `words` | one row per word that was shown: when, how well it is read or, for everyday kana words, understood |
-| `general` | settings, session types, daily activity, characters marked "Repeat more often" |
-| `reviews` | every answer ever given, for statistics, backups and sync |
+| `general` | settings, session types, practice pins, exam preferences and completed attempts, lessons, daily activity, notes, preferred readings, repeat marks and sync edit times |
+| `reviews` | skill reviews for statistics, backups and sync; one answer can produce several rows |
 
 Data versions are migrated by the engine
 (`DATA_VERSION` in `engine/core/learnerData.ts`); each platform's database has its own schema version.
 
-The reading library is content too, but too large to pass through the engine: `tools/reading/`
-builds it into one SQLite pack that the Mac app opens read-only, and the engine only says what the
-learner knows (`reading.profile`). See [READING.md](READING.md).
+The reading library is too large to pass through the engine. Every native app opens the same
+read-only SQLite pack built by `tools/reading/`. The engine supplies character strengths through
+`reading.profile`; native clients query and rank the pack for Quick Reading. For suggestions
+after study they exclude opened texts and batch the kanji profiles. Only a shortlist of excerpts,
+their kanji shares and the session terms reach `reading.suggest`. The engine checks script-specific
+matches, coverage and word memory. Reading history lives in a separate
+local SQLite database. A complete index by text uid supplies both read badges and Quick Reading;
+only the Continue Reading list is shortened. History is not part of Akarui's progress backups or
+folder sync. See [READING.md](READING.md).
 
 ## Sync without an account
 
 Each device writes one file, `<device>.akarui-sync.json`, to a folder chosen by the learner and shared
 by any sync service (iCloud Drive, OneDrive, Google Drive, Syncthing, Nextcloud…). On sync, the app
 reads the other devices' files, the engine merges them (`sync.merge`), and the app writes its own file
-back. The merge gives the same result on every device and merging twice changes nothing.
+back. Invalid or incomplete files are skipped. Replaying the same file does not duplicate progress.
+For custom lessons and session types, the last edit wins, including deletions. My list merges
+individual additions and removals so independent offline edits survive. Study settings, built-in
+session preferences and the active selection stay local. See the [protocol](../spec/ENGINE-PROTOCOL.md)
+for the optional edit metadata in version 4 files.
 
 ## Interfaces
 

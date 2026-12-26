@@ -34,7 +34,8 @@ public static class KanjiTiles
         return new Border
         {
             Child = symbol,
-            Width = 40,
+            MinWidth = 40,
+            Padding = new Thickness(4, 0, 4, 0),
             Height = 40,
             CornerRadius = new CornerRadius(8),
             Background = new SolidColorBrush(theme.Ghost) { Opacity = 0.5 },

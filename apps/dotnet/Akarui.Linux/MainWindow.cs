@@ -48,10 +48,10 @@ public sealed partial class MainWindow : INavigator
     public static readonly IReadOnlyList<(string Name, string Title, string Icon)> PageList =
     [
         ("learn", "Learn", Ui.Icons.Learn),
-        ("cards", "Cards", Ui.Icons.Cards),
         ("decks", "Lessons", Ui.Icons.Decks),
-        ("reading", "Reading", Ui.Icons.Reading),
+        ("cards", "Cards", Ui.Icons.Cards),
         ("exercises", "Exercises", Ui.Icons.Exercises),
+        ("reading", "Reading", Ui.Icons.Reading),
         ("progress", "Progress", Ui.Icons.Progress),
         ("settings", "Settings", Ui.Icons.Settings),
     ];
@@ -154,6 +154,7 @@ public sealed partial class MainWindow : INavigator
     public Adw.HeaderBar CreateHeaderBar(string title, Gtk.Widget? titleWidget = null)
     {
         var header = Adw.HeaderBar.New();
+        header.SetCenteringPolicy(Adw.CenteringPolicy.Strict);
         header.SetTitleWidget(titleWidget ?? Adw.WindowTitle.New(title, ""));
         header.PackStart(CreateShowSidebarButton());
 

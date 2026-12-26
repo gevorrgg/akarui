@@ -81,7 +81,7 @@ private struct PageContent: View {
             ProgressPage()
             #else
             NavigationStack {
-                ProgressPage().navigationTitle("Progress")
+                ProgressPage().navigationTitle("Progress").toolbarTitleDisplayMode(.inline)
             }
             #endif
         case .settings:

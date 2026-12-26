@@ -13,6 +13,12 @@ struct DrawingPad: View {
     var isRight = false
     var finished: ((JSONValue) async -> Void)?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var playback = StrokeOrderAnimation()
+    @State private var replaying = false
+    @State private var practisingAgain = false
+    @State private var rejected: [StrokePoint] = []
+    @State private var accepted: [Bool] = []
     @State private var paths: StrokePaths
     @State private var drawnCount = 0
     @State private var nextStrokeIndex: Int?
@@ -39,6 +45,8 @@ struct DrawingPad: View {
             FittingCanvas(preferredSize: akarui.canvasSize) { side in
                 StrokeCanvas(paths: paths, scene: createScene(), size: side)
                     .gesture(writingGesture(side: side), including: isDisabled ? .none : .all)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityIdentifier("Writing pad")
                     .accessibilityLabel("Writing pad")
                     .accessibilityHint(drawing.isFreehand ? "Write the character, then check it." : "Write each stroke in order.")
             }
@@ -48,8 +56,36 @@ struct DrawingPad: View {
             }
 
             if !isLocked {
-                tools
+                tools.disabled(isBusy)
+            } else {
+                HStack(spacing: 14) {
+                    Button("Replay Strokes", systemImage: "play.circle") {
+                        replaying = true
+                        playback.play(paths, animates: akarui.usesAnimations && !reduceMotion)
+                    }
+                    Button("Try Again") { practisingAgain = true }
+                }.buttonStyle(.textAction)
+                if replaying {
+                    Button("Show My Writing") { playback.stop(); replaying = false }.buttonStyle(.textAction)
+                }
             }
+        }
+        .onDisappear { playback.stop() }
+        .sheet(isPresented: $practisingAgain) {
+            // Practice in a separate pad. The submitted grade (including an exam miss) stays final.
+            NavigationStack {
+                PracticePad(symbol: drawing.symbol)
+                    .padding()
+                    .navigationTitle("Writing practice")
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { practisingAgain = false }
+                        }
+                    }
+            }
+            #if os(macOS)
+            .frame(width: 420, height: 500)
+            #endif
         }
     }
 
@@ -60,6 +96,7 @@ struct DrawingPad: View {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { gesture in
                 let point = toModelPoint(gesture.location, side: side)
+                if liveStroke.isEmpty { rejected = [] }
                 liveStroke.append(point)
             }
             .onEnded { _ in
@@ -105,8 +142,12 @@ struct DrawingPad: View {
         hintIndex = verdict.hintStrokeIndex
 
         if verdict.isAccepted {
-            drawnCount = verdict.drawnCount
-            nextStrokeIndex = verdict.nextStrokeIndex
+            withAnimation(reduceMotion ? nil : akarui.animation(.easeOut(duration: 0.14))) {
+                drawnCount = verdict.drawnCount
+                nextStrokeIndex = verdict.nextStrokeIndex
+            }
+        } else {
+            rejected = points
         }
 
         if let finishedDrawing = verdict.finishedDrawing {
@@ -128,6 +169,7 @@ struct DrawingPad: View {
             return
         }
 
+        accepted = result.acceptedStrokes
         await finish(result.drawing)
     }
 
@@ -135,6 +177,19 @@ struct DrawingPad: View {
         let arguments: [String: JSONValue] = ["freehandStrokeCount": JSONValue(freehandStrokes.count)]
         let hint = await state.attempt("Showing a hint") { try await state.engine.send("drawing.hint", arguments, as: HintResult.self) }
         hintIndex = hint?.hintStrokeIndex
+    }
+
+    private func undoGuidedStroke() async {
+        isBusy = true
+        defer { isBusy = false }
+        guard let result = await state.attempt("Undoing stroke", {
+            try await state.engine.send("drawing.undo", as: RestartResult.self)
+        }) else { return }
+        nextStrokeIndex = result.nextStrokeIndex
+        drawnCount = max(0, drawnCount - 1)
+        hintIndex = nil
+        rejected = []
+        message = ""
     }
 
     private func startOver() async {
@@ -145,6 +200,8 @@ struct DrawingPad: View {
         }
 
         freehandStrokes = []
+        accepted = []
+        rejected = []
         drawnCount = 0
         hintIndex = nil
         message = ""
@@ -172,7 +229,14 @@ struct DrawingPad: View {
                     .buttonStyle(.textAction)
             }
 
-            if !isFinished {
+            if !drawing.isFreehand && !isFinished {
+                Button("Undo") { Task { await undoGuidedStroke() } }.buttonStyle(.textAction)
+                    .disabled(drawnCount == 0)
+                    .keyboardShortcut("z", modifiers: .command)
+                Button("Clear") { Task { await startOver() } }.buttonStyle(.textAction)
+            }
+
+            if !isFinished, drawing.allowsHints {
                 Button("Hint") { Task { await showHint() } }
                     .buttonStyle(.textAction)
             }
@@ -194,6 +258,12 @@ struct DrawingPad: View {
 
     /// Ghosts to trace, what was written, a hint, and the model once judged.
     private func createScene() -> StrokeScene {
+        if replaying {
+            let animated = playback.progress.enumerated().map { index, progress in
+                ModelStroke(index: index, color: akarui.colors.accent, progress: progress)
+            }
+            return StrokeScene(showsGrid: false, strokes: animated)
+        }
         let isRevealed = isLocked || isFinished
         let inkColor = isRight ? akarui.colors.good : akarui.colors.ink
         let ghost = akarui.colors.ink.opacity(DrawingMetrics.ghostOpacity)
@@ -205,9 +275,10 @@ struct DrawingPad: View {
             if isDrawn {
                 strokes.append(ModelStroke(index: strokeIndex, color: inkColor, width: DrawingMetrics.inkWidth))
             } else if isRevealed {
-                strokes.append(ModelStroke(index: strokeIndex, color: akarui.colors.ink.opacity(0.55)))
+                strokes.append(ModelStroke(index: strokeIndex, color: akarui.colors.accent.opacity(0.34)))
             } else if drawing.isTraced {
-                strokes.append(ModelStroke(index: strokeIndex, color: ghost))
+                let next = strokeIndex == nextStrokeIndex
+                strokes.append(ModelStroke(index: strokeIndex, color: next ? akarui.colors.accent.opacity(0.37) : ghost))
             }
         }
 
@@ -215,13 +286,14 @@ struct DrawingPad: View {
             strokes.append(ModelStroke(index: hintIndex, color: akarui.colors.accent, width: DrawingMetrics.inkWidth))
         }
 
-        let ink = drawing.isFreehand ? freehandStrokes + [liveStroke] : [liveStroke]
+        let ink = drawing.isFreehand ? freehandStrokes + [liveStroke] : [rejected, liveStroke]
+        let colors = drawing.isFreehand ? accepted.map { $0 ? inkColor : Color.red } : [Color.red.opacity(0.75), inkColor]
 
         return StrokeScene(
             showsGrid: drawing.showsGrid,
             strokes: strokes,
             ink: ink,
-            inkColor: inkColor,
+            inkColor: inkColor, lineColors: colors,
             directionOf: directionToShow(isRevealed: isRevealed),
             directionColor: akarui.colors.accent
         )

@@ -36,7 +36,7 @@ struct ReadingLibraryList: View {
         .task(id: filterKey) {
             await loadFirstPage()
         }
-        .task(id: reading.profile.strengths.count) {
+        .task(id: reading.profile.strengths) {
             // What the learner knows changed: only the rows' known shares change with it.
             knownKanjiShares = [:]
             await measureKnownKanjiShares(of: texts)
@@ -49,6 +49,7 @@ struct ReadingLibraryList: View {
                 if !isSearching {
                     QuickReadingPanel(openText: openText)
                         .padding(.bottom, ReadingPageLayout.sectionSpacing - 6)
+                    Text(reading.completionText).font(.callout).foregroundStyle(.secondary)
                     ContinueReadingSection(openText: openText)
                 }
 
@@ -350,7 +351,7 @@ private struct ContinueReadingSection: View {
     let openText: (String) -> Void
 
     private var unfinishedTexts: [ReadingHistory.Entry] {
-        Array(reading.recent.filter { $0.finishedAt == nil }.prefix(Self.mostShown))
+        Array(reading.historySnapshot.newestFirst.lazy.filter { $0.finishedAt == nil }.prefix(Self.mostShown))
     }
 
     var body: some View {

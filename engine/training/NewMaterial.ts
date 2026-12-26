@@ -1,7 +1,8 @@
 /** Which new characters or words a session brings, and how many. docs/LEARNING.md explains the limits. */
 import type { ContentLibrary } from '../content/ContentLibrary.ts';
+import { findKanaFamily } from '../content/kanaRows.ts';
 import type { Character, Word } from '../content/types.ts';
-import { DAY, toDayKey } from '../core/dates.ts';
+import { DAY, getStartOfDayAfter, toDayKey } from '../core/dates.ts';
 import { isKanji } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
 import type { WordProgress } from '../core/learnerData.ts';
@@ -10,8 +11,10 @@ import { isKanjiCompound } from '../exercises/reading.ts';
 import type { ExerciseSelection } from './ExerciseSelection.ts';
 import {
   DAYS_BEFORE_UNFAMILIAR_KANJI, EVERYDAY_WORDS_PER_CHARACTER, hasBeenRecalled, isConfidentlyRead, KANJI_WORDS_PER_CHARACTER, MOST_EVERYDAY_SHARE_OF_NEW_WORDS,
-  MOST_NEW_CHARACTERS_PER_SESSION, MOST_NEW_WORDS_PER_SESSION, MOST_WRITING_SHARE, QUESTIONS_PER_NEW_CHARACTER, QUESTIONS_PER_NEW_WORD, WORDLESS_CHARACTERS_BEFORE_WORDS, WORDS_PER_KANA, WORDS_PER_KANJI,
+  MOST_NEW_CHARACTERS_PER_SESSION, MOST_NEW_WORDS_PER_SESSION, QUESTIONS_PER_NEW_CHARACTER, QUESTIONS_PER_NEW_WORD, WORDLESS_CHARACTERS_BEFORE_WORDS,
+  WORDS_PER_KANA, WORDS_PER_KANJI, writingShareLimit,
 } from './learningPlan.ts';
+import { listCharactersMetToday, lookAlike, remainingIntroductions } from './progress.ts';
 import type { SessionScope } from './SessionScope.ts';
 import { isAboutWriting, type StudyAgenda } from './StudyAgenda.ts';
 import { listSymbolsInWord } from './wordSymbols.ts';
@@ -54,9 +57,16 @@ export function chooseNewMaterial(options: NewMaterialOptions): NewMaterial {
   }
 
   if (scope.isAboutChosenSymbols) {
-    const characters = scope.listNewCharacters();
+    const characters = scope.listNewCharacters(options.now);
 
     return { ...NOTHING_NEW, characters, words: characters.length === 0 ? chooseWords(options) : [] };
+  }
+
+  // The beginner course gives the next available row priority over *new* words.
+  // Due work and the daily limit can still leave a session with no new row.
+  const kana = scope.script === 'kanji' ? undefined : chooseCharacters(options);
+  if (kana?.length && shouldTeachRowBeforeWords(options, kana[0])) {
+    return { ...NOTHING_NEW, characters: kana };
   }
 
   const waitingForFirstWord = listCharactersReadyForWord(options).filter(character => countShownWords(options, character) === 0);
@@ -77,7 +87,7 @@ export function chooseNewMaterial(options: NewMaterialOptions): NewMaterial {
     }
   }
 
-  const characters = chooseCharacters(options);
+  const characters = kana ?? chooseCharacters(options);
 
   if (characters.length > 0) {
     return { ...NOTHING_NEW, characters };
@@ -88,12 +98,33 @@ export function chooseNewMaterial(options: NewMaterialOptions): NewMaterial {
   return words.length > 0 ? { ...NOTHING_NEW, words } : { ...NOTHING_NEW, everydayWords: chooseEverydayWords(options) };
 }
 
+/** Finish a family first. If there was only time for about one session yesterday, rotate
+ * between word batches and new rows instead of leaving the next row waiting for days. */
+function shouldTeachRowBeforeWords({ learner, now, questionCount }: NewMaterialOptions, first: Character): boolean {
+  const { followsKanaCourse, kanaGroups } = learner.settings.study;
+  if (followsKanaCourse === true) {
+    return true;
+  }
+
+  const yesterday = learner.getDay(getStartOfDayAfter(now, -1));
+  const oneSessionWithRetries = questionCount + Math.ceil(questionCount / 2);
+  const hadOneWordDay = yesterday.answerCount <= oneSessionWithRetries && yesterday.introducedWordCount > 0 && yesterday.introducedCount === 0;
+  if (hadOneWordDay && learner.getDay(now).introducedCount === 0) {
+    return true;
+  }
+
+  const family = findKanaFamily(first.symbol);
+  return family?.rows.some(row => {
+    return kanaGroups.includes(row.group) && row.symbols.some(symbol => learner.isIntroduced(symbol));
+  }) ?? false;
+}
+
 /** The learner started an exercise about words. Without any character yet, it needs both: characters, and words with them. */
 function chooseForWordExercises(options: NewMaterialOptions): NewMaterial {
   const { scope } = options;
 
   if (scope.isAboutChosenSymbols) {
-    const characters = scope.listNewCharacters();
+    const characters = scope.listNewCharacters(options.now);
 
     return { ...NOTHING_NEW, characters, words: chooseWords(options, characters) };
   }
@@ -104,10 +135,10 @@ function chooseForWordExercises(options: NewMaterialOptions): NewMaterial {
 }
 
 /** The questions of this session that what is already waiting leaves free. Writing counts only up to its share, so it does not hold reading back. */
-function countSpareQuestions({ agenda, questionCount }: NewMaterialOptions): number {
+function countSpareQuestions({ agenda, questionCount, scope }: NewMaterialOptions): number {
   const waiting = agenda.entries.filter(entry => entry.isWaiting);
   const writingCount = waiting.filter(isAboutWriting).length;
-  const countedWriting = Math.min(writingCount, Math.floor(questionCount * MOST_WRITING_SHARE));
+  const countedWriting = Math.min(writingCount, Math.floor(questionCount * writingShareLimit(scope.script)));
 
   return Math.max(0, questionCount - (waiting.length - writingCount) - countedWriting);
 }
@@ -116,9 +147,16 @@ function countSpareQuestions({ agenda, questionCount }: NewMaterialOptions): num
 
 function chooseCharacters(options: NewMaterialOptions): Character[] {
   const { learner, scope, now } = options;
-  const remainingToday = Math.max(0, learner.settings.study.newPerDay - learner.getDay(now).introducedCount);
-  const comfortableCount = Math.floor(countSpareQuestions(options) / QUESTIONS_PER_NEW_CHARACTER);
-  const slowdown = Math.ceil(countShakyCharacters(options) / 2);
+  const spareQuestions = countSpareQuestions(options);
+
+  // Reviews can postpone a row, but the length of the session never divides one.
+  if (scope.script !== 'kanji') {
+    return spareQuestions > 0 ? scope.listNewCharacters(now) : [];
+  }
+
+  const remainingToday = remainingIntroductions(learner, now);
+  const comfortableCount = Math.floor(spareQuestions / QUESTIONS_PER_NEW_CHARACTER);
+  const slowdown = Math.ceil(countShakyKanji(options) / 2);
 
   const isStartingFromNothing = scope.pool.size === 0;
   const fewest = isStartingFromNothing ? 1 : 0;
@@ -127,31 +165,21 @@ function chooseCharacters(options: NewMaterialOptions): Character[] {
   return chooseWithoutLookAlikes(options, Math.min(wantedCount, remainingToday));
 }
 
-/** Characters whose meaning, or sound for kana, was never recalled without options. */
-function countShakyCharacters({ learner, scope, selection }: NewMaterialOptions): number {
-  const isKanjiSession = scope.script === 'kanji';
-  const canBeRecalled = selection.canPlan(isKanjiSession ? 'type-meaning' : 'type-romaji');
-
-  if (!canBeRecalled) {
+/** Kanji whose meaning was never recalled without options. */
+function countShakyKanji({ learner, scope, selection }: NewMaterialOptions): number {
+  if (!selection.canPlan('type-meaning')) {
     return 0;
   }
 
-  return [...scope.pool].filter(({ symbol }) => !hasBeenRecalled(learner.getMemory(symbol, isKanjiSession ? 'meaning' : 'recognition'))).length;
-}
-
-function lookAlike(first: Character, second: Character): boolean {
-  return first.similar.includes(second.symbol) || second.similar.includes(first.symbol);
+  return [...scope.pool].filter(({ symbol }) => !hasBeenRecalled(learner.getMemory(symbol, 'meaning'))).length;
 }
 
 /** Characters that look alike would blur into each other when met on the same day, so one of them waits. */
 function chooseWithoutLookAlikes({ library, learner, scope, now }: NewMaterialOptions, count: number): Character[] {
-  const today = toDayKey(now);
-  const metToday = learner.introducedSymbols
-    .filter(symbol => toDayKey(learner.getProgress(symbol)!.introducedAt) === today)
-    .flatMap(symbol => library.find(symbol) ?? []);
+  const metToday = listCharactersMetToday(library, learner, now);
   const chosen: Character[] = [];
 
-  for (const candidate of scope.listNewCharacters()) {
+  for (const candidate of scope.listNewCharacters(now)) {
     if (chosen.length >= count) {
       break;
     }

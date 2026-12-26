@@ -355,6 +355,12 @@ public sealed class CharacterDialog
     private async Task ChangeAsync(string command)
     {
         detail = await app.Engine.SendAsync<CharacterDetail>(command, new { symbol });
+
+        if (command == "character.mark-known" && app.Settings.Study.FollowsKanaCourse)
+        {
+            await app.ReloadSettingsAsync();
+        }
+
         ShowDetail();
     }
 

@@ -1,21 +1,15 @@
 /** Chooses wrong options that are tempting but never defensible as right. */
 import type { Character, Word } from '../content/types.ts';
-import { getNearMisses, isKanji, readingStem, toHiragana, toKatakana, withoutOkuriganaDot } from '../core/kana.ts';
+import { getNearMisses, isKanji, readingStem, toHiragana, toKatakana, toRomaji, withoutOkuriganaDot } from '../core/kana.ts';
 import { meaningsOverlap } from '../questions/meanings.ts';
+import type { AnswerOption, Trap } from '../questions/types.ts';
 import { getAllReadings } from './readings.ts';
 import type { ExerciseContext } from './types.ts';
 
-export const FEWEST_WRONG_OPTIONS = 2;
+/** Every single-answer choice has four options. Difficulty changes their similarity, not their number. */
+export const WRONG_OPTION_COUNT = 3;
 /** Enough to find a few that differ. A learner may have been shown thousands. */
 const CONSIDERED_SHOWN_WORDS = 60;
-
-export function getWrongOptionCount(difficulty: number): number {
-  if (difficulty < 0.25) {
-    return 2;
-  }
-
-  return difficulty < 0.7 ? 3 : 5;
-}
 
 type CharacterFilter = (candidate: Character, alreadyChosen: Character[]) => boolean;
 
@@ -107,6 +101,7 @@ interface OtherReadingsRequest {
   correctReading: string;
   count: number;
   difficulty: number;
+  stemsOnly?: boolean;
 }
 
 /** Real readings of similar kanji, plus near-misses of the right one. Never a valid reading of this kanji. */
@@ -120,7 +115,9 @@ export function chooseOtherReadings(context: ExerciseContext, character: Charact
     const candidate = library.find(symbol);
     const readings = isOnReading ? candidate?.onReadings : candidate?.kunReadings;
 
-    return (readings ?? []).slice(0, 1).map(reading => toHiragana(withoutOkuriganaDot(reading)));
+    return (readings ?? []).slice(0, 1).map(reading => {
+      return toHiragana(request.stemsOnly ? readingStem(reading) : withoutOkuriganaDot(reading));
+    });
   }
 
   const isKnown = (symbol: string) => context.knownSymbols.has(symbol);
@@ -129,8 +126,8 @@ export function chooseOtherReadings(context: ExerciseContext, character: Charact
   const readingsOfLookAlikes = character.similar.filter(isKnown).flatMap(getFirstReading).slice(0, Math.ceil(count / 2));
   const peerSymbols = library.getPeers(character).map(peer => peer.symbol);
   const knownPeers = random.shuffle(getKnownOfSameScript(context, character));
-  const knownPeersFirst = [...knownPeers, ...random.shuffle(peerSymbols)].slice(0, 60);
-  const readingsOfPeers = knownPeersFirst.flatMap(getFirstReading);
+  const knownPeersFirst = [...knownPeers, ...random.shuffle(peerSymbols)];
+  const readingsOfPeers = knownPeersFirst.slice(0, 60).flatMap(getFirstReading);
 
   const candidates = new Set([
     ...nearMisses.slice(0, nearMissCount),
@@ -140,16 +137,69 @@ export function chooseOtherReadings(context: ExerciseContext, character: Charact
   ]);
   const validReadings = getAllReadings(character);
 
-  const wrongReadings = [...candidates].filter(reading => {
+  function isWrong(reading: string): boolean {
     const isValid = validReadings.has(reading) || reading === correctReading;
     const isImpossibleOnReading = isOnReading && reading.includes('っ');
 
-    return !isValid && !isImpossibleOnReading;
-  });
+    return reading !== '' && !isValid && !isImpossibleOnReading;
+  }
+
+  const wrongReadings = [...candidates].filter(isWrong);
+
+  if (wrongReadings.length < count) {
+    const rest = knownPeersFirst.slice(60).flatMap(getFirstReading).filter(isWrong);
+    wrongReadings.push(...new Set(rest.filter(reading => !candidates.has(reading))));
+  }
 
   const chosen = wrongReadings.slice(0, count);
 
   return isOnReading ? chosen.map(toKatakana) : chosen;
+}
+
+/** Short words can lack three near-misses. Fill in by changing just the first sound, keeping its vowel. */
+export function chooseWrongWordReadings(
+  context: ExerciseContext,
+  reading: string,
+  mistakes: [string, Trap][],
+): AnswerOption[] {
+  const hiragana = toHiragana(reading);
+  const isKatakana = reading !== hiragana;
+  const usedSounds = new Set([toRomaji(hiragana)]);
+  const options: AnswerOption[] = [];
+
+  function add(candidate: string, trap?: Trap): void {
+    const sound = toRomaji(candidate);
+
+    if (!usedSounds.has(sound)) {
+      const spelling = isKatakana ? toKatakana(candidate) : candidate;
+      options.push({ value: spelling, label: spelling, style: 'kana', trap });
+      usedSounds.add(sound);
+    }
+  }
+
+  for (const [candidate, trap] of mistakes) {
+    add(candidate, trap);
+
+    if (options.length === WRONG_OPTION_COUNT) {
+      return options;
+    }
+  }
+
+  const firstSound = hiragana.slice(0, /^[ぁ-ん][ゃゅょ]/.test(hiragana) ? 2 : 1);
+  const vowel = toRomaji(firstSound).at(-1);
+  const alternatives = context.library.getKana('hiragana').filter(kana => {
+    return kana.symbol.length === firstSound.length && kana.romaji.at(-1) === vowel;
+  });
+
+  for (const kana of context.random.shuffle(alternatives)) {
+    add(kana.symbol + hiragana.slice(firstSound.length));
+
+    if (options.length === WRONG_OPTION_COUNT) {
+      break;
+    }
+  }
+
+  return options;
 }
 
 type WordFilter = (word: Word) => boolean;
@@ -235,7 +285,20 @@ export function chooseOtherWords(
   ]);
   const chosen: Word[] = [];
 
-  for (const candidate of candidates) {
+  /** A strict filter (e.g. adjectives only) can exhaust the sample. Keep the filter and search the rest. */
+  function* listCandidates(): Generator<Word> {
+    yield* candidates;
+
+    for (const peer of library.getPeers(character)) {
+      yield* library.getWordsFor(peer.symbol);
+    }
+  }
+
+  for (const candidate of listCandidates()) {
+    if (!isAllowed(candidate)) {
+      continue;
+    }
+
     const comparedWords = [word, ...chosen];
     const isDistinct = comparedWords.every(compared => {
       const hasSameSpelling = compared.text === candidate.text;
@@ -244,7 +307,7 @@ export function chooseOtherWords(
       return !hasSameSpelling && !hasSameReading && !meaningsOverlap(compared.meanings, candidate.meanings);
     });
 
-    if (isDistinct && isAllowed(candidate)) {
+    if (isDistinct) {
       chosen.push(candidate);
     }
 

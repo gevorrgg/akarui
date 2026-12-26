@@ -99,7 +99,11 @@ function getHeadingAgreement(stroke: Point[], reference: Point[]): number {
 /** Ink much longer or shorter than the reference is unlikely to be the same stroke. */
 function getLengthPenalty(stroke: Point[], reference: Point[]): number {
   const smoothing = 5;
-  const lengthRatio = (getLength(stroke) + smoothing) / (getLength(reference) + smoothing);
+  // On a tiny mark such as the second stroke of ゃ in じゃ, twenty samples mostly
+  // measure hand tremor. Measure length more coarsely, but still test the full path and direction.
+  const isShortMark = getBounds([stroke]).size <= 12;
+  const measuredLength = (points: Point[]) => getLength(isShortMark ? resample(points, 6) : points);
+  const lengthRatio = (measuredLength(stroke) + smoothing) / (measuredLength(reference) + smoothing);
   const excess = Math.abs(Math.log(lengthRatio)) - 0.45;
 
   return 14 * Math.max(0, excess);

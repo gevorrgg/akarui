@@ -21,21 +21,175 @@ final class StudySessionWindowUITests: XCTestCase {
     func testASessionTakesThePageControlsOutOfTheToolbar() {
         let window = app.windows.firstMatch
         let toolbar = window.toolbars.firstMatch
-        XCTAssertTrue(toolbar.buttons["Hide Sidebar"].exists, "The pages should have a sidebar button.")
+        let toggleName = toolbar.buttons["Hide Sidebar"].exists ? "Hide Sidebar" : "Show Sidebar"
+        XCTAssertTrue(toolbar.buttons[toggleName].exists, "The pages should have a sidebar button.")
         XCTAssertTrue(toolbar.staticTexts["Learn"].exists, "The pages should have a title.")
 
         app.buttons["Start Learning"].click()
         XCTAssertTrue(window.buttons["End the session"].waitForExistence(timeout: 10), "A session should start.")
 
         let isGone = NSPredicate(format: "exists == false")
-        wait(for: [expectation(for: isGone, evaluatedWith: toolbar.buttons["Hide Sidebar"])], timeout: 5)
+        wait(for: [expectation(for: isGone, evaluatedWith: toolbar.buttons[toggleName])], timeout: 5)
+        XCTAssertFalse(toolbar.buttons["Show Sidebar"].exists || toolbar.buttons["Hide Sidebar"].exists)
         XCTAssertFalse(toolbar.staticTexts["Learn"].exists, "The page's title should leave with it.")
         XCTAssertTrue(window.buttons["_XCUI:CloseWindow"].exists, "The window should keep its close button.")
         keepScreenshot(of: window, named: "session")
 
         window.buttons["End the session"].click()
-        XCTAssertTrue(toolbar.buttons["Hide Sidebar"].waitForExistence(timeout: 5), "The sidebar button should come back.")
+        XCTAssertTrue(toolbar.buttons[toggleName].waitForExistence(timeout: 5), "The sidebar button should come back.")
         XCTAssertTrue(toolbar.staticTexts["Learn"].exists, "The page's title should come back.")
+    }
+
+    /// Walk a new row in the real session window, including the transition back to counted practice.
+    func testHiraganaRowFromFirstCardToSummary() throws {
+        let window = app.windows.firstMatch
+        let sounds = [("あ", "a"), ("い", "i"), ("う", "u"), ("え", "e"), ("お", "o")]
+        let pen = try StudyPen()
+        XCTAssertFalse(window.buttons["Skip kana and study kanji"].exists)
+        XCTAssertTrue(window.buttons["I already know hiragana"].waitForExistence(timeout: 5))
+        clickButton("Start Learning")
+
+        for (symbol, sound) in sounds {
+            XCTAssertTrue(window.buttons["Got it"].waitForExistence(timeout: 5))
+            XCTAssertTrue(window.staticTexts[symbol].firstMatch.waitForExistence(timeout: 5))
+            keepScreenshot(of: window, named: "card-\(sound)")
+            clickButton("Got it")
+            try write(symbol, sound: sound, using: pen)
+            XCTAssertTrue(window.staticTexts["Which sound is this?"].waitForExistence(timeout: 5))
+            XCTAssertTrue(window.staticTexts["Quick check"].exists)
+            XCTAssertTrue(window.staticTexts[symbol].firstMatch.exists)
+            let alternatives = window.buttons.matching(NSPredicate(format: "label MATCHES %@", "[a-z]+"))
+            XCTAssertEqual(alternatives.count, 4)
+            keepScreenshot(of: window, named: "check-\(sound)")
+            clickButton(sound)
+            clickButton("Continue")
+        }
+
+        XCTAssertTrue(window.staticTexts["Match each kana with its sound."].waitForExistence(timeout: 5))
+        keepScreenshot(of: window, named: "match-row")
+        assertEqualColumns(sounds, in: window)
+        for (symbol, sound) in sounds {
+            clickButton(symbol)
+            clickButton(sound)
+        }
+        clickButton("Continue")
+        XCTAssertTrue(window.buttons["I don't know"].waitForExistence(timeout: 5))
+        XCTAssertFalse(window.staticTexts["Quick check"].exists)
+        keepScreenshot(of: window, named: "regular-practice")
+
+        // Any exercise can follow. Giving up here also exercises the normal retries.
+        for _ in 0..<45 {
+            let skip = window.buttons["I don't know"].firstMatch
+            if !skip.waitForExistence(timeout: 1) {
+                if window.buttons["Done"].waitForExistence(timeout: 2) { break }
+                if window.buttons["Got it"].exists { clickButton("Got it"); continue }
+            }
+            XCTAssertTrue(skip.exists)
+            skip.click()
+            clickButton("Continue")
+        }
+        XCTAssertTrue(window.staticTexts["By kind of question"].waitForExistence(timeout: 5))
+        keepScreenshot(of: window, named: "summary")
+        clickButton("Done")
+        clickButton("Words")
+        XCTAssertTrue(window.staticTexts["New word"].firstMatch.waitForExistence(timeout: 5))
+        keepScreenshot(of: window, named: "word-card")
+        clickButton("Got it")
+        XCTAssertTrue(window.buttons["I don't know"].waitForExistence(timeout: 5))
+        keepScreenshot(of: window, named: "word-question")
+    }
+
+    private func write(_ symbol: String, sound: String, using pen: StudyPen) throws {
+        let window = app.windows.firstMatch
+        let pad = window.descendants(matching: .any)["Writing pad"].firstMatch
+        XCTAssertTrue(window.buttons["Hint"].waitForExistence(timeout: 5))
+        XCTAssertTrue(window.staticTexts["Guided writing"].exists)
+        XCTAssertTrue(pad.waitForExistence(timeout: 5))
+        keepScreenshot(of: window, named: "guided-\(sound)")
+        try pen.write(symbol, on: pad)
+        keepScreenshot(of: window, named: "traced-\(sound)")
+        if !window.buttons["Continue"].exists {
+            // A straight drag cannot complete a curved model such as the last stroke of あ.
+            clickButton("I don't know")
+        }
+        clickButton("Continue")
+        XCTAssertTrue(window.buttons["Check"].waitForExistence(timeout: 5))
+        XCTAssertTrue(window.staticTexts["Write from memory"].exists)
+        XCTAssertFalse(window.buttons["Hint"].exists)
+        keepScreenshot(of: window, named: "blank-\(sound)")
+        try pen.write(symbol, on: pad)
+        keepScreenshot(of: window, named: "written-\(sound)")
+        clickButton("Check")
+        clickButton("Continue")
+    }
+
+    /// Compare frames by visual row, not by solution: the columns are shuffled separately.
+    private func assertEqualColumns(_ sounds: [(String, String)], in window: XCUIElement) {
+        let left = sounds.map { window.buttons[$0.0].frame }.sorted { $0.minY < $1.minY }
+        let right = sounds.map { window.buttons[$0.1].frame }.sorted { $0.minY < $1.minY }
+        for (character, sound) in zip(left, right) {
+            XCTAssertGreaterThan(character.width, 100)
+            XCTAssertEqual(character.width, sound.width, accuracy: 1)
+            XCTAssertEqual(character.height, sound.height, accuracy: 1)
+            XCTAssertEqual(character.minY, sound.minY, accuracy: 1)
+            XCTAssertEqual(character.maxY, sound.maxY, accuracy: 1)
+            XCTAssertEqual(sound.minX - character.maxX, 12, accuracy: 1)
+        }
+    }
+
+    /// Start the same family twice. The second run should introduce its marked sounds, not
+    /// replay its first three cards or silently switch to the other alphabet.
+    func testStartCombinedKatakanaFromLessons() {
+        let window = app.windows.firstMatch
+        window.typeKey("2", modifierFlags: .command)
+        clickButton("Katakana")
+        let firstRow = window.links.matching(NSPredicate(format: "label BEGINSWITH %@", "A,")).firstMatch
+        XCTAssertTrue(firstRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(firstRow.label.contains("0 of 5 learned"))
+        keepScreenshot(of: window, named: "katakana-lessons")
+        clickButton("Combined")
+        let row = window.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Kya + Gya,")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("0 of 6 learned"))
+        keepScreenshot(of: window, named: "combined-lessons")
+        row.click()
+        XCTAssertTrue(window.buttons["Start Lesson"].waitForExistence(timeout: 5))
+        XCTAssertFalse(window.buttons["Add to Study"].exists)
+        keepScreenshot(of: window, named: "kya-lesson")
+        clickButton("Start Lesson")
+        let sounds = [("キャ", "kya"), ("キュ", "kyu"), ("キョ", "kyo")]
+        for (symbol, sound) in sounds {
+            XCTAssertTrue(window.staticTexts[symbol].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertFalse(window.staticTexts["きゃ"].firstMatch.exists)
+            clickButton("Got it")
+            for stage in ["Guided writing", "Write from memory"] {
+                XCTAssertTrue(window.staticTexts[stage].waitForExistence(timeout: 5))
+                XCTAssertTrue(window.descendants(matching: .any)["Writing pad"].firstMatch.waitForExistence(timeout: 5))
+                if sound == "kya" {
+                    keepScreenshot(of: window, named: stage == "Guided writing" ? "kya-guided" : "kya-blank")
+                }
+                clickButton("I don't know")
+                clickButton("Continue")
+            }
+            XCTAssertTrue(window.buttons[sound].waitForExistence(timeout: 5))
+            if sound == "kya" { keepScreenshot(of: window, named: "kya-check") }
+            clickButton(sound)
+            clickButton("Continue")
+        }
+        XCTAssertTrue(window.staticTexts["Match each kana with its sound."].waitForExistence(timeout: 5))
+        assertEqualColumns(sounds, in: window)
+        keepScreenshot(of: window, named: "katakana-mix")
+        clickButton("End the session")
+        clickButton("Continue Lesson")
+        XCTAssertTrue(window.staticTexts["ギャ"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(window.staticTexts["ぎゃ"].firstMatch.exists)
+        keepScreenshot(of: window, named: "gya-card")
+    }
+
+    private func clickButton(_ label: String) {
+        let button = app.windows.firstMatch.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "Missing button: \(label)")
+        button.click()
     }
 
     private func keepScreenshot(of element: XCUIElement, named name: String) {

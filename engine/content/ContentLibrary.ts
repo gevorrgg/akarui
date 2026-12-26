@@ -1,5 +1,7 @@
 import { isKanji, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Skill } from '../core/skills.ts';
+import { composeKanaStrokes } from './combinedKanaStrokes.ts';
+import { FIRST_WORDS } from './firstWords.ts';
 import type {
   BreakdownsFile, Character, EverydayWordsFile, IndexFile, KanaFile, KanjiBreakdown, KanjiLevel, KanjiLevelFile, KanjiPicture, PicturesFile, Script, Word,
 } from './types.ts';
@@ -41,6 +43,8 @@ export class ContentLibrary {
   private readonly kanjiByComponent = new Map<string, Character[]>();
   private readonly levelLoads = new Map<KanjiLevel, Promise<void>>();
   private readonly orderedWordsBySymbol = new Map<string, Word[]>();
+  /** Only words assigned to a kana card can be asked in an ordinary kana session. */
+  private readonly kanaCourseWords = new Set<string>();
   /** Common words written in kana (これ, とても), in the order to learn them. */
   everydayWords: Word[] = [];
   private pictures: PicturesFile['pictures'] = {};
@@ -68,6 +72,8 @@ export class ContentLibrary {
   addBasics(
     kana: KanaFile, index: IndexFile, everydayWords: EverydayWordsFile, { pictures }: PicturesFile, { breakdowns }: BreakdownsFile,
   ): void {
+    // Reopening the same host after a failed transaction must not append a second kana chart.
+    if (this.charactersByScript.has('hiragana')) return;
     this.index = index;
     this.pictures = pictures;
     this.breakdowns = breakdowns;
@@ -77,7 +83,10 @@ export class ContentLibrary {
       symbols.forEach(symbol => this.levelBySymbol.set(symbol, level));
     }
 
+    // Let the full dictionary override a starter spelling if it gains examples later.
+    FIRST_WORDS.forEach(word => this.words.set(word.text, word));
     this.addContent(kana);
+    kana.characters.forEach(character => character.wordTexts.forEach(text => this.kanaCourseWords.add(text)));
     this.everydayWords = everydayWords.words;
     // A few also belong to the practice of single kana. Here they have sentences and their usual meaning.
     this.everydayWords.forEach(word => this.words.set(word.text, word));
@@ -95,6 +104,10 @@ export class ContentLibrary {
 
   isEverydayWord(text: string): boolean {
     return this.everydayWords.some(word => word.text === text);
+  }
+
+  isKanaCourseWord(text: string): boolean {
+    return this.kanaCourseWords.has(text);
   }
 
   isLevelLoaded(level: KanjiLevel): boolean {
@@ -184,7 +197,17 @@ export class ContentLibrary {
   }
 
   getStrokes(symbol: string): string[] {
-    return this.strokes.get(symbol) ?? [];
+    const paths = this.strokes.get(symbol);
+
+    if (paths?.length || this.find(symbol)?.kanaGroup !== 'combined') {
+      return paths ?? [];
+    }
+
+    // Combined sounds reuse the two letter models for both introductions and scheduled practice.
+    const combined = composeKanaStrokes(symbol, this.strokes);
+    this.strokes.set(symbol, combined);
+
+    return combined;
   }
 
   findWord(text: string): Word | undefined {
@@ -199,6 +222,15 @@ export class ContentLibrary {
     }
 
     return word;
+  }
+
+  /** Older content packs have no spelling index and use the level-file fallback. */
+  get characterSearchFile(): string | undefined {
+    return this.index.characterSearchFile;
+  }
+
+  get indexedSpellings(): readonly string[] | undefined {
+    return this.index.wordSpellings;
   }
 
   getAllWords(): Word[] {
@@ -267,7 +299,7 @@ export class ContentLibrary {
     return this.levelBySymbol.get(symbol);
   }
 
-  /** The skills that make sense for a character: 語 has no common kun reading, きゃ is not drawn as one shape. */
+  /** The skills that make sense for a character: 語 has no common kun reading, きゃ has no vocabulary examples. */
   getSkills(character: Character): Skill[] {
     const hasWords = character.wordTexts.length > 0;
     const hasKunReading = character.kunReadings.length > 0;
@@ -275,11 +307,11 @@ export class ContentLibrary {
     if (character.script !== 'kanji') {
       const kanaSkills: Skill[] = ['recognition', 'listening'];
 
-      if (character.strokeCount > 0) {
+      if (this.getStrokes(character.symbol).length > 0) {
         kanaSkills.push('writing');
       }
 
-      if (character.wordTexts.length >= 3) {
+      if (hasWords) {
         kanaSkills.push('vocabulary');
       }
 

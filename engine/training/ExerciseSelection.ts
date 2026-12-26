@@ -84,6 +84,12 @@ export class ExerciseSelection {
 
   private isUsable(exercise: Exercise): boolean {
     const { profile, hasAudio, learner } = this.options;
+    // This comparison exercise deliberately uses both scripts. A kana lesson never does,
+    // even when the learner has made the comparison a favourite or a required exercise.
+    if (exercise.id === 'kana-pairs' && this.options.onlySymbols) {
+      return false;
+    }
+
     const { disabledExerciseIds, enabledSkills, recallShare } = profile;
     const isRecall = exercise.answerMode === 'recall';
 

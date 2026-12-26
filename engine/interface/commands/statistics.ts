@@ -1,17 +1,19 @@
 /** Statistics that answer real questions: how much is known, how well it is remembered, what is hard. */
 import { ALL_LEVELS, getLevelFileName, getLevelName } from '../../content/ContentLibrary.ts';
-import type { KanjiLevelFile, Word } from '../../content/types.ts';
-import { DAY, formatDuration } from '../../core/dates.ts';
+import { listSpellingSymbols } from '../../training/wordSymbols.ts';
+import type { KanjiLevelFile } from '../../content/types.ts';
+import { formatDuration, getStartOfDayAfter } from '../../core/dates.ts';
 import type { Learner } from '../../core/Learner.ts';
 import type { WordProgress } from '../../core/learnerData.ts';
 import { SKILL_NAMES } from '../../core/skills.ts';
 import {
-  countLearned, getAccuracy, getAverageStrengthBySkill, getDifficultCharacters, getProgressByLevel, getRetentionRate, getReviewForecast, getTotalTime,
+  countLearned, getAnswerTotals, getAverageStrengthBySkill, getDifficultCharacters, getProgressByLevel, getRetentionRate, getReviewForecast, getTotalTime,
 } from '../../core/statistics.ts';
 import { isWordKnown } from '../../training/learningPlan.ts';
 import { getScript } from '../../training/progress.ts';
 import { getNextReviewOf } from '../../training/scheduledReviews.ts';
-import { describeActivitySquares, describeChart, describeRangeChart, describeYearSquares, formatWeekday, listActivityYears, type ChartMetric, type ChartRange } from '../activity.ts';
+import { examHistory } from './exams.ts';
+import { describeActivitySquares, describeStreak, describeChart, describeRangeChart, describeYearSquares, formatWeekday, listActivityYears, type ChartMetric, type ChartRange } from '../activity.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import type { EngineRequest } from '../protocol.ts';
 import { readChoice, readOptionalNumber, readOptionalText } from '../requests.ts';
@@ -28,6 +30,26 @@ export function createStatisticsCommands(context: EngineContext): CommandTable {
   };
 }
 
+/** A chart range change should not read the entire SQLite review log or rescan every word. */
+const snapshots = new WeakMap<Learner, {
+  revision: number;
+  coverage: ReturnType<typeof describeCoverage>;
+  retention: number | null;
+}>();
+
+function statisticsSnapshot(context: EngineContext, learner: Learner) {
+  const revision = learner.getChangeCount();
+  const cached = snapshots.get(learner);
+  if (cached?.revision === revision) {
+    return cached;
+  }
+
+  const snapshot = { revision, coverage: describeCoverage(context, learner), retention: getRetentionRate(context.storage.loadReviewsNow()) };
+  snapshots.set(learner, snapshot);
+
+  return snapshot;
+}
+
 function describeStatistics(context: EngineContext, request: EngineRequest): unknown {
   const learner = context.requireLearner();
   const { now } = context;
@@ -39,25 +61,30 @@ function describeStatistics(context: EngineContext, request: EngineRequest): unk
   const squaresYear = readOptionalNumber(request, 'squaresYear');
   // Optional too: how many weeks of squares, when no year is asked for (a year back is 53).
   const squaresWeeks = Math.min(60, Math.max(1, Math.trunc(readOptionalNumber(request, 'squaresWeeks') ?? STATISTICS_WEEK_COUNT)));
-  const reviews = context.storage.loadReviewsNow();
-  const retention = getRetentionRate(reviews);
-  const accuracy = getAccuracy(learner);
+  const { coverage, retention } = statisticsSnapshot(context, learner);
+  const { answerCount, accuracy } = getAnswerTotals(learner);
 
   const difficultCharacters = getDifficultCharacters(learner, DIFFICULT_CHARACTER_COUNT).map(difficult => {
     return { symbol: difficult.symbol, missCount: difficult.missCount, weakestSkill: SKILL_NAMES[difficult.weakestSkill] };
   });
 
   const skillStrengths = getAverageStrengthBySkill(learner, now).map(({ skill, strength }) => {
-    return { skill, name: SKILL_NAMES[skill], strength };
+    const practice = { recognition: 'characters', meaning: 'characters', onyomi: 'type-reading', kunyomi: 'type-reading',
+      vocabulary: 'words', writing: 'handwriting', listening: context.hasAudio ? 'listening' : '' };
+    const quickId = (skill === 'onyomi' || skill === 'kunyomi') && learner.settings.study.script !== 'kanji' ? '' : practice[skill];
+    return { skill, name: SKILL_NAMES[skill], strength, quickId };
   });
 
   return {
-    coverage: describeCoverage(context, learner),
+    coverage,
+    examHistory: examHistory(learner.exams),
+    streakText: describeStreak(learner.days, now),
+    knownWordCount: learner.shownWordTexts.filter(text => isWordKnown(learner.getWordProgress(text)!)).length,
     totals: {
       timeText: formatDuration(getTotalTime(learner)),
       learnedCount: countLearned(learner),
       startedCount: learner.introducedSymbols.length,
-      reviewCount: reviews.length,
+      reviewCount: answerCount,
       retention,
       retentionText: formatPercentage(retention),
       accuracy,
@@ -91,69 +118,46 @@ function readDayKey(key: string): number | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date.getTime();
 }
 
-/**
- * How much of the library is learned: the characters (every JLPT level and both kana scripts), and
- * the words that can be read because every character in them is learned. Words have no learning of
- * their own; they follow from their characters.
- */
-/**
- * How much of the whole library is learned. It reads the level files without loading them for
- * study: a loaded level changes what exercises draw on (look-alikes, peers), and opening Progress
- * must not change the next session.
- */
-function describeCoverage(context: EngineContext, learner: Learner): unknown {
+/** Reading every symbol does not imply that a word's meaning or pronunciation is known. */
+function describeCoverage(context: EngineContext, learner: Learner) {
   const { library } = context;
-  const isLearned = (symbol: string) => Boolean(learner.getProgress(symbol)?.learnedAt);
-
-  const symbols = [
+  const isLearned = (symbol: string) => learner.getProgress(symbol)?.learnedAt != null;
+  const taughtSymbols = new Set([
     ...ALL_LEVELS.flatMap(level => library.getSymbolsOfLevel(level)),
     ...KANA_SCRIPTS.flatMap(script => library.getKana(script).map(({ symbol }) => symbol)),
-  ];
-  const taughtSymbols = new Set(symbols);
-  const learnedCharacterCount = [...taughtSymbols].filter(isLearned).length;
-
-  // Only the characters the library teaches count; marks such as ー or 々 are read with the rest.
-  const words = listEveryWord(context);
-  const readableWordCount = words.filter(word => {
-    const taught = [...word.text].filter(character => taughtSymbols.has(character));
-    return taught.length > 0 && taught.every(isLearned);
-  }).length;
-
+  ]);
+  const spellings = spellingRequirements(context);
   return {
-    learnedCharacterCount,
+    learnedCharacterCount: [...taughtSymbols].filter(isLearned).length,
     characterCount: taughtSymbols.size,
-    readableWordCount,
-    wordCount: words.length,
+    readableWordCount: spellings.filter(symbols => symbols.length > 0 && symbols.every(isLearned)).length,
+    wordCount: spellings.length,
   };
 }
 
-const everyWordByContext = new WeakMap<EngineContext, Word[]>();
+const requirementsByContext = new WeakMap<EngineContext, string[][]>();
 
-/** Every word of every level, and of the kana, each once; read once and kept. */
-function listEveryWord(context: EngineContext): Word[] {
-  const kept = everyWordByContext.get(context);
+/** Only index spellings. Loading study levels here would change the next session's distractor pool. */
+function spellingRequirements(context: EngineContext): string[][] {
+  const cached = requirementsByContext.get(context);
+  if (cached) return cached;
 
-  if (kept) {
-    return kept;
-  }
+  const spellings = new Set(context.library.indexedSpellings ?? ALL_LEVELS.flatMap(level =>
+    context.readContentFile<KanjiLevelFile>(getLevelFileName(level)).words.map(word => word.text)));
+  context.library.getAllWords().forEach(word => spellings.add(word.text));
+  const requirements = [...spellings].map(text => listSpellingSymbols(context.library, text));
+  requirementsByContext.set(context, requirements);
+  return requirements;
+}
 
-  const wordsByText = new Map<string, Word>();
-
-  for (const level of ALL_LEVELS) {
-    for (const word of context.readContentFile<KanjiLevelFile>(getLevelFileName(level)).words) {
-      wordsByText.set(word.text, word);
-    }
-  }
-
-  for (const word of context.library.getAllWords()) {
-    if (!wordsByText.has(word.text)) {
-      wordsByText.set(word.text, word);
-    }
-  }
-
-  const words = [...wordsByText.values()];
-  everyWordByContext.set(context, words);
-  return words;
+/** Use exactly the same definition as Progress, counting only spellings unlocked during this session. */
+export function countNewlyReadable(context: EngineContext, before: Set<string>): number {
+  const learner = context.requireLearner();
+  const added = new Set(learner.introducedSymbols.filter(symbol => !before.has(symbol) && learner.getProgress(symbol)?.learnedAt != null));
+  if (!added.size) return 0;
+  return spellingRequirements(context).filter(symbols =>
+    symbols.some(symbol => added.has(symbol)) && symbols.every(symbol => before.has(symbol) || added.has(symbol)),
+  ).length;
 }
 
 /** Progress through each JLPT level, then through each kana script. */
@@ -192,7 +196,7 @@ function describeForecast({ library, hasAudio, now }: EngineContext, learner: Le
   });
 
   return counts.map((count, index) => {
-    const date = new Date(now + index * DAY);
+    const date = new Date(getStartOfDayAfter(now, index));
     const label = index === 0 ? 'Today' : formatWeekday(date);
 
     return { label, count };

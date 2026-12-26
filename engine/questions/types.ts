@@ -1,4 +1,5 @@
 import type { FuriganaSegment } from '../content/furiganaMarkup.ts';
+import type { WordReview } from '../core/LearnedWords.ts';
 import type { DrawingComparison } from '../core/strokeMatching.ts';
 import type { Skill } from '../core/skills.ts';
 
@@ -41,6 +42,8 @@ interface QuestionBase {
   /** The sound gives nothing away, so it plays as soon as the question appears. */
   opensWithSpeech?: boolean;
   wordText?: string;
+  /** In Words, the target is the word itself, not the character used as its anchor. */
+  wordSkill?: WordReview['tested'];
   /** The question is about a common kana word, not about the character in `symbol`. */
   isAboutEverydayWord?: boolean;
   /** Shown with the result. */
@@ -50,6 +53,7 @@ interface QuestionBase {
 export interface ChoiceQuestion extends QuestionBase {
   kind: 'choice';
   prompt: Prompt;
+  /** Exactly four distinct options, one of which matches the solution. */
   options: AnswerOption[];
   solution: string;
   layout: 'list' | 'grid';
@@ -183,7 +187,7 @@ export interface AnswerByKind {
   /** One drawing for each drawn part, in order. */
   'word-drawing': { drawings: (GuidedDrawing | UnguidedDrawing)[]; hasSeenReading: boolean };
   'stroke-order': number;
-  pairing: { mistakenIds: string[] };
+  pairing: { mistakenIds: string[]; mistakenAnswers?: Record<string, string> };
   tiles: string[];
   'card-recall': Partial<Record<CardRow, boolean>>;
   proofreading: CardRow | 'none';
@@ -202,6 +206,8 @@ export interface CharacterResult {
 export interface Evaluation {
   /** 0 to 1. */
   score: number;
+  /** A word written after revealing its reading is not unaided recall. */
+  hasSeenReading?: boolean;
   traps: Trap[];
   /** Which character was mistaken for which. */
   confusions: { expected: string; given: string }[];

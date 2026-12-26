@@ -141,12 +141,12 @@ public sealed class QuickReadingPanel
                 Length: QuickReadingLengths.FromRaw(Choices.QuickLength),
                 Script: ReadingScripts.FromRaw(Choices.QuickScript));
 
-            var chosen = await QuickReading.ChooseAsync(library, reading.Profile, reading.Recent, settings, shown);
+            var chosen = await QuickReading.ChooseAsync(library, reading.Profile, reading.HistorySnapshot, settings, shown);
 
             if (chosen is null && shown.Count > 0)
             {
                 shown.Clear();
-                chosen = await QuickReading.ChooseAsync(library, reading.Profile, reading.Recent, settings, shown);
+                chosen = await QuickReading.ChooseAsync(library, reading.Profile, reading.HistorySnapshot, settings, shown);
             }
 
             choice = chosen;
@@ -205,7 +205,7 @@ public sealed class QuickReadingPanel
 
         if (choice.Relaxed.Count > 0)
         {
-            reasons.Append(Ui.Muted($"Nothing fitted every setting, so the {string.Join(", ", choice.Relaxed)} was widened.", "caption-text"));
+            reasons.Append(Ui.Muted($"Different from your preferences: {string.Join(", ", choice.Relaxed)}.", "caption-text"));
         }
 
         result.Append(Ui.Column(4, titleRow, Ui.Muted(string.Join(" · ", about))));

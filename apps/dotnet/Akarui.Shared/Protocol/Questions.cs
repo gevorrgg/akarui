@@ -153,7 +153,12 @@ public sealed record PassageQuestion(IReadOnlyList<PassageLine> Lines, IReadOnly
 
 public sealed record SprintWord(string Text, string Reading, string Meaning);
 
-public sealed record WordSprintQuestion(int GoalCount, int TimeLimitSeconds, IReadOnlyList<SprintWord> AcceptedWords) : Question;
+public sealed record WordSprintQuestion(int GoalCount, int? TimeLimitSeconds, IReadOnlyList<SprintWord> AcceptedWords) : Question
+{
+    /// <summary>Untimed practice still shows the number of words found, never a zero-second countdown.</summary>
+    public string ProgressText(int found, int secondsLeft) =>
+        TimeLimitSeconds > 0 ? $"{secondsLeft} s · {found} of {GoalCount}" : $"{found} of {GoalCount}";
+}
 
 // Session steps and feedback. See engine/interface/Engine.ts.
 
@@ -170,7 +175,13 @@ public sealed record SessionSummary(
     IReadOnlyList<string> NewSymbols,
     IReadOnlyList<string> NewWords,
     IReadOnlyList<string> MissedSymbols,
-    IReadOnlyList<CategoryResult> Categories);
+    IReadOnlyList<CategoryResult> Categories,
+    string AccuracyText = "",
+    string DurationText = "",
+    int ReadableWordCount = 0,
+    IReadOnlyList<string>? MissedWords = null,
+    ExamResult? Exam = null,
+    bool IsQuick = false);
 
 /// <summary>What comes next in a session: a new character or word, a question, the summary, or nothing.</summary>
 public sealed record SessionStep(
@@ -186,7 +197,8 @@ public sealed record SessionStep(
     QuestionResources? Resources,
     QuestionDrawing? Drawing,
     string? SpeakNow,
-    SessionSummary? Summary)
+    SessionSummary? Summary,
+    bool IsExam = false)
 {
     public bool IsIntroduction => Kind == "introduction";
     public bool IsWordIntroduction => Kind == "word-introduction";
@@ -229,7 +241,8 @@ public sealed record DrawingState(
     bool ShowsGrid,
     bool ShowsDirection,
     string CanvasSize,
-    bool ClearsAutomatically)
+    bool ClearsAutomatically,
+    bool AllowsHints = true)
 {
     public bool IsFreehand => Mode == "when-finished";
     public bool IsPractice => Mode == "practice";
@@ -249,4 +262,4 @@ public sealed record HintResult(int? HintStrokeIndex);
 
 public sealed record FreehandResult(JsonElement Drawing, IReadOnlyList<bool> AcceptedStrokes);
 
-public sealed record RestartResult(int? NextStrokeIndex);
+public sealed record RestartResult(int? NextStrokeIndex, int DrawnCount = 0);

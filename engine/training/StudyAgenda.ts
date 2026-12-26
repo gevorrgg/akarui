@@ -4,6 +4,7 @@
  * which exercises suit it, and how urgent it is. docs/LEARNING.md describes the stages.
  */
 import type { ContentLibrary } from '../content/ContentLibrary.ts';
+import { isDerivedKana } from '../content/kanaRows.ts';
 import type { Character, ReadingKind, Word } from '../content/types.ts';
 import { isKanji } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
@@ -56,6 +57,8 @@ export interface AgendaOptions {
   canUse(exerciseId: string): boolean;
   isPractised(character: Character, skill: Skill): boolean;
   includesEverydayWords: boolean;
+  /** Prefer one due character to incidental repetitions of every other character in a compound. */
+  prefersShortWriting?: boolean;
   getNow(): number;
 }
 
@@ -179,7 +182,10 @@ export class StudyAgenda {
       return null;
     }
 
-    const exerciseId = hasBeenMet && canRecall ? 'type-romaji' : 'kana-romaji';
+    // The card already tested the marked form with a choice. Ask for its sound unaided
+    // instead of repeating the choice. After a miss, the ordinary easier stage still applies.
+    const canSkipFirstChoice = !recognition && isDerivedKana(character.symbol);
+    const exerciseId = (hasBeenMet || canSkipFirstChoice) && canRecall ? 'type-romaji' : 'kana-romaji';
 
     return this.createEntry(`${character.symbol} meaning`, character, recognition, [{ exerciseId, skill: 'recognition' }], canRecall);
   }
@@ -245,11 +251,13 @@ export class StudyAgenda {
     return [{ exerciseId: canBeAskedBySound ? 'write-kana-sound' : KANA_WRITING_WITHOUT_SOUND, skill: 'writing' }];
   }
 
-  /** The two exercises take turns, and so do the words. */
+  /** An adaptive plan favours a single gap first. Whole words are still available on request,
+   * or after a few writing reviews when there is no suitable gap. */
   private listWordWritingChoices(character: Character, turn: number): StudyChoice[] {
     const confidentWords = this.listShownWords(character).filter(({ progress }) => isConfidentlyRead(progress)).map(({ word }) => word);
     const wordsForOneKanji = confidentWords.filter(word => word.text.length > 1 && word.kanjiReadings[character.symbol] !== undefined);
-    const wordsToWriteWhole = confidentWords.filter(word => word.sentences.length > 0 && this.canWriteEveryKanji(word));
+    const prefersGap = this.options.prefersShortWriting && (turn <= 3 || wordsForOneKanji.length > 0);
+    const wordsToWriteWhole = prefersGap ? [] : confidentWords.filter(word => word.sentences.length > 0 && this.canWriteEveryKanji(word));
     const choices: StudyChoice[] = [];
 
     if (wordsForOneKanji.length > 0) {

@@ -13,7 +13,7 @@ public sealed class SegmentedChoice : UserControl
     private readonly List<Button> buttons = [];
     private readonly Theme theme;
 
-    public SegmentedChoice(string name, IEnumerable<Choice> choices, string chosenValue, Theme theme)
+    public SegmentedChoice(string name, IEnumerable<Choice> choices, string chosenValue, Theme theme, bool compact = false)
     {
         this.theme = theme;
         Value = chosenValue;
@@ -22,7 +22,7 @@ public sealed class SegmentedChoice : UserControl
 
         foreach (var choice in choices)
         {
-            var button = CreateButton(choice);
+            var button = CreateButton(choice, compact);
             buttons.Add(button);
             row.Children.Add(button);
         }
@@ -42,18 +42,21 @@ public sealed class SegmentedChoice : UserControl
 
     public string Value { get; private set; }
 
+    /// <summary>Learn lets a click on the current alphabet turn an automatic choice into a manual one.</summary>
+    public bool NotifyOnReselection { get; init; }
+
     public event Action<string>? Changed;
 
-    private Button CreateButton(Choice choice)
+    private Button CreateButton(Choice choice, bool compact)
     {
         var button = new Button
         {
             Content = choice.Label,
             Tag = choice.ValueText,
-            Padding = new Thickness(16, 6, 16, 7),
+            Padding = compact ? new Thickness(8, 6, 8, 7) : new Thickness(16, 6, 16, 7),
             CornerRadius = new CornerRadius(Theme.ControlRadius),
             BorderThickness = new Thickness(0),
-            MinWidth = 72,
+            MinWidth = compact ? 0 : 72,
         };
 
         button.Click += (_, _) => Choose((string)button.Tag);
@@ -64,13 +67,19 @@ public sealed class SegmentedChoice : UserControl
     private void Choose(string value)
     {
         var hasChanged = value != Value;
-        Value = value;
-        ShowChosen();
+        Show(value);
 
-        if (hasChanged)
+        if (hasChanged || NotifyOnReselection)
         {
             Changed?.Invoke(value);
         }
+    }
+
+    /// <summary>Shows a value as chosen without raising Changed.</summary>
+    public void Show(string value)
+    {
+        Value = value;
+        ShowChosen();
     }
 
     private void ShowChosen()

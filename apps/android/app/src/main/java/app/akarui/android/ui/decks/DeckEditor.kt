@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -13,12 +15,14 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,33 +30,44 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.akarui.android.protocol.DeckDetail
+import app.akarui.android.protocol.DeckEditorLabels
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
 
-/** What the learner writes about a deck of their own: its name, its description and its kanji. */
-internal data class DeckFields(val name: String, val description: String, val symbols: String) {
+/** The lesson keeps its original script even if the learner studies a different one on Learn. */
+internal data class DeckFields(val script: String, val name: String = "", val description: String = "", val symbols: String = "") {
     /** The fields as the engine's deck.create and deck.save requests take them. */
-    fun engineArguments(): Array<Pair<String, Any?>> = arrayOf("name" to name, "description" to description, "symbols" to symbols)
+    fun engineArguments(): Array<Pair<String, Any?>> = arrayOf("script" to script, "name" to name, "description" to description, "symbols" to symbols)
 
     companion object {
-        val EMPTY = DeckFields(name = "", description = "", symbols = "")
+        /** Separate sounds for editing without ever breaking a combined sound like きゃ. */
+        fun from(deck: DeckDetail) = DeckFields(
+            deck.script, deck.name, deck.description, deck.kanji.joinToString(if (deck.isKana) " " else "") { it.symbol },
+        )
     }
 }
 
 /**
- * The name, description and kanji of a deck of the learner's own, in a bottom sheet. Kanji are typed
- * or pasted; the engine keeps each known kanji once and drops anything else.
+ * The learner types or pastes the symbols in a bottom sheet. The engine explains how input is
+ * handled for the selected script and does the filtering when the lesson is saved.
  *
  * - Parameter save: saves the fields, name and description trimmed; returns whether the engine
  *   accepted them, and only then does the sheet close.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DeckEditor(title: String, fields: DeckFields, dismiss: () -> Unit, save: suspend (DeckFields) -> Boolean) {
-    var name by remember { mutableStateOf(fields.name) }
-    var description by remember { mutableStateOf(fields.description) }
-    var symbols by remember { mutableStateOf(fields.symbols) }
+internal fun DeckEditor(
+    title: String,
+    fields: DeckFields,
+    labels: DeckEditorLabels,
+    dismiss: () -> Unit,
+    save: suspend (DeckFields) -> Boolean,
+) {
+    var name by rememberSaveable(fields) { mutableStateOf(fields.name) }
+    var description by rememberSaveable(fields) { mutableStateOf(fields.description) }
+    var symbols by rememberSaveable(fields) { mutableStateOf(fields.symbols) }
     var isSaving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val colors = Akarui.colors
@@ -61,7 +76,7 @@ internal fun DeckEditor(title: String, fields: DeckFields, dismiss: () -> Unit, 
         isSaving = true
 
         scope.launch {
-            val isSaved = save(DeckFields(name.trim(), description.trim(), symbols))
+            val isSaved = save(fields.copy(name = name.trim(), description = description.trim(), symbols = symbols))
 
             if (isSaved) {
                 dismiss()
@@ -73,11 +88,11 @@ internal fun DeckEditor(title: String, fields: DeckFields, dismiss: () -> Unit, 
 
     ModalBottomSheet(
         onDismissRequest = { if (!isSaving) dismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
         containerColor = colors.page,
     ) {
         Column(
-            Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -96,13 +111,13 @@ internal fun DeckEditor(title: String, fields: DeckFields, dismiss: () -> Unit, 
                 symbols,
                 { symbols = it },
                 Modifier.fillMaxWidth(),
-                label = { Text("Kanji") },
-                placeholder = { Text("Type or paste kanji") },
+                label = { Text(labels.label) },
+                placeholder = { Text(labels.placeholder) },
                 minLines = 3,
                 maxLines = 8,
                 textStyle = TextStyle(fontSize = 20.sp, fontFamily = Akarui.appearance.characterFont),
             )
-            MutedText("Only kanji are kept, each once. Progress with them is shared with every other lesson.", fontSize = 13.sp)
+            MutedText(labels.hint, fontSize = 13.sp)
         }
     }
 }

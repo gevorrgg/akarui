@@ -41,7 +41,7 @@ struct OptionButton: View {
     var showsExplanation = false
     let choose: () -> Void
 
-    private static let japaneseStyles: Set<String> = ["japanese", "kanji", "kana"]
+    private static let japaneseStyles: Set<String> = ["japanese", "kanji", "kana", "character", "word"]
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.option, style: .continuous)
@@ -97,12 +97,13 @@ struct OptionButton: View {
 
 /// Options in a list, or in a grid when they are short (single characters, kana).
 struct OptionLayout<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let isGrid: Bool
     @ViewBuilder let content: Content
 
     var body: some View {
-        if isGrid {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 10)], spacing: 10) {
+        if isGrid && !typeSize.isAccessibilitySize {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
                 content
             }
         } else {

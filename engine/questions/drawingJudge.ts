@@ -121,6 +121,12 @@ export class DrawingJudge {
     return this.options.strokesToDraw[this.drawnStrokeCount];
   }
 
+  /** Undo accepted ink, not the help and errors already observed for this attempt. */
+  undo(): void {
+    this.drawnStrokeCount = Math.max(0, this.drawnStrokeCount - 1);
+    this.missesOnCurrentStroke = 0;
+  }
+
   /** Judges one stroke of a stroke-by-stroke drawing. */
   judgeStroke(points: Point[]): StrokeVerdict {
     const expectedStrokeIndex = this.nextStrokeIndex;

@@ -282,6 +282,24 @@ struct ChipChoices: View {
     }
 }
 
+/// Reset only this slider. Its recommended value comes from the unedited engine preset.
+struct RecommendedValue: View {
+    let value: String
+    let reset: () -> Void
+
+    var body: some View {
+        HStack {
+            Text("Recommended: \(value)")
+            Button("Reset", action: reset).buttonStyle(.borderless)
+                .accessibilityLabel("Reset to \(value)")
+        }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// A slider that changes the setting when it is let go, with the value beside it.
 struct SliderControl: View {
     let control: SettingControl
@@ -295,18 +313,27 @@ struct SliderControl: View {
         let step = control.step ?? 1
         let current = shownValue ?? value.numberValue
 
-        HStack(spacing: 12) {
-            Slider(value: Binding(get: { current }, set: { shownValue = $0 }), in: minimum...maximum, step: step) { isEditing in
-                if !isEditing {
-                    finish(step: step)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+                Slider(value: Binding(get: { current }, set: { shownValue = $0 }), in: minimum...maximum, step: step) { isEditing in
+                    if !isEditing {
+                        finish(step: step)
+                    }
+                }
+                .accessibilityValue(Self.format(current, as: control.format))
+
+                Text(Self.format(current, as: control.format))
+                    .monospacedDigit()
+                    .frame(minWidth: 48, alignment: .trailing)
+                    .accessibilityHidden(true)
+            }
+
+            if let recommended = control.recommended {
+                RecommendedValue(value: Self.format(recommended, as: control.format)) {
+                    shownValue = nil
+                    change(.number(recommended))
                 }
             }
-            .accessibilityValue(Self.format(current, as: control.format))
-
-            Text(Self.format(current, as: control.format))
-                .monospacedDigit()
-                .frame(minWidth: 48, alignment: .trailing)
-                .accessibilityHidden(true)
         }
     }
 

@@ -27,14 +27,17 @@ public abstract class AppView : UserControl
     /// <summary>Brings the page up to date where it is: without an animation, and scrolled to the same place.</summary>
     public virtual async Task RefreshAsync()
     {
-        var placeInPage = (Content as ScrollViewer)?.VerticalOffset ?? 0;
+        var placeInPage = PageScroller?.VerticalOffset ?? 0;
         await LoadAsync();
 
-        if (Content is ScrollViewer page)
+        if (PageScroller is ScrollViewer page)
         {
             ScrollTo(page, placeInPage);
         }
     }
+
+    /// <summary>Simple pages may have a fixed header above their scroller.</summary>
+    private ScrollViewer? PageScroller => Content as ScrollViewer ?? (Content as Grid)?.Children.OfType<ScrollViewer>().FirstOrDefault();
 
     /// <summary>Scrolls a page that was only just put on screen, before it is drawn for the first time.</summary>
     public static void ScrollTo(ScrollViewer page, double place)

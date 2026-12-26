@@ -49,6 +49,8 @@ public sealed partial class ProgressView(AppState app, INavigator navigator) : A
     {
         var column = Ui.Column(Theme.Gap * 2);
         column.Append(CreateTotals(statistics.Totals));
+        column.Append(Ui.Text(statistics.StreakText));
+        column.Append(Ui.Text($"Known words: {statistics.KnownWordCount:N0}"));
 
         if (statistics.Coverage is StatisticsCoverage coverage)
         {
@@ -65,6 +67,19 @@ public sealed partial class ProgressView(AppState app, INavigator navigator) : A
         }
 
         column.Append(CreateSkills(statistics.Skills));
+
+        if (statistics.ExamHistory is { Count: > 0 } history)
+        {
+            var rows = Ui.Column(10);
+            foreach (var exam in history)
+            {
+                var change = exam.ChangeText.Length > 0 ? $" · {exam.ChangeText}" : "";
+                rows.Append(Ui.Text($"{exam.Date} · {exam.Category} · {exam.Mode} · {exam.ScoreText} ({exam.RightCount}/{exam.QuestionCount}){change}"));
+            }
+
+            column.Append(CreateSection("Exam history", rows));
+        }
+
         column.Append(CreateDifficultCharacters(statistics.DifficultCharacters));
         column.Append(CreateTraps(statistics.Traps));
 
@@ -215,7 +230,7 @@ public sealed partial class ProgressView(AppState app, INavigator navigator) : A
             rows.Append(CreateBarRow(level.Name, learnedShare, detail));
         }
 
-        return CreateSection("By JLPT level", rows);
+        return CreateSection("By script and JLPT level", rows);
     }
 
     private static Gtk.Box CreateBarRow(string name, double share, string detail)
@@ -246,7 +261,7 @@ public sealed partial class ProgressView(AppState app, INavigator navigator) : A
         return count > 0 ? Ui.Text($"Tomorrow: {Format(count)} {(count == 1 ? "character" : "characters")} to review") : null;
     }
 
-    private static Gtk.Box CreateSkills(IReadOnlyList<SkillStrength> skills)
+    private Gtk.Box CreateSkills(IReadOnlyList<SkillStrength> skills)
     {
         var rows = Ui.Column(10);
 
@@ -254,6 +269,12 @@ public sealed partial class ProgressView(AppState app, INavigator navigator) : A
         {
             var percentage = Math.Round(skill.Strength * 100);
             rows.Append(CreateBarRow(skill.Name, skill.Strength, $"{percentage}% average strength"));
+            if (!string.IsNullOrEmpty(skill.QuickId))
+            {
+                var practice = Ui.TextButton($"Practice {skill.Name}", () => Navigator.StartSession(focus: new SessionFocus(QuickId: skill.QuickId)));
+                practice.SetHalign(Gtk.Align.Start);
+                rows.Append(practice);
+            }
         }
 
         return CreateSection("Skills", rows);

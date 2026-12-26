@@ -7,7 +7,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Company>Akarui</Company>
     <Product>Akarui</Product>
-    <Version>3.0.0</Version>
+    <Version>3.1.0</Version>
     <RepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</RepositoryRoot>
   </PropertyGroup>
 </Project>

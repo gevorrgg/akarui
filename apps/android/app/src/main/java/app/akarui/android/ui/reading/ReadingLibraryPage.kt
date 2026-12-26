@@ -1,7 +1,6 @@
 package app.akarui.android.ui.reading
 
 import android.content.SharedPreferences
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,15 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -48,11 +39,11 @@ import app.akarui.android.reading.ReadingState
 import app.akarui.android.reading.ReadingTextSummary
 import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.MutedText
-import app.akarui.android.ui.components.PageTopBar
+import app.akarui.android.ui.components.HeaderSearch
+import app.akarui.android.ui.components.PageHeader
 import app.akarui.android.ui.components.fadingTopEdge
 import app.akarui.android.ui.components.readableListPadding
 import app.akarui.android.ui.theme.Akarui
-import app.akarui.android.ui.theme.Radius
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -157,7 +148,6 @@ private class LibraryTextPages(private val state: AppState, private val reading:
 internal fun ReadingLibraryPage(state: AppState, reading: ReadingState, open: (String) -> Unit) {
     val context = LocalContext.current
     val filterPreferences = remember { LibraryFilterPreferences(readingPreferences(context)) }
-    var isSearchFieldShown by rememberSaveable { mutableStateOf(false) }
     var typedSearch by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable { mutableStateOf("") }
     var level by rememberSaveable { mutableStateOf(filterPreferences.level) }
@@ -210,19 +200,7 @@ internal fun ReadingLibraryPage(state: AppState, reading: ReadingState, open: (S
     )
 
     Column(Modifier.fillMaxSize()) {
-        PageTopBar(title = "Reading") {
-            SearchToggleButton(isSearchFieldShown) {
-                isSearchFieldShown = !isSearchFieldShown
-
-                if (!isSearchFieldShown) {
-                    typedSearch = ""
-                }
-            }
-        }
-
-        AnimatedVisibility(isSearchFieldShown) {
-            LibrarySearchField(typedSearch, change = { typedSearch = it })
-        }
+        PageHeader("Reading", HeaderSearch(typedSearch, { typedSearch = it }, "Titles, authors, words, kanji", "Search texts"))
 
         when {
             reading.problem != null -> CenteredMessage("The reading library is missing. ${reading.problem}")
@@ -265,6 +243,7 @@ private fun LibraryList(
     ) {
         if (!isSearching) {
             item(key = "quick") { QuickReadingPanel(state, reading, open, Modifier.padding(bottom = 20.dp)) }
+            item(key = "history") { MutedText(reading.historySnapshot.countText) }
             item(key = "continue") { ContinueReadingSection(reading, open) }
         }
 
@@ -282,29 +261,6 @@ private fun LibraryList(
             item(key = "loading") { MoreTextsLoadingIndicator() }
         }
     }
-}
-
-@Composable
-private fun SearchToggleButton(isSearchFieldShown: Boolean, toggle: () -> Unit) {
-    IconButton(onClick = toggle) {
-        Icon(
-            if (isSearchFieldShown) Icons.Outlined.Close else Icons.Outlined.Search,
-            contentDescription = if (isSearchFieldShown) "Close the search" else "Search texts",
-        )
-    }
-}
-
-@Composable
-private fun LibrarySearchField(text: String, change: (String) -> Unit) {
-    OutlinedTextField(
-        value = text,
-        onValueChange = change,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
-        placeholder = { Text("Titles, authors, words, kanji") },
-        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-        singleLine = true,
-        shape = RoundedCornerShape(Radius.control),
-    )
 }
 
 /** Shown while the reading library is being unpacked on the device. */

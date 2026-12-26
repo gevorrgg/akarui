@@ -3,33 +3,42 @@ import { getDisplayedReadings } from '../../content/ContentLibrary.ts';
 import { ALL_CATEGORIES, CATEGORY_NAMES } from '../../core/categories.ts';
 import { withoutOkuriganaDot } from '../../core/kana.ts';
 import type { Settings } from '../../core/settings.ts';
-import { chooseDrawingMode, getTolerance } from '../../questions/drawingJudge.ts';
 import { isPassed } from '../../questions/evaluateAnswer.ts';
-import type { DrawingQuestion, Evaluation, Question } from '../../questions/types.ts';
+import type { Evaluation, Question } from '../../questions/types.ts';
 import type { QuestionStep, Session } from '../../training/Session.ts';
-import type { EngineContext, JudgedAnswer, RunningSession } from '../EngineContext.ts';
-import { getMainSoundOf, presentCardToStudy, presentWord } from '../presentation.ts';
+import { DifficultPractice } from '../../training/DifficultPractice.ts';
+import { WordPractice } from '../../training/WordPractice.ts';
+import { Exam } from '../../training/Exam.ts';
+import { finishExam, elapsedTime } from './exams.ts';
+import { countNewlyReadable } from './statistics.ts';
+import type { EngineContext, JudgedAnswer, RunningSession, PracticeFlow } from '../EngineContext.ts';
+import { getMainSoundOf, presentCardToStudy, presentKanaWord, presentWord } from '../presentation.ts';
 import { collectQuestionResources } from '../questionResources.ts';
 import { describeTrapAdvice, presentExercise } from '../wording.ts';
+import { describeQuestionDrawing } from './drawing.ts';
 
-export function presentProgress(session: Session, judged: JudgedAnswer | null): unknown {
+const INTRODUCTION_LABELS = { guided: 'Guided writing', independent: 'Write from memory', single: 'Quick check', mix: 'Quick check' };
+
+export function presentProgress(session: RunningSession['session'], step: RunningSession['step'], judged: JudgedAnswer | null): unknown {
   const { answeredCount, totalCount } = session.progress;
-  const shownCount = answeredCount + (judged ? 1 : 0);
+  const stage = step.kind === 'question' ? step.introductionCheck : undefined;
+  const shownCount = answeredCount + (judged && !stage ? 1 : 0);
   const share = shownCount / Math.max(1, totalCount);
 
-  return { answeredCount: shownCount, totalCount, share, label: `${shownCount} / ${totalCount}` };
+  return { answeredCount: shownCount, totalCount, share, label: stage ? INTRODUCTION_LABELS[stage] : `${shownCount} / ${totalCount}` };
 }
 
 export function presentStep(context: EngineContext, running: RunningSession): unknown {
   const { session, step } = running;
-  const progress = presentProgress(session, running.judged);
+  const progress = presentProgress(session, step, running.judged);
   const learner = context.requireLearner();
   const { playsAutomatically } = learner.settings.sound;
 
   if (step.kind === 'end') {
     context.running = null;
 
-    return { kind: 'summary', summary: presentSummary(context, session) };
+    const summary = session instanceof Exam ? finishExam(context, session, running.startedAt) : presentSummary(context, session, running);
+    return { kind: 'summary', summary };
   }
 
   if (step.kind === 'introduction') {
@@ -47,12 +56,17 @@ export function presentStep(context: EngineContext, running: RunningSession): un
   }
 
   if (step.kind === 'word-introduction') {
+    const word = !(session instanceof Exam) && session.script === 'kanji' ? presentWord(step.word) : presentKanaWord(step.word);
+    const kanji = [...new Set(step.word.text)].flatMap(symbol => {
+      const card = context.library.find(symbol);
+      return card?.script === 'kanji' && card.meanings.length ? [{ symbol, meaning: card.meanings[0] }] : [];
+    });
     return {
       kind: 'word-introduction',
       progress,
       label: 'New word',
       title: 'Take a good look',
-      word: presentWord(step.word),
+      word: kanji.length ? { ...word, kanji } : word,
       speakNow: playsAutomatically ? step.word.reading : null,
     };
   }
@@ -63,27 +77,27 @@ export function presentStep(context: EngineContext, running: RunningSession): un
 function presentQuestionStep(context: EngineContext, step: QuestionStep, progress: unknown): unknown {
   const learner = context.requireLearner();
   const { exercise, question, isRetry } = step;
-  const drawing = question.kind === 'drawing' ? describeQuestionDrawing(context, question) : null;
+  const drawing = question.kind === 'drawing'
+    ? describeQuestionDrawing(learner.settings.drawing, question, step.introductionCheck === 'independent' || step.isExam === true)
+    : null;
+
+  const presented = context.running?.isQuick && 'timeLimitSeconds' in question
+    ? { ...question, timeLimitSeconds: undefined, instruction: question.kind === 'choice' ? 'Choose the meaning.' : question.instruction }
+    : question;
 
   return {
     kind: 'question',
     progress,
-    title: question.instruction,
+    title: presented.instruction,
     exercise: presentExercise(exercise),
-    question,
+    question: presented,
     isRetry,
+    ...(step.isExam ? { isExam: true } : {}),
+    introductionCheck: step.introductionCheck,
     resources: collectQuestionResources(context.library, learner, question),
     drawing,
     speakNow: chooseOpeningSpeech(question, learner.settings),
   };
-}
-
-function describeQuestionDrawing(context: EngineContext, question: DrawingQuestion): unknown {
-  const { drawing } = context.requireLearner().settings;
-  const mode = chooseDrawingMode(question, drawing.judging);
-  const tolerance = getTolerance(drawing.strictness, question.difficulty);
-
-  return { mode, tolerance, isTraced: question.guidance === 'trace' };
 }
 
 /** A listening question is spoken at once; otherwise only sound that gives nothing away, and only if wanted. */
@@ -108,7 +122,8 @@ export function canBeOverruled(question: Question, { evaluation, hasGivenUp }: J
   return question.kind === 'typing' && !isPassed(evaluation) && !hasGivenUp;
 }
 
-export function presentFeedback(context: EngineContext, session: Session, question: Question, judged: JudgedAnswer): unknown {
+export function presentFeedback(context: EngineContext, session: RunningSession['session'], step: QuestionStep, judged: JudgedAnswer): unknown {
+  const { question } = step;
   const { sound } = context.requireLearner().settings;
   const { evaluation } = judged;
   const hasPassed = isPassed(evaluation);
@@ -119,11 +134,11 @@ export function presentFeedback(context: EngineContext, session: Session, questi
     isPassed: hasPassed,
     correctAnswer,
     explanation: hasPassed ? '' : explainMiss(context, question, evaluation),
-    canBeOverruled: canBeOverruled(question, judged),
+    canBeOverruled: !step.isExam && canBeOverruled(question, judged),
     speakNow: sound.playsAutomatically ? correctAnswer.speech : null,
     soundEffect: chooseSoundEffect(sound.playsEffects, hasPassed),
     evaluation,
-    progress: presentProgress(session, judged),
+    progress: presentProgress(session, step, judged),
   };
 }
 
@@ -195,20 +210,53 @@ function describeConfusion(context: EngineContext, evaluation: Evaluation): stri
   return `You chose ${firstConfusion.given}: ${description}.`;
 }
 
-export function presentSummary(context: EngineContext, session: Session): unknown {
+export function presentSummary(context: EngineContext, session: PracticeFlow, running: RunningSession): unknown {
   const learner = context.requireLearner();
   const { results, introducedCharacters, introducedWords } = session;
   const firstAttempts = results.filter(result => !result.isRetry);
   const correctCount = firstAttempts.filter(result => result.isCorrect).length;
   const missedResults = results.filter(result => !result.isCorrect);
   // The kana an everyday word begins with was not what was missed.
-  const missedSymbols = [...new Set(missedResults.filter(({ exercise }) => !exercise.isAboutEverydayWords).map(result => result.symbol))];
+  const missedSymbols = [...new Set(missedResults.filter(result => !result.wordText && !result.exercise.isAboutEverydayWords).map(result => result.symbol))];
+  const missedWords = [...new Set(missedResults.flatMap(result => result.missedWordTexts ?? result.wordText ?? []))];
+  const details = {
+    isQuick: running.isQuick,
+    accuracyText: firstAttempts.length ? Math.round(100 * correctCount / firstAttempts.length) + '%' : '',
+    durationText: elapsedTime(context.now - running.startedAt),
+    readableWordCount: countNewlyReadable(context, running.learnedBefore),
+    missedWords, exam: null,
+  };
 
   if (results.length === 0) {
+    if (session.isKanaLessonBlockedByLimit) {
+      const disabled = learner.settings.study.newPerDay === 0;
+
+      return {
+        ...details, isEmpty: true,
+        title: disabled ? 'New characters are paused' : 'Daily introduction limit reached',
+        text: disabled
+          ? 'Increase “New characters a day” in Settings to start this lesson.'
+          : 'Come back tomorrow for new kana, or practise a lesson you have already started.',
+        newSymbols: [],
+        newWords: [],
+        missedSymbols: [],
+        categories: [],
+      };
+    }
+
+    if (session instanceof WordPractice) {
+      return { ...details, isEmpty: true, title: 'Words', text: 'Learn a few more characters in this script to practise words.',
+        newSymbols: [], newWords: [], missedSymbols: [], categories: [] };
+    }
+    if (session instanceof DifficultPractice) {
+      return { ...details, isEmpty: true, title: 'No difficult cards yet',
+        text: 'Mark cards to repeat more often, or come back after a few sessions.',
+        newSymbols: [], newWords: [], missedSymbols: [], categories: [] };
+    }
     const wantsOnlyMissed = learner.activeProfile.source === 'missed';
 
     return {
-      isEmpty: true,
+      ...details, isEmpty: true,
       title: wantsOnlyMissed ? 'No weak spots right now' : 'Nothing to ask',
       text: wantsOnlyMissed ? 'You have answered everything well lately.' : 'These settings leave no question that fits. Try another session or more levels.',
       newSymbols: [],
@@ -221,7 +269,7 @@ export function presentSummary(context: EngineContext, session: Session): unknow
   const hasMissedNothing = missedResults.length === 0;
 
   return {
-    isEmpty: false,
+    ...details, isEmpty: false,
     title: `${correctCount} of ${firstAttempts.length} right`,
     text: hasMissedNothing ? 'Nothing missed. Well done.' : 'What you missed will come back soon.',
     newSymbols: introducedCharacters.map(character => character.symbol),

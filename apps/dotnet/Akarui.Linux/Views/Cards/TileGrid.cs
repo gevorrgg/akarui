@@ -5,50 +5,97 @@ using Akarui.Shared.Protocol;
 namespace Akarui.Linux.Views.Cards;
 
 /// <summary>
-/// One scrolling grid of character tiles. Only visible tiles are built, and tiles are reused
-/// while scrolling. Each grid keeps its own cards, so one can slide out while another slides in.
+/// Kana have named rows; the longer kanji and search lists reuse tiles as they scroll.
+/// Each grid keeps its own cards, so one can slide out while another slides in.
 /// </summary>
 public sealed class TileGrid
 {
-    private const int TileSize = 72;
+    internal const int TileSize = 72;
+    internal const int Gap = 8;
 
     private readonly Gtk.StringList symbols = Gtk.StringList.New(null);
     private readonly Dictionary<string, CharacterTile> tilesBySymbol = [];
     private readonly Gtk.GridView grid;
+    private Adw.Clamp? kana;
+    private int availableWidth;
     private readonly Theme theme;
+    private readonly Func<string, Task> openCharacter;
     private readonly Action<Gtk.Widget, Func<string>>? attachPeek;
 
     /// <param name="attachPeek">Lets a tile be held for a look at its character.</param>
     public TileGrid(Theme theme, Func<string, Task> openCharacter, Action<Gtk.Widget, Func<string>>? attachPeek = null)
     {
         this.theme = theme;
+        this.openCharacter = openCharacter;
         this.attachPeek = attachPeek;
         grid = Gtk.GridView.New(Gtk.NoSelection.New(symbols), CreateTileFactory());
         grid.SetMaxColumns(20);
-        grid.SetSingleClickActivate(true);
-        grid.OnActivate += async (_, args) => await OpenTileAsync(args.Position, openCharacter);
+        // Both charts use the same focusable, clickable tile; GridView only recycles it.
         grid.SetTooltipText("Characters");
 
         Scroller = Gtk.ScrolledWindow.New();
         Scroller.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.External);
-        Scroller.SetChild(grid);
         Scroller.SetVexpand(true);
     }
 
     public Gtk.ScrolledWindow Scroller { get; }
 
-    public void Show(IReadOnlyList<CharacterTile> tiles)
+    /// <summary>Keep spare width outside the grid rather than widening the gaps between kanji.</summary>
+    public void Fit(int width)
+    {
+        if (width < TileSize)
+        {
+            return;
+        }
+
+        availableWidth = width;
+        if (kana is not null)
+        {
+            KanaRows.Fit(kana, width);
+            return;
+        }
+
+        var spare = width % (TileSize + Gap);
+        grid.SetMarginStart(spare / 2);
+        grid.SetMarginEnd(spare - spare / 2);
+    }
+
+    public void Show(BrowseState browse)
     {
         tilesBySymbol.Clear();
 
-        foreach (var tile in tiles)
+        foreach (var tile in browse.Tiles)
         {
             tilesBySymbol[tile.Symbol] = tile;
         }
 
-        var newSymbols = tiles.Select(tile => tile.Symbol).ToArray();
-        symbols.Splice(0, symbols.GetNItems(), newSymbols);
+        if (browse.KanaRows is { } rows)
+        {
+            kana = KanaRows.Create(rows, symbol => CreateKanaTile(tilesBySymbol[symbol]));
+            Scroller.SetChild(kana);
+        }
+        else
+        {
+            kana = null;
+            var newSymbols = browse.Tiles.Select(tile => tile.Symbol).ToArray();
+            symbols.Splice(0, symbols.GetNItems(), newSymbols);
+
+            if (grid.GetParent() is null)
+            {
+                Scroller.SetChild(grid);
+            }
+        }
+
+        Fit(availableWidth);
         Scroller.GetVadjustment()?.SetValue(0);
+    }
+
+    private Gtk.Button CreateKanaTile(CharacterTile tile)
+    {
+        var button = CreateTile(() => tile.Symbol);
+        FillTile(button, tile);
+
+        return button;
     }
 
     private Gtk.SignalListItemFactory CreateTileFactory()
@@ -60,46 +107,66 @@ public sealed class TileGrid
         return factory;
     }
 
-    private void SetUpTile(Gtk.ListItem listItem)
+    private Gtk.Button CreateTile(Func<string> currentSymbol)
     {
         var symbol = Gtk.Label.New("");
+        symbol.SetVexpand(true);
         var strength = Gtk.DrawingArea.New();
         strength.SetContentHeight(4);
         strength.SetMarginStart(12);
         strength.SetMarginEnd(12);
 
-        var tile = Ui.Column(4, symbol, strength);
-        tile.AddCssClass("surface");
-        tile.AddCssClass("card-tile");
+        var button = Gtk.Button.New();
+        button.AddCssClass("surface");
+        button.AddCssClass("card-tile");
+        button.SetChild(Ui.Column(4, symbol, strength));
+        button.OnClicked += async (_, _) =>
+        {
+            var selected = currentSymbol();
+            if (selected.Length > 0)
+            {
+                await openCharacter(selected);
+            }
+        };
+        attachPeek?.Invoke(button, currentSymbol);
+
+        return button;
+    }
+
+    private void SetUpTile(Gtk.ListItem listItem)
+    {
+        // Recycled tiles always open the current item, not the one first bound to it.
+        var tile = CreateTile(() => listItem.GetItem() is Gtk.StringObject shown ? shown.GetString() : "");
+        tile.SetHalign(Gtk.Align.Center);
         tile.SetSizeRequest(TileSize, TileSize);
-        tile.SetMarginTop(4);
-        tile.SetMarginBottom(4);
-        tile.SetMarginStart(4);
-        tile.SetMarginEnd(4);
-        symbol.SetVexpand(true);
+        tile.SetMarginTop(Gap / 2);
+        tile.SetMarginBottom(Gap / 2);
+        tile.SetMarginStart(Gap / 2);
+        tile.SetMarginEnd(Gap / 2);
         listItem.SetChild(tile);
-        // The tile is reused while scrolling: the character is the one it shows when it is held.
-        attachPeek?.Invoke(tile, () => listItem.GetItem() is Gtk.StringObject shown ? shown.GetString() : "");
     }
 
     private void BindTile(Gtk.ListItem listItem)
     {
         var symbolText = ((Gtk.StringObject)listItem.GetItem()!).GetString();
-        var isKnownTile = tilesBySymbol.TryGetValue(symbolText, out var tile);
 
-        if (!isKnownTile)
+        if (tilesBySymbol.TryGetValue(symbolText, out var tile))
         {
-            return;
+            FillTile((Gtk.Button)listItem.GetChild()!, tile);
         }
+    }
 
-        var box = (Gtk.Box)listItem.GetChild()!;
+    private void FillTile(Gtk.Button button, CharacterTile tile)
+    {
+        var box = (Gtk.Box)button.GetChild()!;
         var symbol = (Gtk.Label)box.GetFirstChild()!;
         var strength = (Gtk.DrawingArea)symbol.GetNextSibling()!;
 
-        symbol.SetMarkup(Ui.JapaneseMarkup(tile!.Symbol, theme, 34));
+        var fontSize = tile.Symbol.EnumerateRunes().Skip(1).Any() ? 24 : 34;
+        symbol.SetMarkup(Ui.JapaneseMarkup(tile.Symbol, theme, fontSize));
         symbol.SetOpacity(tile.IsIntroduced ? 1 : 0.55);
         strength.SetDrawFunc((_, context, width, height) => DrawStrength(context, width, height, tile));
-        box.SetTooltipText(DescribeTile(tile));
+        button.SetTooltipText(DescribeTile(tile));
     }
 
     private void DrawStrength(Cairo.Context context, int width, int height, CharacterTile tile)
@@ -113,16 +180,6 @@ public sealed class TileGrid
         theme.Good.Use(context);
         context.Rectangle(0, 0, lineWidth, height);
         context.Fill();
-    }
-
-    private async Task OpenTileAsync(uint position, Func<string, Task> openCharacter)
-    {
-        var symbol = symbols.GetString(position);
-
-        if (symbol is not null)
-        {
-            await openCharacter(symbol);
-        }
     }
 
     private static string DescribeTile(CharacterTile tile)

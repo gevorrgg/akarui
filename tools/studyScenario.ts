@@ -108,6 +108,10 @@ export function runStandardScenario(app: HarnessApp): void {
   app.call('engine.describe');
   app.open(true);
   app.call('settings');
+  // A new learner gets hiragana. Choosing kanji skips both alphabets without marking them known.
+  app.call('session.start', { seed: options.seed });
+  app.call('session.close');
+  app.call('settings.change', { group: 'study', key: 'script', value: 'kanji' });
 
   for (let day = 0; day < 5; day++) {
     app.now = SCENARIO_START + day * DAY;
@@ -116,7 +120,12 @@ export function runStandardScenario(app: HarnessApp): void {
   }
 
   app.call('statistics', { metric: 'answers', range: 'week' });
+  app.call('reading.suggest', { studied: ['一'], excerpts: ['一、二、三。', '月。'], kanjiShares: [1, 0] });
   app.call('browse', { script: 'kanji', level: 5, filter: 'all' });
+  // Changing shelves in the library must work before changing the daily study script.
+  app.call('browse', { script: 'hiragana', filter: 'all' });
+  app.call('decks', { script: 'hiragana' });
+  app.call('decks', { script: 'katakana', search: 'kya' });
   app.call('character', { symbol: '日' });
   app.call('settings.change', { group: 'card', key: 'readingOrder', value: 'kun-first' });
   app.call('character', { symbol: '日' });
@@ -128,6 +137,50 @@ export function runStandardScenario(app: HarnessApp): void {
   app.call('text.to-kana', { text: 'Kyou no shinn', isFinished: true });
   editSessionTypes(app, options);
   app.call('backup.export');
+
+  // Exercise the native runtimes' date parsing and settings validation without duplicating the
+  // whole five-day export in the vectors. Old files have neither words nor sync metadata.
+  const earlierBackup = {
+    app: 'fude', version: 2, exportedAt: new Date(app.now).toISOString(), characters: [],
+    general: { version: 2, days: app.saved.general!.days, settings: {}, profiles: [{ id: 'smart' }] },
+  };
+  app.call('backup.inspect', { text: JSON.stringify(earlierBackup) });
+  app.send('backup.import', { text: JSON.stringify({ ...earlierBackup, reviews: [null] }) });
+  studyKanaRow(app);
+}
+
+/** Replay a compound kana lesson, including one failed check, on each native JavaScript runtime. */
+function studyKanaRow(app: HarnessApp): void {
+  app.now += DAY;
+  app.call('settings.change', { group: 'study', key: 'script', value: 'hiragana' });
+  const library = app.call('decks');
+  const combined = library.levels.find((group: { level: number }) => group.level === 8);
+  const lesson = app.call('deck', { id: combined.decks[0].id });
+  const symbols = lesson.kanji.map(({ symbol }: { symbol: string }) => symbol);
+  let step = app.call('session.start', { symbols, seed: 7 });
+  let shouldMiss = true;
+
+  while (step.kind === 'introduction' || step.introductionCheck) {
+    if (step.introductionCheck) {
+      const missesChoice = shouldMiss && step.introductionCheck === 'single';
+      const answer = missesChoice
+        ? step.question.options.find((option: { value: string }) => option.value !== step.question.solution).value
+        : createAnswer(app, step.question);
+      app.call('session.answer', { answer, milliseconds: 3000 });
+      if (missesChoice) {
+        shouldMiss = false;
+      }
+    }
+
+    step = app.call('session.continue');
+  }
+
+  app.call('session.close');
+  app.call('deck', { id: lesson.id });
+  // The same lesson now starts its voiced row, without introducing the base row again.
+  app.call('session.start', { symbols, seed: 8 });
+  app.call('session.close');
+  app.call('deck', { id: 'kana-katakana-kya' });
 }
 
 /** The Exercises section: copy a session type, change it, study with it, refuse a broken one, delete it. */

@@ -14,7 +14,7 @@ struct FolderSync {
         return try folderUrl.bookmarkData(options: Self.bookmarkCreationOptions, includingResourceValuesForKeys: nil, relativeTo: nil)
     }
 
-    func sync(engine: EngineConnection, bookmark: Data, deviceId: String) async throws -> SyncResult {
+    func sync(engine: EngineConnection, bookmark: Data, deviceId: String, onProgressChanged: @Sendable () async throws -> Void) async throws -> SyncResult {
         let folderUrl = try Self.resolve(bookmark)
         let isAccessible = folderUrl.startAccessingSecurityScopedResource()
         defer { Self.stopAccessing(folderUrl, ifStarted: isAccessible) }
@@ -24,6 +24,10 @@ struct FolderSync {
         let texts = JSONValue(otherDeviceTexts)
 
         let result = try await engine.send("sync.merge", ["texts": texts], as: SyncResult.self)
+        // The merge is already committed locally even if publishing this device's file fails.
+        if result.hasChanges {
+            try await onProgressChanged()
+        }
         try writeOwnFile(in: folderUrl, named: ownFileName, text: result.deviceFileText)
 
         return result

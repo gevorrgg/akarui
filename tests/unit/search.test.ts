@@ -13,6 +13,16 @@ beforeAll(async () => {
   library = await loadLibrary();
 });
 
+test('indexed Cards lookup matches a full scan without loading study levels', () => {
+  const app = new HarnessApp(SCENARIO_START);
+  app.open();
+  for (const search of ['water', 'Hesitating ', 'hesitation', 'kyo', 'きゃ', 'ツ', '山水', 'constructor', 'たべる', 'お']) {
+    const page = app.call('browse', { search });
+    const symbols = page.tiles.map((tile: { symbol: string }) => tile.symbol);
+    expect(symbols.sort(), search).toEqual(searchCharacters(library, search).sort());
+  }
+});
+
 describe('English stems', () => {
   test('follow the examples of the Porter algorithm', () => {
     const examples: Record<string, string> = {
@@ -50,7 +60,7 @@ describe('searching by meaning', () => {
   test('in Lessons finds the lessons with such a kanji, and still finds a word while it is being typed', () => {
     const app = new HarnessApp(SCENARIO_START);
     app.open(true);
-    const matchesOf = (search: string) => app.call('decks', { search }).results.map(({ matches }: { matches: string }) => matches).join('');
+    const matchesOf = (search: string) => app.call('decks', { script: 'kanji', search }).results.map(({ matches }: { matches: string }) => matches).join('');
 
     expect(matchesOf('hesitation')).toContain('躊');
     expect(matchesOf('hesit')).toContain('躊');

@@ -87,7 +87,8 @@ struct SessionScreen: View {
     /// Every new step gets a fresh identity, so it slides in even when it looks like the last one.
     private func stepIdentity(_ step: SessionStep) -> String {
         let answeredCount = step.progress?.answeredCount ?? 0
-        return "\(step.kind)|\(answeredCount)|\(step.question?.symbol ?? step.card?.symbol ?? step.word?.text ?? "")|\(step.isRetry)"
+        let subject = step.question?.symbol ?? step.card?.symbol ?? step.word?.text ?? ""
+        return "\(step.kind)|\(step.introductionCheck ?? "")|\(answeredCount)|\(subject)|\(step.isRetry)"
     }
 
     private var stepTransition: AnyTransition {
@@ -129,10 +130,12 @@ private struct SessionTopBar: View {
             .accessibilityLabel("End the session")
             .help("End the session (Esc)")
 
-            ProgressLine(share: progress?.share ?? 0)
-
-            MutedText(progress?.label ?? "", size: 13)
-                .monospacedDigit()
+            if let progress {
+                ProgressLine(share: progress.share)
+                MutedText(progress.label, size: 13).monospacedDigit()
+            } else {
+                Spacer()
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -219,7 +222,7 @@ private struct AnswerBar: View {
                 .buttonStyle(.textAction)
                 .disabled(session.isBusy)
         } else if step.isSummary {
-            Button("Done") { navigator.showLearn() }
+            Button("Done") { navigator.closeSession() }
                 .buttonStyle(.primary)
                 .keyboardShortcut(.defaultAction)
         }
@@ -231,19 +234,43 @@ private struct AnswerBar: View {
 }
 
 private struct SummaryView: View {
-    @Environment(\.akarui) private var akarui
+    @Environment(Navigator.self) private var navigator
     let summary: SessionSummary
 
     var body: some View {
         VStack(spacing: 14) {
-            PageTitle(summary.title).multilineTextAlignment(.center)
+            PageTitle(summary.exam == nil && !summary.isEmpty ? "Session Complete" : summary.title).multilineTextAlignment(.center)
+            if let exam = summary.exam {
+                ExamResults(exam: exam, duration: summary.durationText)
+            } else if !summary.isEmpty {
+                Text(summary.accuracyText).font(.largeTitle.bold()).monospacedDigit()
+                Text(summary.title + " · " + summary.durationText).font(.headline)
+            }
             MutedText(summary.text).multilineTextAlignment(.center)
 
             SymbolGroup(title: "New", symbols: summary.newSymbols)
             WordGroup(title: "New words", words: summary.newWords)
-            SymbolGroup(title: "To look at again", symbols: summary.missedSymbols)
+            if summary.exam == nil {
+                if summary.readableWordCount > 0 {
+                    Text("\(summary.readableWordCount) more words you can now read")
+                }
+                SymbolGroup(title: "Needs more practice", symbols: summary.missedSymbols)
+                WordGroup(title: "Words to revisit", words: summary.missedWords)
+                if !summary.missedSymbols.isEmpty {
+                    Button("Review Mistakes") { navigator.startSession(onlySymbols: summary.missedSymbols) }
+                        .buttonStyle(.bordered)
+                }
+                if !summary.missedWords.isEmpty {
+                    Button("Review Missed Words") { navigator.startSession(focus: SessionFocus(words: summary.missedWords)) }
+                        .buttonStyle(.bordered)
+                }
+                if !summary.isEmpty {
+                    Button("Continue Learning") { navigator.startSession() }.buttonStyle(.bordered)
+                    ReadingSuggestion(summary: summary)
+                }
+            }
 
-            if !summary.categories.isEmpty {
+            if !summary.isQuick && !summary.categories.isEmpty {
                 Heading("By kind of question")
 
                 ForEach(summary.categories, id: \.category) { category in

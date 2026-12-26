@@ -6,6 +6,9 @@ namespace Akarui.Shared.Protocol;
 /// <summary>A labelled engine choice: a category of exercises with what it trains, a skill, a difficulty…</summary>
 public sealed record NamedChoice(string Value, string Label, string Description = "");
 
+/// <summary>The original mix for this session type. It is never part of the profile being edited.</summary>
+public sealed record ProfileRecommendations(int RecallShare, IReadOnlyDictionary<string, int> CategoryShares);
+
 /// <summary>
 /// One session type as the pages edit it, kept as the JSON the engine sent so that fields a newer engine
 /// adds survive an edit here. Every change is saved at once; the engine refuses anything a session
@@ -26,6 +29,9 @@ public sealed class SessionTypeEditing
         this.saved = saved;
         this.failed = failed;
         profile = JsonNode.Parse(detail.GetProperty("profile").GetRawText())!.AsObject();
+        Recommended = detail.TryGetProperty("recommended", out var recommended)
+            ? recommended.Deserialize<ProfileRecommendations>(AkaruiJson.Options)
+            : null;
         IsBuiltIn = detail.TryGetProperty("isBuiltIn", out var builtIn) && builtIn.GetBoolean();
         Categories = Read(detail.GetProperty("categories"));
         Skills = Read(detail.GetProperty("skills"));
@@ -33,6 +39,7 @@ public sealed class SessionTypeEditing
     }
 
     public bool IsBuiltIn { get; }
+    public ProfileRecommendations? Recommended { get; }
     public IReadOnlyList<NamedChoice> Categories { get; }
     public IReadOnlyList<NamedChoice> Skills { get; }
     public string Id => Text("id", "");

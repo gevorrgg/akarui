@@ -193,4 +193,5 @@ struct ReaderProfileResult: Decodable, Sendable {
 
     let characters: [Character]
     let strongStrength: Double
+    var knownWords: [String]? = nil
 }

@@ -18,6 +18,9 @@ final class EngineConnection: @unchecked Sendable {
     private var context: JSContext!
     private var engine: JSValue!
     private var lastException: String?
+    private var hasAudio = false
+    private var needsReload = false
+    private var libraryPages = LibraryPages()
 
     private init(progress: ProgressDatabase, bundle: Bundle) {
         self.progress = progress
@@ -48,20 +51,58 @@ final class EngineConnection: @unchecked Sendable {
     /// changes have been saved. The recorded scenario every platform replays goes through here.
     func sendRaw(_ requestText: String) async throws -> JSONValue {
         try await onEngineQueue {
-            try self.respond(to: requestText)
+            try self.reloadIfNeeded()
+            return try self.respond(to: requestText)
         }
     }
 
     /// Sends a request and returns its result, after its changes have been saved.
     func send(_ command: String, _ arguments: [String: JSONValue] = [:]) async throws -> JSONValue {
         try await onEngineQueue {
-            try self.handle(command, arguments: arguments)
+            try self.reloadIfNeeded()
+            return try self.handle(command, arguments: arguments)
         }
     }
 
     func send<Result: Decodable>(_ command: String, _ arguments: [String: JSONValue] = [:], as type: Result.Type) async throws -> Result {
         let result = try await send(command, arguments)
         return try EngineCoding.decode(type, from: result)
+    }
+
+    func lessons(script: String, search: String = "") async throws -> DeckLibrary {
+        let request: LibraryPages.Request = ["script": .string(script), "search": .string(search)]
+        return try await onEngineQueue {
+            try self.reloadIfNeeded()
+            return try self.libraryPages.readLessons(request) { try self.readPage("decks", request) }
+        }
+    }
+
+    func cards(_ request: LibraryPages.Request) async throws -> BrowseState {
+        try await onEngineQueue {
+            try self.reloadIfNeeded()
+            return try self.libraryPages.readCards(request) { try self.readPage("browse", request) }
+        }
+    }
+
+    /// Both library commands are pure reads. Decode the typed page directly instead of
+    /// constructing thousands of JSONValue nodes, serializing them and decoding again.
+    private func readPage<Page: Decodable>(_ command: String, _ arguments: LibraryPages.Request) throws -> Page {
+        let request = try requestText(command, arguments)
+        let response = try EngineCoding.decoder.decode(PageResponse<Page>.self, from: invoke(request))
+        // Even a future protocol change that emits a write must go through the usual
+        // transaction. A write replaces the cache, so the previous page cannot be reused.
+        try saveChanges(response.changes)
+        guard response.ok, let page = response.result else {
+            throw readError(response.error ?? .null)
+        }
+        return page
+    }
+
+    private struct PageResponse<Page: Decodable>: Decodable {
+        let ok: Bool
+        let result: Page?
+        let error: JSONValue?
+        let changes: [JSONValue]
     }
 
     private func onEngineQueue<Value: Sendable>(_ work: @escaping @Sendable () throws -> Value) async throws -> Value {
@@ -75,6 +116,7 @@ final class EngineConnection: @unchecked Sendable {
     // Loading
 
     private func load() throws {
+        libraryPages = LibraryPages()
         guard let bundleUrl = bundle.url(forResource: "akarui-engine", withExtension: "js") else {
             throw EngineError(code: "internal", message: "The engine is missing from the app.")
         }
@@ -109,7 +151,14 @@ final class EngineConnection: @unchecked Sendable {
         }
 
         let readReviews: @convention(block) () -> String = { [unowned self] in
-            (try? self.readReviewsAsJson()) ?? "[]"
+            do {
+                return try self.readReviewsAsJson()
+            } catch {
+                // Never let a backup or merge mistake an unreadable history for an empty one.
+                let context = JSContext.current()
+                context?.exception = JSValue(newErrorFromMessage: error.localizedDescription, in: context)
+                return ""
+            }
         }
 
         return ["readContent": readContent, "readReviews": readReviews]
@@ -152,30 +201,55 @@ final class EngineConnection: @unchecked Sendable {
 
     // Requests
 
-    private func handle(_ command: String, arguments: [String: JSONValue]) throws -> JSONValue {
+    /// SQLite rolled back the write, but JavaScript already advanced the learner and session.
+    /// Start with a fresh engine before the next request, retrying if the database is still unavailable.
+    private func reloadIfNeeded() throws {
+        guard needsReload else { return }
+
+        let savedProgress = try readSavedProgress(hasAudio: hasAudio)
+        try load()
+        _ = try handle("open", arguments: savedProgress)
+        needsReload = false
+    }
+
+    private func requestText(_ command: String, _ arguments: [String: JSONValue]) throws -> String {
         var request = arguments
         request["command"] = .string(command)
         request["now"] = .number(Self.currentMilliseconds())
+        return try encodeAsText(.object(request))
+    }
 
-        let response = try respond(to: try encodeAsText(.object(request)))
+    private func handle(_ command: String, arguments: [String: JSONValue]) throws -> JSONValue {
+        let response = try respond(to: requestText(command, arguments))
         let isSuccessful = response["ok"]?.boolValue ?? false
 
         guard isSuccessful else {
             throw readError(response["error"] ?? .null)
         }
 
+        if command == "open" || command == "audio.set" {
+            hasAudio = arguments["hasAudio"]?.boolValue ?? false
+        }
+
         return response["result"] ?? .null
+    }
+
+    private func invoke(_ requestText: String) throws -> Data {
+        let response = engine.invokeMethod("handle", withArguments: [requestText])?.toString() ?? ""
+        try throwIfJavaScriptFailed()
+        return Data(response.utf8)
     }
 
     /// Hands one request to the engine and saves the changes it reports, all or nothing.
     private func respond(to requestText: String) throws -> JSONValue {
-        let responseText = engine.invokeMethod("handle", withArguments: [requestText])?.toString() ?? ""
-        try throwIfJavaScriptFailed()
-
-        let response = try decodeText(responseText)
-        try saveChanges(response["changes"]?.arrayValue ?? [])
-
-        return response
+        do {
+            let response = try EngineCoding.decoder.decode(JSONValue.self, from: invoke(requestText))
+            try saveChanges(response["changes"]?.arrayValue ?? [])
+            return response
+        } catch {
+            needsReload = true
+            throw error
+        }
     }
 
     private func saveChanges(_ changes: [JSONValue]) throws {
@@ -183,8 +257,14 @@ final class EngineConnection: @unchecked Sendable {
             return
         }
 
-        let progressChanges = try changes.map(ProgressChange.read)
-        try progress.applyTogether(progressChanges)
+        do {
+            let progressChanges = try changes.map(ProgressChange.read)
+            try progress.applyTogether(progressChanges)
+            libraryPages = LibraryPages()
+        } catch {
+            needsReload = true
+            throw error
+        }
     }
 
     private func readError(_ error: JSONValue) -> EngineError {

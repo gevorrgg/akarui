@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
 import app.akarui.android.protocol.DifficultCard
 import app.akarui.android.protocol.RepeatsState
+import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.JapaneseText
@@ -32,7 +33,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DifficultCardsRow(repeats: RepeatsState, open: () -> Unit) {
     SettingsGroup("") {
-        LinkRow("Difficult cards", "Repeated more often, and often missed", value = "${repeats.marked.size}", icon = difficultCardsIcon(), open = open)
+        LinkRow("Difficult cards", "Marked, often missed and confused", value = "${repeats.practiceSymbols.size}", icon = difficultCardsIcon(), open = open)
     }
 }
 
@@ -41,7 +42,7 @@ internal fun DifficultCardsRow(repeats: RepeatsState, open: () -> Unit) {
  * learner often misses, which the app suggests but never marks by itself.
  */
 @Composable
-internal fun DifficultCardsPage(state: AppState, repeats: RepeatsState, navigator: Navigator) {
+internal fun DifficultCardsPage(state: AppState, repeats: RepeatsState, navigator: Navigator, pins: PinActions) {
     val scope = rememberCoroutineScope()
 
     fun repeatMoreOften(card: DifficultCard, isRepeated: Boolean) {
@@ -53,6 +54,16 @@ internal fun DifficultCardsPage(state: AppState, repeats: RepeatsState, navigato
         }
     }
 
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+            if (repeats.practiceSymbols.isEmpty()) MutedText("No difficult cards yet.")
+            else LinkButton("Practise all (${repeats.practiceSymbols.size})", onClick = {
+                navigator.startSession(focus = SessionFocus(quickId = "difficult"))
+            })
+        }
+        PinButton("difficult", "Difficult Cards", pins)
+    }
+    ConfusedCards(state, repeats.confused, navigator)
     MarkedCards(repeats.marked, navigator, unmark = { card -> repeatMoreOften(card, false) })
     OftenMissedCards(repeats.suggested, navigator, mark = { card -> repeatMoreOften(card, true) })
 }

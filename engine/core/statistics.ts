@@ -1,7 +1,7 @@
 import type { ContentLibrary } from '../content/ContentLibrary.ts';
 import type { KanjiLevel } from '../content/types.ts';
 import { ALL_LEVELS } from '../content/ContentLibrary.ts';
-import { DAY } from './dates.ts';
+import { DAY, getLocalDayNumber } from './dates.ts';
 import type { ReviewRecord } from './learnerData.ts';
 import type { Learner } from './Learner.ts';
 import { average, sum } from './numbers.ts';
@@ -29,12 +29,13 @@ export function getRetentionRate(reviews: ReviewRecord[]): number | null {
   return outcomes.length > 0 ? average(outcomes) : null;
 }
 
-export function getAccuracy(learner: Learner): number | null {
+/** Count questions, not skill reviews: an answer can produce zero, one or several reviews. */
+export function getAnswerTotals(learner: Learner): { answerCount: number; accuracy: number | null } {
   const days = Object.values(learner.days);
   const answerCount = sum(days.map(day => day.answerCount));
   const correctCount = sum(days.map(day => day.correctCount));
 
-  return answerCount > 0 ? correctCount / answerCount : null;
+  return { answerCount, accuracy: answerCount > 0 ? correctCount / answerCount : null };
 }
 
 export function getTotalTime(learner: Learner): number {
@@ -97,6 +98,7 @@ export function getDifficultCharacters(learner: Learner, count: number): Difficu
 /** How many characters come due on each of the next days. The first entry includes everything overdue. */
 export function getReviewForecast(learner: Learner, now: number, dayCount: number, getNextReview: (symbol: string) => number | null): number[] {
   const counts = Array.from({ length: dayCount }, () => 0);
+  const today = getLocalDayNumber(now);
 
   for (const symbol of learner.introducedSymbols) {
     const nextReview = getNextReview(symbol);
@@ -105,7 +107,7 @@ export function getReviewForecast(learner: Learner, now: number, dayCount: numbe
       continue;
     }
 
-    const dayIndex = Math.max(0, Math.floor((nextReview - now) / DAY));
+    const dayIndex = Math.max(0, getLocalDayNumber(nextReview) - today);
 
     if (dayIndex < dayCount) {
       counts[dayIndex] += 1;

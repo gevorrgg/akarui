@@ -67,6 +67,37 @@ public static class Motion
         storyboard.Begin();
     }
 
+    /// <summary>
+    /// Fade a newly built, opaque page body over its predecessor. When the learner switches
+    /// again mid-fade, earlier pages keep their current opacity rather than flashing back in.
+    /// </summary>
+    public static void CrossfadeTo(Grid host, UIElement next, bool animates)
+    {
+        var previous = host.Children.ToList();
+        host.Children.Add(next);
+
+        if (!animates || previous.Count == 0)
+        {
+            RemoveAll(host, previous);
+
+            return;
+        }
+
+        foreach (var page in previous)
+        {
+            page.IsHitTestVisible = false;
+        }
+
+        next.Opacity = 0;
+        var fade = new DoubleAnimation { From = 0, To = 1, Duration = TimeSpan.FromMilliseconds(180) };
+        Storyboard.SetTarget(fade, next);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(fade);
+        storyboard.Completed += (_, _) => RemoveAll(host, previous);
+        storyboard.Begin();
+    }
+
     /// <summary>Slides an element in place, for content whose data changed under it.</summary>
     public static void SlideIn(UIElement element, SlideDirection direction, bool animates)
     {

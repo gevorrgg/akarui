@@ -58,6 +58,8 @@ struct Reader: View {
                     ReaderTextHeader(document: document, textSize: textSize)
                         .padding(.bottom, 12)
 
+                    ReadingPractice(text: document.summary)
+
                     ForEach(document.paragraphs) { paragraph in
                         ReaderParagraph(paragraph: paragraph, textSize: textSize, furiganaMode: furiganaMode,
                                         learner: reading.profile, openCharacter: openCharacter)

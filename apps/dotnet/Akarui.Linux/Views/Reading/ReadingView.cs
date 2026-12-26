@@ -17,8 +17,7 @@ namespace Akarui.Linux.Views;
 public sealed partial class ReadingView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
     private readonly Adw.NavigationView navigation = Adw.NavigationView.New();
-    private readonly Gtk.SearchBar searchBar = Gtk.SearchBar.New();
-    private readonly Gtk.SearchEntry searchEntry = Gtk.SearchEntry.New();
+    private PageHeader pageHeader = null!;
     private readonly Gtk.Box quickPanelHost = Ui.Column(0);
     private readonly Gtk.Box continueHost = Ui.Column(0);
     private readonly Gtk.Label libraryTitle = Ui.Text("Library", "title-text");
@@ -93,8 +92,7 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
 
         if (isControl && key == Gdk.Constants.KEY_f && Reading.Library is not null)
         {
-            searchBar.SetSearchMode(true);
-            searchEntry.GrabFocus();
+            pageHeader.Open();
 
             return true;
         }
@@ -120,27 +118,14 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
     {
         var header = Navigator.CreateHeaderBar("Reading");
 
-        var searchButton = Gtk.ToggleButton.New();
-        searchButton.SetIconName(Ui.Icons.Search);
-        searchButton.SetTooltipText("Search Texts (Ctrl+F)");
-        searchButton.BindProperty("active", searchBar, "search-mode-enabled", GObject.BindingFlags.Bidirectional | GObject.BindingFlags.SyncCreate);
-        header.PackEnd(searchButton);
-
-        searchEntry.SetPlaceholderText("Titles, authors, words, kanji");
-        searchEntry.SetHexpand(true);
-        var searchClamp = Adw.Clamp.New();
-        searchClamp.SetMaximumSize(560);
-        searchClamp.SetChild(searchEntry);
-        searchBar.SetChild(searchClamp);
-        searchBar.ConnectEntry(searchEntry);
-        searchEntry.OnSearchChanged += (_, _) => SearchSoon(searchEntry.GetText().Trim());
+        pageHeader = new PageHeader(header, "Search Texts", "Titles, authors, words, kanji", Theme.UsesAnimations);
+        pageHeader.Entry.OnSearchChanged += (_, _) => SearchSoon(pageHeader.Entry.GetText().Trim());
 
         pageContent = Ui.Column(0, content);
         pageContent.SetVexpand(true);
 
         var toolbar = Adw.ToolbarView.New();
-        toolbar.AddTopBar(header);
-        toolbar.AddTopBar(searchBar);
+        toolbar.AddTopBar(pageHeader.Widget);
         toolbar.SetContent(pageContent);
 
         return Adw.NavigationPage.New(toolbar, "Reading");
@@ -278,15 +263,16 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
     private void ShowContinueReading()
     {
         Ui.RemoveAllChildren(continueHost);
-        var unfinished = Reading.Recent.Where(entry => entry.FinishedAt is null).Take(4).ToList();
+        var unfinished = Reading.HistorySnapshot.NewestFirst.Where(entry => entry.FinishedAt is null).Take(4).ToList();
 
-        if (unfinished.Count == 0 || Reading.Library is null)
+        if (Reading.Library is null)
         {
             continueHost.SetVisible(false);
 
             return;
         }
 
+        continueHost.Append(Ui.Muted(Reading.HistorySnapshot.CountText));
         var group = Adw.PreferencesGroup.New();
         group.SetTitle("Continue Reading");
 
@@ -295,7 +281,11 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
             group.Add(ContinueReadingRow(entry));
         }
 
-        continueHost.Append(group);
+        if (unfinished.Count > 0)
+        {
+            continueHost.Append(group);
+        }
+
         continueHost.SetMarginBottom(10);
         continueHost.SetVisible(true);
     }

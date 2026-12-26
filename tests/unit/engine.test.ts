@@ -3,7 +3,8 @@
  * saved only through the changes it reports.
  */
 import { readFileSync } from 'node:fs';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { getPerfectAnswer } from '../../engine/questions/evaluateAnswer.ts';
 import { HarnessApp, loadEngineBundle } from '../../tools/engineHarness.ts';
 import { recordStandardScenario, VECTORS_PATH } from '../../tools/buildEngineVectors.ts';
 import { DAY, SCENARIO_START, studyOneSession, type ScenarioOptions } from '../../tools/studyScenario.ts';
@@ -16,6 +17,7 @@ const STUDY: ScenarioOptions = { seed: 3, stepLimit: 50, givesUpEvery: 3, marksK
 function createOpenedApp(startTime = SCENARIO_START): HarnessApp {
   const app = new HarnessApp(startTime);
   app.open(true);
+  app.call('settings.change', { group: 'study', key: 'script', value: 'kanji' });
 
   return app;
 }
@@ -36,7 +38,11 @@ function reopen(app: HarnessApp): HarnessApp {
 function skipCards(app: HarnessApp, firstStep: any): any {
   let step = firstStep;
 
-  while (step.kind === 'introduction' || step.kind === 'word-introduction') {
+  while (step.kind === 'introduction' || step.kind === 'word-introduction' || step.introductionCheck) {
+    if (step.introductionCheck) {
+      app.call('session.answer', { answer: getPerfectAnswer(step.question) });
+    }
+
     step = app.call('session.continue');
   }
 
@@ -71,7 +77,7 @@ describe('the engine bundle', () => {
     const home = app.open(true);
 
     expect(home.hasStarted).toBe(false);
-    expect(home.script).toBe('kanji');
+    expect(home.script).toBe('hiragana');
     expect(app.saved.general?.version).toBe(4);
   });
 
@@ -122,7 +128,7 @@ describe('studying through the engine', () => {
 
     expect(home.hasStarted).toBe(true);
     expect(statistics.totals.startedCount).toBe(app.saved.characters.size);
-    expect(statistics.totals.reviewCount).toBe(app.saved.reviews.length);
+    expect(statistics.totals.reviewCount).toBe(home.today.answerCount);
   });
 
   it('answers with one right answer, one line of explanation and no ratings', () => {
@@ -167,6 +173,46 @@ describe('studying through the engine', () => {
     studyOneSession(second, STUDY);
 
     expect(JSON.stringify(second.exchanges)).toBe(JSON.stringify(first.exchanges));
+  });
+});
+
+describe('progress', () => {
+  it('counts answers across days, including questions that log no skills or several skills', () => {
+    const app = createOpenedApp();
+    skipCards(app, app.call('session.start', { exerciseId: 'everyday-word-recall', seed: 4 }));
+    app.call('session.answer', { hasGivenUp: true });
+    app.call('session.close');
+    expect(app.saved.reviews).toHaveLength(0);
+    expect(app.call('statistics').totals).toMatchObject({ reviewCount: 1, accuracy: 0 });
+
+    app.now += DAY;
+    skipCards(app, app.call('session.start', { exerciseId: 'card-recall', symbols: ['日'], seed: 4 }));
+    app.call('session.answer', { answer: { meaning: true, on: true, kun: true } });
+    app.call('session.close');
+    expect(app.saved.reviews).toHaveLength(3);
+    expect(reopen(app).call('statistics').totals).toMatchObject({ reviewCount: 2, accuracy: 0.5 });
+  });
+
+  it('shows the first review at midnight as tomorrow, even before a short or long day', () => {
+    vi.stubEnv('TZ', 'America/New_York');
+
+    try {
+      for (const evening of [new Date(2026, 2, 7, 23, 45), new Date(2026, 9, 31, 23, 45)]) {
+        const app = createOpenedApp(evening.getTime());
+        skipCards(app, app.call('session.start', { exerciseId: 'type-meaning', symbols: ['日'], seed: 4 }));
+        app.call('session.answer', { answer: 'day' });
+        app.call('session.close');
+
+        const midnight = new Date(evening).setHours(24, 0, 0, 0);
+        const detail = app.call('character', { symbol: '日' });
+        expect(detail.skills).toContainEqual(expect.objectContaining({ skill: 'meaning', nextReview: 'tomorrow', nextReviewAt: midnight }));
+        expect(app.call('statistics').forecast.slice(0, 3)).toEqual([
+          { label: 'Today', count: 0 }, { label: 'Sunday', count: 1 }, { label: 'Monday', count: 0 },
+        ]);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 
@@ -315,7 +361,10 @@ describe('session types', () => {
         continue;
       }
 
-      asked.add(step.exercise.id);
+      if (!step.introductionCheck) {
+        asked.add(step.exercise.id);
+      }
+
       app.call('session.answer', { answer: null, hasGivenUp: true, milliseconds: 3000 });
       step = app.call('session.continue');
     }

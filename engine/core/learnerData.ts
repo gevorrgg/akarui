@@ -1,9 +1,10 @@
 /** What is saved about a learner, and how data from earlier versions is brought up to date. */
 import type { PreferredReadings } from '../content/ContentLibrary.ts';
-import type { KanjiLevel } from '../content/types.ts';
+import type { KanjiLevel, Script } from '../content/types.ts';
 import { completeRightDayCount, type Memory } from './memory.ts';
 import { createBuiltInProfiles, createProfile, DEFAULT_PROFILE_ID, isBuiltInProfile, type TrainingProfile } from './profiles.ts';
 import { completeSettings, type Settings } from './settings.ts';
+import type { ExamEntry, ExamPreferences } from './exams.ts';
 import type { Skill } from './skills.ts';
 
 export const DATA_VERSION = 4;
@@ -26,8 +27,11 @@ export interface WordProgress {
   shownAt: number;
   /** How well the word is read. Null until it has been asked. */
   reading: Memory | null;
-  /** How well the meaning of an everyday kana word is known. Null until it has been asked, and for words with kanji. */
+  /** How well the meaning is known, independently of being able to read it. */
   meaning: Memory | null;
+  /** Older progress has neither. A written answer never substitutes for a listening test, or vice versa. */
+  listening?: Memory;
+  writing?: Memory;
   /** On how many different days it was read right with nothing to choose from. */
   unaidedDayCount: number;
   /** The last of those days ("2026-12-23"), or empty. */
@@ -38,6 +42,14 @@ export interface WordProgress {
 export interface RepeatMark {
   isMarked: boolean;
   changedAt: number;
+}
+
+/** The position preserves the order of a whole lesson added in one step. Null records a removal. */
+export interface ListChange {
+  changedAt: number;
+  position: number | null;
+  /** Reordering existing symbols does not mean adding them again. */
+  orderedAt?: number;
 }
 
 export interface DayActivity {
@@ -84,11 +96,23 @@ export interface GeneralData {
   decks: CustomDeck[];
   /** By character. A removed mark stays as isMarked: false, so that other devices learn about it. */
   repeatMarks: Record<string, RepeatMark>;
+  /** Local dashboard and dialog choices. Missing in backups from before Quick Practice. */
+  practicePins?: string[];
+  examPreferences?: ExamPreferences;
+  exams?: ExamEntry[];
+  /** Latest observed confusion, keyed by the two symbols in stable order. */
+  confusedAt?: Record<string, number>;
+  /** A time with no matching deck or profile is a deletion. Older files have no edit times. */
+  deckChangedAt?: Record<string, number>;
+  profileChangedAt?: Record<string, number>;
+  listChanges?: Record<string, ListChange>;
 }
 
 /** A deck of the learner's own: only symbols, so progress stays with each character. */
 export interface CustomDeck {
   id: string;
+  /** Lessons saved without a script predate kana lessons and always contain kanji. */
+  script?: Script;
   name: string;
   description: string;
   symbols: string;
@@ -198,15 +222,20 @@ export interface VersionOneData {
 export function isVersionOneData(value: unknown): value is VersionOneData {
   const candidate = value as VersionOneData | null;
 
-  return candidate?.v === 1 && typeof candidate.mem === 'object';
+  return candidate?.v === 1 && !!candidate.mem && typeof candidate.mem === 'object' && !Array.isArray(candidate.mem)
+    && Array.isArray(candidate.log);
 }
 
 export function isExportFile(value: unknown): value is ExportFile {
   const candidate = value as ExportFile | null;
-  const hasExpectedShape = Array.isArray(candidate?.characters) && typeof candidate?.general === 'object';
+  const hasExpectedShape = Array.isArray(candidate?.characters) && !!candidate.general
+    && typeof candidate.general === 'object' && !Array.isArray(candidate.general)
+    && typeof candidate.exportedAt === 'string' && Number.isFinite(Date.parse(candidate.exportedAt))
+    && (Array.isArray(candidate.words) || (candidate.version < 4 && candidate.words === undefined))
+    && (Array.isArray(candidate.reviews) || (candidate.version < 4 && candidate.reviews === undefined));
 
   const version: number = candidate?.version ?? 0;
-  const isKnownVersion = version >= OLDEST_EXPORT_VERSION && version <= DATA_VERSION;
+  const isKnownVersion = Number.isInteger(version) && version >= OLDEST_EXPORT_VERSION && version <= DATA_VERSION;
 
   const isFromThisApp = candidate?.app === APP_NAME || candidate?.app === FORMER_APP_NAME;
 

@@ -90,7 +90,7 @@ public static class ReaderTextFrame
         {
             var link = Gtk.LinkButton.NewWithLabel(provenance.TextUrl, provenance.SourceName);
             link.SetHalign(Gtk.Align.Start);
-            link.SetMarginStart(-10);
+            link.AddCssClass("reading-source");
             source.Append(link);
         }
 

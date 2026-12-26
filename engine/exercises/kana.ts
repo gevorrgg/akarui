@@ -2,7 +2,7 @@ import type { Character, Word } from '../content/types.ts';
 import { getNearMisses, toHiragana, toKatakana } from '../core/kana.ts';
 import type { AnswerOption } from '../questions/types.ts';
 import {
-  chooseOtherCharacters, chooseOtherWords, chooseWord, FEWEST_WRONG_OPTIONS, getWrongOptionCount,
+  chooseOtherCharacters, chooseOtherWords, chooseWord, chooseWrongWordReadings, WRONG_OPTION_COUNT,
 } from './distractors.ts';
 import { createCharacterOption, createWordMeaningOption, describeMeaning } from './options.ts';
 import { getKanaSpeech } from './readings.ts';
@@ -17,6 +17,13 @@ const OTHER_SPELLINGS: Record<string, string[]> = {
   しゃ: ['sya'], しゅ: ['syu'], しょ: ['syo'], ちゃ: ['tya'], ちゅ: ['tyu'], ちょ: ['tyo'],
   じゃ: ['ja', 'zya', 'jya'], じゅ: ['zyu', 'jyu'], じょ: ['zyo', 'jyo'],
 };
+
+/** A sound has the same accepted spellings in a lesson and in an exam. */
+export function otherKanaSpellings(character: Character): string[] {
+  const alternatives = OTHER_SPELLINGS[toHiragana(character.symbol)] ?? [];
+
+  return [...alternatives, character.symbol];
+}
 
 /** ぢ, づ and を cannot be told from じ, ず and お by ear. */
 export function hasUniqueSound(character: Character): boolean {
@@ -47,9 +54,9 @@ function getCounterpart(context: ExerciseContext, character: Character): Charact
 function createSoundQuestion(isSpoken: boolean): Exercise['generate'] {
   return (context, character, { skill, difficulty }) => {
     const similarity = Math.max(difficulty, 0.4);
-    const others = chooseOtherSounds(context, character, getWrongOptionCount(difficulty), similarity);
+    const others = chooseOtherSounds(context, character, WRONG_OPTION_COUNT, similarity);
 
-    if (others.length < FEWEST_WRONG_OPTIONS) {
+    if (others.length < WRONG_OPTION_COUNT) {
       return null;
     }
 
@@ -86,9 +93,9 @@ export const kanaExercises: Exercise[] = [
     evidence: 0.6,
     targetSkills: ['recognition'],
     generate(context, character, { skill, difficulty }) {
-      const others = chooseOtherSounds(context, character, getWrongOptionCount(difficulty), difficulty);
+      const others = chooseOtherSounds(context, character, WRONG_OPTION_COUNT, difficulty);
 
-      if (others.length < FEWEST_WRONG_OPTIONS) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -130,17 +137,16 @@ export const kanaExercises: Exercise[] = [
     name: 'Spot the kana',
     category: 'recognition',
     description: 'A grid of similar kana. Tap the one that was asked for.',
-    trains: 'Telling look-alikes such as シ and ツ apart',
+    trains: 'Telling similar kana apart',
     scripts: KANA_ONLY,
     answerMode: 'choosing',
     cognitiveLoad: 2,
     evidence: 0.75,
     targetSkills: ['recognition'],
-    generate(context, character, { skill, difficulty }) {
-      const crowdSize = difficulty < 0.5 ? 5 : 8;
-      const others = chooseOtherSounds(context, character, crowdSize, 1);
+    generate(context, character, { skill }) {
+      const others = chooseOtherSounds(context, character, WRONG_OPTION_COUNT, 1);
 
-      if (others.length < crowdSize) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -213,8 +219,6 @@ export const kanaExercises: Exercise[] = [
     evidence: 1,
     targetSkills: ['recognition'],
     generate(_context, character, { skill }) {
-      const otherSpellings = OTHER_SPELLINGS[toHiragana(character.symbol)] ?? [];
-
       return {
         kind: 'typing',
         symbol: character.symbol,
@@ -223,7 +227,7 @@ export const kanaExercises: Exercise[] = [
         prompt: { kind: 'card', symbol: character.symbol, askedRow: null, showsRows: false },
         input: 'romaji',
         solution: character.romaji,
-        alsoAccepted: [...otherSpellings, character.symbol],
+        alsoAccepted: otherKanaSpellings(character),
         speech: getKanaSpeech(character.symbol),
       };
     },
@@ -324,12 +328,11 @@ export const kanaExercises: Exercise[] = [
     targetSkills: ['listening', 'vocabulary'],
     needsAudio: true,
     needsWords: true,
-    generate(context, character, { skill, difficulty }) {
-      const isKatakana = character.script === 'katakana';
+    generate(context, character, { skill }) {
       const word = chooseWord(context, character, candidate => {
         const hiragana = toHiragana(candidate.reading);
 
-        return isReadable(candidate) && !hiragana.includes('ー') && getNearMisses(hiragana).size >= FEWEST_WRONG_OPTIONS;
+        return isReadable(candidate) && !hiragana.includes('ー');
       });
 
       if (!word) {
@@ -337,12 +340,12 @@ export const kanaExercises: Exercise[] = [
       }
 
       const nearMisses = context.random.shuffle([...getNearMisses(toHiragana(word.reading))]);
-      const wrongCount = Math.min(3, getWrongOptionCount(difficulty));
-      const wrongOptions = nearMisses.slice(0, wrongCount).map(([reading, trap]): AnswerOption => {
-        const spelling = isKatakana ? toKatakana(reading) : reading;
+      const wrongOptions = chooseWrongWordReadings(context, word.text, nearMisses);
 
-        return { value: spelling, label: spelling, style: 'kana', trap };
-      });
+      if (wrongOptions.length < WRONG_OPTION_COUNT) {
+        return null;
+      }
+
       const correctOption: AnswerOption = { value: word.text, label: word.text, style: 'kana' };
 
       return {
@@ -380,9 +383,11 @@ export const kanaExercises: Exercise[] = [
         return null;
       }
 
-      const others = chooseOtherWords(context, character, word, getWrongOptionCount(difficulty), difficulty);
+      // A meaning option also reveals its Japanese spelling in the feedback.
+      const others = chooseOtherWords(context, character, word, WRONG_OPTION_COUNT, difficulty,
+        candidate => candidate.text === toKatakana(candidate.text));
 
-      if (others.length < FEWEST_WRONG_OPTIONS) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 

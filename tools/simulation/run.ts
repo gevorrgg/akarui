@@ -1,7 +1,7 @@
 /**
  * Studies 90 simulated days with an engine, for weak, medium and strong people and several seeds:
  *
- *   node tools/simulation/run.ts [folder of the engine] [new characters a day] [weak | medium | strong | poor-hand]
+ *   node tools/simulation/run.ts [folder] [new per day] [weak | medium | strong | poor-hand | all] [kanji | hiragana | katakana]
  *
  * The folder is this project unless another checkout is named, such as an older version to compare
  * with. A simulation finds piled-up reviews and gaps in the plan. It does not prove that people learn better.
@@ -26,9 +26,14 @@ const newPerDay = Number(process.argv[3] ?? 10);
 const engine = await loadEngine(root);
 
 const onlyPerson = process.argv[4];
+const script = process.argv[5] ?? 'kanji';
 
-for (const person of PEOPLE.filter(({ name }) => onlyPerson === undefined || name === onlyPerson)) {
-  const results = SEEDS.map(seed => studyDays(engine, person, seed, DAY_COUNT, newPerDay));
+if (script !== 'kanji' && script !== 'hiragana' && script !== 'katakana') {
+  throw new Error('Choose kanji, hiragana or katakana.');
+}
+
+for (const person of PEOPLE.filter(({ name }) => !onlyPerson || onlyPerson === 'all' || name === onlyPerson)) {
+  const results = SEEDS.map(seed => studyDays(engine, person, seed, DAY_COUNT, newPerDay, script));
 
   console.log([
     person.name.padEnd(9),

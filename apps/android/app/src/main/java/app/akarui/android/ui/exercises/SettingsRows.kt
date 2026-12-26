@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import app.akarui.android.protocol.NamedChoice
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.MutedText
+import app.akarui.android.ui.components.SliderRecommendation
 import app.akarui.android.ui.theme.Akarui
 import kotlin.math.roundToInt
 
@@ -140,7 +141,16 @@ internal fun NumberStepper(title: String, value: Int, range: IntRange, step: Int
 
 /** A slider from its minimum to 100 that saves when it is let go, with its value beside the title. */
 @Composable
-internal fun PercentSlider(title: String, detail: String, value: Int, minimum: Int = 0, step: Int, format: (Int) -> String, commit: (Int) -> Unit) {
+internal fun PercentSlider(
+    title: String,
+    detail: String,
+    value: Int,
+    recommended: Int,
+    minimum: Int = 0,
+    step: Int,
+    format: (Int) -> String,
+    commit: (Int) -> Unit,
+) {
     // A Material slider counts the stops between its ends, not the steps.
     val stopsBetweenEnds = (100 - minimum) / step - 1
     val sliderState = remember(value, minimum, step) { SliderState(value.toFloat(), stopsBetweenEnds, minimum.toFloat()..100f) }
@@ -163,6 +173,10 @@ internal fun PercentSlider(title: String, detail: String, value: Int, minimum: I
             },
             modifier = Modifier.semantics { contentDescription = title },
         )
+        // The original weights already add up to 100. Only the learner's current mix needs scaling.
+        SliderRecommendation(if (recommended < minimum) "$recommended% (off)" else "$recommended%") {
+            if (value != recommended) commit(recommended)
+        }
     }
 }
 

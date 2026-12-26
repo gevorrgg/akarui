@@ -37,8 +37,14 @@ public sealed class EngineConnection : IDisposable
     private readonly Thread worker;
     private readonly ProgressDatabase database;
     private readonly Func<long> readClock;
+    private HomeState? homePage;
+    private readonly Dictionary<string, DeckLibrary> lessonPages = [];
+    private readonly Dictionary<(string Script, int Level, string Filter), BrowseState> cardPages = [];
+    private long libraryMinute;
     private Engine? javaScript;
     private JsValue handleFunction = JsValue.Undefined;
+    private bool hasAudio;
+    private bool needsReload;
 
     private EngineConnection(ProgressDatabase database, Func<long> readClock)
     {
@@ -57,16 +63,36 @@ public sealed class EngineConnection : IDisposable
         Func<long>? readClock = null)
     {
         var connection = await LoadAsync(files, database, timeZone ?? TimeZoneInfo.Local, readClock);
-        var savedProgress = await connection.RunOnWorker(database.LoadProgress);
-        var home = await connection.SendAsync<HomeState>("open", new
+
+        try
+        {
+            var home = await connection.RunOnWorker(() => connection.OpenSavedProgress(hasAudio));
+
+            return (connection, home);
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
+    private HomeState OpenSavedProgress(bool audioAvailable)
+    {
+        var savedProgress = database.LoadProgress();
+        var home = Handle("open", new
         {
             characters = savedProgress.Characters,
             words = savedProgress.Words,
             general = savedProgress.General,
-            hasAudio,
+            hasAudio = audioAvailable,
         });
 
-        return (connection, home);
+        RefreshMinute();
+        homePage = home.Deserialize<HomeState>(AkaruiJson.Options)
+            ?? throw new EngineException("internal", "open returned nothing.");
+
+        return homePage;
     }
 
     /// <summary>Loads the engine without opening it. Tests that replay recorded requests use this.</summary>
@@ -93,8 +119,23 @@ public sealed class EngineConnection : IDisposable
         javaScript.Execute(bundle);
         javaScript.SetValue("readContentFile", new Func<string, string>(fileName => ReadContentFile(files.ContentDirectory, fileName)));
         javaScript.SetValue("readSavedReviews", new Func<string>(database.ReadReviewsAsJson));
-        javaScript.Execute("var akaruiEngine = AkaruiEngine.create({ readContent: readContentFile, readReviews: readSavedReviews });");
-        handleFunction = javaScript.GetValue("akaruiEngine").Get("handle");
+        handleFunction = CreateHandle(javaScript);
+    }
+
+    private static JsValue CreateHandle(Engine runtime)
+    {
+        return runtime.Evaluate("AkaruiEngine.create({ readContent: readContentFile, readReviews: readSavedReviews })").Get("handle");
+    }
+
+    /// <summary>
+    /// A rolled-back write leaves the learner and any session ahead of SQLite. Start a fresh learner
+    /// before accepting more work. If opening fails too, the next request will try again.
+    /// </summary>
+    private void ReloadAfterFailedWrite()
+    {
+        handleFunction = CreateHandle(javaScript!);
+        OpenSavedProgress(hasAudio);
+        needsReload = false;
     }
 
     /// <summary>Only plain file names are read, and only from the content folder.</summary>
@@ -116,12 +157,70 @@ public sealed class EngineConnection : IDisposable
         return RunOnWorker(() => Handle(command, arguments));
     }
 
-    public async Task<Result> SendAsync<Result>(string command, object? arguments = null)
+    public Task<Result> SendAsync<Result>(string command, object? arguments = null)
     {
-        var result = await SendAsync(command, arguments);
+        // Large question resources, progress charts and character details are decoded off the UI thread.
+        return RunOnWorker(() => Handle(command, arguments).Deserialize<Result>(AkaruiJson.Options)
+            ?? throw new EngineException("internal", $"{command} returned nothing."));
+    }
 
-        return result.Deserialize<Result>(AkaruiJson.Options)
+    /// <summary>Opening the engine already describes Learn. Reuse that answer until progress, audio or the minute changes.</summary>
+    public Task<HomeState> GetHomeAsync() => RunOnWorker(() =>
+    {
+        RefreshMinute();
+        return homePage ??= Handle("home", null).Deserialize<HomeState>(AkaruiJson.Options)
+            ?? throw new EngineException("internal", "home returned nothing.");
+    });
+
+    /// <summary>Opening Lessons and switching its script use the same complete library for that script.</summary>
+    public Task<DeckLibrary> GetLessonsAsync(string script, string search = "") =>
+        RunOnWorker(() => ReadLibraryPage("decks", new { script, search }, search, lessonPages, script));
+
+    /// <summary>Opening Cards and switching back to a previous selection reuse the same tiles.</summary>
+    public Task<BrowseState> GetCardsAsync(string script, int level, string filter, string search = "") =>
+        RunOnWorker(() => ReadLibraryPage("browse", new { script, level, filter, search }, search, cardPages, (script, level, filter)));
+
+    /// <summary>
+    /// Keep only ordinary pages, never arbitrary searches. Even a cache hit goes through the worker:
+    /// any preceding write must invalidate it first. Refresh at the minute boundary as strengths age.
+    /// </summary>
+    private Page ReadLibraryPage<Key, Page>(string command, object arguments, string search, Dictionary<Key, Page> pages, Key selection)
+        where Key : notnull
+        where Page : class
+    {
+        RefreshMinute();
+
+        if (search.Length == 0 && pages.TryGetValue(selection, out var previous))
+        {
+            return previous;
+        }
+
+        var page = Handle(command, arguments).Deserialize<Page>(AkaruiJson.Options)
             ?? throw new EngineException("internal", $"{command} returned nothing.");
+
+        if (search.Length == 0)
+        {
+            pages[selection] = page;
+        }
+
+        return page;
+    }
+
+    private void RefreshMinute()
+    {
+        var minute = readClock() / 60_000;
+        if (minute != libraryMinute)
+        {
+            ClearLibraryPages();
+            libraryMinute = minute;
+        }
+    }
+
+    private void ClearLibraryPages()
+    {
+        homePage = null;
+        lessonPages.Clear();
+        cardPages.Clear();
     }
 
     /// <summary>For the shared test vectors: sends a complete request as it is.</summary>
@@ -136,7 +235,7 @@ public sealed class EngineConnection : IDisposable
         request["command"] = command;
         request["now"] = readClock();
 
-        var response = HandleRaw(request.ToJsonString());
+        var response = HandleRaw(request.ToJsonString(), request);
         var isSuccessful = response.GetProperty("ok").GetBoolean();
 
         if (!isSuccessful)
@@ -152,7 +251,7 @@ public sealed class EngineConnection : IDisposable
     }
 
     /// <summary>Hands the request to the engine and saves the changes it reports. Returns the whole response.</summary>
-    private JsonElement HandleRaw(string requestJson)
+    private JsonElement HandleRaw(string requestJson, JsonObject? request = null)
     {
         if (javaScript is null)
         {
@@ -163,7 +262,34 @@ public sealed class EngineConnection : IDisposable
 
         using var document = JsonDocument.Parse(responseJson);
         var response = document.RootElement.Clone();
-        database.Apply(response.GetProperty("changes"));
+
+        var changes = response.GetProperty("changes");
+
+        if (changes.GetArrayLength() > 0)
+        {
+            ClearLibraryPages();
+        }
+
+        try
+        {
+            database.Apply(changes);
+        }
+        catch
+        {
+            needsReload = true;
+            throw;
+        }
+
+        if (response.GetProperty("ok").GetBoolean())
+        {
+            request ??= JsonNode.Parse(requestJson)!.AsObject();
+
+            if (request["command"]!.GetValue<string>() is "open" or "audio.set")
+            {
+                ClearLibraryPages();
+                hasAudio = request["hasAudio"]?.GetValueKind() == JsonValueKind.True;
+            }
+        }
 
         return response;
     }
@@ -176,6 +302,11 @@ public sealed class EngineConnection : IDisposable
         {
             try
             {
+                if (needsReload)
+                {
+                    ReloadAfterFailedWrite();
+                }
+
                 completion.SetResult(action());
             }
             catch (Exception exception)

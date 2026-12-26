@@ -42,7 +42,7 @@ public sealed class ChoiceView : QuestionView
 
         var column = Ui.Column(Theme.Gap * 1.5, promptArea);
 
-        if (question.TimeLimitSeconds is int seconds)
+        if (question.TimeLimitSeconds is int seconds && seconds > 0)
         {
             timeBar = new TimeBar(seconds, Theme, async () => await SubmitAsync(Answers.Choice(null)));
             column.Children.Add(timeBar);

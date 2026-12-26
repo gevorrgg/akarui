@@ -344,6 +344,18 @@ actor ReadingLibrary {
 
     // Opening a text
 
+    /// Read only the selected text's vocabulary, in batches, without decompressing other stories.
+    func lemmas(in text: ReadingTextSummary) throws -> [String] {
+        let identifiers = try profiles(ids: [text.id], withVocabulary: true)[text.id]?.vocabulary.map(\.id) ?? []
+        var words: [String] = []
+        for part in identifiers.chunked(into: 400) {
+            let marks = part.map { _ in "?" }.joined(separator: ",")
+            try file.query("SELECT DISTINCT lemma FROM vocabulary WHERE is_content_word = 1 AND id IN (\(marks))",
+                           part.map { .integer(Int64($0)) }) { row in words.append(row.text(0)) }
+        }
+        return words
+    }
+
     func vocabulary(id: Int) throws -> ReadingVocabulary? {
         var found: ReadingVocabulary?
         try file.query("SELECT id, lemma, reading, part_of_speech, gloss, is_akarui_word, is_common, kanji FROM vocabulary WHERE id = ?", [.integer(Int64(id))]) { row in

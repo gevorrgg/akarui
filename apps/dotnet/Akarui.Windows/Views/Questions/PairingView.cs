@@ -17,38 +17,38 @@ public sealed class PairingView : QuestionView
     private readonly Dictionary<string, Pair> pairsById;
     private readonly Dictionary<string, Button> leftButtons = [];
     private readonly Dictionary<string, Button> rightButtons = [];
-    private readonly HashSet<string> matchedIds = [];
-    private readonly HashSet<string> mistakenIds = [];
+    private readonly PairingSelections selections;
     private (string Side, string Id)? selected;
     private readonly List<Button> rejectedButtons = [];
-    private readonly StackPanel leftColumn = Ui.Column(10);
-    private readonly StackPanel rightColumn = Ui.Column(10);
+    private readonly Grid board = new() { ColumnSpacing = 14, RowSpacing = 10 };
 
     public PairingView(QuestionContext context) : base(context)
     {
         question = (PairingQuestion)context.Question;
+        selections = new PairingSelections(context.Step.IsExam);
         pairsById = question.Pairs.ToDictionary(pair => pair.Id);
 
-        foreach (var id in question.LeftOrder)
-        {
-            var button = CreateTile(CreateLeftContent(id, showsReadings: question.ShowsReadings), "left", id);
-            leftButtons[id] = button;
-            leftColumn.Children.Add(button);
-        }
-
-        foreach (var id in question.RightOrder)
-        {
-            var button = CreateTile(CreateRightContent(id), "right", id);
-            rightButtons[id] = button;
-            rightColumn.Children.Add(button);
-        }
-
-        var board = new Grid { ColumnSpacing = 14 };
+        // Equal columns give long labels room to wrap. Both buttons grow with the taller label.
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
         board.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         board.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid.SetColumn(rightColumn, 1);
-        board.Children.Add(leftColumn);
-        board.Children.Add(rightColumn);
+
+        for (var row = 0; row < question.LeftOrder.Count; row++)
+        {
+            var leftId = question.LeftOrder[row];
+            var rightId = question.RightOrder[row];
+            var left = CreateTile(CreateLeftContent(leftId, question.ShowsReadings), "left", leftId);
+            var right = CreateTile(CreateRightContent(rightId), "right", rightId);
+            leftButtons[leftId] = left;
+            rightButtons[rightId] = right;
+            board.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(left, row);
+            Grid.SetRow(right, row);
+            Grid.SetColumn(right, 1);
+            board.Children.Add(left);
+            board.Children.Add(right);
+        }
+
         Content = board;
     }
 
@@ -59,13 +59,25 @@ public sealed class PairingView : QuestionView
         if (question.LeftIsMarkup)
         {
             var segments = FuriganaMarkup.Parse(left);
-            var word = Furigana.Create(segments, Theme, Ui.TitleSize, showsReadings);
-            word.HorizontalAlignment = HorizontalAlignment.Center;
 
-            return word;
+            if (showsReadings && segments.Any(segment => segment.Reading is not null))
+            {
+                var word = Furigana.Create(segments, Theme, Ui.TitleSize);
+                word.CentersLines = true;
+
+                return word;
+            }
+
+            // Even unannotated words like ビューティフル come through the markup exercise.
+            // A normal Japanese label can wrap inside the word, unlike a single ruby segment.
+            left = string.Concat(segments.Select(segment => segment.Text));
         }
 
-        return Ui.Japanese(left, Theme, Ui.HeadlineSize);
+        var size = question.LeftIsMarkup ? Ui.TitleSize : Ui.HeadlineSize;
+        var text = Ui.Japanese(left, Theme, size);
+        text.TextAlignment = TextAlignment.Center;
+
+        return text;
     }
 
     private TextBlock CreateRightContent(string id)
@@ -83,7 +95,9 @@ public sealed class PairingView : QuestionView
         {
             Content = content,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Center,
             MinHeight = Theme.RowHeight + 14,
             Padding = new Thickness(12, 8, 12, 8),
             CornerRadius = new CornerRadius(Theme.OptionRadius),
@@ -121,7 +135,7 @@ public sealed class PairingView : QuestionView
 
     private async Task ChooseAsync(string side, string id)
     {
-        var isUnavailable = IsAnswered || matchedIds.Contains(id);
+        var isUnavailable = IsAnswered || selections.IsUsed(side, id);
 
         if (isUnavailable)
         {
@@ -141,16 +155,32 @@ public sealed class PairingView : QuestionView
         var previous = selected!.Value;
         Unselect();
 
-        if (previous.Id == id)
+        var leftId = side == "left" ? id : previous.Id;
+        var rightId = side == "right" ? id : previous.Id;
+
+        if (!selections.TryPair(leftId, rightId, pairsById[rightId].Right))
         {
-            await MatchAsync(id);
+            Reject(leftButtons[leftId], rightButtons[rightId]);
 
             return;
         }
 
-        var leftId = side == "left" ? id : previous.Id;
-        mistakenIds.Add(leftId);
-        Reject(ButtonOf(side, id), ButtonOf(previous.Side, previous.Id));
+        if (Context.Step.IsExam)
+        {
+            // Do not reveal whether the selection was right while there are tiles left.
+            leftButtons[leftId].IsEnabled = false;
+            rightButtons[rightId].IsEnabled = false;
+        }
+        else
+        {
+            Paint(leftButtons[leftId], Theme.GoodSoft, Theme.Good);
+            Paint(rightButtons[rightId], Theme.GoodSoft, Theme.Good);
+        }
+
+        if (selections.Count == question.Pairs.Count)
+        {
+            await SubmitAsync(selections.Answer());
+        }
     }
 
     private Button ButtonOf(string side, string id) => side == "left" ? leftButtons[id] : rightButtons[id];
@@ -164,26 +194,12 @@ public sealed class PairingView : QuestionView
 
     private void Unselect()
     {
-        if (selected is (string side, string id) && !matchedIds.Contains(id))
+        if (selected is (string side, string id))
         {
             Paint(ButtonOf(side, id), Theme.Surface, Theme.Ghost);
         }
 
         selected = null;
-    }
-
-    private async Task MatchAsync(string id)
-    {
-        matchedIds.Add(id);
-        Paint(leftButtons[id], Theme.GoodSoft, Theme.Good);
-        Paint(rightButtons[id], Theme.GoodSoft, Theme.Good);
-
-        var isComplete = matchedIds.Count == question.Pairs.Count;
-
-        if (isComplete)
-        {
-            await SubmitAsync(Answers.Pairing(mistakenIds));
-        }
     }
 
     private void Reject(params Button[] buttons)
@@ -212,20 +228,20 @@ public sealed class PairingView : QuestionView
         foreach (var id in question.LeftOrder)
         {
             var button = leftButtons[id];
+            button.IsEnabled = true;
             button.IsHitTestVisible = false;
             button.Content = CreateLeftContent(id, showsReadings: true);
             Paint(button, Theme.GoodSoft, Theme.Good);
         }
 
         // Each partner moves next to its pair, so the result reads row by row.
-        rightColumn.Children.Clear();
-
-        foreach (var id in question.LeftOrder)
+        for (var row = 0; row < question.LeftOrder.Count; row++)
         {
-            var button = rightButtons[id];
+            var button = rightButtons[question.LeftOrder[row]];
+            button.IsEnabled = true;
             button.IsHitTestVisible = false;
             Paint(button, Theme.GoodSoft, Theme.Good);
-            rightColumn.Children.Add(button);
+            Grid.SetRow(button, row);
         }
     }
 }

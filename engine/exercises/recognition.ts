@@ -1,6 +1,6 @@
 import { withoutOkuriganaDot } from '../core/kana.ts';
 import type { CardRow } from '../questions/types.ts';
-import { chooseOtherCharacters, chooseOtherReadings, FEWEST_WRONG_OPTIONS, getWrongOptionCount, hasDistinctMeaning } from './distractors.ts';
+import { chooseOtherCharacters, chooseOtherReadings, hasDistinctMeaning, WRONG_OPTION_COUNT } from './distractors.ts';
 import { createCharacterOption, createMeaningOption, describeMeaning } from './options.ts';
 import { getCardReadings, getMainSound } from './readings.ts';
 import { EVERY_SCRIPT, KANJI_ONLY, type Exercise } from './types.ts';
@@ -11,14 +11,6 @@ function getSecondsToDecide(difficulty: number): number {
   }
 
   return difficulty < 0.7 ? 5 : 3.5;
-}
-
-function getCrowdSize(difficulty: number): number {
-  if (difficulty < 0.35) {
-    return 5;
-  }
-
-  return difficulty < 0.7 ? 8 : 11;
 }
 
 export const recognitionExercises: Exercise[] = [
@@ -34,10 +26,9 @@ export const recognitionExercises: Exercise[] = [
     evidence: 0.6,
     targetSkills: ['recognition', 'meaning'],
     generate(context, character, { skill, difficulty }) {
-      const wrongCount = getWrongOptionCount(difficulty);
-      const others = chooseOtherCharacters(context, character, wrongCount, difficulty, hasDistinctMeaning(character));
+      const others = chooseOtherCharacters(context, character, WRONG_OPTION_COUNT, difficulty, hasDistinctMeaning(character));
 
-      if (others.length < FEWEST_WRONG_OPTIONS) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -67,11 +58,10 @@ export const recognitionExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['recognition', 'meaning'],
     generate(context, character, { skill, difficulty }) {
-      const wrongCount = getWrongOptionCount(difficulty);
       const similarity = Math.max(difficulty, 0.4);
-      const others = chooseOtherCharacters(context, character, wrongCount, similarity, hasDistinctMeaning(character));
+      const others = chooseOtherCharacters(context, character, WRONG_OPTION_COUNT, similarity, hasDistinctMeaning(character));
 
-      if (others.length < FEWEST_WRONG_OPTIONS) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -89,10 +79,11 @@ export const recognitionExercises: Exercise[] = [
     },
   },
   {
+    // Keep the former binary exercise's ID for saved practice plans.
     id: 'true-false',
-    name: 'True or false',
+    name: 'Quick match',
     category: 'recognition',
-    description: 'A kanji is paired with a meaning. Decide whether they belong together before the time runs out.',
+    description: 'Match a kanji to its meaning before time runs out.',
     trains: 'Automatic recognition, without time to reason it out',
     scripts: KANJI_ONLY,
     answerMode: 'choosing',
@@ -101,30 +92,23 @@ export const recognitionExercises: Exercise[] = [
     targetSkills: ['recognition'],
     generate(context, character, { skill, difficulty }) {
       const similarity = Math.max(difficulty, 0.5);
-      const [other] = chooseOtherCharacters(context, character, 1, similarity, hasDistinctMeaning(character));
+      const others = chooseOtherCharacters(context, character, WRONG_OPTION_COUNT, similarity, hasDistinctMeaning(character));
 
-      if (!other) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
-
-      const isTrue = context.random.chance(0.5);
-      const shownMeaning = describeMeaning(isTrue ? character.meanings : other.meanings);
 
       return {
         kind: 'choice',
         symbol: character.symbol,
         skill,
-        instruction: 'Do these belong together?',
-        prompt: { kind: 'pair', symbol: character.symbol, text: shownMeaning },
-        options: [
-          { value: 'true', label: 'True', style: 'text' },
-          { value: 'false', label: 'False', style: 'text' },
-        ],
-        solution: String(isTrue),
+        instruction: 'Choose the meaning before time runs out.',
+        prompt: { kind: 'card', symbol: character.symbol, askedRow: 'meaning', showsRows: false },
+        options: context.random.shuffle([character, ...others]).map(createMeaningOption),
+        solution: character.symbol,
         layout: 'list',
         timeLimitSeconds: getSecondsToDecide(difficulty),
         speech: getMainSound(context, character),
-        note: isTrue ? undefined : `${other.symbol} means “${describeMeaning(other.meanings)}”.`,
       };
     },
   },
@@ -139,11 +123,10 @@ export const recognitionExercises: Exercise[] = [
     cognitiveLoad: 2,
     evidence: 0.75,
     targetSkills: ['recognition'],
-    generate(context, character, { skill, difficulty }) {
-      const crowdSize = getCrowdSize(difficulty);
-      const others = chooseOtherCharacters(context, character, crowdSize, 1, hasDistinctMeaning(character));
+    generate(context, character, { skill }) {
+      const others = chooseOtherCharacters(context, character, WRONG_OPTION_COUNT, 1, hasDistinctMeaning(character));
 
-      if (others.length < crowdSize) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -172,9 +155,9 @@ export const recognitionExercises: Exercise[] = [
     evidence: 0.6,
     targetSkills: ['recognition'],
     generate(context, character, { skill, difficulty }) {
-      const others = chooseOtherCharacters(context, character, getWrongOptionCount(difficulty), 1);
+      const others = chooseOtherCharacters(context, character, WRONG_OPTION_COUNT, 1);
 
-      if (others.length < FEWEST_WRONG_OPTIONS) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 

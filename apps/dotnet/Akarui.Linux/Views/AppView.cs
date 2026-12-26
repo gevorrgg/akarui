@@ -54,7 +54,7 @@ public abstract class AppView(AppState app, INavigator navigator)
     protected static Adw.ToolbarView WithHeader(Adw.HeaderBar header, Gtk.Widget content)
     {
         var toolbar = Adw.ToolbarView.New();
-        toolbar.AddTopBar(header);
+        toolbar.AddTopBar(PageHeader.Balanced(header));
         toolbar.SetContent(content);
         toolbar.SetTopBarStyle(Adw.ToolbarStyle.Flat);
 

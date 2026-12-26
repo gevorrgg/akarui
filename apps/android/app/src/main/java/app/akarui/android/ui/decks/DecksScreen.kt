@@ -10,21 +10,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import app.akarui.android.AppState
+import app.akarui.android.ui.LibraryCache
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.sideSlide
 import app.akarui.android.ui.theme.Akarui
 
 /**
- * Decks: the deck library. One level at a time (N5 to Advanced), its decks as rows, the learner's own
- * decks above them; search finds decks by name, topic, related words, meaning or the kanji itself.
+ * Lessons for the current script, one JLPT level or kana group at a time.
  * A deck opens as a page of its own, and Back returns here as it was.
  */
 @Composable
-fun DecksScreen(state: AppState, navigator: Navigator) {
-    var openedDeckId by rememberSaveable { mutableStateOf<String?>(null) }
+internal fun DecksScreen(state: AppState, navigator: Navigator, cache: LibraryCache) {
+    val script = state.libraryScript
+    var openedDeckId by rememberSaveable(script) { mutableStateOf<String?>(null) }
+    // Each kana chart keeps its group during a switch, separately from the saved JLPT level.
+    var kanaGroups by rememberSaveable { mutableStateOf<Map<String, Int>>(emptyMap()) }
     /** Goes up whenever a deck of the learner's own is made, changed or deleted, so the library reloads. */
     var decksVersion by remember { mutableIntStateOf(0) }
     val usesAnimations = Akarui.appearance.usesAnimations
+
+    fun lessonChanged() {
+        cache.lessons.remove(script)
+        decksVersion += 1
+    }
 
     BackHandler(enabled = openedDeckId != null) { openedDeckId = null }
 
@@ -40,9 +48,13 @@ fun DecksScreen(state: AppState, navigator: Navigator) {
             DeckLibraryPage(
                 state = state,
                 decksVersion = decksVersion,
+                script = script,
+                cache = cache,
+                chosenKanaGroups = kanaGroups,
+                chooseKanaGroup = { chosen -> kanaGroups = kanaGroups + (script to chosen) },
                 open = { openedDeckId = it },
                 created = { newDeckId ->
-                    decksVersion += 1
+                    lessonChanged()
                     openedDeckId = newDeckId
                 },
             )
@@ -52,9 +64,9 @@ fun DecksScreen(state: AppState, navigator: Navigator) {
                 navigator = navigator,
                 deckId = deckId,
                 back = { openedDeckId = null },
-                changed = { decksVersion += 1 },
+                changed = ::lessonChanged,
                 deleted = {
-                    decksVersion += 1
+                    lessonChanged()
                     openedDeckId = null
                 },
             )

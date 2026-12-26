@@ -60,7 +60,7 @@ public static class PeekText
     /// <summary>"40 kanji (16 more) · 12 learned · 3 learning · in My list"</summary>
     public static string DeckSummary(DeckDetail detail)
     {
-        var count = detail.Count == 1 ? "1 kanji" : $"{detail.Count} kanji";
+        var count = detail.CountText ?? DeckWording.KanjiCount(detail.Count);
 
         if (detail.Count > ShownKanji)
         {

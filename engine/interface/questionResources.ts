@@ -3,7 +3,7 @@ import type { ContentLibrary } from '../content/ContentLibrary.ts';
 import { isKanji } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
 import type { Prompt, Question } from '../questions/types.ts';
-import { presentCard, presentStrokes, presentWord, type CardPresentation, type StrokePresentation, type WordPresentation } from './presentation.ts';
+import { presentCard, presentKanaWord, presentStrokes, presentWord, type CardPresentation, type StrokePresentation, type WordPresentation } from './presentation.ts';
 
 export interface QuestionResources {
   cards: Record<string, CardPresentation>;
@@ -93,7 +93,9 @@ function listSymbolsWithStrokes(question: Question): string[] {
 /** Cards for every character, and every word, that the question or its result mentions. */
 export function collectQuestionResources(library: ContentLibrary, learner: Learner, question: Question): QuestionResources {
   const resources: QuestionResources = { cards: {}, words: {}, strokes: {}, componentNames: {} };
-  const symbols = new Set(listQuestionSymbols(question));
+  // A word exercise only needs its prompt and drawing paths. Extra character cards can reveal
+  // the answer or show unrelated words with characters the learner has never seen.
+  const symbols = new Set(question.wordSkill ? [] : listQuestionSymbols(question));
 
   for (const symbol of symbols) {
     const character = library.find(symbol);
@@ -105,7 +107,7 @@ export function collectQuestionResources(library: ContentLibrary, learner: Learn
 
   const wordTexts = new Set(listPrompts(question).flatMap(listPromptWords));
 
-  if (question.wordText) {
+  if (question.wordText && !question.wordSkill) {
     wordTexts.add(question.wordText);
   }
 
@@ -113,7 +115,8 @@ export function collectQuestionResources(library: ContentLibrary, learner: Learn
     const word = library.findWord(text);
 
     if (word) {
-      resources.words[text] = presentWord(word);
+      const studiesKana = !question.isAboutEverydayWord && library.find(question.symbol)?.script !== 'kanji';
+      resources.words[text] = studiesKana ? presentKanaWord(word) : presentWord(word);
     }
   }
 

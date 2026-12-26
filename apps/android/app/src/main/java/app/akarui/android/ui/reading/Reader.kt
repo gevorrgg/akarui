@@ -86,7 +86,7 @@ private class ReaderLookPreferences(private val preferences: SharedPreferences) 
  * where the learner was, and Mark as Read records the text as finished.
  */
 @Composable
-fun Reader(state: AppState, reading: ReadingState, uid: String, back: () -> Unit, openCharacter: (String) -> Unit) {
+fun Reader(state: AppState, reading: ReadingState, uid: String, back: () -> Unit, openCharacter: (String) -> Unit, practise: (List<String>) -> Unit) {
     val context = LocalContext.current
     val lookPreferences = remember { ReaderLookPreferences(readingPreferences(context)) }
     var furiganaMode by remember { mutableStateOf(lookPreferences.furiganaMode) }
@@ -137,7 +137,7 @@ fun Reader(state: AppState, reading: ReadingState, uid: String, back: () -> Unit
         val opened = document
 
         when {
-            opened != null -> ReaderText(opened, reading, uid, textSize, furiganaMode, isFinished, ::toggleFinished, openWord = { openedWord = it })
+            opened != null -> ReaderText(state, opened, reading, uid, textSize, furiganaMode, isFinished, ::toggleFinished, practise, openWord = { openedWord = it })
             problem != null -> CenteredMessage("This text cannot be opened. $problem")
             else -> LoadingIndicator()
         }
@@ -146,7 +146,10 @@ fun Reader(state: AppState, reading: ReadingState, uid: String, back: () -> Unit
     val word = openedWord
 
     if (document != null && word != null) {
-        WordSheet(state, reading, word, dismiss = { openedWord = null }, openCharacter = { symbol ->
+        WordSheet(state, reading, word, dismiss = { openedWord = null }, practise = { words ->
+            openedWord = null
+            practise(words)
+        }, openCharacter = { symbol ->
             openedWord = null
             openCharacter(symbol)
         })
@@ -189,6 +192,7 @@ private suspend fun openDocument(reading: ReadingState, uid: String): DocumentOp
 @OptIn(FlowPreview::class)
 @Composable
 private fun ReaderText(
+    state: AppState,
     document: ReadingDocument,
     reading: ReadingState,
     uid: String,
@@ -196,6 +200,7 @@ private fun ReaderText(
     furiganaMode: FuriganaMode,
     isFinished: Boolean,
     toggleFinished: () -> Unit,
+    practise: (List<String>) -> Unit,
     openWord: (ReadingPiece) -> Unit,
 ) {
     val savedParagraph = remember(uid) { reading.entry(uid)?.paragraph ?: 0 }
@@ -220,7 +225,12 @@ private fun ReaderText(
         verticalArrangement = Arrangement.spacedBy((textSize * 0.7f).dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item(key = "header") { ReaderTextHeader(document, reading, textSize, readableWidth) }
+        item(key = "header") {
+            Column(readableWidth) {
+                ReaderTextHeader(document, reading, textSize, readableWidth)
+                ReadingPractice(state, document.summary, practise)
+            }
+        }
 
         items(document.paragraphs, key = { it.id }) { paragraph ->
             ReaderParagraph(

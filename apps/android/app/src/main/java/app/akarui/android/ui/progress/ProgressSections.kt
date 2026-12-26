@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -19,6 +23,9 @@ import app.akarui.android.protocol.ActivityChart
 import app.akarui.android.protocol.Choice
 import app.akarui.android.protocol.DifficultCharacter
 import app.akarui.android.protocol.LevelProgress
+import app.akarui.android.protocol.ExamRecord
+import app.akarui.android.ui.components.LinkButton
+import app.akarui.android.ui.components.SurfaceBox
 import app.akarui.android.protocol.SkillStrength
 import app.akarui.android.protocol.StatisticsCoverage
 import app.akarui.android.protocol.StatisticsState
@@ -109,6 +116,7 @@ internal fun StudyDaysSection(statistics: StatisticsState, squaresYear: Int?, ch
         )
     }
 
+    if (statistics.streakText.isNotEmpty()) MutedText(statistics.streakText)
     ActivityCalendar(statistics.activity, squaresYear?.toString() ?: "the past year", Modifier.padding(bottom = 8.dp))
 }
 
@@ -142,7 +150,7 @@ internal fun LevelsSection(levels: List<LevelProgress>) {
         return
     }
 
-    Heading("By JLPT level")
+    Heading("Scripts and JLPT levels")
 
     for (level in levels) {
         val share = if (level.totalCount == 0) 0.0 else level.learnedCount.toDouble() / level.totalCount
@@ -168,7 +176,7 @@ internal fun TomorrowsReviewsLine(statistics: StatisticsState) {
 
 /** How strong each skill is, from recognition to writing. */
 @Composable
-internal fun SkillsSection(skills: List<SkillStrength>) {
+internal fun SkillsSection(skills: List<SkillStrength>, practise: (String) -> Unit) {
     if (skills.isEmpty()) {
         return
     }
@@ -176,8 +184,26 @@ internal fun SkillsSection(skills: List<SkillStrength>) {
     Heading("Skills")
 
     for (skill in skills) {
-        ShareRow(skill.name, skill.strength, "${(skill.strength * 100).toInt()}%")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { ShareRow(skill.name, skill.strength, "${(skill.strength * 100).toInt()}%") }
+            if (skill.quickId.isNotEmpty()) LinkButton("Practise", onClick = { practise(skill.quickId) })
+        }
     }
+}
+
+@Composable
+internal fun ExamHistory(history: List<ExamRecord>) {
+    if (history.isEmpty()) return
+    Heading("Exam history")
+    var shown by rememberSaveable { mutableIntStateOf(8) }
+    for (exam in history.take(shown)) {
+        SurfaceBox(Modifier.fillMaxWidth()) {
+            Text("${exam.category} · ${exam.scoreText}", color = Akarui.colors.ink)
+            MutedText("${exam.date} · ${exam.mode} · ${exam.rightCount}/${exam.questionCount} right")
+            if (exam.changeText.isNotEmpty()) MutedText(exam.changeText)
+        }
+    }
+    if (history.size > shown) LinkButton("More results", onClick = { shown += 8 })
 }
 
 /** The characters missed most, each opening its page when tapped. */

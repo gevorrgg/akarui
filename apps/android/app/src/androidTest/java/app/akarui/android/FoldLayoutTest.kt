@@ -8,11 +8,12 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.test.core.app.ActivityScenario
+import app.akarui.android.ui.AkaruiApp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.window.layout.FoldingFeature
@@ -37,21 +38,21 @@ class FoldLayoutTest {
     val publisher = WindowLayoutInfoPublisherRule()
 
     @get:Rule(order = 1)
-    val compose = createEmptyComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var learner: TestLearner
 
     @Before
     fun startASession() {
-        InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase("progress.db")
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        learner = TestLearner()
+        compose.setContent { AkaruiApp(learner.state) }
         compose.waitUntil(LAUNCH_TIMEOUT) { exists(hasText("Start Learning")) }
         compose.onAllNodes(hasText("Start Learning")).onFirst().performClick()
         compose.waitUntil(STEP_TIMEOUT) { exists(hasText("Got it")) }
     }
 
     @After
-    fun close() = scenario.close()
+    fun close() = learner.close()
 
     @Test
     fun aBookFoldPutsTheCardLeftAndTheAnswersRight() {
@@ -81,7 +82,8 @@ class FoldLayoutTest {
     }
 
     private fun fold(orientation: FoldingFeature.Orientation) {
-        scenario.onActivity { activity ->
+        compose.runOnIdle {
+            val activity = compose.activity
             val hinge = FoldingFeature(activity = activity, state = FoldingFeature.State.HALF_OPENED, orientation = orientation)
             publisher.overrideWindowLayoutInfo(TestWindowLayoutInfo(listOf(hinge)))
         }

@@ -1,14 +1,15 @@
 /**
  * Turns what is waiting into a session: at most three kinds of exercise, in blocks from easy to hard,
- * with new characters and words shown right before the first block that asks about them.
+ * with new words shown right before the first block that asks about them.
  */
+import { isDerivedKana } from '../content/kanaRows.ts';
 import type { Character, Word } from '../content/types.ts';
 import { divideProportionally, sum } from '../core/numbers.ts';
 import type { TrainingProfile } from '../core/profiles.ts';
 import type { RandomSource } from '../core/random.ts';
 import type { Exercise } from '../exercises/types.ts';
 import type { ExerciseSelection } from './ExerciseSelection.ts';
-import { FAVOURITE_BLOCK_SHARE, listCoreExerciseIds, MOST_EXERCISE_TYPES, MOST_WRITING_SHARE, UNFAVOURED_LIKED_CHANCE } from './learningPlan.ts';
+import { FAVOURITE_BLOCK_SHARE, listCoreExerciseIds, MOST_EXERCISE_TYPES, UNFAVOURED_LIKED_CHANCE, writingShareLimit } from './learningPlan.ts';
 import type { NewMaterial } from './NewMaterial.ts';
 import type { QuestionPicker } from './QuestionPicker.ts';
 import type { SessionScope } from './SessionScope.ts';
@@ -17,7 +18,6 @@ import type { StudyAgenda, StudyEntry } from './StudyAgenda.ts';
 export interface SessionBlock {
   exercise: Exercise;
   questionCount: number;
-  newCharacters: Character[];
   newWords: Word[];
   newEverydayWords: Word[];
 }
@@ -44,17 +44,32 @@ interface PlannedCount {
 }
 
 export function planSession(options: SessionPlanOptions): SessionBlock[] {
-  const { selection, questionCount } = options;
+  const { selection } = options;
   const exactCounts = selection.exactCounts;
   const plannedCounts = exactCounts.length > 0
     ? planAroundExactCounts(options, exactCounts)
-    : planByNeed(options, questionCount, MOST_EXERCISE_TYPES);
+    : planByNeed(options, practiceBudget(options), MOST_EXERCISE_TYPES);
 
   const blocks = orderFromEasyToHard(options, plannedCounts.filter(({ count }) => count > 0)).map(({ exercise, count }): SessionBlock => {
-    return { exercise, questionCount: count, newCharacters: [], newWords: [], newEverydayWords: [] };
+    return { exercise, questionCount: count, newWords: [], newEverydayWords: [] };
   });
 
-  return placeNewMaterial(blocks, options.newMaterial);
+  return placeWordCards(blocks, options.newMaterial);
+}
+
+/** A marked row needs one graded sound and, where scheduled, one writing question per
+ * new sign. Leave room for outstanding reviews, not filler just to reach the usual length.
+ * Exact exercise counts, retries and sessions without new characters have their own budget. */
+function practiceBudget({ questionCount, newMaterial, scope, agenda, selection }: SessionPlanOptions): number {
+  const { characters } = newMaterial;
+  if (!characters.length || !characters.every(character => isDerivedKana(character.symbol))) {
+    return questionCount;
+  }
+
+  const waiting = agenda.entries.filter(entry => entry.isWaiting).length;
+  const writing = characters.filter(character => selection.canPlan('trace') && scope.getPracticedSkills(character).includes('writing'));
+
+  return Math.min(questionCount, waiting + characters.length + writing.length);
 }
 
 /** The learner's exact counts come first and are never cut. Other kinds only fill what they leave. */
@@ -136,7 +151,13 @@ function listExercisesForNewMaterial(options: SessionPlanOptions): string[] {
   const { newMaterial, scope } = options;
 
   if (newMaterial.characters.length > 0) {
-    return [scope.script === 'kanji' ? 'kanji-meaning' : 'kana-romaji', 'trace'];
+    if (scope.script === 'kanji') {
+      return ['kanji-meaning', 'trace'];
+    }
+
+    const startsWithRecall = options.selection.canPlan('type-romaji') && isDerivedKana(newMaterial.characters[0].symbol);
+
+    return [startsWithRecall ? 'type-romaji' : 'kana-romaji', 'trace'];
   }
 
   if (newMaterial.everydayWords.length > 0) {
@@ -241,7 +262,9 @@ function divideQuestions(options: SessionPlanOptions, exercises: Exercise[], que
   // Writing gets its share at most, so that trouble with it never crowds out reading.
   const writingWaiting = waitingCounts.map((count, index) => isWriting[index] ? count : 0);
   const readingWaiting = waitingCounts.map((count, index) => isWriting[index] ? 0 : count);
-  const mostWriting = Math.floor(questionCount * getMostWritingShare(options));
+  // A single remaining voiced sound has a budget of two. Rounding the cap down to zero
+  // would leave it permanently without its first graded writing question in that lesson.
+  const mostWriting = questionCount === 2 ? 1 : Math.floor(questionCount * getMostWritingShare(options));
   const proportionalWriting = Math.round(questionCount * sum(writingWaiting) / totalWaiting);
   const writingCount = Math.min(proportionalWriting, mostWriting);
   const writingCounts = divideByWaiting(writingCount, writingWaiting);
@@ -251,10 +274,10 @@ function divideQuestions(options: SessionPlanOptions, exercises: Exercise[], que
 }
 
 /** A session type that is mostly about writing, such as Handwriting, keeps the share the learner gave it. */
-function getMostWritingShare({ profile }: SessionPlanOptions): number {
+function getMostWritingShare({ profile, scope }: SessionPlanOptions): number {
   const totalShare = sum(Object.values(profile.categoryShares));
 
-  return Math.max(MOST_WRITING_SHARE, profile.categoryShares.writing / totalShare);
+  return Math.max(writingShareLimit(scope.script), profile.categoryShares.writing / totalShare);
 }
 
 /** What is waiting first. Questions beyond that are extra practice in the same proportion. */
@@ -282,13 +305,8 @@ function orderFromEasyToHard({ scope }: SessionPlanOptions, plannedCounts: Plann
   });
 }
 
-function placeNewMaterial(blocks: SessionBlock[], { characters, words, everydayWords }: NewMaterial): SessionBlock[] {
-  const firstCharacterBlock = blocks.find(({ exercise }) => !exercise.needsWords && !exercise.isAboutEverydayWords) ?? blocks[0];
+function placeWordCards(blocks: SessionBlock[], { words, everydayWords }: NewMaterial): SessionBlock[] {
   const firstWordBlock = blocks.find(({ exercise }) => exercise.needsWords);
-
-  if (firstCharacterBlock) {
-    firstCharacterBlock.newCharacters = characters;
-  }
 
   if (firstWordBlock) {
     firstWordBlock.newWords = words;

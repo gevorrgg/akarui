@@ -1,4 +1,5 @@
 /** Opening the engine with the saved progress, and the home page. */
+import { getStudyKanaRows } from '../../content/kanaRows.ts';
 import type { BreakdownsFile, EverydayWordsFile, IndexFile, KanaFile, Script, PicturesFile } from '../../content/types.ts';
 import { formatDuration } from '../../core/dates.ts';
 import { Learner } from '../../core/Learner.ts';
@@ -6,15 +7,18 @@ import {
   completeCharacterProgress, completeGeneralData, completeWordProgress, createGeneralData, DATA_VERSION, type CharacterProgress,
   type SavedGeneralData, type WordProgress,
 } from '../../core/learnerData.ts';
-import { getTodaysWork } from '../../training/progress.ts';
-import { describeActivitySquares } from '../activity.ts';
+import { getTodaysWork, listStudiedKanji } from '../../training/progress.ts';
+import { advanceStudyRoute, beginnerStudySettings } from '../../training/studyRoute.ts';
+import { previewCourse } from './homePreview.ts';
+import { practiceMenu } from './quickPractice.ts';
+import { homeLesson } from './decks.ts';
+import { describeActivitySquares, describeStreak } from '../activity.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { EngineFailure, PROTOCOL_VERSION, type EngineRequest } from '../protocol.ts';
 import { ALL_SCRIPTS, readArray } from '../requests.ts';
 import { capitalize, describeWork } from '../wording.ts';
 
 const HOME_WEEK_COUNT = 18;
-const FIRST_SYMBOL_EVER = 'あ';
 
 export function createHomeCommands(context: EngineContext): CommandTable {
   return {
@@ -27,6 +31,7 @@ export function createHomeCommands(context: EngineContext): CommandTable {
 }
 
 function open(context: EngineContext, request: EngineRequest): unknown {
+  context.stopEverythingRunning();
   const savedCharacters = readArray<CharacterProgress>(request, 'characters');
   const savedWords = readArray<WordProgress>(request, 'words');
   const savedGeneral = (request.general ?? null) as SavedGeneralData | null;
@@ -40,6 +45,14 @@ function open(context: EngineContext, request: EngineRequest): unknown {
   context.library.addBasics(kana, index, everydayWords, pictures, breakdowns);
 
   const general = savedGeneral ? completeGeneralData(savedGeneral) : createGeneralData();
+  // A missing general row alone is not proof of a new learner. Only check the review
+  // history when the other tables are empty, never on an ordinary launch.
+  const isEmptyStore = savedGeneral === null && savedCharacters.length === 0 && savedWords.length === 0
+    && context.storage.loadReviewsNow().length === 0;
+  if (isEmptyStore) {
+    general.settings.study = beginnerStudySettings(general.settings.study);
+  }
+
   const characters = new Map(savedCharacters.map(progress => [progress.symbol, completeCharacterProgress(progress)]));
   const words = new Map(savedWords.map(progress => [progress.text, completeWordProgress(progress)]));
   context.learner = new Learner(context.storage, { characters, words, general });
@@ -52,6 +65,7 @@ function open(context: EngineContext, request: EngineRequest): unknown {
     context.storage.saveGeneralData(general);
   }
 
+  advanceStudyRoute(context.learner);
   context.ensureStudyLevelsLoaded();
 
   return describeHome(context);
@@ -63,22 +77,39 @@ function setAudio(context: EngineContext, request: EngineRequest): unknown {
   return null;
 }
 
-export function describeHome(context: EngineContext): unknown {
-  const learner = context.requireLearner();
+export function describeHome(context: EngineContext, learner = context.requireLearner()): unknown {
   const { now } = context;
-  const { script, questionsPerDay } = learner.settings.study;
+  const { script, questionsPerDay, followsKanaCourse } = learner.settings.study;
   const profile = learner.activeProfile;
   const work = getTodaysWork(context.library, learner, now, context.hasAudio);
   const dueCount = work.dueSymbols.length + work.dueEverydayWords.length;
   const today = learner.getDay(now);
-  const firstLearnedSymbol = learner.introducedSymbols.find(symbol => context.library.find(symbol)?.script === script);
-  const nextSymbol = work.dueSymbols[0] ?? work.newSymbols[0] ?? firstLearnedSymbol ?? FIRST_SYMBOL_EVER;
+  const firstInScope = script === 'kanji'
+    ? learner.introducedSymbols.find(symbol => context.library.find(symbol)?.script === script) ?? listStudiedKanji(context.library, learner)[0]
+    : getStudyKanaRows(script, learner.settings.study.kanaGroups).find(row =>
+      row.symbols.some(symbol => learner.getProgress(symbol)?.learnedAt == null))?.symbols[0];
   const hasReachedLimit = today.answerCount >= questionsPerDay;
   const isReviewOnly = profile.source === 'known' || profile.source === 'missed';
   const newCount = isReviewOnly ? 0 : work.newSymbols.length;
 
+  const plan = previewCourse(context, learner, Math.min(profile.questionCount, hasReachedLimit ? profile.questionCount : questionsPerDay - today.answerCount));
+  const nextSymbol = plan.symbols[0] ?? work.dueSymbols[0] ?? work.newSymbols[0] ?? firstInScope ?? '';
+  const sessionNew = plan.symbols.length;
+  const questions = plan.questionCount;
+  const newLabel = plan.wordCount ? plan.wordCount + (plan.wordCount === 1 ? ' new word' : ' new words') : sessionNew + ' new';
+  const reviews = Math.min(dueCount, questions);
+  const secondsPerAnswer = today.activeMilliseconds && today.answerCount
+    ? Math.min(45, Math.max(4, today.activeMilliseconds / today.answerCount / 1000)) : 9;
+  const minutes = Math.max(1, Math.round((questions * secondsPerAnswer + sessionNew * 36) / 60));
+
   return {
     script,
+    ...homeLesson(context, nextSymbol, script, learner),
+    sessionText: newLabel + ' · ' + reviews + (reviews === 1 ? ' review' : ' reviews') + ' · ~' + minutes + ' min',
+    goalProgress: Math.min(1, today.answerCount / Math.max(1, questionsPerDay)),
+    goalText: today.answerCount + ' / ' + questionsPerDay + ' questions',
+    streakText: describeStreak(learner.days, now),
+    quickPractice: practiceMenu(context, learner).pinned,
     scripts: ALL_SCRIPTS.map(value => ({ value, label: capitalize(value) })),
     nextSymbol,
     dueCount,
@@ -95,15 +126,17 @@ export function describeHome(context: EngineContext): unknown {
     },
     activity: describeActivitySquares(learner.days, now, HOME_WEEK_COUNT),
     hasStarted: learner.introducedSymbols.length > 0,
-    kanaToConfirm: describeKanaToConfirm(context, script),
+    automaticRoute: followsKanaCourse === true && script !== 'kanji' ? {
+      description: script === 'hiragana' ? 'Automatic: Hiragana → Katakana → Kanji' : 'Automatic: Katakana → Kanji',
+    } : null,
+    kanaToConfirm: describeKanaToConfirm(context, learner, script),
   };
 }
 
-/** The offer to skip an alphabet the learner can already read, while some of it is still unseen. */
-function describeKanaToConfirm(context: EngineContext, script: Script): unknown {
-  const learner = context.requireLearner();
+/** Confirming familiarity is different from selecting a new script: it grants credit. */
+function describeKanaToConfirm(context: EngineContext, learner: Learner, script: Script): unknown {
 
-  if (script === 'kanji' || context.library.getKana(script).every(({ symbol }) => learner.isIntroduced(symbol))) {
+  if (script === 'kanji' || context.library.getKana(script).every(({ symbol }) => learner.getProgress(symbol)?.learnedAt != null)) {
     return null;
   }
 
@@ -111,7 +144,7 @@ function describeKanaToConfirm(context: EngineContext, script: Script): unknown 
     script,
     buttonLabel: `I already know ${script}`,
     title: `Mark all ${script} as known?`,
-    question: 'They will come back only for review. What you have practised so far stays as it is.',
+    question: 'Study will move on to the next stage. What you have practised so far stays as it is.',
     confirmLabel: 'Mark as known',
   };
 }
@@ -128,6 +161,7 @@ function markKanaAsKnown(context: EngineContext, request: EngineRequest): unknow
     learner.markMissingSkillsAsKnown(character.symbol, context.library.getSkills(character), context.now);
   }
 
+  advanceStudyRoute(learner, script);
   return describeHome(context);
 }
 
@@ -136,5 +170,5 @@ function describeLimit(hasReachedLimit: boolean, questionsPerDay: number): strin
     return '';
   }
 
-  return `You have reached today’s limit of ${questionsPerDay} questions. Resting now helps more than going on.`;
+  return `Daily goal reached: ${questionsPerDay} questions. You can still practise.`;
 }

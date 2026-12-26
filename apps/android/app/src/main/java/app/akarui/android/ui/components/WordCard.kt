@@ -2,6 +2,7 @@ package app.akarui.android.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,12 +18,26 @@ import app.akarui.android.ui.theme.Akarui
 
 /** The card of a new word: the word with its reading above it, its sound, its meaning and an example. */
 @Composable
-fun WordCard(word: WordPresentation, speak: ((String) -> Unit)?, modifier: Modifier = Modifier) {
+fun WordCard(word: WordPresentation, speak: ((String) -> Unit)?, modifier: Modifier = Modifier, openCharacter: ((String) -> Unit)? = null) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Furigana(word.segments, fontSize = 48.sp)
+        if (word.segments.isEmpty()) {
+            JapaneseText(word.text, fontSize = 44.sp)
+            if (word.reading != word.text) JapaneseText(word.reading, fontSize = 22.sp)
+        } else {
+            Furigana(word.segments, fontSize = 44.sp, wraps = true)
+        }
         SpeakerButton(word.reading, speak)
         Text(word.meaning, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink, textAlign = TextAlign.Center)
 
+        if (word.kanji.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                for (character in word.kanji) {
+                    val label = "${character.symbol} · ${character.meaning}"
+                    if (openCharacter == null) MutedText(label)
+                    else LinkButton(label, onClick = { openCharacter(character.symbol) })
+                }
+            }
+        }
         word.example?.let { example ->
             Divider()
             WordExample(example)

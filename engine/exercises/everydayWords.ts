@@ -7,7 +7,7 @@ import type { Word } from '../content/types.ts';
 import { spellOutLongVowels, toHiragana } from '../core/kana.ts';
 import { meaningsOverlap } from '../questions/meanings.ts';
 import type { Prompt } from '../questions/types.ts';
-import { FEWEST_WRONG_OPTIONS, getWrongOptionCount } from './distractors.ts';
+import { WRONG_OPTION_COUNT } from './distractors.ts';
 import { createWordMeaningOption, describeMeaning } from './options.ts';
 import { chooseSentenceOf } from './sentences.ts';
 import { KANJI_ONLY, type Exercise, type ExerciseContext } from './types.ts';
@@ -71,11 +71,11 @@ export const everydayWordExercises: Exercise[] = [
     evidence: 0.6,
     targetSkills: ['vocabulary'],
     isAboutEverydayWords: true,
-    generate(context, character, { skill, difficulty }) {
+    generate(context, character, { skill }) {
       const word = findAskedWord(context);
-      const wrongWords = word ? chooseWrongWords(context, word, getWrongOptionCount(difficulty)) : [];
+      const wrongWords = word ? chooseWrongWords(context, word, WRONG_OPTION_COUNT) : [];
 
-      if (!word || wrongWords.length < FEWEST_WRONG_OPTIONS) {
+      if (!word || wrongWords.length < WRONG_OPTION_COUNT) {
         return null;
       }
 

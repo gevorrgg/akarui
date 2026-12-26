@@ -11,7 +11,8 @@ public sealed record StudySettings(
     double DesiredRetention,
     int RelearningMinutes,
     int LongestIntervalDays,
-    int QuestionsBeforeRetry);
+    int QuestionsBeforeRetry,
+    bool FollowsKanaCourse = false);
 
 public sealed record AppearanceSettings(
     string ColorMode,

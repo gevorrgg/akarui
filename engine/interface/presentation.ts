@@ -5,8 +5,8 @@
 import { getDisplayedReadings, getLevelName, getMainPronunciation, type ContentLibrary } from '../content/ContentLibrary.ts';
 import { parseFurigana, type FuriganaSegment } from '../content/furiganaMarkup.ts';
 import type { Character, KanjiBreakdown, KanjiPicture, ReadingKind, Word } from '../content/types.ts';
-import { formatInterval } from '../core/dates.ts';
-import { toHiragana, toKatakana, toRomaji, withoutOkuriganaDot } from '../core/kana.ts';
+import { formatNextReview } from '../core/dates.ts';
+import { toRomaji, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
 import { getNextReviewTime } from '../core/memory.ts';
 import { placeStrokeNumbers } from '../core/strokeNumbers.ts';
@@ -46,8 +46,6 @@ export interface WordPresentation {
 
 export interface KanaPresentation {
   romaji: string;
-  counterpartLabel: string;
-  counterpart: string;
 }
 
 export interface CardPresentation {
@@ -129,6 +127,20 @@ export function presentWord(word: Word): WordPresentation {
   return { text: word.text, reading: word.reading, meaning, segments: parseFurigana(word.markup), example };
 }
 
+/** Some kana words share dictionary examples with the general vocabulary course. Do not
+ * introduce the other alphabet through an example on an otherwise single-script card. */
+export function presentKanaWord(word: Word): WordPresentation {
+  const presented = presentWord(word);
+  const otherScript = /[ァ-ヺ]/u.test(word.text) ? /[ぁ-ゖ]/u : /[ァ-ヺ]/u;
+  const example = word.sentences[0];
+
+  if (example && otherScript.test(example.markup + example.translation)) {
+    presented.example = null;
+  }
+
+  return presented;
+}
+
 /** The one reading of each kind the card shows. A rare reading stands in only when there is no common one. */
 function chooseCardReadings(learner: Learner, character: Character): ReadingPresentation[] {
   const preferred = learner.getPreferredReadings(character.symbol);
@@ -155,14 +167,6 @@ function chooseCardReadings(learner: Learner, character: Character): ReadingPres
   return wantsKunFirst ? readings.reverse() : readings;
 }
 
-function presentKana(character: Character): KanaPresentation {
-  const isHiragana = character.script === 'hiragana';
-  const counterpart = isHiragana ? toKatakana(character.symbol) : toHiragana(character.symbol);
-  const counterpartLabel = isHiragana ? 'Katakana' : 'Hiragana';
-
-  return { romaji: character.romaji, counterpartLabel, counterpart };
-}
-
 export function getMainSoundOf(library: ContentLibrary, learner: Learner, character: Character): string {
   if (character.script !== 'kanji') {
     return getKanaSpeech(character.symbol);
@@ -171,8 +175,8 @@ export function getMainSoundOf(library: ContentLibrary, learner: Learner, charac
   return getMainPronunciation(library, character, learner.getPreferredReadings(character.symbol));
 }
 
-export function describeFacts(character: Character): string {
-  const { script, level, strokeCount, schoolGrade, radical, frequencyRank } = character;
+export function describeFacts(character: Character, strokeCount = character.strokeCount): string {
+  const { script, level, schoolGrade, radical, frequencyRank } = character;
 
   if (script !== 'kanji') {
     return strokeCount > 0 ? `${script}, ${strokeCount} strokes` : script;
@@ -196,6 +200,7 @@ export function describeFacts(character: Character): string {
 export function presentCard(library: ContentLibrary, learner: Learner, character: Character): CardPresentation {
   const { card } = learner.settings;
   const isKanji = character.script === 'kanji';
+  const strokeCount = isKanji ? character.strokeCount : library.getStrokes(character.symbol).length;
   const words = library.getWordsFor(character.symbol).slice(0, CARD_WORD_COUNT);
   const meaning = isKanji ? character.meanings.slice(0, 3).join(', ') : character.romaji;
 
@@ -207,11 +212,11 @@ export function presentCard(library: ContentLibrary, learner: Learner, character
     showsMeaning: card.showsMeaning,
     showsReadings: card.showsReadings,
     showsRomaji: card.showsRomaji,
-    kana: isKanji ? null : presentKana(character),
-    words: words.map(presentWord),
+    kana: isKanji ? null : { romaji: character.romaji },
+    words: words.map(isKanji ? presentWord : presentKanaWord),
     mainSound: getMainSoundOf(library, learner, character),
-    strokeCount: character.strokeCount,
-    facts: describeFacts(character),
+    strokeCount,
+    facts: describeFacts(character, strokeCount),
     picture: null,
     breakdown: null,
   };
@@ -296,8 +301,7 @@ function presentSkill(learner: Learner, symbol: string, skill: Skill, now: numbe
   }
 
   const nextReviewAt = getNextReviewTime(memory, learner.getReviewPolicy([symbol]));
-  const timeLeft = nextReviewAt - now;
-  const nextReview = timeLeft <= 0 ? 'due now' : formatInterval(timeLeft);
+  const nextReview = formatNextReview(now, nextReviewAt);
 
   return { skill, name, strength, nextReview, nextReviewAt };
 }
@@ -317,7 +321,7 @@ export function presentCharacterDetail(
     strokes: presentStrokes(library, symbol),
     onReadingChoices: isKanji ? listReadingChoices(learner, character, 'on') : [],
     kunReadingChoices: isKanji ? listReadingChoices(learner, character, 'kun') : [],
-    words: words.map(presentWord),
+    words: words.map(isKanji ? presentWord : presentKanaWord),
     isIntroduced,
     mastery: isIntroduced ? getMastery(learner, library, character) : null,
     isListed: listChosenSymbols(learner).includes(symbol),

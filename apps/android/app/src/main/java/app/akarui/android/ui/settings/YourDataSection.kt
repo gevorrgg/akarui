@@ -88,7 +88,7 @@ internal fun YourDataSection(state: AppState) {
 
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Heading("Your data")
-        MutedText("Progress stays on this phone. Back it up as a file, or sync it with your other devices through a folder that a sync service shares.", fontSize = 13.sp)
+        MutedText("Back up your study progress as a file, or sync it through a shared folder. Reading history stays on this device.", fontSize = 13.sp)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuietButton("Export a backup", onClick = ::exportBackup)

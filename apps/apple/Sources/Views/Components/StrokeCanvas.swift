@@ -14,6 +14,7 @@ struct StrokeScene {
     var strokes: [ModelStroke] = []
     var ink: [[StrokePoint]] = []
     var inkColor: Color = .primary
+    var lineColors: [Color] = []
     var directionOf: [StrokePoint]?
     var directionColor: Color = .accentColor
     var numbers: [StrokeNumber] = []
@@ -82,8 +83,9 @@ struct StrokeCanvas: View {
             context.stroke(part, with: .color(stroke.color), style: Self.roundStroke(width: stroke.width))
         }
 
-        for line in scene.ink {
-            Self.drawInk(line, color: scene.inkColor, in: &context)
+        for (index, line) in scene.ink.enumerated() {
+            let color = scene.lineColors.indices.contains(index) ? scene.lineColors[index] : scene.inkColor
+            Self.drawInk(line, color: color, in: &context)
         }
 
         if let direction = scene.directionOf {
@@ -116,9 +118,14 @@ struct StrokeCanvas: View {
         var path = Path()
         path.move(to: CGPoint(x: points[0].x, y: points[0].y))
 
-        for point in points.dropFirst() {
-            path.addLine(to: CGPoint(x: point.x, y: point.y))
+        // A quadratic through neighbouring midpoints softens jitter. Judge the untouched samples.
+        for index in 1..<(points.count - 1) {
+            let point = points[index]
+            let next = points[index + 1]
+            let middle = CGPoint(x: (point.x + next.x) / 2, y: (point.y + next.y) / 2)
+            path.addQuadCurve(to: middle, control: CGPoint(x: point.x, y: point.y))
         }
+        if let last = points.last { path.addLine(to: CGPoint(x: last.x, y: last.y)) }
 
         context.stroke(path, with: .color(color), style: roundStroke(width: DrawingMetrics.inkWidth))
     }

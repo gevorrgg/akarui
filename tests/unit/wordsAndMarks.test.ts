@@ -1,6 +1,8 @@
 /** Words, repeat marks and known alphabets as the apps use them: saved, moved between versions and devices, and asked. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ExportFile, WordProgress } from '../../engine/core/learnerData.ts';
+import { getPerfectAnswer } from '../../engine/questions/evaluateAnswer.ts';
+import type { AnswerByKind, WordDrawingQuestion } from '../../engine/questions/types.ts';
 import { HarnessApp } from '../../tools/engineHarness.ts';
 import { DAY, SCENARIO_START, studyOneSession } from '../../tools/studyScenario.ts';
 
@@ -21,6 +23,7 @@ function studyDays(app: HarnessApp, dayCount: number, sessionsPerDay = 2): void 
 function createOpenedApp(startTime = SCENARIO_START): HarnessApp {
   const app = new HarnessApp(startTime);
   app.open(true);
+  app.call('settings.change', { group: 'study', key: 'script', value: 'kanji' });
 
   return app;
 }
@@ -29,7 +32,11 @@ function createOpenedApp(startTime = SCENARIO_START): HarnessApp {
 function startExercise(app: HarnessApp, exerciseId: string): any {
   let step = app.call('session.start', { exerciseId, seed: 2 });
 
-  while (step.kind === 'introduction' || step.kind === 'word-introduction') {
+  while (step.kind === 'introduction' || step.kind === 'word-introduction' || step.introductionCheck) {
+    if (step.introductionCheck) {
+      app.call('session.answer', { answer: getPerfectAnswer(step.question) });
+    }
+
     step = app.call('session.continue');
   }
 
@@ -160,7 +167,7 @@ describe('a known alphabet', () => {
     const practised = structuredClone([...app.saved.characters.values()]);
 
     const home = app.call('kana.mark-known', { script: 'hiragana' });
-    expect(home.kanaToConfirm).toBeNull();
+    expect(home.kanaToConfirm).toMatchObject({ script: 'katakana' });
     expect(app.saved.characters.size).toBe(app.call('browse', { script: 'hiragana' }).totalCount);
 
     for (const { symbol, memories, introducedAt } of practised) {
@@ -197,6 +204,25 @@ describe('Write it in Japanese', () => {
     expect(feedback.isPassed).toBe(true);
     expect(feedback.score).toBeLessThan(0.85);
     expect(feedback.speakNow).toBe(question.speech);
+  });
+
+  it.each([true, false])('records recall for the word and each drawn sign only without help (reading shown: %s)', hasSeenReading => {
+    const app = createOpenedApp(SCENARIO_START + 13 * DAY);
+    app.call('backup.import', { text: backupText });
+    const question: WordDrawingQuestion = startExercise(app, 'write-in-japanese').question;
+    const signs = question.parts.filter(part => part.isDrawn).map(part => part.text);
+    const text = question.wordText!;
+    const counts = () => [
+      app.saved.words.get(text)?.writing?.unaidedSuccessCount ?? 0,
+      ...signs.map(symbol => app.saved.characters.get(symbol)?.memories.writing?.unaidedSuccessCount ?? 0),
+    ];
+    const before = counts();
+    const perfect = getPerfectAnswer(question) as AnswerByKind['word-drawing'];
+    const answer = { ...perfect, hasSeenReading };
+    expect(app.call('session.answer', { answer }).isPassed).toBe(true);
+    app.call('session.continue');
+    expect(counts()).toEqual(before.map(count => count + (hasSeenReading ? 0 : 1)));
+    expect(app.saved.words.get(text)?.writing?.wasLastAnswerCorrect).toBe(true);
   });
 });
 

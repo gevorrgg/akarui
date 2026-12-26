@@ -57,6 +57,12 @@ struct MacSettingsWindow: View {
         panes.first { $0.id == paneId } ?? panes[0]
     }
 
+    /// Japanese input methods may leave Latin text at full width. Use the same normalized
+    /// query in the sidebar, settings rows and data actions.
+    private var searchText: String {
+        query.trimmingCharacters(in: .whitespaces).folding(options: .widthInsensitive, locale: .current)
+    }
+
     /// The panes that have something the search finds; all of them when there is no search.
     private var shownPanes: [MacSettingsPane] {
         panes.filter { pane in paneMatches(pane) }
@@ -154,13 +160,13 @@ struct MacSettingsWindow: View {
             }
 
             if pane.id == MacSettingsPane.data.id {
-                DataSection(query: query)
+                DataSection(query: searchText)
             } else {
                 EngineSettingSections(
                     sections: sections.filter { $0.id == pane.id },
                     values: values,
                     showsTitles: false,
-                    query: query,
+                    query: searchText,
                     change: change
                 )
             }
@@ -182,7 +188,7 @@ struct MacSettingsWindow: View {
     }
 
     private func paneMatches(_ pane: MacSettingsPane) -> Bool {
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        let trimmed = searchText
 
         guard !trimmed.isEmpty else {
             return true

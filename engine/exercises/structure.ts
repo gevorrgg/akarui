@@ -1,6 +1,6 @@
 import type { Character } from '../content/types.ts';
 import type { AnswerOption } from '../questions/types.ts';
-import { chooseOtherCharacters, FEWEST_WRONG_OPTIONS, getWrongOptionCount } from './distractors.ts';
+import { chooseOtherCharacters, WRONG_OPTION_COUNT } from './distractors.ts';
 import { createCharacterOption, describeMeaning } from './options.ts';
 import { getMainSound } from './readings.ts';
 import { KANJI_ONLY, type Exercise, type ExerciseContext } from './types.ts';
@@ -62,7 +62,7 @@ export const structureExercises: Exercise[] = [
     cognitiveLoad: 3,
     evidence: 0.5,
     targetSkills: ['recognition'],
-    generate(context, character, { skill, difficulty }) {
+    generate(context, character, { skill }) {
       const radical = getShownRadical(character);
       const isRadicalItself = character.radical === character.symbol;
 
@@ -75,9 +75,9 @@ export const structureExercises: Exercise[] = [
         .filter(component => ![radical, character.radical].includes(component) && hasName(context, component));
       const otherComponents = chooseOtherComponents(context, character, 5);
       const candidates = [...new Set([...otherOwnParts.slice(0, 2), ...otherComponents])];
-      const wrongComponents = candidates.slice(0, getWrongOptionCount(difficulty));
+      const wrongComponents = candidates.slice(0, WRONG_OPTION_COUNT);
 
-      if (wrongComponents.length < FEWEST_WRONG_OPTIONS) {
+      if (wrongComponents.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -109,11 +109,11 @@ export const structureExercises: Exercise[] = [
     evidence: 0.65,
     targetSkills: ['recognition'],
     supportingSkills: { writing: 0.15 },
-    generate(context, character, { skill, difficulty }) {
+    generate(context, character, { skill }) {
       const namedParts = character.parts.filter(part => hasName(context, part.component));
-      const wrongComponents = chooseOtherComponents(context, character, getWrongOptionCount(difficulty));
+      const wrongComponents = chooseOtherComponents(context, character, WRONG_OPTION_COUNT);
 
-      if (namedParts.length === 0 || wrongComponents.length < FEWEST_WRONG_OPTIONS) {
+      if (namedParts.length === 0 || wrongComponents.length < WRONG_OPTION_COUNT) {
         return null;
       }
 

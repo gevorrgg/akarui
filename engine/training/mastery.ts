@@ -24,15 +24,25 @@ interface Goal {
 
 /** What each star of a kanji stands for, in the order the stars are shown. */
 export const KANJI_STAR_NAMES = ['meaning', 'reading', 'writing', 'words'] as const;
+const KANA_STAR_NAMES = ['sound', 'writing', 'words'] as const;
 
 /**
  * Says what the stars of a kanji stand for, where a page shows them without the page of the character:
  * "One star each for meaning, reading, writing and words."
  */
 export function describeKanjiStars(): string {
-  const allButLast = KANJI_STAR_NAMES.slice(0, -1).join(', ');
+  return describeStars(KANJI_STAR_NAMES);
+}
 
-  return `One star each for ${allButLast} and ${KANJI_STAR_NAMES.at(-1)}.`;
+/** Kana recognise sounds directly, without separate meaning and reading stars. */
+export function describeKanaStars(): string {
+  return 'One star each for sound and writing, plus one for words if available.';
+}
+
+function describeStars(names: readonly string[]): string {
+  const allButLast = names.slice(0, -1).join(', ');
+
+  return `One star each for ${allButLast} and ${names.at(-1)}.`;
 }
 
 export function getMastery(learner: Learner, library: ContentLibrary, character: Character): Mastery {
@@ -56,12 +66,16 @@ function listKanjiGoals(learner: Learner, library: ContentLibrary, character: Ch
 
 function listKanaGoals(learner: Learner, library: ContentLibrary, character: Character): Goal[] {
   const holds = (skill: Skill) => isHeldInMemory(learner.getMemory(character.symbol, skill));
-
-  return [
-    { name: 'sound', nextStep: 'recall its sound', isReached: holds('recognition') },
-    { name: 'writing', nextStep: 'write it from memory', isReached: holds('writing') },
-    describeWordGoal(learner, library, character),
+  const goals: Goal[] = [
+    { name: KANA_STAR_NAMES[0], nextStep: 'recall its sound', isReached: holds('recognition') },
+    { name: KANA_STAR_NAMES[1], nextStep: 'write it from memory', isReached: holds('writing') },
   ];
+
+  if (character.wordTexts.length > 0) {
+    goals.push(describeWordGoal(learner, library, character));
+  }
+
+  return goals;
 }
 
 function describeWordGoal(learner: Learner, library: ContentLibrary, { symbol }: Character): Goal {

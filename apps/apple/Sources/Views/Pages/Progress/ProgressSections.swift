@@ -212,13 +212,21 @@ struct TomorrowsReviewsLine: View {
 
 /// How strong each skill is: reading, meaning, writing and so on.
 struct SkillsSection: View {
+    @Environment(Navigator.self) private var navigator
     let skills: [SkillStrength]
 
     var body: some View {
         if !skills.isEmpty {
             Heading("Skills")
             ForEach(skills, id: \.skill) { skill in
-                ShareRow(name: skill.name, share: skill.strength, detail: "\(Int(skill.strength * 100))%")
+                HStack {
+                    ShareRow(name: skill.name, share: skill.strength, detail: "\(Int(skill.strength * 100))%")
+                    if !skill.quickId.isEmpty {
+                        Button { navigator.startSession(focus: SessionFocus(quickId: skill.quickId)) } label: {
+                            Image(systemName: "play.circle").font(.title3)
+                        }.buttonStyle(.borderless).accessibilityLabel("Practise " + skill.name)
+                    }
+                }
             }
         }
     }

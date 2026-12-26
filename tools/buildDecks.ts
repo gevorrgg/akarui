@@ -8,6 +8,8 @@
  *   npm run decks     (after npm run data, or after changing the lessons or topics)
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { findEnglishStem } from '../engine/core/englishStem.ts';
+import { normalizeReading, withoutOkuriganaDot } from '../engine/core/kana.ts';
 import { DECK_TOPICS } from '../engine/content/deckTopics.ts';
 import type { IndexFile, KanjiLevel, KanjiLevelFile, Lesson } from '../engine/content/types.ts';
 import { createLessons } from './data/lessons.ts';
@@ -27,19 +29,58 @@ const LEVEL_DESCRIPTIONS: Record<KanjiLevel, string> = {
 const index = JSON.parse(readFileSync(`${CONTENT}/index.json`, 'utf8')) as IndexFile;
 const meanings: Record<string, string> = {};
 const lessons: Lesson[] = [];
+const wordSpellings = new Set<string>();
+const matchesByTerm = new Map<string, string>();
+
+/** Prefix keys to keep readings separate from literal glosses and handle words like "constructor". */
+function indexTerms(symbol: string, terms: string[]) {
+  for (const term of new Set(terms)) {
+    matchesByTerm.set(term, (matchesByTerm.get(term) ?? '') + symbol);
+  }
+}
 
 for (const level of LEVELS) {
-  const { characters } = JSON.parse(readFileSync(`${CONTENT}/kanji-level-${level}.json`, 'utf8')) as KanjiLevelFile;
+  const { characters, words } = JSON.parse(readFileSync(`${CONTENT}/kanji-level-${level}.json`, 'utf8')) as KanjiLevelFile;
+  words.forEach(word => wordSpellings.add(word.text));
   const lessonsOfLevel = createLessons(level, characters);
   lessons.push(...lessonsOfLevel);
   index.symbolsByLevel[level] = lessonsOfLevel.map(({ symbols }) => symbols).join('');
 
   for (const character of characters) {
     meanings[character.symbol] = character.meanings.join('; ');
+    const readings = [...character.onReadings, ...character.kunReadings.map(withoutOkuriganaDot)];
+    const stems = character.meanings.flatMap(meaning => meaning.toLowerCase().split(/[^a-z]+/).filter(Boolean));
+    indexTerms(character.symbol, [
+      ...readings.map(reading => 'r:' + normalizeReading(reading)),
+      ...character.meanings.map(meaning => 'm:' + meaning),
+      ...stems.map(word => 's:' + findEnglishStem(word)),
+    ]);
+  }
+}
+
+index.wordSpellings = [...wordSpellings];
+index.characterSearchFile = 'character-search.json';
+writeFileSync(`${CONTENT}/${index.characterSearchFile}`, JSON.stringify(Object.fromEntries(matchesByTerm)));
+
+// Keep scoring and custom lessons dynamic. The three-letter index only rules out built-in
+// lessons that cannot possibly match, before the much more expensive inflection search.
+const searchPrefixes = new Map<string, number[]>();
+for (const [order, lesson] of lessons.entries()) {
+  const topic = DECK_TOPICS.find(candidate => candidate.id === lesson.topic);
+  const fields = [lesson.name, LEVEL_NAMES[lesson.level], topic?.description, ...topic?.related ?? [],
+    ...[...lesson.symbols].map(symbol => meanings[symbol])];
+  const terms = fields.join(' ').toLowerCase().match(/[a-z]+/gu) ?? [];
+  const prefixes = terms.flatMap(term => [term.slice(0, 3), findEnglishStem(term).slice(0, 3)]);
+  for (const prefix of new Set(prefixes)) {
+    if (prefix.length < 3) continue;
+    const candidates = searchPrefixes.get(prefix) ?? [];
+    candidates.push(order);
+    searchPrefixes.set(prefix, candidates);
   }
 }
 
 const library = {
+  searchPrefixes: Object.fromEntries(searchPrefixes),
   levels: LEVELS.map(level => ({ level, name: LEVEL_NAMES[level], description: LEVEL_DESCRIPTIONS[level] })),
   topics: DECK_TOPICS.map(({ id, description, related }) => ({ id, description, related })),
   lessons,

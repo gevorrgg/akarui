@@ -77,7 +77,9 @@ private struct AppShell: View {
         .animation(state.appearance?.animation(.easeOut(duration: 0.28)), value: navigator.study)
         .onChange(of: isStudying) { _, isStudying in
             if !isStudying {
-                state.reloadPagesAfterSession()
+                Task {
+                    await state.attempt("Refreshing the study plan") { try await state.reloadAfterProgressChange() }
+                }
             }
         }
         .sheet(item: $navigator.openCharacter.asIdentifiable) { character in

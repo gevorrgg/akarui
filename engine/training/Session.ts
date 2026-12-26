@@ -8,7 +8,10 @@ import type { Evaluation, Question } from '../questions/types.ts';
 import { createAnswerRecord } from './answerReviews.ts';
 import { CardsToShow, type CardStep } from './CardsToShow.ts';
 import { ExerciseSelection } from './ExerciseSelection.ts';
-import { chooseNewMaterial } from './NewMaterial.ts';
+import { createIntroductionCheck } from './introductionQuestions.ts';
+import { IntroductionRound, type IntroductionStage } from './IntroductionRound.ts';
+import { chooseNewMaterial, type NewMaterial } from './NewMaterial.ts';
+import { remainingIntroductions } from './progress.ts';
 import { QuestionPicker, type ChosenQuestion, type RetryRequest } from './QuestionPicker.ts';
 import { planSession, type SessionBlock } from './SessionPlan.ts';
 import { SessionScope } from './SessionScope.ts';
@@ -20,12 +23,19 @@ export interface QuestionStep {
   exercise: Exercise;
   question: Question;
   isRetry: boolean;
+  /** Part of showing new material, not a scheduled review. */
+  introductionCheck?: IntroductionStage;
+  /** An assessment never offers hints, strokes or an override before recording the result. */
+  isExam?: boolean;
 }
 
 export type SessionStep = CardStep | QuestionStep | { kind: 'end' };
 
 export interface SessionResult {
   symbol: string;
+  wordText?: string;
+  /** A matching board can miss several words in one answer. */
+  missedWordTexts?: string[];
   skill: Skill;
   exercise: Exercise;
   isCorrect: boolean;
@@ -53,7 +63,13 @@ export class Session {
   private readonly picker: QuestionPicker;
   private readonly blocks: SessionBlock[];
   private readonly plannedCount: number;
+  /** The dashboard can inspect this plan without confirming cards or recording a review. */
+  readonly newMaterial: NewMaterial;
+  private readonly retryLimit: number;
   private readonly cards: CardsToShow;
+  private readonly introductions: IntroductionRound;
+  /** A guide can be omitted later in this session. This is not a saved review or proof of recall. */
+  private readonly writtenIndependently = new Set<string>();
   /** Chosen already, but waiting until the cards it needs have been shown. */
   private waitingQuestion: QuestionStep | null = null;
   private blockIndex = -1;
@@ -77,15 +93,20 @@ export class Session {
       canUse: exerciseId => this.selection.canPlan(exerciseId),
       isPractised: (character, skill) => this.scope.getPracticedSkills(character).includes(skill),
       includesEverydayWords: this.scope.includesEverydayWords,
+      prefersShortWriting: profile.adaptsToWeakSkills && !options.includesExtraExercises && !this.selection.exactCounts.length,
       getNow: () => this.now,
     });
     this.picker = new QuestionPicker(options, this.scope, this.agenda, questionCount);
 
     const { scope, selection, agenda, picker } = this;
     const newMaterial = chooseNewMaterial({ library, learner, scope, selection, agenda, questionCount, now: this.now });
+    this.newMaterial = newMaterial;
     const { favorsLiked } = learner.settings.exercises;
     this.blocks = planSession({ profile, scope, selection, agenda, picker, newMaterial, random, favorsLiked, questionCount });
+    this.introductions = new IntroductionRound(options, this.cards, this.blocks.length ? newMaterial.characters : []);
     this.plannedCount = sum(this.blocks.map(block => block.questionCount));
+    // Dropping redundant practice on a marked row must not also drop its error correction.
+    this.retryLimit = Math.ceil(questionCount / 2);
   }
 
   private get now(): number {
@@ -112,11 +133,27 @@ export class Session {
     return this.cards.introducedWords;
   }
 
+  /** A lesson's script can differ from the one selected for daily study. */
+  get script() {
+    return this.scope.script;
+  }
+
+  /** A lesson with no familiar kana cannot offer review in place of today's new cards. */
+  get isKanaLessonBlockedByLimit(): boolean {
+    return this.scope.script !== 'kanji' && this.scope.isAboutChosenSymbols && this.scope.pool.size === 0
+      && Boolean(this.options.onlySymbols?.length) && remainingIntroductions(this.options.learner, this.now) === 0;
+  }
+
   // Steps
 
   /** Asking for the next step also says that the learner went on from the card before it. */
   getNextStep(): SessionStep {
-    this.confirmCardOnScreen();
+    const introduction = this.introductions.next(this.confirmCardOnScreen());
+
+    if (introduction) {
+      return introduction;
+    }
+
     const step = this.cards.showNext() ?? this.takeWaitingQuestion() ?? this.chooseNextStep();
 
     return step.kind === 'question' ? this.showUnlearnedCardsFirst(step) : step;
@@ -126,7 +163,7 @@ export class Session {
     return this.askDueRetry() ?? this.askPlannedQuestion() ?? this.finishRetries() ?? { kind: 'end' };
   }
 
-  private confirmCardOnScreen(): void {
+  private confirmCardOnScreen(): CardStep | null {
     const card = this.cards.confirmCardOnScreen(this.now);
 
     if (card?.kind === 'introduction') {
@@ -136,6 +173,8 @@ export class Session {
     } else if (card?.kind === 'word-introduction') {
       this.noteShown(card.word.text, [], card.word.text);
     }
+
+    return card;
   }
 
   private takeWaitingQuestion(): QuestionStep | null {
@@ -192,7 +231,7 @@ export class Session {
     this.blockIndex += 1;
     const block = this.blocks[this.blockIndex];
     this.remainingInBlock += block.questionCount;
-    this.cards.addNew(block.newCharacters, [...block.newWords, ...block.newEverydayWords]);
+    this.cards.addNew([], [...block.newWords, ...block.newEverydayWords]);
   }
 
   /** The block has nothing more to ask, so the next one gets its questions. After the last one, extra practice does. */
@@ -234,9 +273,31 @@ export class Session {
   }
 
   private createQuestionStep(chosen: ChosenQuestion, isRetry: boolean): QuestionStep {
+    if (!isRetry && chosen.exercise.id === 'trace' && this.writtenIndependently.has(chosen.question.symbol)) {
+      chosen = this.chooseWritingAfterIntroduction(chosen);
+    }
+    if (this.options.contrastPair) {
+      const { library, contrastPair } = this.options;
+      const target = library.get(chosen.question.symbol);
+      const pair = contrastPair.map(symbol => library.get(symbol));
+      chosen = createIntroductionCheck(this.options, target, pair, pair) ?? chosen;
+    }
     this.picker.noteAsked(chosen);
 
     return { kind: 'question', ...chosen, isRetry };
+  }
+
+  /** Keep a requested trace or a correction. Otherwise test the same sign
+   * without the model. A kana with an ambiguous sound uses its text cue instead of dictation. */
+  private chooseWritingAfterIntroduction(trace: ChosenQuestion): ChosenQuestion {
+    const { profile, learner, includesExtraExercises } = this.options;
+    const wantsTrace = profile.exerciseFrequencies.trace === 'often' || learner.settings.exercises.liked.includes('trace');
+    if (wantsTrace || includesExtraExercises || this.selection.exactCounts.length || this.agenda.isNewWritingPaused) {
+      return trace;
+    }
+
+    const alternatives = ['write-kana-sound', 'write-meaning'].flatMap(id => this.selection.planned.filter(exercise => exercise.id === id));
+    return this.picker.pickRetry({ symbol: trace.question.symbol, skill: 'writing', failedExercise: trace.exercise }, alternatives) ?? trace;
   }
 
   // Asking again
@@ -293,9 +354,7 @@ export class Session {
   private planRetry({ exercise, question }: QuestionStep, missed: { symbol: string; skill: Skill }): void {
     const { questionsBeforeRetry } = this.options.learner.settings.study;
     const retryCount = this.askedRetryCount + this.pendingRetries.length;
-    const mostRetries = Math.ceil(this.plannedCount / 2);
-
-    if (questionsBeforeRetry === 0 || retryCount >= mostRetries) {
+    if (questionsBeforeRetry === 0 || retryCount >= this.retryLimit) {
       return;
     }
 
@@ -313,16 +372,25 @@ export class Session {
 
   // Answers
 
-  recordAnswer(step: QuestionStep, evaluation: Evaluation, rating: Rating, milliseconds: number): void {
+  recordAnswer(step: QuestionStep, evaluation: Evaluation, rating: Rating, milliseconds: number, hasGivenUp = false): void {
+    if (step.introductionCheck) {
+      if (step.introductionCheck === 'independent' && !hasGivenUp && rating !== 'again') {
+        this.writtenIndependently.add(step.question.symbol);
+      }
+      this.introductions.recordAnswer(step, evaluation, hasGivenUp);
+
+      return;
+    }
+
     const { exercise, question } = step;
     const { learner, library } = this.options;
     const record = createAnswerRecord(learner, library, { exercise, question, evaluation, rating, milliseconds, answeredAt: this.now });
 
-    learner.recordAnswer(record, symbol => this.scope.getPracticedSkills(library.get(symbol)).length);
+    learner.recordAnswer(record, symbol => this.scope.countSkillsForLearning(library.get(symbol)));
     this.agenda.refresh(new Set([question.symbol, ...record.reviews.map(({ symbol }) => symbol)]), question.wordText);
 
     const { symbol, skill } = question;
-    this.results.push({ symbol, skill, exercise, isCorrect: record.isCorrect, isRetry: step.isRetry });
+    this.results.push({ symbol, skill, wordText: question.wordText, exercise, isCorrect: record.isCorrect, isRetry: step.isRetry });
 
     if (!record.isCorrect) {
       const missedReview = record.reviews.find(review => review.rating === 'again' && learner.isIntroduced(review.symbol));

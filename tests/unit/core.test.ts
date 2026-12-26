@@ -3,7 +3,7 @@ import { LEADING_ON_READINGS, PRIMARY_KUN_READINGS } from '../../tools/data/cura
 import { beforeAll, describe, expect, test } from 'vitest';
 import { getMainPronunciation, type ContentLibrary } from '../../engine/content/ContentLibrary.ts';
 import { getReading, getText, parseFurigana } from '../../engine/content/furiganaMarkup.ts';
-import { DAY } from '../../engine/core/dates.ts';
+import { DAY, toDayKey } from '../../engine/core/dates.ts';
 import { getNearMisses, identifyReadingTrap, normalizeReading, romajiToHiragana, toRomaji } from '../../engine/core/kana.ts';
 import type { Palette } from '../../engine/core/settings.ts';
 import { completeGeneralData, createGeneralData, isVersionOneData, upgradeFromVersionOne, type VersionOneData } from '../../engine/core/learnerData.ts';
@@ -15,6 +15,7 @@ import { compareDrawing, compareStroke } from '../../engine/core/strokeMatching.
 import { getPathPoints, type Point } from '../../engine/core/strokePath.ts';
 import { scoreMeaning } from '../../engine/questions/meanings.ts';
 import { parseBackup } from '../../engine/core/backup.ts';
+import { HarnessApp } from '../../tools/engineHarness.ts';
 import { createLearner, loadLibrary, START } from './helpers.ts';
 
 let library: ContentLibrary;
@@ -147,6 +148,25 @@ describe('memory', () => {
     learner.markAsKnown('日', ['meaning'], START);
 
     expect(getDaysUntilReview(learner.getMemory('日', 'meaning')!)).toBeGreaterThan(7);
+  });
+
+  test('marking a card as known returns its introduction slot only once', () => {
+    const learner = createLearner();
+    learner.introduce('か', START);
+    learner.introduce('き', START);
+    learner.markAsKnown('か', ['recognition'], START);
+    learner.markAsKnown('か', ['recognition'], START + 1);
+
+    expect(learner.getDay(START)).toMatchObject({ introducedCount: 1, learnedCount: 1 });
+    expect(learner.getProgress('か')?.learnedAt).toBe(START);
+  });
+
+  test('a negative introduction count saved by an older version gives no extra slots', () => {
+    const learner = createLearner();
+    learner.days[toDayKey(START)] = { ...learner.getDay(START), introducedCount: -1 };
+    expect(learner.getDay(START).introducedCount).toBe(0);
+    learner.introduce('か', START);
+    expect(learner.getDay(START).introducedCount).toBe(1);
   });
 
   test('a guessed answer counts for less, and mastery needs unaided recall', () => {
@@ -292,6 +312,16 @@ describe('saved data', () => {
     expect(general.days['2026-01-05']).toMatchObject({ answerCount: 9, activeMilliseconds: 60000 });
     expect(general.notes.人).toBe('two legs');
     expect(reviews).toHaveLength(1);
+  });
+
+  test('a first-version backup passes the same validation as a current export', () => {
+    const app = new HarnessApp(START);
+    app.open();
+    const text = JSON.stringify(oldData);
+    expect(app.call('backup.inspect', { text })).toMatchObject({ characterCount: 2, reviewCount: 1 });
+    app.call('backup.import', { text });
+    expect(app.saved.general!.notes.人).toBe('two legs');
+    expect(app.saved.characters.get('人')!.memories.writing?.reviewCount).toBe(3);
   });
 
   test('a backup can be exported, parsed and imported again', async () => {

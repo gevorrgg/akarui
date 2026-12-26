@@ -84,7 +84,7 @@ public static class SettingRows
 
     /// <summary>A slider up to 100 that saves once it rests, with its value beside the title.</summary>
     /// <param name="format">How the value beside the title reads, such as "50%".</param>
-    public static Adw.PreferencesRow SliderRow(string title, string detail, int value, int minimum, int step, Func<int, string> format, Action<int> commit)
+    public static Adw.PreferencesRow SliderRow(string title, string detail, int value, int? recommended, int minimum, int step, Func<int, string> format, Action<int> commit)
     {
         var valueLabel = Ui.Text(format(value));
         valueLabel.AddCssClass("numeric");
@@ -112,6 +112,23 @@ public static class SettingRows
         column.SetMarginEnd(12);
 
         var rest = new RestingValue(value, SliderRestMilliseconds, commit);
+        if (recommended is int target && SliderSetting.ShareRecommendationText(target) is string recommendation)
+        {
+            var reset = Ui.TextButton(recommendation, () =>
+            {
+                // A weight of zero means turn off the category, not its minimum slider position.
+                if (target >= minimum)
+                {
+                    scale.SetValue(target);
+                }
+
+                rest.Restore(target);
+            });
+            reset.SetHalign(Gtk.Align.Start);
+            reset.SetTooltipText($"Reset {title} to the recommended value");
+            column.Append(reset);
+        }
+
         scale.OnValueChanged += (_, _) =>
         {
             var current = RoundToStep(scale.GetValue(), step);
@@ -152,6 +169,17 @@ public static class SettingRows
 
                 return false;
             });
+        }
+
+        public void Restore(int value)
+        {
+            if (pendingTimer != 0)
+            {
+                GLib.Functions.SourceRemove(pendingTimer);
+                pendingTimer = 0;
+            }
+
+            ReportIfNew(value);
         }
 
         private void ReportIfNew(int currentValue)

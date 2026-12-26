@@ -37,7 +37,9 @@ export const QUESTIONS_PER_NEW_WORD = 2;
 export const WORDLESS_CHARACTERS_BEFORE_WORDS = 3;
 
 /** Writing takes at most this share of a session while reading is waiting, so trouble with it cannot crowd reading out. */
-export const MOST_WRITING_SHARE = 0.35;
+export function writingShareLimit(script: Script): number {
+  return script === 'kanji' ? 0.35 : 0.40;
+}
 /** With this many writing reviews due, no further character starts to be written from memory. */
 export const WRITING_REVIEWS_BEFORE_PAUSE = 20;
 

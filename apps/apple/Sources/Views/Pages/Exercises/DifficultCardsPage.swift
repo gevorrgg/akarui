@@ -11,7 +11,7 @@ struct DifficultCardsSection: View {
                     ExerciseIcon.difficultCards
                     RowLabel(title: "Difficult cards", detail: "Repeated more often, and often missed")
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("\(repeats.marked.count)")
+                    Text("\(repeats.practiceSymbols.count)")
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
@@ -24,10 +24,21 @@ struct DifficultCardsSection: View {
 /// learner often misses, which the app suggests but never marks by itself.
 struct DifficultCardsPage: View {
     @Environment(AppState.self) private var state
+    @Environment(Navigator.self) private var navigator
     let repeats: RepeatsState
 
     var body: some View {
         Form {
+            if !repeats.practiceSymbols.isEmpty {
+                Button("Practise All Difficult Cards") { navigator.startSession(focus: SessionFocus(quickId: "difficult")) }
+            }
+            if !repeats.confused.isEmpty {
+                Section("Often confused") {
+                    ForEach(repeats.confused) { pair in
+                        CompareCards(pair: pair)
+                    }
+                }
+            }
             MarkedCardsSection(cards: repeats.marked) { card in repeatMoreOften(card, false) }
             OftenMissedCardsSection(cards: repeats.suggested) { card in repeatMoreOften(card, true) }
         }
@@ -55,12 +66,12 @@ private struct MarkedCardsSection: View {
 
     var body: some View {
         if cards.isEmpty {
-            FormSection(title: "Repeat more often") {
+            FormSection(title: "Marked by you") {
                 Text("No cards yet. Open a character you have met and switch on “Repeat more often”.")
                     .foregroundStyle(.secondary)
             }
         } else {
-            FormSection(title: "Repeat more often", footer: "These cards come back about twice as often.") {
+            FormSection(title: "Marked by you", footer: "These cards come back about twice as often.") {
                 LaunchRow(icon: .difficultCards, title: "Practise these now", detail: "A session of only these cards", badge: nil) {
                     navigator.startSession(onlySymbols: cards.map(\.symbol))
                 }
@@ -78,7 +89,7 @@ private struct OftenMissedCardsSection: View {
     let mark: (DifficultCard) -> Void
 
     var body: some View {
-        FormSection(title: "You often miss these") {
+        FormSection(title: "Frequently missed") {
             if cards.isEmpty {
                 Text("Nothing here right now.")
                     .foregroundStyle(.secondary)
@@ -118,5 +129,57 @@ private struct DifficultCardRow: View {
                 .fixedSize()
                 .accessibilityLabel("\(buttonLabel): \(card.symbol)")
         }
+    }
+}
+
+/// Each card opens the real stroke animation; no invented visual mnemonics.
+private struct CompareCards: View {
+    @Environment(AppState.self) private var state
+    @Environment(Navigator.self) private var navigator
+    let pair: ConfusedPair
+    @State private var showsStrokes = false
+    @State private var models: [String: StrokePresentation] = [:]
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Let’s compare · \(pair.count) mix-ups").foregroundStyle(.secondary)
+            HStack {
+                ForEach(pair.symbols.indices, id: \.self) { index in
+                    VStack {
+                        Button { navigator.open(character: pair.symbols[index]) } label: {
+                            JapaneseText(pair.symbols[index], size: 52)
+                        }
+                        .buttonStyle(.plain)
+                        Text(pair.labels[index])
+                        SpeakerButton(text: pair.sounds[index], speak: state.speakIfAvailable)
+                        if showsStrokes, let strokes = models[pair.symbols[index]] {
+                            StrokeOrderView(strokes: strokes, size: 108)
+                        }
+                    }.frame(maxWidth: .infinity)
+                }
+            }
+            Button(showsStrokes ? "Hide strokes" : "Compare strokes") { showsStrokes.toggle() }
+                .buttonStyle(.borderless)
+            Button("Practise Pair") { navigator.startSession(focus: SessionFocus(compare: pair.symbols)) }
+                .buttonStyle(.bordered)
+        }
+        .padding(.vertical, 6)
+        .task(id: showsStrokes) {
+            if showsStrokes, models.isEmpty { await loadModels() }
+        }
+    }
+
+    /// Do not fetch two complete cards for every row on page load. Present the models together
+    /// so their first strokes begin at the same time, even on a cold content library.
+    private func loadModels() async {
+        var loaded: [String: StrokePresentation] = [:]
+        for symbol in pair.symbols {
+            let card = await state.attempt("Opening \(symbol)") {
+                try await state.engine.send("character", ["symbol": .string(symbol)], as: CharacterDetail.self)
+            }
+            guard !Task.isCancelled, let card else { return }
+            loaded[symbol] = card.strokes
+        }
+        models = loaded
     }
 }

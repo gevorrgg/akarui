@@ -31,6 +31,14 @@ public sealed class AppState : IDisposable
     /// <summary>The reading library and history, opened the first time Reading is shown.</summary>
     public Akarui.Shared.Reading.ReadingState Reading { get; } = new(Path.Combine(DataFolder, "reading-history.sqlite"));
     public Settings Settings { get; private set; } = null!;
+    /// <summary>Cards and Lessons share this selection until the learner changes what to study.</summary>
+    public string LibraryScript { get; set; } = "kanji";
+
+    /// <summary>Return from a test to the exact Cards selection, including an active search.</summary>
+    public ExamCategory? LastCardSelection { get; set; }
+
+    /// <summary>Learn's gear opens the same settings as the Exercises page, with Back to Exercises.</summary>
+    public bool OpensExerciseSettings { get; set; }
     public Theme Theme { get; private set; } = null!;
 
     /// <summary>Raised after a change of colours, fonts or sizes, so that views can redraw.</summary>
@@ -85,7 +93,18 @@ public sealed class AppState : IDisposable
         return state;
     }
 
-    public async Task<HomeState> GetHomeAsync() => await Engine.SendAsync<HomeState>("home");
+    public async Task<HomeState> GetHomeAsync()
+    {
+        var home = await Engine.GetHomeAsync();
+
+        // Finishing an alphabet can advance the course without a manual change in Learn.
+        if (home.Script != Settings.Study.Script)
+        {
+            await ReloadSettingsAsync();
+        }
+
+        return home;
+    }
 
     public async Task ReloadSettingsAsync()
     {
@@ -104,6 +123,12 @@ public sealed class AppState : IDisposable
     {
         var previousSettings = Settings;
         var appearanceHasChanged = AppearanceChange.IsBetween(previousSettings, settings);
+
+        if (previousSettings?.Study.Script != settings.Study.Script)
+        {
+            LibraryScript = settings.Study.Script;
+        }
+
         Settings = settings;
         Theme = Theme.Create(settings, deviceIsDark);
 
@@ -179,13 +204,12 @@ public sealed class AppState : IDisposable
             return null;
         }
 
-        var result = await FolderSync.SyncAsync(Engine, Preferences.SyncFolder, Preferences.DeviceId);
-        SavePreferences(Preferences with { LastSyncedAt = DateTimeOffset.Now });
-
-        if (result.HasChanges)
+        var result = await FolderSync.SyncAsync(Engine, Preferences.SyncFolder, Preferences.DeviceId, async () =>
         {
+            await ReloadSettingsAsync();
             AnnounceReplacedProgress();
-        }
+        });
+        SavePreferences(Preferences with { LastSyncedAt = DateTimeOffset.Now });
 
         return result;
     }

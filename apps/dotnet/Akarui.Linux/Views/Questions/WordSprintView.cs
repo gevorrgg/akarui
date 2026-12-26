@@ -5,7 +5,7 @@ using Akarui.Shared.Protocol;
 
 namespace Akarui.Linux.Views.Questions;
 
-/// <summary>As many words with the kanji as the learner can name before the time is up.</summary>
+/// <summary>Name words with the kanji. Only timed rounds start a countdown.</summary>
 public sealed class WordSprintView : QuestionView
 {
     private readonly WordSprintQuestion question;
@@ -23,7 +23,7 @@ public sealed class WordSprintView : QuestionView
     public WordSprintView(QuestionContext context) : base(context)
     {
         question = (WordSprintQuestion)context.Question;
-        secondsLeft = question.TimeLimitSeconds;
+        secondsLeft = question.TimeLimitSeconds ?? 0;
 
         answerBox = new AnswerBox(App, "kana");
         answerBox.Entry.OnActivate += async (_, _) => await AddWordAsync();
@@ -44,7 +44,11 @@ public sealed class WordSprintView : QuestionView
         Widget.Append(doneButton);
         ShowStatus();
 
-        _ = CountDownAsync();
+        if (secondsLeft > 0)
+        {
+            _ = CountDownAsync();
+        }
+
         _ = NormalizeWordReadingsAsync();
     }
 
@@ -61,7 +65,7 @@ public sealed class WordSprintView : QuestionView
 
     private void ShowStatus()
     {
-        statusText.SetText($"{secondsLeft} s · {foundWords.Count} of {question.GoalCount}");
+        statusText.SetText(question.ProgressText(foundWords.Count, secondsLeft));
     }
 
     private async Task CountDownAsync()

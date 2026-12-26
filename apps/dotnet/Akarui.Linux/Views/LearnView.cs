@@ -8,7 +8,7 @@ namespace Akarui.Linux.Views;
 /// The home page. One thing matters here: the Start learning button. Around it, quietly, the next
 /// character, what today holds and the recent days of study.
 /// </summary>
-public sealed class LearnView(AppState app, INavigator navigator) : AppView(app, navigator)
+public sealed partial class LearnView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
     public override string Title => "Learn";
 
@@ -16,73 +16,63 @@ public sealed class LearnView(AppState app, INavigator navigator) : AppView(app,
 
     public override async Task LoadAsync()
     {
+        isEditingPins = false;
         var home = await App.GetHomeAsync();
-        var profiles = await App.Engine.SendAsync<ProfilesState>("profiles");
-        SetContent(Ui.Page(CreateContent(home, profiles), 640));
+        SetContent(Ui.Page(CreateContent(home), 640));
         startButton?.GrabFocus();
     }
 
-    private Gtk.Box CreateContent(HomeState home, ProfilesState profiles)
+    private Gtk.Box CreateContent(HomeState home)
     {
-        var column = Ui.Column(Theme.Gap * 1.5);
-        column.Append(CreateScriptChoice(home));
-        column.Append(CreateHero(home, profiles));
+        var column = Ui.Column(Theme.Gap);
+        column.Append(CreateLesson(home));
+        column.Append(CreateHero(home));
+        column.Append(CreateQuickPractice(home));
         column.Append(CreateToday(home));
 
         return column;
     }
 
-    /// <summary>Kanji, hiragana or katakana.</summary>
-    private Gtk.Widget CreateScriptChoice(HomeState home)
+    private Gtk.Box CreateLesson(HomeState home)
     {
-        var choice = new SegmentedChoice("What to learn", home.Scripts, home.Script);
-        choice.Changed += async script => await ChangeScriptAsync(script);
+        var progress = Gtk.ProgressBar.New();
+        progress.SetFraction(home.LessonProgress);
+        progress.AddCssClass("progress-track");
+        var heading = Ui.Centered(Ui.Heading(home.LessonName));
+        var preview = Ui.Centered(Ui.Japanese(home.LessonPreview, Theme, Ui.BodyLargeSize));
 
-        return choice.Widget;
+        return Ui.Column(8, heading, preview, progress);
     }
 
-    private async Task ChangeScriptAsync(string script)
+    private Gtk.Box CreateHero(HomeState home)
     {
-        await App.ChangeSettingAsync("study", "script", script);
-        await LoadAsync();
-    }
-
-    private Gtk.Box CreateHero(HomeState home, ProfilesState profiles)
-    {
-        var hero = Ui.Column(14);
-        hero.SetMarginTop(24);
+        var hero = Ui.Column(8);
+        hero.SetMarginTop(0);
         hero.SetMarginBottom(8);
 
         var nextCharacterButton = Gtk.Button.New();
-        nextCharacterButton.SetChild(Ui.Japanese(home.NextSymbol, Theme, Theme.CharacterSize * 1.1));
+        nextCharacterButton.SetChild(Ui.Japanese(home.NextSymbol, Theme, Theme.CharacterSize * 0.8));
         nextCharacterButton.AddCssClass("flat");
         nextCharacterButton.SetHalign(Gtk.Align.Center);
         nextCharacterButton.SetTooltipText("Next up. Open its card");
         nextCharacterButton.OnClicked += async (_, _) => await Navigator.OpenCharacterAsync(home.NextSymbol);
 
-        var work = Ui.Centered(Ui.Muted(home.WorkText, "body-large"));
-
-        startButton = Ui.ToolButton(Ui.Icons.Play, "Start learning", () => Navigator.StartSession());
-        startButton.AddCssClass("suggested-action");
-        startButton.AddCssClass("start-button");
-        startButton.SetHalign(Gtk.Align.Center);
-        startButton.SetTooltipText("Start learning (Enter)");
-
-        var profileButton = CreateProfileButton(home.Profile, profiles);
+        var work = Ui.Centered(Ui.Muted(home.SessionText, "body-large"));
 
         hero.Append(nextCharacterButton);
         hero.Append(work);
-        hero.Append(startButton);
-        hero.Append(profileButton);
 
         if (home.HasReachedLimit)
         {
             hero.Append(Ui.Centered(Ui.Muted(home.LimitText)));
         }
 
+        startButton = CreateStartButton(home);
+        hero.Append(startButton);
+
         if (home.KanaToConfirm is KanaToConfirm kana)
         {
-            var knownButton = Ui.QuietButton(kana.ButtonLabel, async () => await MarkKanaAsKnownAsync(kana));
+            var knownButton = Ui.TextButton(kana.ButtonLabel, async () => await MarkKanaAsKnownAsync(kana));
             knownButton.SetHalign(Gtk.Align.Center);
             hero.Append(knownButton);
         }
@@ -102,69 +92,44 @@ public sealed class LearnView(AppState app, INavigator navigator) : AppView(app,
         }
     }
 
-    /// <summary>The kinds of study, such as "Daily mix" or "Only reviews", to switch between.</summary>
-    private Gtk.MenuButton CreateProfileButton(ProfileSummary activeProfile, ProfilesState profiles)
+    /// <summary>Use the saved course profile; only Exercise Settings changes it.</summary>
+    private Gtk.Button CreateStartButton(HomeState home)
     {
-        var list = Ui.Column(2);
-        var popover = Gtk.Popover.New();
-        Gtk.CheckButton? firstChoice = null;
-
-        foreach (var profile in profiles.Profiles)
-        {
-            var choice = Gtk.CheckButton.NewWithLabel(profile.Name);
-            choice.SetGroup(firstChoice);
-            firstChoice ??= choice;
-            choice.SetActive(profile.Id == profiles.ActiveProfileId);
-            choice.SetTooltipText(profile.Description);
-
-            var profileId = profile.Id;
-            choice.OnToggled += async (_, _) =>
-            {
-                if (choice.GetActive())
-                {
-                    popover.Popdown();
-                    await ActivateProfileAsync(profileId);
-                }
-            };
-
-            list.Append(choice);
-        }
-
-        list.SetMarginTop(6);
-        list.SetMarginBottom(6);
-        list.SetMarginStart(6);
-        list.SetMarginEnd(6);
-        popover.SetChild(list);
-
-        var button = Gtk.MenuButton.New();
-        button.SetLabel(activeProfile.Name);
-        button.SetPopover(popover);
-        button.AddCssClass("flat");
-        button.AddCssClass("accent-text");
+        var button = Ui.PrimaryButton(home.StartLabel, () => Navigator.StartSession());
         button.SetHalign(Gtk.Align.Center);
-        button.SetTooltipText(activeProfile.Description);
+        button.AddCssClass("start-button");
+        button.SetTooltipText($"{home.StartLabel} (Enter)");
 
         return button;
     }
 
-    private async Task ActivateProfileAsync(string profileId)
-    {
-        await App.Engine.SendAsync("profile.activate", new { id = profileId });
-        await App.ReloadSettingsAsync();
-        await LoadAsync();
-    }
-
     private Gtk.Box CreateToday(HomeState home)
     {
-        var today = Ui.Column(12, ActivitySquaresView.Create(home.Activity, Theme));
+        var goal = Gtk.ProgressBar.New();
+        goal.SetFraction(home.GoalProgress);
+        goal.AddCssClass("progress-track");
+        var today = Ui.Column(8, Ui.Muted(home.GoalText), goal,
+            Ui.Muted(home.StreakText), ActivitySquaresView.Create(home.Activity, Theme));
         today.Append(Ui.Centered(Ui.Muted(home.Today.Text, "caption-text")));
-        today.SetMarginTop(24);
+        today.SetMarginTop(8);
 
         return today;
     }
 
     public override bool HandleKey(uint key, Gdk.ModifierType modifiers)
     {
+        if (isEditingPins)
+        {
+            if (key == Gdk.Constants.KEY_Escape)
+            {
+                _ = LoadAsync();
+
+                return true;
+            }
+
+            return false;
+        }
+
         var isEnter = key is Gdk.Constants.KEY_Return or Gdk.Constants.KEY_KP_Enter;
 
         if (isEnter && !IsEnterForFocusedControl(startButton))

@@ -7,7 +7,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -50,6 +51,7 @@ data class StrokeScene(
     val strokes: List<ModelStroke> = emptyList(),
     val ink: List<List<StrokePoint>> = emptyList(),
     val inkColor: Color = Color.Unspecified,
+    val lineColors: List<Color> = emptyList(),
     val numbers: List<Pair<StrokePoint, String>> = emptyList(),
     val numberColor: Color = Color.Unspecified,
     val directionOf: List<StrokePoint>? = null,
@@ -90,7 +92,8 @@ fun StrokeCanvas(paths: StrokePaths, scene: StrokeScene, size: Dp, modifier: Mod
 
     Canvas(
         modifier = modifier
-            .size(size)
+            .width(size)
+            .aspectRatio(1f)
             .clip(shape)
             .background(colors.surface, shape)
             .border(1.dp, colors.ghost, shape),
@@ -110,8 +113,8 @@ fun StrokeCanvas(paths: StrokePaths, scene: StrokeScene, size: Dp, modifier: Mod
                 )
             }
 
-            for (line in scene.ink) {
-                drawInk(line, scene.inkColor)
+            for ((index, line) in scene.ink.withIndex()) {
+                drawInk(line, scene.lineColors.getOrNull(index) ?: scene.inkColor)
             }
 
             scene.directionOf?.let { drawDirection(it, scene.directionColor) }
@@ -137,9 +140,16 @@ fun DrawScope.drawInk(points: List<StrokePoint>, color: Color) {
     val path = Path()
     path.moveTo(points[0].x.toFloat(), points[0].y.toFloat())
 
-    for (point in points.drop(1)) {
-        path.lineTo(point.x.toFloat(), point.y.toFloat())
+    // Soften jitter between samples only in the renderer. The judge gets the original points.
+    for (index in 1 until points.lastIndex) {
+        val point = points[index]
+        val next = points[index + 1]
+        path.quadraticTo(
+            point.x.toFloat(), point.y.toFloat(),
+            ((point.x + next.x) / 2).toFloat(), ((point.y + next.y) / 2).toFloat(),
+        )
     }
+    path.lineTo(points.last().x.toFloat(), points.last().y.toFloat())
 
     drawPath(path, color, style = Stroke(width = Drawing.INK_WIDTH, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }

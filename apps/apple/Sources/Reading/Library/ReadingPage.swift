@@ -21,7 +21,6 @@ struct ReadingPage: View {
             ReadingLibraryList(search: typedSearch, openText: openText)
                 .environment(reading)
                 .pageTitle("Reading")
-                .closesOverLearn()
                 .pageHeader(title: "Reading", search: $typedSearch, prompt: "Titles, authors, words, kanji")
                 .navigationDestination(for: ReadingRoute.self) { route in
                     // On the Mac, the stack's destinations do not inherit the environment set on

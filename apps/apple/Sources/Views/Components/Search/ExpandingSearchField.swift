@@ -7,28 +7,52 @@ struct ExpandingSearchField: View {
     static let openWidth: CGFloat = 240
     /// As wide as it is tall, so that closed it is a circle.
     static let closedWidth: CGFloat = 38
-    private static let growAndShrinkAnimation = Animation.spring(duration: 0.42, bounce: 0.08)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Environment(\.akarui) private var akarui
     @Binding var text: String
     let prompt: String
+    @Binding var isOpen: Bool
+    let expandedWidth: CGFloat
     /// Grows by one with each tap elsewhere on the page (iPad), which closes the search.
     var closeRequests = 0
-    @State private var isOpen = false
+    @ScaledMetric(relativeTo: .body) private var scaledHeight: CGFloat = 38
+    private var fieldHeight: CGFloat {
+        #if os(iOS)
+        isOpen ? max(Self.closedWidth, scaledHeight) : Self.closedWidth
+        #else
+        Self.closedWidth
+        #endif
+    }
+
+    /// A short visible prompt in narrow title bars. Keep the full explanation for VoiceOver.
+    private var usesShortPrompt: Bool {
+        #if os(iOS)
+        // At larger text sizes the full prompt can be wider even than an iPad field.
+        let font = UIFont.preferredFont(forTextStyle: .body)
+        let textWidth = (prompt as NSString).size(withAttributes: [.font: font]).width
+        return textWidth + Self.closedWidth + 16 > expandedWidth
+        #else
+        return expandedWidth < Self.openWidth
+        #endif
+    }
+    private var fieldMotion: Animation? { reduceMotion ? nil : akarui.animation(.easeOut(duration: 0.18)) }
     #if os(macOS)
     @State private var clicksOutside = ClicksOutsideWatcher()
-    #endif
+    @State private var focusRequest = 0
+    #else
     @FocusState private var isFocused: Bool
+    #endif
 
     var body: some View {
         // The same views open and closed: only the width and the field's opacity change, in one
         // animation, so the capsule grows smoothly instead of being rebuilt.
         HStack(spacing: 0) {
             magnifyingGlass
-            textField
-            clearButton
+            textField.padding(.trailing, isClearButtonShown ? 0 : 12)
+            if isClearButtonShown { clearButton }
         }
-        .frame(maxWidth: isOpen ? Self.openWidth : Self.closedWidth, minHeight: Self.closedWidth, maxHeight: Self.closedWidth, alignment: .leading)
+        .frame(width: isOpen ? expandedWidth : Self.closedWidth, height: fieldHeight, alignment: .leading)
         .clipShape(Capsule())
         .glassBackground(in: Capsule())
         #if os(macOS)
@@ -46,6 +70,14 @@ struct ExpandingSearchField: View {
         .accessibilityAction { open() }
         .background { CommandFShortcut(action: open) }
         .onDisappear(perform: stopWatchingClicksOutside)
+        .onAppear {
+            if isOpen {
+                startWatchingClicksOutside()
+                #if os(iOS)
+                isFocused = true
+                #endif
+            }
+        }
         #if os(iOS)
         .onChange(of: closeRequests) {
             if isOpen { close() }
@@ -74,18 +106,22 @@ struct ExpandingSearchField: View {
     }
 
     private var textField: some View {
-        TextField(prompt, text: $text)
+        #if os(macOS)
+        ToolbarSearchEditor(text: $text, prompt: prompt, placeholder: usesShortPrompt ? "Search" : prompt,
+                            isOpen: isOpen, focusRequest: focusRequest, cancel: clearAndClose)
+            .opacity(isOpen ? 1 : 0)
+            .accessibilityHidden(!isOpen)
+        #else
+        TextField(prompt, text: $text, prompt: usesShortPrompt ? Text("Search") : nil)
+            .accessibilityLabel(prompt)
             .textFieldStyle(.plain)
             .autocorrectionDisabled()
             .focused($isFocused)
-            #if os(macOS)
-            .onExitCommand(perform: clearAndClose)
-            #else
             .submitLabel(.search)
-            #endif
             .opacity(isOpen ? 1 : 0)
             .disabled(!isOpen)
             .accessibilityHidden(!isOpen)
+        #endif
     }
 
     private var isClearButtonShown: Bool { isOpen && !text.isEmpty }
@@ -96,11 +132,8 @@ struct ExpandingSearchField: View {
         }
         .buttonStyle(.plain)
         .padding(.trailing, 10)
-        .opacity(isClearButtonShown ? 1 : 0)
-        .allowsHitTesting(isClearButtonShown)
         .help("Clear")
         .accessibilityLabel("Clear the search")
-        .accessibilityHidden(!isClearButtonShown)
     }
 
     private var tooltip: String {
@@ -113,19 +146,14 @@ struct ExpandingSearchField: View {
     // MARK: - Opening and closing
 
     private func open() {
-        guard !isOpen else {
-            isFocused = true
-            return
-        }
-
-        withAnimation(Self.growAndShrinkAnimation) { isOpen = true }
+        #if os(macOS)
+        focusRequest += 1
+        withAnimation(fieldMotion) { isOpen = true }
         startWatchingClicksOutside()
-
-        // Focus once the field has mostly grown, so the text cursor does not jump in while it moves.
-        Task {
-            try? await Task.sleep(for: .milliseconds(180))
-            isFocused = true
-        }
+        #else
+        withAnimation(fieldMotion) { isOpen = true }
+        isFocused = true
+        #endif
     }
 
     private func clearAndClose() {
@@ -134,9 +162,11 @@ struct ExpandingSearchField: View {
     }
 
     private func close() {
+        #if os(iOS)
         isFocused = false
+        #endif
         stopWatchingClicksOutside()
-        withAnimation(Self.growAndShrinkAnimation) { isOpen = false }
+        withAnimation(fieldMotion) { isOpen = false }
     }
 
     /// On the Mac a click anywhere in the window outside the field closes it. On iPad the page's
@@ -180,7 +210,7 @@ private final class ClicksOutsideWatcher {
         let fieldLocation = fieldLocation
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
             MainActor.assumeIsolated {
-                if !fieldLocation.contains(event) {
+                if !fieldLocation.contains(event) && !fieldLocation.isResizing(event) {
                     close()
                 }
             }
@@ -200,6 +230,14 @@ private final class ClicksOutsideWatcher {
 @MainActor
 private final class ViewLocation {
     weak var view: NSView?
+
+    /// A window edge or a split-view divider is not a click on the page.
+    func isResizing(_ event: NSEvent) -> Bool {
+        guard let window = view?.window, event.window === window, let content = window.contentView else { return false }
+        let point = content.convert(event.locationInWindow, from: nil)
+        if !content.bounds.insetBy(dx: 6, dy: 6).contains(point) { return true }
+        return content.hitTest(point) is NSSplitView
+    }
 
     func contains(_ event: NSEvent) -> Bool {
         guard let view, let window = view.window, event.window === window else {

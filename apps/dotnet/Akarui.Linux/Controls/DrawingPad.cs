@@ -37,6 +37,7 @@ public sealed partial class DrawingPad
     private bool isFinished;
     private bool isBusy;
     private bool isShownAsRight;
+    private bool showsComparison;
     private CancellationTokenSource? hintAnimation;
 
     public DrawingPad(AppState app, DrawingState drawing, bool isLocked, Func<JsonElement, Task>? onFinished)
@@ -84,6 +85,7 @@ public sealed partial class DrawingPad
     public void ShowResult(bool isRight)
     {
         isShownAsRight = isRight;
+        showsComparison = true;
         Lock();
     }
 
@@ -160,6 +162,12 @@ public sealed partial class DrawingPad
     {
         var look = ReferenceStrokes.LookOf(drawing, strokeIndex, drawnCount, IsLocked, isFinished);
 
+        if (look == ReferenceStrokeLook.Traced && drawing.AllowsHints &&
+            ReferenceStrokes.NextStrokeToDraw(drawing, drawnCount, freehandStrokes.Count) == strokeIndex)
+        {
+            return (theme.Accent, 0.52);
+        }
+
         return look switch
         {
             ReferenceStrokeLook.Given => (theme.Muted, 1),
@@ -175,7 +183,7 @@ public sealed partial class DrawingPad
     {
         canvas.Remove(directionMark);
         directionMark = null;
-        var showsDirection = drawing.ShowsDirection && !IsDisabled;
+        var showsDirection = drawing.AllowsHints && drawing.ShowsDirection && !IsDisabled;
         var nextStrokeIndex = ReferenceStrokes.NextStrokeToDraw(drawing, drawnCount, freehandStrokes.Count);
 
         if (showsDirection && nextStrokeIndex is int strokeIndex)
@@ -188,21 +196,28 @@ public sealed partial class DrawingPad
     {
         Ui.RemoveAllChildren(tools);
 
+        if (showsComparison || (drawing.IsPractice && isFinished))
+        {
+            tools.Append(Ui.ToolButton(Ui.Icons.Play, "Stroke order", async () => await ReplayAsync()));
+        }
+
         if (IsLocked)
         {
             return;
         }
 
-        var canStartOver = drawing.IsPractice || (drawing.IsFreehand && !IsDisabled);
+        var canStartOver = drawing.IsPractice || !IsDisabled;
 
-        if (!IsDisabled)
+        if (!IsDisabled && drawing.AllowsHints)
         {
             tools.Append(Ui.ToolButton(Ui.Icons.Hint, "Hint", async () => await AskForHintAsync()));
         }
 
-        if (drawing.IsFreehand && !IsDisabled)
+        if (!IsDisabled)
         {
-            tools.Append(Ui.ToolButton(Ui.Icons.Undo, "Undo", UndoFreehandStroke));
+            var undo = Ui.ToolButton(Ui.Icons.Undo, "Undo", async () => await UndoAsync());
+            undo.SetSensitive(drawnCount > 0 || freehandStrokes.Count > 0);
+            tools.Append(undo);
         }
 
         if (canStartOver)
@@ -215,6 +230,45 @@ public sealed partial class DrawingPad
             var checkButton = Ui.PrimaryButton("Check", async () => await CheckFreehandDrawingAsync());
             checkButton.SetSensitive(freehandStrokes.Count > 0);
             tools.Append(checkButton);
+        }
+    }
+
+    /// <summary>Replay is available for comparison after grading, never as a guide on a blank pad.</summary>
+    private async Task ReplayAsync()
+    {
+        hintAnimation?.Cancel();
+        var playback = new CancellationTokenSource();
+        hintAnimation = playback;
+        await canvas.AnimateStrokesAsync(modelStrokes, theme.UsesAnimations, playback.Token);
+        RedrawModel();
+    }
+
+    private async Task UndoAsync()
+    {
+        if (IsDisabled || isBusy || liveInk is not null)
+        {
+            return;
+        }
+
+        if (drawing.IsFreehand)
+        {
+            UndoFreehandStroke();
+            return;
+        }
+
+        isBusy = true;
+        try
+        {
+            hintAnimation?.Cancel();
+            var result = await app.Engine.SendAsync<RestartResult>("drawing.undo");
+            drawnCount = result.DrawnCount;
+            messageText.SetText("");
+            RedrawModel();
+            BuildTools();
+        }
+        finally
+        {
+            isBusy = false;
         }
     }
 
@@ -257,6 +311,7 @@ public sealed partial class DrawingPad
 
     private async Task StartOverAsync()
     {
+        hintAnimation?.Cancel();
         await app.Engine.SendAsync<RestartResult>("drawing.restart");
         drawnCount = 0;
         isFinished = false;

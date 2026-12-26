@@ -1,20 +1,12 @@
+import { getKanaRows } from '../../engine/content/kanaRows.ts';
 import type { Character, KanaFile, KanaGroup, Script, Word } from '../../engine/content/types.ts';
-import { toKatakana, toRomaji } from '../../engine/core/kana.ts';
+import { toRomaji } from '../../engine/core/kana.ts';
 import { CONFUSABLE_KANA_GROUPS } from './curated.ts';
 import { findConfusable } from './similarity.ts';
 import { getDrawingFileName, readDrawing } from './strokes.ts';
 import type { DictionaryWord } from './words.ts';
 
-const BASIC = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん';
-const VOICED = 'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ';
-const GLIDE_STEMS = 'きしちにひみりぎじびぴ';
 const WORDS_PER_KANA = 8;
-
-const GROUPS: Record<KanaGroup, string[]> = {
-  basic: [...BASIC],
-  voiced: [...VOICED],
-  combined: [...GLIDE_STEMS].flatMap(stem => ['ゃ', 'ゅ', 'ょ'].map(glide => stem + glide)),
-};
 
 function createKana(symbol: string, script: Script, group: KanaGroup): Character {
   return {
@@ -50,9 +42,8 @@ export function buildKanaContent(drawings: Map<string, string>, kanaWords: Dicti
   const easiestFirst = [...Map.groupBy(byDifficulty, word => word.text).values()].map(([commonestMeaning]) => commonestMeaning);
 
   for (const script of ['hiragana', 'katakana'] as const) {
-    for (const [group, symbols] of Object.entries(GROUPS) as [KanaGroup, string[]][]) {
-      for (const hiragana of symbols) {
-        const symbol = script === 'katakana' ? toKatakana(hiragana) : hiragana;
+    for (const { group, symbols } of getKanaRows(script)) {
+      for (const symbol of symbols) {
         const kana = createKana(symbol, script, group);
 
         if (symbol.length === 1) {

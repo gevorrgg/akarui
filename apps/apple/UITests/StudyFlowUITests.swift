@@ -11,9 +11,157 @@ final class StudyFlowUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-AkaruiFreshProgress"]
+        // A scratch database does not reset the device's last browsed JLPT level.
+        app.launchArguments = ["-AkaruiFreshProgress", "-decks.level", "5"]
         app.launch()
         XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 20), "The Learn page should open.")
+    }
+
+    /// The scope comes from the visible shelf; a one-question exam must leave Learn untouched.
+    func testCardsExamAndPersonalPractice() {
+        let edit = app.buttons["Edit Quick Practice"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 8))
+        keepScreenshot("practice-home")
+        edit.tap()
+        let replace = app.buttons["Replace Words"].firstMatch
+        XCTAssertTrue(replace.waitForExistence(timeout: 8))
+        keepScreenshot("practice-editor")
+        replace.tap()
+        let alternative = app.buttons["Difficult Cards"].firstMatch
+        XCTAssertTrue(alternative.waitForExistence(timeout: 5))
+        alternative.tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(replace.waitForNonExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Words"].exists)
+        openPage("Cards")
+        let exam = app.buttons["Start Exam"].firstMatch
+        XCTAssertTrue(exam.waitForExistence(timeout: 8))
+        exam.tap()
+        let custom = app.buttons["Custom"].firstMatch
+        XCTAssertTrue(custom.waitForExistence(timeout: 8))
+        keepScreenshot("exam-setup")
+        custom.tap()
+        let number = app.textFields["1–10,000 questions"].firstMatch
+        XCTAssertTrue(number.waitForExistence(timeout: 5))
+        number.tap()
+        number.typeText("1")
+        XCTAssertEqual(number.value as? String, "1")
+        keepScreenshot("exam-custom")
+        let start = app.buttons["Confirm exam"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(start.isEnabled)
+        if start.isHittable {
+            start.tap()
+        } else {
+            // A floating iPad sheet may be covered by the keyboard. The form also supports
+            // submitting the count directly from the current input field.
+            number.typeText("\n")
+        }
+        let skip = app.buttons["I don't know"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Got it"].exists)
+        keepScreenshot("exam-question")
+        skip.tap()
+        let next = app.buttons["Continue"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 8))
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Exam Complete"].firstMatch.waitForExistence(timeout: 8))
+        keepScreenshot("exam-complete")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Last exam: 0%"].firstMatch.waitForExistence(timeout: 8))
+        keepScreenshot("last-exam")
+        openPage("Learn")
+        XCTAssertTrue(app.buttons["Start Learning"].firstMatch.waitForExistence(timeout: 8))
+    }
+
+    /// iPad uses a sidebar-adaptable tab view. The compact phone bar keeps its own order.
+    func testLibraryNavigationOrderAndSelection() throws {
+        let pages = ["Learn", "Lessons", "Cards"]
+        let buttons = try pages.map { try XCTUnwrap(visibleItem($0)) }
+        let positions = buttons.map(\.frame)
+        if positions[0].maxY <= positions[1].minY {
+            XCTAssertLessThan(positions[1].midY, positions[2].midY)
+        } else if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertLessThan(positions[0].midX, positions[2].midX)
+            XCTAssertLessThan(positions[2].midX, positions[1].midX)
+        } else {
+            XCTAssertLessThan(positions[0].midX, positions[1].midX)
+            XCTAssertLessThan(positions[1].midX, positions[2].midX)
+        }
+        for (page, action) in [("Lessons", "New Lesson"), ("Cards", "Start Exam"), ("Learn", "Start Learning")] {
+            openPage(page)
+            XCTAssertTrue(app.buttons[action].firstMatch.waitForExistence(timeout: 8))
+            XCTAssertTrue(try XCTUnwrap(visibleItem(page)).isSelected, page)
+            keepScreenshot("navigation-" + page.lowercased())
+        }
+    }
+
+    func testSingleCourseActionAndBalancedCardsHeader() {
+        XCTAssertFalse(app.descendants(matching: .any)["learn.sessionType"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Smart session"].exists)
+        XCTAssertTrue(app.buttons["Start Learning"].firstMatch.isHittable)
+        openPage("Cards")
+        let start = app.buttons["Start Exam"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 8))
+        let title = app.staticTexts["Cards"].firstMatch
+        let search = app.buttons["Search"].firstMatch
+        XCTAssertEqual(start.frame.midY, search.frame.midY, accuracy: 1)
+        XCTAssertEqual(start.frame.height, search.frame.height, accuracy: 1)
+        XCTAssertLessThan(start.frame.maxX, title.frame.minX)
+        XCTAssertLessThan(title.frame.maxX, search.frame.minX)
+        let middle = (start.frame.minX + search.frame.maxX) / 2
+        XCTAssertEqual(title.frame.midX, middle, accuracy: 2)
+        keepScreenshot("cards-centered")
+        search.tap()
+        let field = app.textFields["Meaning, reading or kanji"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.frame.midX, middle, accuracy: 2)
+        XCTAssertTrue(title.frame.maxX < field.frame.minX || title.frame.maxY < field.frame.minY)
+        keepScreenshot("cards-expanded")
+    }
+
+    /// The extra lesson action must not take space from the title. On compact
+    /// phones search uses the next line without hiding the lesson editor.
+    func testLessonSearchKeepsTheSameCentre() {
+        openPage("Lessons")
+        let title = app.staticTexts["Lessons"].firstMatch
+        let create = app.buttons["New Lesson"].firstMatch
+        let search = app.buttons["Search"].firstMatch
+        XCTAssertTrue(create.waitForExistence(timeout: 8))
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        let centre = title.frame.midX
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertEqual(centre, app.frame.midX, accuracy: 2)
+        }
+        XCTAssertLessThan(title.frame.maxX, search.frame.minX)
+        XCTAssertLessThan(search.frame.maxX, create.frame.minX)
+        let original = create.frame
+        search.tap()
+        let field = app.textFields["Search lessons"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        XCTAssertEqual(centre, title.frame.midX, accuracy: 2)
+        XCTAssertEqual(create.frame.midX, original.midX, accuracy: 2)
+        XCTAssertTrue(field.frame.minX > title.frame.maxX || field.frame.minY > title.frame.maxY)
+        field.typeText("ka")
+        XCTAssertTrue(app.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Ka + Ga,")
+        ).firstMatch.waitForExistence(timeout: 8))
+        keepScreenshot("lesson-search")
+    }
+
+    func testConfirmingEachAlphabetAdvancesTheCourse() {
+        XCTAssertFalse(app.buttons["Skip kana and study kanji"].exists)
+        XCTAssertFalse(app.buttons["Kanji"].exists)
+        keepScreenshot("first-start")
+        for script in ["hiragana", "katakana"] {
+            let known = app.buttons["I already know \(script)"]
+            XCTAssertTrue(known.waitForExistence(timeout: 5))
+            known.tap()
+            app.buttons["Mark as known"].firstMatch.tap()
+            XCTAssertTrue(known.waitForNonExistence(timeout: 5))
+        }
+        app.buttons["Continue Learning"].tap()
+        XCTAssertTrue(app.staticTexts["一"].firstMatch.waitForExistence(timeout: 10))
     }
 
     func testAWholeSessionFromTheFirstCardToTheSummary() throws {
@@ -45,7 +193,7 @@ final class StudyFlowUITests: XCTestCase {
         keepScreenshot("summary")
 
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 5), "Done should go back to the Learn page.")
+        XCTAssertTrue(app.buttons["Continue Learning"].waitForExistence(timeout: 5), "Done should go back to the Learn page.")
         XCTAssertFalse(app.staticTexts["0 answers"].exists)
     }
 
@@ -60,8 +208,9 @@ final class StudyFlowUITests: XCTestCase {
 
     func testEveryPageOpens() {
         openPage("Cards")
-        let search = app.searchFields["Meaning, reading or kanji"]
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        if app.buttons["Script"].firstMatch.exists { app.buttons["Script"].firstMatch.tap() }
+        app.buttons["Kanji"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["日, not studied yet"].firstMatch.waitForExistence(timeout: 10))
         keepScreenshot("cards")
 
         app.buttons["日, not studied yet"].firstMatch.tap()
@@ -69,14 +218,17 @@ final class StudyFlowUITests: XCTestCase {
         keepScreenshot("character")
         closeCharacter()
 
-        search.tap()
+        app.buttons["Search"].firstMatch.tap()
+        let search = app.textFields["Meaning, reading or kanji"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.typeText("water\n")
         XCTAssertTrue(app.buttons["水, not studied yet"].waitForExistence(timeout: 10), "Searching by meaning should find 水.")
 
         openPage("Lessons")
-        XCTAssertTrue(app.staticTexts["Count 1 to 5"].waitForExistence(timeout: 10), "Lessons should list the lessons of N5.")
+        let lesson = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Count 1 to 5")).firstMatch
+        XCTAssertTrue(lesson.waitForExistence(timeout: 10), "Lessons should list the lessons of N5.")
         keepScreenshot("decks")
-        app.staticTexts["Count 1 to 5"].firstMatch.tap()
+        lesson.tap()
         XCTAssertTrue(app.navigationBars["Count 1 to 5"].waitForExistence(timeout: 10), "A lesson should open as a page.")
         keepScreenshot("deck")
         goBack()
@@ -126,15 +278,16 @@ final class StudyFlowUITests: XCTestCase {
         }
 
         app.terminate()
-        app.launchArguments = ["-AkaruiFreshProgress"]
+        app.launchArguments = ["-AkaruiFreshProgress", "-decks.level", "5"]
         app.launchEnvironment["AKARUI_SAMPLE_BACKUP"] = backupPath
         app.launch()
-        XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["Continue Learning"].waitForExistence(timeout: 30))
         sleep(2)
         keepScreenshot("learn")
 
         openPage("Lessons")
-        XCTAssertTrue(app.staticTexts["Count 1 to 5"].waitForExistence(timeout: 10))
+        let firstLesson = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Count 1 to 5")).firstMatch
+        XCTAssertTrue(firstLesson.waitForExistence(timeout: 10))
         sleep(1)
         keepScreenshot("lessons")
 
@@ -178,8 +331,8 @@ final class StudyFlowUITests: XCTestCase {
         // Scrolled down, the tab bar is folded away; a new launch starts on Learn.
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 30))
-        app.buttons["Start Learning"].tap()
+        XCTAssertTrue(app.buttons["Continue Learning"].waitForExistence(timeout: 30))
+        app.buttons["Continue Learning"].tap()
         var questionCount = 0
         for _ in 0..<40 where questionCount < 3 {
             if app.buttons["Got it"].exists {
@@ -208,6 +361,13 @@ final class StudyFlowUITests: XCTestCase {
 
         openPage("Exercises")
         openExerciseSettings()
+        let recall = app.sliders["Recall from memory"].firstMatch
+        XCTAssertTrue(recall.waitForExistence(timeout: 5))
+        // XCTest drags approximately; the end stop is unambiguous even on a narrow phone.
+        recall.adjust(toNormalizedSliderPosition: 1)
+        XCTAssertTrue(app.staticTexts["100%"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Recommended: 50%"].firstMatch.waitForExistence(timeout: 5))
+        keepScreenshot("recommended-recall")
         XCTAssertTrue(scrollTo(app.staticTexts["Kanji levels"]), "Exercise Settings should show the settings for all sessions.")
         keepScreenshot("exercises-all-sessions")
         XCTAssertFalse(app.staticTexts["Theme"].exists, "Application settings belong to Settings.")
@@ -302,9 +462,8 @@ final class StudyFlowUITests: XCTestCase {
         start.tap()
 
         let gotIt = app.buttons["Got it"].firstMatch
-        for _ in 0..<15 where gotIt.waitForExistence(timeout: 3) {
-            gotIt.tap()
-        }
+        XCTAssertTrue(gotIt.waitForExistence(timeout: 5))
+        gotIt.tap()
 
         let pad = app.descendants(matching: .any)["Writing pad"].firstMatch
         XCTAssertTrue(pad.waitForExistence(timeout: 10), "The writing pad should be shown.")
@@ -315,7 +474,7 @@ final class StudyFlowUITests: XCTestCase {
     /// on running (the system's context menu preview, used before, could stop it).
     func testHoldingACardPeeksWithoutOpeningIt() {
         openPage("Cards")
-        let tile = app.buttons["日, not studied yet"].firstMatch
+        let tile = app.buttons["あ, not studied yet"].firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10))
 
         tile.press(forDuration: 1.2)
@@ -435,7 +594,7 @@ final class StudyFlowUITests: XCTestCase {
             app.swipeDown()
         }
 
-        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Start Exam"].firstMatch.waitForExistence(timeout: 5))
     }
 
     private func button(startingWith prefix: String) -> XCUIElement {

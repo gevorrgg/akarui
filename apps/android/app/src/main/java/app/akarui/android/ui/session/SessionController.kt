@@ -64,6 +64,8 @@ class SessionController(private val state: AppState) {
             null
         }
 
+        refreshCourse()
+
         if (closingStep == null || !closingStep.isSummary) {
             return null
         }
@@ -113,6 +115,9 @@ class SessionController(private val state: AppState) {
 
         try {
             val nextStep = next()
+            if (nextStep.isSummary) {
+                refreshCourse()
+            }
             state.speech.stop()
             feedback = null
             failure = null
@@ -126,6 +131,11 @@ class SessionController(private val state: AppState) {
         } finally {
             isBusy = false
         }
+    }
+
+    /** Closing may change a course or an exam record, even without a regular graded answer. */
+    private suspend fun refreshCourse() {
+        state.attempt("Refreshing progress") { state.reloadAfterProgressChange() }
     }
 
     private fun speakIfAutomatic(text: String) {

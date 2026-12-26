@@ -102,10 +102,15 @@ data class SessionTypeChoices(
     val frequency: List<NamedChoice>,
 )
 
+/** Original slider positions for this type, separate from the editable profile sent back on save. */
+@Serializable
+data class SessionTypeRecommendations(val recallShare: Int, val categoryShares: Map<String, Int>)
+
 /** The answer to profile.get. */
 @Serializable
 data class SessionTypeDetail(
     val profile: JsonObject,
+    val recommended: SessionTypeRecommendations,
     val isBuiltIn: Boolean,
     val categories: List<NamedChoice>,
     val skills: List<NamedChoice>,
@@ -116,15 +121,18 @@ data class SessionTypeDetail(
 @Serializable
 data class SavedSessionType(val profile: JsonObject)
 
-/**
- * What a session started from Exercises is about: another session type than the one in use, one kind
- * of exercise, one exercise, or the kanji of one JLPT level (5 to 1). The same as the Mac's.
- */
+/** Extra arguments for practice and assessment. The engine owns the selection and scheduling. */
 data class SessionFocus(
     val profileId: String? = null,
     val category: String? = null,
     val exerciseId: String? = null,
     val level: Int? = null,
+    val quickId: String? = null,
+    val words: List<String>? = null,
+    val compare: List<String>? = null,
+    val exam: JsonObject? = null,
+    val retake: Boolean = false,
+    val examMistakes: Boolean = false,
 ) {
     /** The request of "session.start": only the fields that are given. */
     fun request(onlySymbols: List<String>?): JsonObject = buildJsonObject {
@@ -133,5 +141,11 @@ data class SessionFocus(
         profileId?.let { put("profileId", it) }
         category?.let { put("category", it) }
         exerciseId?.let { put("exerciseId", it) }
+        quickId?.let { put("quickId", it) }
+        words?.let { put("words", JsonArray(it.map(::JsonPrimitive))) }
+        compare?.let { put("compare", JsonArray(it.map(::JsonPrimitive))) }
+        exam?.let { put("exam", it) }
+        if (retake) put("retake", true)
+        if (examMistakes) put("examMistakes", true)
     }
 }

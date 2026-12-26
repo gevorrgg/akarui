@@ -4,36 +4,104 @@ import SwiftUI
 /// inside it, so the controls above and the haze under them stay as they are.
 struct CharacterTileGrid: View {
     let tiles: [CharacterTile]
+    let kanaRows: [KanaCardRow]?
     /// The level and filter the cards belong to; a new one slides in and starts from the top.
     let groupKey: String
     let transition: AnyTransition
     let chosenSymbol: String?
     let open: (String) -> Void
     @State private var scrollPosition = ScrollPosition(edge: .top)
+    private let sideMargin: CGFloat = 16
 
     var body: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: CharacterTile.size), spacing: 8)], spacing: 8) {
-                ForEach(tiles) { tile in
-                    CharacterTileButton(tile: tile, isChosen: tile.symbol == chosenSymbol, open: open)
+        GeometryReader { space in
+            ScrollView {
+                Group {
+                    if tiles.isEmpty {
+                        CenteredMessage(text: "No matching cards.")
+                    } else if let kanaRows {
+                        KanaCardChart(rows: kanaRows, tiles: tiles, width: space.size.width - 2 * sideMargin,
+                                      chosenSymbol: chosenSymbol, open: open)
+                    } else {
+                        kanjiGrid(width: space.size.width - 2 * sideMargin)
+                    }
                 }
+                .padding(.bottom, 16)
+                .id(groupKey)
+                .transition(transition)
             }
-            .padding(.bottom, 16)
-            .id(groupKey)
-            .transition(transition)
+            .accessibilityIdentifier("cards.grid")
+            .contentMargins(.horizontal, sideMargin, for: .scrollContent)
+            .scrollPosition($scrollPosition)
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.immediately)
+            .onChange(of: groupKey) {
+                scrollPosition.scrollTo(edge: .top)
+            }
         }
-        .scrollPosition($scrollPosition)
-        .scrollIndicators(.hidden)
-        .scrollDismissesKeyboard(.immediately)
-        .onChange(of: groupKey) {
-            scrollPosition.scrollTo(edge: .top)
+    }
+
+    /// Fixed columns leave the spare width in the margins, not between the cards.
+    private func kanjiGrid(width: CGFloat) -> some View {
+        let gap = CharacterTile.gap
+        let count = max(1, Int((width + gap) / (CharacterTile.size + gap)))
+        let column = GridItem(.fixed(CharacterTile.size), spacing: gap)
+        return LazyVGrid(columns: Array(repeating: column, count: count), spacing: gap) {
+            ForEach(tiles) { tile in
+                CharacterTileButton(tile: tile, isChosen: tile.symbol == chosenSymbol, open: open)
+            }
         }
     }
 }
 
+/// Each row centres independently, with its name aligned to the first visible card.
+private struct KanaCardChart: View {
+    let rows: [KanaCardRow]
+    let tiles: [CharacterTile]
+    let width: CGFloat
+    let chosenSymbol: String?
+    let open: (String) -> Void
+
+    private let gap = CharacterTile.gap
+    private let columns: CGFloat = 5
+
+    var body: some View {
+        let bySymbol = Dictionary(uniqueKeysWithValues: tiles.map { ($0.symbol, $0) })
+        let spaceForTiles = width - gap * (columns - 1)
+        let tileWidth = max(1, min(CharacterTile.size, floor(spaceForTiles / columns)))
+        let chartWidth = columns * tileWidth + gap * (columns - 1)
+
+        LazyVStack(spacing: 16) {
+            ForEach(rows.indices, id: \.self) { index in
+                let row = rows[index]
+                if index == 0 || rows[index - 1].groupName != row.groupName {
+                    HStack(spacing: 12) {
+                        Heading(row.groupName).accessibilityAddTraits(.isHeader)
+                        Rectangle().fill(.separator).frame(height: 1)
+                    }
+                    .padding(.top, index == 0 ? 4 : 12)
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    MutedText(row.name, size: 13)
+                    HStack(spacing: gap) {
+                        ForEach(row.symbols, id: \.self) { symbol in
+                            if let tile = bySymbol[symbol] {
+                                CharacterTileButton(tile: tile, isChosen: symbol == chosenSymbol, open: open, size: tileWidth)
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(width: chartWidth)
+        .frame(maxWidth: .infinity)
+    }
+}
+
 private extension CharacterTile {
-    /// The width and height of a card on the page.
     static let size: CGFloat = 72
+    static let gap: CGFloat = 8
 }
 
 /// One card: the character, faded until it is studied, and a line under it that grows as it
@@ -44,6 +112,7 @@ private struct CharacterTileButton: View {
     let tile: CharacterTile
     let isChosen: Bool
     let open: (String) -> Void
+    var size = CharacterTile.size
 
     private let cornerRadius: CGFloat = 16
 
@@ -56,15 +125,17 @@ private struct CharacterTileButton: View {
             }
         } label: {
             ZStack(alignment: .bottomLeading) {
-                JapaneseText(tile.symbol, size: 32)
+                JapaneseText(tile.symbol, size: min(32, size * 0.45))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .opacity(tile.isIntroduced ? 1 : 0.55)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if tile.isIntroduced {
-                    FamiliarityLine(strength: tile.strength)
+                    FamiliarityLine(strength: tile.strength, tileSize: size)
                 }
             }
-            .frame(width: CharacterTile.size, height: CharacterTile.size)
+            .frame(width: size, height: size)
             .background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(akarui.colors.surface))
             .hoverHighlight(radius: cornerRadius, isChosen: isChosen)
             .overlay(border)
@@ -95,13 +166,14 @@ private struct FamiliarityLine: View {
     @Environment(\.akarui) private var akarui
     /// From 0 to 1.
     let strength: Double
+    let tileSize: CGFloat
 
     var body: some View {
         let shownStrength = min(1, max(0.08, strength))
         Capsule()
             .fill(akarui.colors.good)
-            .frame(width: 48 * shownStrength, height: 4)
-            .padding(.leading, 12)
-            .padding(.bottom, 8)
+            .frame(width: tileSize * 2 / 3 * shownStrength, height: 4)
+            .padding(.leading, tileSize / 6)
+            .padding(.bottom, tileSize / 9)
     }
 }

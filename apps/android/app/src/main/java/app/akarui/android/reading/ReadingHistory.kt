@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
  * every platform shares stay as they are. Texts are named by their uid, which stays the same when the
  * library is rebuilt. The same table as the Mac's and iPhone's.
  */
-class ReadingHistory(context: Context, name: String = "reading-history.db") {
+class ReadingHistory(context: Context, name: String? = "reading-history.db") {
     data class Entry(
         val uid: String,
         val title: String,
@@ -26,9 +26,17 @@ class ReadingHistory(context: Context, name: String = "reading-history.db") {
         val finishedAt: Long?,
     )
 
+    /** Continue Reading uses the newest entries; badges and recommendations need every text. */
+    class Snapshot(val newestFirst: List<Entry> = emptyList()) {
+        val byUid = newestFirst.associateBy { it.uid }
+        val finishedCount = newestFirst.count { it.finishedAt != null }
+        val inProgressCount = newestFirst.size - finishedCount
+        val countText get() = "$inProgressCount in progress · $finishedCount finished"
+    }
+
     private val helper = object : SQLiteOpenHelper(context.applicationContext, name, null, 1) {
         override fun onConfigure(db: SQLiteDatabase) {
-            db.enableWriteAheadLogging()
+            if (!db.isReadOnly && db.path != ":memory:") db.enableWriteAheadLogging()
         }
 
         override fun onCreate(db: SQLiteDatabase) {
@@ -53,6 +61,8 @@ class ReadingHistory(context: Context, name: String = "reading-history.db") {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val thread = Dispatchers.IO.limitedParallelism(1)
+
+    fun close() = helper.close()
 
     /** Seconds since 1970, as the Apple apps store them. */
     private fun now(): Double = System.currentTimeMillis() / 1000.0
@@ -85,11 +95,11 @@ class ReadingHistory(context: Context, name: String = "reading-history.db") {
         Unit
     }
 
-    suspend fun recent(limit: Int): List<Entry> = withContext(thread) {
+    suspend fun snapshot(): Snapshot = withContext(thread) {
         val entries = mutableListOf<Entry>()
         helper.readableDatabase.rawQuery(
-            "SELECT uid, title, first_opened_at, last_opened_at, open_count, paragraph, finished_at FROM history ORDER BY last_opened_at DESC LIMIT ?",
-            arrayOf(limit.toString()),
+            "SELECT uid, title, first_opened_at, last_opened_at, open_count, paragraph, finished_at FROM history ORDER BY last_opened_at DESC, uid",
+            null,
         ).use { row ->
             while (row.moveToNext()) {
                 entries += Entry(
@@ -103,6 +113,6 @@ class ReadingHistory(context: Context, name: String = "reading-history.db") {
                 )
             }
         }
-        entries
+        Snapshot(entries)
     }
 }

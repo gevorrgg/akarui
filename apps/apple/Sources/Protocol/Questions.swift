@@ -239,7 +239,7 @@ struct Question: Decodable, Hashable, Sendable {
 
     struct WordSprint: Decodable, Hashable, Sendable {
         let goalCount: Int
-        let timeLimitSeconds: Int
+        let timeLimitSeconds: Int?
         let acceptedWords: [SprintWord]
     }
 
@@ -318,6 +318,12 @@ struct CategoryResult: Decodable, Hashable, Sendable {
 }
 
 struct SessionSummary: Decodable, Hashable, Sendable {
+    @DefaultText var accuracyText: String = ""
+    @DefaultText var durationText: String = ""
+    @DefaultList<String> var missedWords: [String] = []
+    @DefaultZero var readableWordCount: Int = 0
+    @DefaultFalse var isQuick: Bool = false
+    var exam: ExamRecord? = nil
     let isEmpty: Bool
     let title: String
     let text: String
@@ -339,7 +345,10 @@ struct SessionStep: Decodable, Hashable, Sendable {
     let word: WordPresentation?
     let exercise: ExerciseInfo?
     let question: Question?
+    /// The check and the first counted question can have the same symbol and counter.
+    let introductionCheck: String?
     @DefaultFalse var isRetry: Bool
+    @DefaultFalse var isExam: Bool
     let resources: QuestionResources?
     let drawing: QuestionDrawing?
     let speakNow: String?
@@ -402,6 +411,8 @@ struct DrawingState: Decodable, Hashable, Sendable {
     let showsDirection: Bool
     let canvasSize: String
     let clearsAutomatically: Bool
+    /// The first independent attempt is made without a model or help.
+    @DefaultTrue var allowsHints: Bool
 
     var isFreehand: Bool { mode == "when-finished" }
     var isPractice: Bool { mode == "practice" }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,10 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
 import app.akarui.android.protocol.DeckLevel
+import app.akarui.android.protocol.DeckLibrary
 import app.akarui.android.protocol.DeckSummary
 import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.DeckPeekCard
 import app.akarui.android.ui.components.JapaneseText
+import app.akarui.android.ui.components.LibraryScripts
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.readableListPadding
 import app.akarui.android.ui.components.sideSlide
@@ -43,44 +46,62 @@ import app.akarui.android.ui.components.tapOrPeek
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.Radius
 
-/**
- * The learner's own decks, then the decks of one level with the level's description below them.
- * Choosing another level slides the list toward the side of that level.
- */
+/** Keep the departing page's level, custom lessons and search results together during a slide. */
+private data class LessonPage(val source: LessonLibrary, val level: DeckLevel?)
+
 @Composable
-internal fun LevelDeckList(state: AppState, ownDecks: List<DeckSummary>, level: DeckLevel?, slideMovesForward: Boolean, open: (String) -> Unit) {
+internal fun LessonList(state: AppState, library: LessonLibrary, level: DeckLevel?, slideMovesForward: Boolean, open: (String) -> Unit) {
     val usesAnimations = Akarui.appearance.usesAnimations
 
     AnimatedContent(
-        targetState = level,
-        contentKey = { it?.level },
-        transitionSpec = { sideSlide(slideMovesForward, usesAnimations, shareOfWidth = 6, slideMillis = 240, fadeInMillis = 240) },
-        label = "lesson level",
-    ) { shownLevel ->
-        DeckColumn {
-            if (ownDecks.isNotEmpty()) {
-                item { DeckListHeading("My lessons") }
-                items(ownDecks, key = { "custom-${it.id}" }) { deck -> DeckRow(state, deck, showsLevel = false, open = open) }
-                item { Spacer(Modifier.height(16.dp)) }
-            }
+        targetState = LessonPage(library, level),
+        modifier = Modifier.fillMaxSize(),
+        contentKey = { it.source.script to it.level?.level },
+        transitionSpec = {
+            val previous = LibraryScripts.indexOfFirst { it.valueText == initialState.source.script }
+            val next = LibraryScripts.indexOfFirst { it.valueText == targetState.source.script }
+            val movesForward = if (previous == next) slideMovesForward else next > previous
+            sideSlide(movesForward, usesAnimations, shareOfWidth = 6, slideMillis = 240, fadeInMillis = 240)
+        },
+        label = "lesson script and level",
+    ) { page ->
+        val openShown: (String) -> Unit = { id -> if (state.libraryScript == page.source.script) open(id) }
+        val results = page.source.searchResults
+        if (results != null) {
+            DeckSearchResults(state, results, openShown)
+        } else {
+            LevelDeckList(state, page.source.library.custom.orEmpty(), page.level, openShown)
+        }
+    }
+}
 
-            if (shownLevel != null) {
-                item { DeckListHeading(shownLevel.name) }
-                items(shownLevel.decks, key = { it.id }) { deck -> DeckRow(state, deck, showsLevel = false, open = open) }
+/** The learner's own decks, then the decks of one level with the level's description below them. */
+@Composable
+private fun LevelDeckList(state: AppState, ownDecks: List<DeckSummary>, level: DeckLevel?, open: (String) -> Unit) {
+    DeckColumn {
+        if (ownDecks.isNotEmpty()) {
+            item { DeckListHeading("My lessons") }
+            items(ownDecks, key = { "custom-${it.id}" }) { deck -> DeckRow(state, deck, showsLevel = false, open = open) }
+            item { Spacer(Modifier.height(16.dp)) }
+        }
 
-                if (shownLevel.description.isNotEmpty()) {
-                    item { MutedText(shownLevel.description, Modifier.padding(horizontal = 4.dp, vertical = 8.dp), fontSize = 13.sp) }
-                }
+        if (level != null) {
+            item { DeckListHeading(level.name) }
+            items(level.decks, key = { it.id }) { deck -> DeckRow(state, deck, showsLevel = false, open = open) }
+
+            if (level.description.isNotEmpty()) {
+                item { MutedText(level.description, Modifier.padding(horizontal = 4.dp, vertical = 8.dp), fontSize = 13.sp) }
             }
         }
     }
 }
 
-/** The decks a search found, each with its level; a message while searching or when nothing was found. */
+/** The decks a search found, each with its level. */
 @Composable
-internal fun DeckSearchResults(state: AppState, found: List<DeckSummary>?, open: (String) -> Unit) {
+private fun DeckSearchResults(state: AppState, library: DeckLibrary, open: (String) -> Unit) {
+    val found = library.results.orEmpty()
     when {
-        found == null -> CenteredMessage("Searching…")
+        found.isEmpty() && library.isKana -> CenteredMessage("No lessons found. Try a lesson name, kana or romaji.")
         found.isEmpty() -> CenteredMessage("No lessons found. Searched in lesson names, topics and related words, and in what each kanji means.")
         else -> DeckColumn {
             item { DeckListHeading("Lessons") }
@@ -129,18 +150,20 @@ private fun DeckRow(state: AppState, deck: DeckSummary, showsLevel: Boolean, ope
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        JapaneseText(deck.preview.take(3), fontSize = 20.sp, modifier = Modifier.width(64.dp))
+        // The engine fits kana previews to the tile without splitting a combined sound.
+        JapaneseText(if (deck.isKana) deck.preview else deck.preview.take(3), fontSize = 20.sp, modifier = Modifier.width(64.dp))
 
         Column(Modifier.weight(1f)) {
-            Text(deck.name, color = colors.ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(deck.name, color = colors.ink, fontSize = 16.sp)
             Text(deckRowDetail(deck, showsLevel), color = colors.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            LessonProgress(deck.learnedCount, deck.count)
         }
 
         if (deck.isInStudy) {
             Icon(Icons.Outlined.CheckCircle, contentDescription = "In your study list", tint = colors.good, modifier = Modifier.size(20.dp))
         }
 
-        if (deck.learnedCount > 0 || deck.learningCount > 0) {
+        if (deck.count > 0) {
             Text(
                 "${deck.learnedCount}/${deck.count}",
                 color = colors.muted,
@@ -158,15 +181,13 @@ private fun DeckRow(state: AppState, deck: DeckSummary, showsLevel: Boolean, ope
 private fun deckRowDetail(deck: DeckSummary, showsLevel: Boolean): String {
     val parts = mutableListOf<String>()
 
-    if (deck.isNext) {
-        parts.add("Up next")
-    }
+    parts.add(lessonState(deck.state, deck.dueCount))
 
     if (showsLevel && deck.levelName.isNotEmpty()) {
         parts.add(deck.levelName)
     }
 
-    parts.add(kanjiCount(deck.count))
+    parts.add(deck.countText ?: kanjiCount(deck.count))
 
     if (deck.matches.isNotEmpty()) {
         parts.add(deck.matches)
@@ -179,3 +200,23 @@ private fun deckRowDetail(deck: DeckSummary, showsLevel: Boolean): String {
 
 /** "1 kanji" or "12 kanji". */
 internal fun kanjiCount(count: Int): String = if (count == 1) "1 kanji" else "$count kanji"
+
+internal fun lessonState(state: String, dueCount: Int): String = when (state) {
+    "next" -> "Up next"
+    "learning" -> "In progress"
+    "complete" -> "Completed"
+    "review" -> "Review"
+    else -> "Not started"
+} + if (dueCount > 0) " · $dueCount due" else ""
+
+@Composable
+internal fun LessonProgress(learned: Int, total: Int) {
+    if (total == 0) return
+    LinearProgressIndicator(
+        progress = { learned.toFloat() / total },
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        color = Akarui.colors.good,
+        trackColor = Akarui.colors.ghost,
+        drawStopIndicator = {},
+    )
+}

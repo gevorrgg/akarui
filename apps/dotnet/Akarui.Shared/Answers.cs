@@ -25,7 +25,9 @@ public static class Answers
     /// <summary>The stroke the learner tapped as the one that is out of order.</summary>
     public static object StrokeOrder(int strokeIndex) => strokeIndex;
 
-    public static object Pairing(IEnumerable<string> mistakenPairIds) => new { mistakenIds = mistakenPairIds.ToArray() };
+    /// <summary>Keep the first incorrect right-hand label for each left tile, even after a later correction.</summary>
+    public static object Pairing(IEnumerable<string> mistakenPairIds, IReadOnlyDictionary<string, string>? mistakenAnswers = null) =>
+        new { mistakenIds = mistakenPairIds.ToArray(), mistakenAnswers = mistakenAnswers is { Count: > 0 } ? mistakenAnswers : null };
 
     public static object Tiles(IEnumerable<string> tilesInOrder) => tilesInOrder.ToArray();
 

@@ -264,13 +264,13 @@ private struct ReadingChoices: View {
 }
 
 /// A pad for practice: the engine guides it, and nothing here changes the learner's progress.
-private struct PracticePad: View {
+struct PracticePad: View {
     @Environment(AppState.self) private var state
     let symbol: String
     @State private var drawing: DrawingState?
 
     var body: some View {
-        Group {
+        VStack {
             if let drawing {
                 DrawingPad(drawing: drawing)
             }

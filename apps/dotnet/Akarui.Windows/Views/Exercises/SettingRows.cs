@@ -85,10 +85,11 @@ public static class SettingRows
         }
     }
 
-    public static Grid SwitchRow(Theme theme, string title, string description, bool isOn, Action<bool> change, UIElement? icon = null)
+    public static Grid SwitchRow(Theme theme, string title, string description, bool isOn, Action<bool> change, UIElement? icon = null, Action<Action>? registerSwitchOff = null)
     {
         var toggle = new ToggleSwitch { IsOn = isOn, OnContent = "", OffContent = "", MinWidth = 0 };
         toggle.Toggled += (_, _) => change(toggle.IsOn);
+        registerSwitchOff?.Invoke(() => toggle.IsOn = false);
 
         return SettingRow(theme, title, description, toggle, icon);
     }
@@ -168,7 +169,7 @@ public static class SettingRows
 
     /// <summary>A slider up to 100 that saves once it rests, with its value beside the title.</summary>
     /// <param name="format">How the value beside the title reads, such as "50%".</param>
-    public static StackPanel SliderRow(Theme theme, string title, string description, int value, int minimum, int step, Func<int, string> format, Action<int> commit)
+    public static StackPanel SliderRow(Theme theme, string title, string description, int value, int? recommended, int minimum, int step, Func<int, string> format, Action<int> commit)
     {
         var valueText = Ui.Text(format(value), theme);
         valueText.FontWeight = FontWeights.SemiBold;
@@ -188,10 +189,27 @@ public static class SettingRows
 
         var slider = new Slider { Minimum = minimum, Maximum = 100, StepFrequency = step, SnapsTo = SliderSnapsTo.StepValues, Value = value };
         AutomationProperties.SetName(slider, title);
+
         column.Children.Add(slider);
         column.Padding = new Thickness(16, 10, 16, 6);
 
         var rest = new RestingValue(value, SliderRestTime, commit);
+        if (recommended is int target && SliderSetting.ShareRecommendationText(target) is string recommendation)
+        {
+            var reset = Ui.TextButton(recommendation, (_, _) =>
+            {
+                // A weight of zero means turn off the category, not its minimum slider position.
+                if (target >= minimum)
+                {
+                    slider.Value = target;
+                }
+
+                rest.Restore(target);
+            });
+            AutomationProperties.SetName(reset, $"Reset {title}. {recommendation}");
+            column.Children.Add(reset);
+        }
+
         slider.ValueChanged += (_, _) =>
         {
             valueText.Text = format(RoundToStep(slider.Value, step));
@@ -230,6 +248,12 @@ public static class SettingRows
             this.readCurrentValue = readCurrentValue;
             timer.Stop();
             timer.Start();
+        }
+
+        public void Restore(int value)
+        {
+            readCurrentValue = () => value;
+            Rested();
         }
 
         private void Rested()

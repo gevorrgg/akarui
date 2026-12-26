@@ -52,6 +52,7 @@ private struct ApplicationSettings: View {
             }
             .akaruiForm()
             .navigationTitle("Settings")
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 if isSheet {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -157,7 +158,7 @@ struct DataSection: View {
                             .accessibilityLabel("Export a Backup")
                     }
                 } label: {
-                    RowLabel(title: "Backup", detail: "A file with all your progress and settings")
+                    RowLabel(title: "Backup", detail: "A file with your study progress and settings")
                 }
             }
 
@@ -240,7 +241,7 @@ struct DataSection: View {
     }
     #endif
 
-    private static let explanation = "Progress stays on this device. Back it up as a file, or sync it with your other devices through a folder that iCloud Drive or another sync service shares."
+    private static let explanation = "Back up your study progress as a file, or sync it through a folder shared by iCloud Drive or another service. Reading history stays on this device."
 
     var body: some View {
         actions

@@ -24,7 +24,7 @@ namespace Akarui.Windows.Views;
 public sealed partial class ReadingView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
     private readonly Grid libraryHost = new();
-    private readonly SearchField searchField = new("Search Texts", "Titles, authors, words or kanji", app.Theme) { MaxWidth = 560 };
+    private readonly SearchField searchField = new("Search Texts", "Titles, authors, words or kanji", app.Theme);
     private readonly StackPanel quickPanelHost = Ui.Column(0);
     private readonly StackPanel continueHost = Ui.Column(0);
     private readonly StackPanel textRows = new();
@@ -59,7 +59,7 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
         };
 
         libraryHost.Children.Add(CreatePreparingMessage());
-        stack.SetRoot(stack.CreatePage("Reading", libraryHost, showsBack: false));
+        stack.SetRoot(stack.CreatePage("Reading", libraryHost, showsBack: false, search: searchField));
         Content = stack.Host;
 
         await Reading.OpenAsync();
@@ -166,17 +166,8 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
         scroller.ViewChanged += (_, _) => LoadMoreIfNearEnd();
 
         searchField.Changed += text => SearchSoon(text.Trim());
-        var searchRow = CreateCenteredColumns(Ui.WithMargin(new Border { Child = searchField }, 24, 4, 24, 0), 820);
-
-        var layout = new Grid();
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        layout.Children.Add(searchRow);
-        Grid.SetRow(scroller, 1);
-        layout.Children.Add(scroller);
-
         libraryHost.Children.Clear();
-        libraryHost.Children.Add(layout);
+        libraryHost.Children.Add(scroller);
     }
 
     private UIElement CreateLevelChips()
@@ -223,10 +214,10 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
     private void ShowContinueReading()
     {
         continueHost.Children.Clear();
-        var unfinished = Reading.Recent.Where(entry => entry.FinishedAt is null).Take(4).ToList();
+        var unfinished = Reading.HistorySnapshot.NewestFirst.Where(entry => entry.FinishedAt is null).Take(4).ToList();
         var isSearching = filter.Search.Length > 0;
 
-        if (unfinished.Count == 0 || Reading.Library is null || isSearching)
+        if (Reading.Library is null || isSearching)
         {
             continueHost.Visibility = Visibility.Collapsed;
 
@@ -236,7 +227,11 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
         var rows = unfinished.Select(entry =>
             (UIElement)ListRow.Create(Theme, entry.Title, "", null, [ListRow.Detail(TimeAgo.Describe(entry.LastOpenedAt, DateTimeOffset.Now, CultureInfo.CurrentCulture), Theme)], () => OpenText(entry.Uid)));
 
-        continueHost.Children.Add(ListGroup.Create("Continue Reading", rows, Theme));
+        continueHost.Children.Add(Ui.Muted(Reading.HistorySnapshot.CountText, Theme));
+        if (unfinished.Count > 0)
+        {
+            continueHost.Children.Add(ListGroup.Create("Continue Reading", rows, Theme));
+        }
         continueHost.Margin = new Thickness(0, 0, 0, 10);
         continueHost.Visibility = Visibility.Visible;
     }

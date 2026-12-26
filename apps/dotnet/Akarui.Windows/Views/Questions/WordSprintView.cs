@@ -13,7 +13,7 @@ using VirtualKey = Windows.System.VirtualKey;
 
 namespace Akarui.Windows.Views.Questions;
 
-/// <summary>As many words with the kanji as the learner can name before the time is up.</summary>
+/// <summary>Name words with the kanji. Only timed rounds start a countdown.</summary>
 public sealed class WordSprintView : QuestionView
 {
     private readonly WordSprintQuestion question;
@@ -26,13 +26,13 @@ public sealed class WordSprintView : QuestionView
     private readonly Button doneButton;
     private readonly List<string> foundWords = [];
     private readonly Dictionary<string, string> readingsOfWords = [];
-    private readonly DispatcherQueueTimer timer;
+    private readonly DispatcherQueueTimer? timer;
     private int secondsLeft;
 
     public WordSprintView(QuestionContext context) : base(context)
     {
         question = (WordSprintQuestion)context.Question;
-        secondsLeft = question.TimeLimitSeconds;
+        secondsLeft = question.TimeLimitSeconds ?? 0;
 
         answerBox = new AnswerBox(App, "kana");
         answerBox.KeyDown += async (_, args) => await AddOnEnterAsync(args);
@@ -60,10 +60,13 @@ public sealed class WordSprintView : QuestionView
         Content = column;
         ShowStatus();
 
-        timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        timer.Interval = TimeSpan.FromSeconds(1);
-        timer.Tick += async (_, _) => await CountDownAsync();
-        timer.Start();
+        if (secondsLeft > 0)
+        {
+            timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+            timer.Interval = TimeSpan.FromSeconds(1);
+            timer.Tick += async (_, _) => await CountDownAsync();
+            timer.Start();
+        }
 
         Loaded += async (_, _) =>
         {
@@ -83,7 +86,7 @@ public sealed class WordSprintView : QuestionView
 
     private void ShowStatus()
     {
-        statusText.Text = $"{secondsLeft} s · {foundWords.Count} of {question.GoalCount}";
+        statusText.Text = question.ProgressText(foundWords.Count, secondsLeft);
     }
 
     private async Task CountDownAsync()
@@ -156,7 +159,7 @@ public sealed class WordSprintView : QuestionView
         return Ui.Surface(Ui.Japanese(text, Theme, Ui.TitleSize), Theme.AccentSoft, Theme.ControlRadius, 10);
     }
 
-    public override void Stop() => timer.Stop();
+    public override void Stop() => timer?.Stop();
 
     public override void ShowResult(Feedback feedback)
     {

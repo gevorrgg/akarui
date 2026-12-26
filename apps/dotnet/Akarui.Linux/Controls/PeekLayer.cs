@@ -221,6 +221,7 @@ public sealed class PeekLayer
         foreach (var kanji in detail.Kanji.Take(PeekText.ShownKanji))
         {
             var tile = Ui.Japanese(kanji.Symbol, theme, 22);
+            tile.SetWrap(false);
             tile.SetSizeRequest(40, 40);
             tile.AddCssClass("peek-tile");
             tile.AddCssClass(kanji.State);

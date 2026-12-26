@@ -6,6 +6,8 @@ export type ColorMode = 'device' | 'light' | 'dark';
 
 export interface StudySettings extends ReviewPolicy {
   script: Script;
+  /** Only a new learner follows both alphabets automatically. Older settings are manual. */
+  followsKanaCourse?: boolean;
   levels: KanjiLevel[];
   kanaGroups: KanaGroup[];
   newPerDay: number;

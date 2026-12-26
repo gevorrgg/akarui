@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
+import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.sideSlide
 import app.akarui.android.ui.theme.Akarui
@@ -43,7 +44,9 @@ fun ReadingScreen(state: AppState, navigator: Navigator) {
         if (uid == null) {
             ReadingLibraryPage(state, reading, open = { openedTextUid = it })
         } else {
-            Reader(state, reading, uid, back = { openedTextUid = null }, openCharacter = navigator::openCharacter)
+            Reader(state, reading, uid, back = { openedTextUid = null }, openCharacter = navigator::openCharacter) { words ->
+                navigator.startSession(focus = SessionFocus(words = words))
+            }
         }
     }
 }

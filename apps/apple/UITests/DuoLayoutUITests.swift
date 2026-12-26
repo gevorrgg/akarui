@@ -51,25 +51,20 @@ final class DuoLayoutUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
-    /// The Learn page fits the screen in every orientation: Start Learning and the activity squares
-    /// are both on it, with nothing to scroll.
+    /// The primary action stays visible without scrolling, even in a short window.
     func testLearnFitsWithoutScrolling() throws {
         app.launch()
-        XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 30), "The Learn page should open.")
-
+        XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 30))
+        defer { XCUIDevice.shared.orientation = .portrait }
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
-            sleep(2)
-            let window = app.windows.firstMatch.frame
-            let start = app.buttons["Start Learning"].frame
-            let squares = app.descendants(matching: .any)["Activity"].firstMatch
-
-            XCTAssertTrue(window.contains(start), "Start Learning should be on the screen (\(orientation.rawValue)).")
-            XCTAssertTrue(squares.waitForExistence(timeout: 5), "The activity squares should be shown.")
-            XCTAssertTrue(window.insetBy(dx: -1, dy: -1).contains(squares.frame), "The activity squares should fit the screen (\(orientation.rawValue)): \(squares.frame) in \(window).")
+            XCTAssertTrue(app.staticTexts["Quick Practice"].firstMatch.waitForExistence(timeout: 5))
+            let start = app.buttons["Start Learning"].firstMatch
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(start.frame))
+            XCTAssertTrue(start.isHittable, "A floating tab bar must not cover the primary action.")
+            XCTAssertTrue(app.buttons["Words"].firstMatch.exists)
+            keep(orientation == .portrait ? "home-upright" : "home-landscape")
         }
-
-        XCUIDevice.shared.orientation = .portrait
     }
 
     /// Taps the page in the sidebar or the tab bar; on a narrow screen Reading and Exercises are

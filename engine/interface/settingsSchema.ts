@@ -6,7 +6,7 @@
  * Exercises page beside the session types (see spec/ENGINE-PROTOCOL.md).
  */
 import { ALL_LEVELS, getLevelName } from '../content/ContentLibrary.ts';
-import type { Settings } from '../core/settings.ts';
+import { DEFAULT_SETTINGS, type Settings } from '../core/settings.ts';
 
 export type SettingGroup = keyof Settings;
 
@@ -15,11 +15,18 @@ export interface Choice {
   label: string;
 }
 
+interface SliderRange {
+  minimum: number;
+  maximum: number;
+  step: number;
+  format: 'count' | 'percent' | 'speed';
+}
+
 export type SettingControl =
   | { type: 'toggle' }
   | { type: 'choice'; choices: Choice[] }
   | { type: 'multiple-choice'; choices: Choice[]; atLeastOne: boolean }
-  | { type: 'slider'; minimum: number; maximum: number; step: number; format: 'count' | 'percent' | 'speed' }
+  | (SliderRange & { type: 'slider'; recommended: number })
   /**
    * The natural voices recorded for Akarui come first, as choices; the app adds the Japanese voices of
    * the device after them. A recorded voice's value names its files in the speech pack:
@@ -65,6 +72,19 @@ function setting(group: SettingGroup, key: string, title: string, control: Setti
   return { group, key, title, description, control };
 }
 
+/** The recommendation always uses the original setting, in the same units as the slider. */
+function slider<Group extends SettingGroup>(
+  group: Group, key: keyof Settings[Group] & string, title: string, range: SliderRange, description = '',
+): SettingDescription {
+  const recommended = DEFAULT_SETTINGS[group][key];
+
+  if (typeof recommended !== 'number') {
+    throw new Error(`A slider needs a numeric default for ${group}.${key}.`);
+  }
+
+  return setting(group, key, title, { type: 'slider', ...range, recommended }, description);
+}
+
 const TOGGLE: SettingControl = { type: 'toggle' };
 
 /** The voices of the speech pack (npm run speech), the default first. */
@@ -84,13 +104,13 @@ export function describeSettings(): SettingsSection[] {
       explanation: '',
       settings: [
         setting('study', 'levels', 'Kanji levels', { type: 'multiple-choice', choices: levelChoices, atLeastOne: true }, 'JLPT N5 is the easiest'),
-        setting('study', 'kanaGroups', 'Kana', {
+        setting('study', 'kanaGroups', 'Kana groups', {
           type: 'multiple-choice',
           atLeastOne: true,
           choices: [{ value: 'basic', label: 'Basic あ' }, { value: 'voiced', label: 'Voiced が ぱ' }, { value: 'combined', label: 'Combined きゃ' }],
-        }),
-        setting('study', 'newPerDay', 'New characters a day', { type: 'slider', minimum: 0, maximum: 50, step: 1, format: 'count' }),
-        setting('study', 'questionsPerDay', 'Questions a day', { type: 'slider', minimum: 20, maximum: 500, step: 10, format: 'count' }, 'Sessions stop here, and Learn suggests a rest'),
+        }, 'Choose rows for regular sessions. Lessons group related rows and let you start any family.'),
+        slider('study', 'newPerDay', 'New characters a day', { minimum: 0, maximum: 50, step: 1, format: 'count' }),
+        slider('study', 'questionsPerDay', 'Questions a day', { minimum: 20, maximum: 500, step: 10, format: 'count' }, 'Sessions stop here, and Learn suggests a rest'),
       ],
     },
     {
@@ -130,8 +150,8 @@ export function describeSettings(): SettingsSection[] {
       explanation: '',
       settings: [
         setting('sound', 'playsAutomatically', 'Play automatically', TOGGLE, 'Says the most important reading when a card appears'),
-        setting('sound', 'speed', 'Speed', { type: 'slider', minimum: 0.5, maximum: 1.3, step: 0.1, format: 'speed' }),
-        setting('sound', 'repetitions', 'Repetitions', { type: 'slider', minimum: 1, maximum: 4, step: 1, format: 'count' }),
+        slider('sound', 'speed', 'Speed', { minimum: 0.5, maximum: 1.3, step: 0.1, format: 'speed' }),
+        slider('sound', 'repetitions', 'Repetitions', { minimum: 1, maximum: 4, step: 1, format: 'count' }),
         setting('sound', 'voiceName', 'Voice', { type: 'voice', choices: RECORDED_VOICES }),
         setting('sound', 'playsEffects', 'Sound effects', TOGGLE, 'A soft tone after each answer'),
       ],
@@ -178,7 +198,7 @@ export function describeSettings(): SettingsSection[] {
       scope: 'learning',
       explanation: 'The FSRS memory model estimates when you are about to forget each skill of each character and brings it back just before.',
       settings: [
-        setting('study', 'desiredRetention', 'Remember at least', { type: 'slider', minimum: 0.75, maximum: 0.97, step: 0.01, format: 'percent' }, 'Higher means more reviews'),
+        slider('study', 'desiredRetention', 'Remember at least', { minimum: 0.75, maximum: 0.97, step: 0.01, format: 'percent' }, 'Higher means more reviews'),
         setting('study', 'longestIntervalDays', 'Longest interval', {
           type: 'choice',
           choices: [{ value: 30, label: '1 month' }, { value: 90, label: '3 months' }, { value: 180, label: '6 months' }, { value: 365, label: '1 year' }, { value: 3650, label: '10 years' }],
@@ -210,15 +230,41 @@ function describeSettingsChangedElsewhere(): SettingDescription[] {
   ];
 }
 
+function allControls(): SettingDescription[] {
+  return [...describeSettings().flatMap(section => section.settings), ...describeSettingsChangedElsewhere()];
+}
+
+/** Check all saved controls once, using the same rules as an individual settings change. */
+export function validateSavedSettings(settings: Settings): string | null {
+  const { followsKanaCourse } = settings.study;
+  if (followsKanaCourse !== undefined && typeof followsKanaCourse !== 'boolean') {
+    return 'The automatic kana course must be on or off.';
+  }
+
+  for (const description of allControls()) {
+    const value = Reflect.get(settings[description.group], description.key);
+    const problem = validateValue(description, value);
+
+    if (problem) {
+      return problem;
+    }
+  }
+
+  return null;
+}
+
 /** Rejects values that the description does not allow, so a bug in an app cannot corrupt settings. */
 export function validateSettingChange(group: SettingGroup, key: string, value: unknown): string | null {
-  const description = [...describeSettings().flatMap(section => section.settings), ...describeSettingsChangedElsewhere()]
-    .find(candidate => candidate.group === group && candidate.key === key);
+  const description = allControls().find(candidate => candidate.group === group && candidate.key === key);
 
   if (!description) {
     return `There is no setting "${group}.${key}".`;
   }
 
+  return validateValue(description, value);
+}
+
+function validateValue(description: SettingDescription, value: unknown): string | null {
   const { control } = description;
 
   switch (control.type) {
@@ -229,6 +275,10 @@ export function validateSettingChange(group: SettingGroup, key: string, value: u
     case 'slider': {
       const isNumber = typeof value === 'number' && Number.isFinite(value);
       const isInRange = isNumber && value >= control.minimum && value <= control.maximum;
+
+      if (control.format === 'count' && !Number.isInteger(value)) {
+        return `${description.title} must be a whole number.`;
+      }
 
       return isInRange ? null : `${description.title} must be between ${control.minimum} and ${control.maximum}.`;
     }

@@ -328,6 +328,7 @@ struct PercentSlider: View {
     let title: String
     let detail: String
     let value: Int
+    let recommended: Int?
     let range: ClosedRange<Int>
     let step: Int
     let format: (Int) -> String
@@ -359,6 +360,14 @@ struct PercentSlider: View {
             }
             .accessibilityLabel(title)
             .accessibilityValue(format(current))
+
+            if let recommended {
+                // The reference is a share of the original mix, not of the edited total.
+                RecommendedValue(value: "\(recommended)%") {
+                    shownValue = nil
+                    commit(recommended)
+                }
+            }
         }
     }
 }

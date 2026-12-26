@@ -19,6 +19,28 @@ class SessionTypeTest {
     )
 
     @Test
+    fun editingAProfileLeavesTheEnginesRecommendationsOutOfTheSave() {
+        val detail = EngineJson.decodeFromString(
+            SessionTypeDetail.serializer(),
+            """
+            {
+              "profile": {"recallShare": 30, "categoryShares": {"writing": 20, "listening": 80}},
+              "recommended": {"recallShare": 60, "categoryShares": {"writing": 100, "listening": 0}},
+              "isBuiltIn": true, "categories": [], "skills": [],
+              "choices": {"difficulty": [], "source": [], "order": [], "frequency": []}
+            }
+            """,
+        )
+        val edited = SessionType(detail.profile).with("recallShare", 80).withShare("writing", 40)
+
+        assertEquals(80, edited.recallShare)
+        assertEquals(60, detail.recommended.recallShare)
+        assertEquals(100, detail.recommended.categoryShares.getValue("writing"))
+        assertEquals(0, detail.recommended.categoryShares.getValue("listening"))
+        assertFalse("recommended" in edited.json)
+    }
+
+    @Test
     fun aChangeKeepsFieldsTheAppDoesNotKnow() {
         val changed = original.with("questionCount", 10).withShare("writing", 30).withFrequency("c", "rarely")
 

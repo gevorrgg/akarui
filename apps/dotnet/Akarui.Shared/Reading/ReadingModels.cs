@@ -139,7 +139,7 @@ public sealed record ReadingDocument(
     string? Translation);
 
 /// <summary>What the learner knows, from the engine (reading.profile).</summary>
-public sealed class ReaderProfile(IReadOnlyDictionary<string, double> strengths, double strongStrength)
+public sealed class ReaderProfile(IReadOnlyDictionary<string, double> strengths, double strongStrength, IReadOnlyList<string>? knownWords = null)
 {
     public static readonly ReaderProfile Empty = new(new Dictionary<string, double>(), 0.8);
 
@@ -147,6 +147,7 @@ public sealed class ReaderProfile(IReadOnlyDictionary<string, double> strengths,
 
     public IReadOnlyDictionary<string, double> Strengths { get; } = strengths;
     public double StrongStrength { get; } = strongStrength;
+    public IReadOnlySet<string> KnownWords { get; } = new HashSet<string>(knownWords ?? [], StringComparer.Ordinal);
 
     public bool IsStrong(string symbol) => Strengths.TryGetValue(symbol, out var strength) && strength >= StrongStrength;
 

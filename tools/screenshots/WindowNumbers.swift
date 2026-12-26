@@ -1,12 +1,14 @@
-// Prints the number, title and size of each window of the apps whose name starts with the argument,
-// for `screencapture -l <number>`, which captures one window and never the rest of the screen.
-import CoreGraphics
+// Only the process launched with sample progress may supply a window. A learner's
+// normal Akarui window can have exactly the same title, and may be larger.
+import AppKit
 
-let ownerPrefix = CommandLine.arguments.dropFirst().first ?? "Akarui"
-let windows = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+guard let argument = CommandLine.arguments.dropFirst().first,
+      let process = Int(argument), process > 0 else { exit(1) }
+let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
 
 for window in windows {
-    guard let owner = window[kCGWindowOwnerName as String] as? String, owner.hasPrefix(ownerPrefix) else {
+    guard window[kCGWindowOwnerPID as String] as? Int == process,
+          window[kCGWindowLayer as String] as? Int == 0 else {
         continue
     }
 

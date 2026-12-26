@@ -70,6 +70,7 @@ private struct ActiveSessionTypeSection: View {
                     Text(profile.name).tag(profile.id)
                 }
             }
+            .accessibilityIdentifier("exercises.sessionType")
 
             if isOwnSessionType {
                 CommittedTextField(title: "Name", text: sessionType.name) { name in
@@ -146,6 +147,7 @@ private struct SessionShapeSection: View {
                 title: "Recall from memory",
                 detail: "Low: mostly choosing from options. High: mostly answering with nothing to choose from.",
                 value: sessionType.recallShare,
+                recommended: editing.detail.recommended.recallShare,
                 range: 0...100,
                 step: 10,
                 format: { "\($0)%" }
@@ -223,6 +225,7 @@ private struct SelectionWeightsSection: View {
                     title: category.label,
                     detail: "",
                     value: sessionType.share(of: category.value),
+                    recommended: editing.detail.recommended.categoryShares[category.value],
                     range: 5...100,
                     step: 5,
                     format: { weight in percentOfSession(weight, of: category.value) }

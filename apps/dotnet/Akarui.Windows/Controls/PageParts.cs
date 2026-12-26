@@ -41,20 +41,27 @@ public sealed class PageStack
     public event Action? Popped;
 
     /// <summary>A page with its header: back (when there is a page to go back to), title and actions.</summary>
-    public FrameworkElement CreatePage(string title, UIElement content, IEnumerable<UIElement>? actions = null, bool showsBack = true)
+    public FrameworkElement CreatePage(string title, UIElement content, IEnumerable<UIElement>? actions = null, bool showsBack = true, SearchField? search = null)
+    {
+        if (!showsBack)
+        {
+            return WithHeader(PageHeader.Create(title, theme, actions, search), content);
+        }
+
+        return WithHeader(CreateDetailHeader(title, actions), content);
+    }
+
+    private Grid CreateDetailHeader(string title, IEnumerable<UIElement>? actions)
     {
         var header = new Grid { ColumnSpacing = 8, Padding = new Thickness(16, 8, 16, 4), MinHeight = 52 };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        if (showsBack)
-        {
-            var back = Ui.IconButton(Glyphs.Back, "Back", (_, _) => Pop(), 36);
-            back.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            back.BorderThickness = new Thickness(0);
-            header.Children.Add(back);
-        }
+        var back = Ui.IconButton(Glyphs.Back, "Back", (_, _) => Pop(), 36);
+        back.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        back.BorderThickness = new Thickness(0);
+        header.Children.Add(back);
 
         var heading = Ui.Text(title, theme, Ui.BodyLargeSize);
         heading.FontWeight = FontWeights.SemiBold;
@@ -77,6 +84,11 @@ public sealed class PageStack
         header.Children.Add(actionRow);
         KeepClearOfMenuButton(header);
 
+        return header;
+    }
+
+    internal static Grid WithHeader(Grid header, UIElement content)
+    {
         var page = new Grid();
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -106,7 +118,7 @@ public sealed class PageStack
         });
     }
 
-    private static NavigationView? FindPageMenu(DependencyObject element)
+    internal static NavigationView? FindPageMenu(DependencyObject element)
     {
         var ancestor = VisualTreeHelper.GetParent(element);
 

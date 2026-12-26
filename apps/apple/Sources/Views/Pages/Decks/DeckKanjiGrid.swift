@@ -9,6 +9,7 @@ import SwiftUI
 struct DeckKanjiGrid: View {
     @Environment(CharacterPeek.self) private var peek: CharacterPeek?
     let kanji: [DeckKanji]
+    let kanaRowLengths: [Int]
     let open: (String) -> Void
     /// Takes a kanji out of the deck; nil for the app's own decks, which cannot change.
     let remove: ((String) -> Void)?
@@ -17,19 +18,15 @@ struct DeckKanjiGrid: View {
     @State private var isUsingKeyboard = false
 
     var body: some View {
-        CenteredFlowLayout(spacing: 6, lineSpacing: 10) {
-            ForEach(Array(kanji.enumerated()), id: \.element.id) { index, oneKanji in
-                DeckKanjiButton(kanji: oneKanji, isFocused: showsFocusRing && index == focusedIndex) {
-                    focusedIndex = index
-                    isUsingKeyboard = false
-                    if peek?.shouldOpen(oneKanji.symbol) ?? true {
-                        open(oneKanji.symbol)
-                    }
+        VStack(spacing: 10) {
+            if kanaRowLengths.isEmpty {
+                CenteredFlowLayout(spacing: 6, lineSpacing: 10) {
+                    tiles(in: kanji.indices)
                 }
-                #if os(macOS)
-                // On iPhone and iPad holding a kanji shows its card; a kanji is taken out with Edit.
-                .contextMenu { contextMenu(for: oneKanji) }
-                #endif
+            } else {
+                ForEach(kanaRows, id: \.lowerBound) { row in
+                    HStack(spacing: 6) { tiles(in: row) }
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -44,7 +41,34 @@ struct DeckKanjiGrid: View {
         .onKeyPress(.return) { openFocusedKanji() }
         .onKeyPress(.space) { openFocusedKanji() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Kanji of the lesson")
+        .accessibilityLabel("Characters of the lesson")
+    }
+
+    /// Row boundaries come from the engine. Keep flat indexes for keyboard navigation.
+    private var kanaRows: [Range<Int>] {
+        guard kanaRowLengths.allSatisfy({ $0 > 0 }), kanaRowLengths.reduce(0, +) == kanji.count else {
+            return [kanji.indices]
+        }
+        var first = 0
+        return kanaRowLengths.map { length in
+            defer { first += length }
+            return first..<(first + length)
+        }
+    }
+
+    private func tiles(in indices: Range<Int>) -> some View {
+        ForEach(indices, id: \.self) { index in
+            let character = kanji[index]
+            DeckKanjiButton(kanji: character, isFocused: showsFocusRing && index == focusedIndex) {
+                focusedIndex = index
+                isUsingKeyboard = false
+                if peek?.shouldOpen(character.symbol) ?? true { open(character.symbol) }
+            }
+            .frame(width: kanaRowLengths.isEmpty ? 92 : nil)
+            #if os(macOS)
+            .contextMenu { contextMenu(for: character) }
+            #endif
+        }
     }
 
     @ViewBuilder
@@ -76,6 +100,7 @@ struct DeckKanjiGrid: View {
 }
 
 /// Tells focus that arrives by the keyboard (Tab) from focus that arrives by a click or a tap.
+@MainActor
 private enum KeyboardFocus {
     /// True while the app handles a key press, such as the Tab that moved the focus here.
     /// SwiftUI does not say why focus moved, so the Mac asks AppKit for the event being handled.
@@ -104,6 +129,8 @@ private struct DeckKanjiButton: View {
         Button(action: open) {
             VStack(spacing: 3) {
                 JapaneseText(kanji.symbol, size: 40)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .frame(height: 50)
 
                 Text(kanji.meaning)
@@ -112,15 +139,17 @@ private struct DeckKanjiButton: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
 
-                JapaneseText(shownReading, size: 11, color: akarui.colors.muted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                if !shownReading.isEmpty {
+                    JapaneseText(shownReading, size: 11, color: akarui.colors.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
 
                 MasteryStars(starCount: kanji.starCount, mostStars: kanji.mostStars, size: 8)
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 4)
-            .frame(width: 92)
+            .frame(maxWidth: 92)
             .background(hoverBackground)
             .overlay { knowledgeOutline }
             .overlay { keyboardFocusRing }
@@ -176,6 +205,7 @@ private struct DeckKanjiButton: View {
         }
         let readingKind = hasKunReading ? "kun reading" : "on reading"
         let stars = MasteryStars.spokenStars(kanji.starCount, of: kanji.mostStars)
-        return "\(kanji.symbol), \(kanji.meaning), \(readingKind) \(shownReading), \(knowledge), \(stars)"
+        let reading = shownReading.isEmpty ? "" : "\(readingKind) \(shownReading)"
+        return [kanji.symbol, kanji.meaning, reading, knowledge, stars].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }

@@ -91,6 +91,10 @@ export interface Lesson {
 }
 
 export interface IndexFile {
+  /** Compact spellings for coverage, so opening Progress need not parse every dictionary entry. */
+  wordSpellings?: string[];
+  /** Optional lazy lookup table generated with the lesson order. */
+  characterSearchFile?: string;
   componentNames: Record<string, string>;
   /** Every kanji of each level in the order of the lessons, so that levels are known before their content is loaded. */
   symbolsByLevel: Record<KanjiLevel, string>;

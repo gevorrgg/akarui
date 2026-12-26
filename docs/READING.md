@@ -1,8 +1,8 @@
 # The reading library
 
-A library of real Japanese texts for the Reading page and Quick Reading, available offline. It is
-built ahead of time by `tools/reading/` into one SQLite file, the reading pack, which the Mac app
-bundles and opens read-only. Nothing is tokenized, generated or downloaded while the app runs.
+Reading and Quick Reading work offline on iPhone, iPad, Mac, Android, Windows and Linux. All use
+the same SQLite pack, built ahead of time by [tools/reading/](../tools/reading/). The apps open it
+read-only. None of them downloads, generates or tokenizes texts at run time.
 
 ```
  Aozora Bunko catalogue + text archives          content-sources/reading/<collection>/
@@ -15,13 +15,18 @@ bundles and opens read-only. Nothing is tokenized, generated or downloaded while
                      furigana · kanji and word indexes · difficulty · categories
                                                 │   npm run reading
                          content-packs/reading/akarui-reading.sqlite  (+ manifest, build report)
-                                                │   bundled in Akarui-macOS
-                     ReadingLibrary (actor, SQLite read-only) ── Reading page, reader, Quick Reading
-                     engine `reading.profile` ── what the learner knows (the same strengths as Cards)
-                     reading-history.sqlite ── what the learner has read (beside progress.sqlite)
+                                                │   bundled in each native app
+                     ReadingLibrary (SQLite read-only) ── Reading page, reader, Quick Reading
+                     engine `reading.profile` ── Cards strengths and words recalled in study
+                     engine `reading.practice` ── which words from one text can be practised
+                     ReadingHistory (local SQLite) ── what the learner has read on this device
 ```
 
 ## Building it
+
+For a normal app build, run `npm run packs` before building the app. It downloads and verifies the
+finished reading pack and both voices. Without the pack, the rest of the app still works, but the
+library is unavailable. To rebuild the reading pack from its sources instead:
 
     npm run reading:acquire   once: the Aozora Bunko catalogue and ~3,900 text archives (about 100 MB)
     npm run reading           the pack, from the cache and content-sources/reading (about 3 minutes)
@@ -103,7 +108,9 @@ words point to their forms: readings are not repeated for every occurrence.
 
 ## The pack
 
-SQLite, opened read-only and `immutable`. The schema is in `tools/reading/pipeline/pack.ts`.
+The [pack schema](../tools/reading/pipeline/pack.ts) is the same on every platform. Apple opens the
+bundled file with SQLite's `immutable` option. Windows and Linux use the copy in the app's Content
+folder. Android first copies the asset out of the APK into app-private storage so SQLite can open it.
 
 | Table | Holds |
 | --- | --- |
@@ -121,8 +128,8 @@ from the previous id, so that the 4.3 million text–kanji and text–word pairs
 the 86 MB of indexed tables they first took. Text ids follow difficulty, easiest first, so the library's default order is
 the table's own.
 
-Lists, filters and Quick Reading read only `texts` and the profiles; a page of the library is one
-indexed query. Search looks in titles, authors and English titles, then in the words (by dictionary
+Lists, filters and Quick Reading use metadata, profiles and vocabulary facts without opening text
+bodies. Search looks in titles, authors and English titles, then in the words (by dictionary
 form, reading or written form) and kanji of every text through the postings, and ranks by how often
 they occur. The app never holds the whole library in memory.
 
@@ -152,62 +159,132 @@ most pre-war literature as N1 or beyond, as expected.
 | N5 | 3 | 33 | 36 |
 | N4 | 5 | 18 | 23 |
 | N3 | 19 | 16 | 35 |
-| N2 | 276 | 8 | 284 |
-| N1 | 1,548 | 0 | 1,548 |
-| Advanced | 1,260 | 0 | 1,260 |
+| N2 | 274 | 8 | 282 |
+| N1 | 1,529 | 0 | 1,529 |
+| Advanced | 1,281 | 0 | 1,281 |
 
 ## Categories
 
 From evidence only. Aozora Bunko's own subject classification (NDC) gives the kind of text and its
 field (913 fiction, 914 essays, 911 poetry, K… children's literature, 4… science, 2… history…: 6,553
 assignments). Topic words used often in the text itself add topics such as animals, food, nature or
-travel (707 assignments). AKARUI's own texts state theirs. A text can have several. Texts per
-category: Literature 2,644, Fiction 1,539, Essays 809, Nature 397, Poetry 245, Children's Stories 232,
-Arts 185, Family 141, Travel 135, Science 130, Society 126, Education 110, Drama 80, Philosophy 80,
-Animals 64, History 62, Japanese Culture 57, Daily Life 45, Food 43, Work and Business 38, Biography
-34, Kana Practice 20, Technology 18, Dialogues 12, Language 10, Religion and Myth 4.
+travel (689 assignments). AKARUI's own texts state theirs. A text can have several categories.
+The [build report](../content-packs/reading/build-report.json) lists the counts by category, level
+and source for the current pack.
 
 ## Quick Reading
 
-`apps/apple/Sources/Reading/QuickReading.swift`. A deterministic choice from the local library: the
-same library, progress, history and settings always give the same text. No generated text, no
-network, no randomness.
+**Find a Text** picks from the local library, without generating anything. The same pack, learner
+profile, history, settings and previously shown texts give the same result. The native implementations
+are [Swift](../apps/apple/Sources/Reading/QuickReading.swift),
+[Kotlin](../apps/android/app/src/main/java/app/akarui/android/reading/QuickReading.kt) and
+[C#](../apps/dotnet/Akarui.Shared/Reading/QuickReading.cs) (shared by Windows and Linux).
 
-1. **The learner.** The engine's `reading.profile` gives every character the learner has met with its
-   strength, the same strengths Cards shows. The learner's level comes from how many kanji are strong
-   (about 100 for N5, 300 for N4, 650 for N3, 1,000 for N2, 2,000 for N1).
-2. **Settings, all optional.** Topic (Any Topic), difficulty (Automatic: the learner's level) and
-   length (Automatic: a reading time that suits the level).
-3. **Candidates.** Up to 300 texts of the wanted level and the one below, of that length and topic,
-   nearest the level's target difficulty, from the indexed `texts` table. With too few, the length,
-   then the level, then the topic are widened, and the result says so.
-4. **Score**, from the candidates' profiles only, without opening any text: known kanji 45% (the share
-   of kanji occurrences the learner knows, weighted by strength; about 95% is best, with furigana for
-   the rest), known words 25% (AKARUI words and common words whose kanji the learner knows, and common
-   kana words), level 15%, length 10%, topics of texts finished lately 5%; texts already finished
-   lose most of their score, texts opened lose a little. A text in kana only counts as all known, so a
-   learner who knows few kanji gets the kana texts.
-5. The best score wins, ties to the easier text. Another Text skips the shown one and takes the next.
-   When the best text is still harder than wanted, Quick Reading says it may be more challenging.
+1. **Estimate a level.** The engine's read-only `reading.profile` supplies the character strengths used
+   in Cards. Fewer than 20 strong kanji suggests Beginner; the next bands start at 20 (N5), 100 (N4),
+   300 (N3), 650 (N2), 1,000 (N1) and 2,000 (Advanced).
+2. **Apply the filters.** Topic, difficulty, length and script are optional. An explicit level means
+   that level first. Automatic accepts the estimated level and one easier. Automatic length depends
+   on the target level. The script filter is never relaxed: **Hiragana Only** excludes katakana and
+   kanji; **Hiragana and Katakana** also allows hiragana-only texts.
+3. **Find candidates.** Even one matching text takes priority over broader results. If none remain,
+   try other lengths, then adjacent levels. Repeat without the topic if necessary. As a last resort,
+   try all levels, first with the requested topic, then without it. The result lists only preferences
+   the selected text actually misses. Up to 300 not-yet-shown candidates nearest the target difficulty
+   are scored; previously shown texts do not use up that limit.
+4. **Score without opening the text.** Known kanji account for 45% (occurrences weighted by strength,
+   aiming for 95% familiarity), estimated familiar words 25%, level 15%, length 10% and topics of
+   recently opened, finished texts 5%. A text without kanji gets full kanji coverage. A previously
+   opened text loses 0.15 points, a finished one 0.6 instead. Ties go to the lower id (the easier text).
+5. **Another Text** skips earlier suggestions for these settings. After all eligible suggestions have
+   been shown, the cycle starts again. A warning identifies texts that may be more challenging than
+   wanted.
 
-## On the Mac
+## Reading after study
 
-`apps/apple/Sources/Reading/`, compiled for macOS only; the pack is a resource of the Akarui-macOS
-target only. The iOS app and every other platform are unchanged, apart from the engine's new
-read-only `reading.profile` command.
+A non-exam summary with new characters or words can offer **one short text** from the offline pack.
+This is separate from **Find a Text**: it does not change Quick Reading preferences, consume a
+suggestion there or open the text until the learner chooses it.
 
-- **Reading** in the sidebar (⌘ and its number): Quick Reading with Find a Text (⌘G) first and its
-  three optional settings (each further press, "Another Text", picks the next best text not shown yet), Continue Reading, then the library with level, category and script filters (Hiragana Only; Hiragana and Katakana, which includes the hiragana-only texts; Quick Reading has the same setting, never widened), a row
-  per text with its level, reading time and the share of its kanji the learner knows, loaded page by
-  page while scrolling. The search in the window's corner searches titles, authors, words and kanji.
-- **The reader**: paragraphs with furigana (All, only over kanji not yet learned, or None), text size,
-  Mark as Read, and the source, licence, edition and processing at the end. Clicking a word shows its
-  dictionary form, reading, part of speech and JMdict gloss, whether AKARUI teaches it, and each of its
-  kanji with meaning and readings from the engine, how well the learner knows it, Add to My List (the
-  engine's `character.toggle-list`, the same list decks add to) and a link to its character page.
-- **History**: `Application Support/Akarui/reading-history.sqlite`, by uid: first and last opened,
-  times opened, the paragraph last in view (the reader returns there), finished. It is not part of the
-  progress the platforms sync.
+1. Look at up to 60 texts of 1–5 minutes closest to the estimated difficulty, from the current
+   estimated level, one level easier or Beginner. There is no topic or script restriction.
+2. Skip every uid in this device's history, even if the learner only opened the text once.
+   Batch the existing reader profiles. Pass only excerpts and whole-text weighted kanji shares
+   to the shared engine's `reading.suggest` command, not the library or the full text.
+   The excerpt must contain at least one newly introduced symbol or word as written.
+3. At least 90% of the Japanese signs counted in the excerpt must have been introduced. The check
+   counts occurrences in the ranges ぁ–ん, ァ–ン and 一–龯, not punctuation or spaces. It does not
+   require mastery of each sign. A combined sound such as きゃ counts once, not as two signs.
+   The whole text must also have at least 85% weighted kanji
+   familiarity, using the same measure as Quick Reading (100% for a text without kanji).
+4. Prefer the most distinct matches with the session, then an excerpt containing a word
+   already recalled on separate days. Otherwise keep the original difficulty order. If none
+   qualifies or the pack is unavailable, leave the suggestion out. There is no unrelated
+   fallback. The summary does not wait for a text body.
+
+Only the excerpt is searched, not inflections, translations or the full body. A relevant text beyond
+that excerpt or the candidate limit can be missed; a literal match is not a guarantee that the
+learner understands the sentence. See [Swift](../apps/apple/Sources/Reading/ReadingPractice.swift),
+[Kotlin](../apps/android/app/src/main/java/app/akarui/android/reading/StudyReading.kt) and
+[C#](../apps/dotnet/Akarui.Shared/Reading/QuickReading.cs).
+
+## The reader and local history
+
+Reading shows Quick Reading, Continue Reading and a searchable, paged library. Each row shows the
+level, reading time and estimated share of known kanji. The reader offers adjustable text size and
+furigana over all kanji, only those not yet strong, or none. Tap or click a word to see its dictionary
+entry when available. For kanji taught by Akarui, open the character page or use **Add to My List**
+(`character.toggle-list`), which updates ordinary study progress.
+
+In an open text the reader counts **strong kanji** and **words recalled** separately. The first
+compares the text's distinct kanji with the strength threshold from Cards. The second compares its
+content-word dictionary forms with `reading.profile.knownWords`, using the engine's
+[word recall rule](../engine/training/learningPlan.ts). These are not the estimated familiarity
+percentages used in Quick Reading. Nor is recall the same as **words you can read** in Progress:
+the latter checks whether the taught characters in a spelling have been learned. Opening or
+finishing a text does not award reviews or mark its words as learned.
+
+**Practise words from this text** uses the selected text's vocabulary profile, not the whole pack.
+The app resolves its content-word ids to dictionary forms locally and sends candidate strings to
+[`reading.practice`](../engine/interface/commands/reading.ts). The engine removes duplicates and
+keeps only study-dictionary words with the required characters already introduced, in the script
+of the first eligible word. A combined kana sound such as きゃ is one study unit. This can leave
+only a subset of the text's vocabulary, and the order of candidates can differ between clients.
+With no eligible words the reader offers no practice button. Otherwise `session.start { words }`
+starts ordinary word practice, with word reviews separate from character reviews. No text body,
+reading history or pack database is sent to the engine.
+
+On Apple and Android an eligible single word can also be practised from its details. On Windows and
+Linux the action is for the text as a whole. **My List** saves taught kanji, not a separate list
+of bookmarked words. **Repeat more often** is available for introduced signs on the character
+page; Android also exposes it in the word details.
+
+Reading history is separate. Each device keeps its own SQLite database: `reading-history.sqlite` on
+Apple, Windows and Linux, and `reading-history.db` on Android. A row keyed by the text's stable uid
+records first and last opening, open count, the paragraph to resume at and whether the text was marked
+as read. Akarui does **not** include this history in progress backups or folder sync.
+
+The apps load the full history in reverse opening order and index it by uid. Reading shows totals
+for texts in progress (opened, not marked read) and finished (marked read); Android also shows
+these totals on Progress. Marking a text unread moves it back to the first count without removing
+its history. Only the number of unfinished texts displayed in Continue Reading is limited.
+The library's read badges and Quick
+Reading's scoring use the whole index, even after hundreds of newer texts have been opened.
+
+## Tests
+
+[Apple](../apps/apple/Tests/QuickReadingTests.swift) and
+[.NET](../apps/dotnet/Akarui.Shared.Tests/QuickReadingTests.cs) use small SQLite fixtures to check
+that one exact match wins, only the necessary filters change, the script stays fixed and a finished
+text still gets a lower score after 200 newer texts.
+[Android unit tests](../apps/android/app/src/test/java/app/akarui/android/reading/QuickReadingTest.kt)
+exercise the filter search and history index in memory, including a match beyond 300 skipped texts.
+Android and .NET also check the post-study suggestion against prior openings, exact matches and
+familiarity thresholds. [Word practice tests](../tests/unit/wordPractice.test.ts) check the engine's
+filtering of selected words, including combined kana.
+These tests do not require the full pack. The [iOS UI tests](../apps/apple/UITests/StudyFlowUITests.swift)
+and [Android device tests](../apps/android/app/src/androidTest/java/app/akarui/android/StudyFlowTest.kt)
+that open Quick Reading and the reader do require a bundled pack; see [BUILDING.md](BUILDING.md).
 
 ## Limitations
 
@@ -222,6 +299,4 @@ read-only `reading.profile` command.
   learners' judgements.
 - Aozora Bunko texts are pre-war (all their people died by 1945), so their vocabulary and kanji are
   older than today's; topics like technology and modern society are thinly covered.
-- The pack is about 96 MB and is bundled whole. Downloadable packs (and the long works) are future work.
-- Only the Mac app has the Reading page.
-- Nothing of this was covered by tests, and the Reading page has not been run and looked at yet.
+- The pack is about 96 MB and is bundled whole. The apps do not download updates or extra texts at run time.

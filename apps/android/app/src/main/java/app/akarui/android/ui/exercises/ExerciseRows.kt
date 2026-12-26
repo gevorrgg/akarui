@@ -14,6 +14,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.ThumbDown
@@ -93,7 +95,7 @@ internal fun LinkRow(title: String, detail: String, value: String = "", icon: Ex
 
 /** One exercise: tapped, it starts a session of only it; beside it, the heart and the thumbs-down. */
 @Composable
-internal fun ExerciseLaunchRow(exercise: ExerciseInfo, navigator: Navigator, changePreference: ChangePreference) {
+internal fun ExerciseLaunchRow(exercise: ExerciseInfo, navigator: Navigator, changePreference: ChangePreference, pins: PinActions) {
     val detail = if (exercise.canBeHeard) exercise.description.ifEmpty { exercise.trains } else NEEDS_JAPANESE_VOICE
     val titleColor = if (exercise.canBeHeard) Akarui.colors.ink else Akarui.colors.muted
 
@@ -109,8 +111,24 @@ internal fun ExerciseLaunchRow(exercise: ExerciseInfo, navigator: Navigator, cha
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TitleAndDetail(exercise.name, detail, Modifier.weight(1f), titleColor)
+        if (exercise.canBeHeard || exercise.id in pins.ids) PinButton(exercise.id, exercise.name, pins)
         LikeButton(exercise, changePreference)
         DislikeButton(exercise, changePreference)
+    }
+}
+
+internal class PinActions(val ids: List<String>, val edit: (String) -> Unit)
+
+@Composable
+internal fun PinButton(id: String, name: String, pins: PinActions) {
+    val pinned = id in pins.ids
+    IconButton(onClick = { pins.edit(id) }) {
+        Icon(
+            if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+            contentDescription = if (pinned) "Replace $name in Quick Practice" else "Pin $name",
+            tint = if (pinned) Akarui.colors.accent else Akarui.colors.muted,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

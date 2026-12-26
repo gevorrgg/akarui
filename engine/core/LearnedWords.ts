@@ -6,7 +6,7 @@ import { updateMemory, type Memory, type Rating } from './memory.ts';
 /** What an answer to a question about a word showed. */
 export interface WordReview {
   text: string;
-  tested: 'reading' | 'meaning';
+  tested: 'reading' | 'meaning' | 'listening' | 'writing';
   rating: Rating;
   evidence: number;
   isUnaided: boolean;
@@ -52,9 +52,10 @@ export class LearnedWords {
   }
 
   markAsKnown(text: string, memory: Memory, now: number): void {
-    const shownAt = this.find(text)?.shownAt ?? now;
+    const existing = this.find(text);
+    const shownAt = existing?.shownAt ?? now;
     const memories = { reading: memory, meaning: memory };
-    this.save({ text, shownAt, ...memories, unaidedDayCount: 1, lastUnaidedDay: toDayKey(now) });
+    this.save({ ...existing, text, shownAt, ...memories, unaidedDayCount: 1, lastUnaidedDay: toDayKey(now) });
   }
 
   /** @param review Its evidence is already adjusted for a miss. */
@@ -67,7 +68,9 @@ export class LearnedWords {
 
     const memory = updateMemory(progress[tested] ?? undefined, { rating, reviewedAt: answeredAt, evidence, isUnaided, exerciseId });
     const today = toDayKey(answeredAt);
-    const isFirstUnaidedSuccessToday = rating !== 'again' && isUnaided && progress.lastUnaidedDay !== today;
+    // Dictation and handwriting have their own schedules. They cannot unlock reading in a sentence.
+    const countsForReading = tested === 'reading' || exerciseId === 'everyday-word-recall';
+    const isFirstUnaidedSuccessToday = countsForReading && rating !== 'again' && isUnaided && progress.lastUnaidedDay !== today;
 
     this.save({
       ...progress,

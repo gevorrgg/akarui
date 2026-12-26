@@ -9,6 +9,7 @@ import type { Learner } from '../core/Learner.ts';
 import type { ReviewRecord } from '../core/learnerData.ts';
 import type { DrawingJudge, DrawingMode } from '../questions/drawingJudge.ts';
 import type { Answer, Evaluation } from '../questions/types.ts';
+import type { Exam, ExamPlan } from '../training/Exam.ts';
 import type { QuestionStep, Session, SessionStep } from '../training/Session.ts';
 import { listChosenSymbols } from '../training/studyList.ts';
 import { EngineFailure, type EngineHost, type EngineRequest } from './protocol.ts';
@@ -26,8 +27,15 @@ export interface JudgedAnswer {
   hasGivenUp: boolean;
 }
 
+export type PracticeFlow = Pick<Session, 'script' | 'progress' | 'getNextStep' | 'recordAnswer' | 'markWordAsKnown'
+  | 'markAsKnown' | 'results' | 'introducedCharacters' | 'introducedWords' | 'isKanaLessonBlockedByLimit'>;
+
 export interface RunningSession {
-  session: Session;
+  session: PracticeFlow | Exam;
+  startedAt: number;
+  isQuick: boolean;
+  automatic: boolean;
+  learnedBefore: Set<string>;
   step: SessionStep;
   judged: JudgedAnswer | null;
 }
@@ -35,6 +43,7 @@ export interface RunningSession {
 export interface RunningDrawing {
   judge: DrawingJudge;
   mode: DrawingMode;
+  allowsHints: boolean;
 }
 
 export class EngineContext {
@@ -44,6 +53,7 @@ export class EngineContext {
   hasAudio = false;
   now = 0;
   running: RunningSession | null = null;
+  lastExam: { plan: ExamPlan; missed: string[] } | null = null;
   drawing: RunningDrawing | null = null;
   private readonly host: EngineHost;
 
@@ -88,6 +98,7 @@ export class EngineContext {
   /** Forgets the running session and drawing, as when progress is replaced. */
   stopEverythingRunning(): void {
     this.running = null;
+    this.lastExam = null;
     this.drawing = null;
   }
 
@@ -117,8 +128,8 @@ export class EngineContext {
   }
 
   /** The levels the learner studies and those of the kanji they chose, and the next harder one: 火 is N5, but its everyday word 火力 needs an N4 kanji. */
-  ensureStudyLevelsLoaded(levels = this.requireLearner().settings.study.levels): void {
-    this.ensureSymbolsLoaded(listChosenSymbols(this.requireLearner()));
+  ensureStudyLevelsLoaded(levels = this.requireLearner().settings.study.levels, learner = this.requireLearner()): void {
+    this.ensureSymbolsLoaded(listChosenSymbols(learner));
 
     if (levels.length === 0) {
       return;

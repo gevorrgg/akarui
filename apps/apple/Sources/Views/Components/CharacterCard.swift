@@ -27,8 +27,8 @@ struct CharacterCard: View {
                 KanjiBreakdownView(breakdown: breakdown)
             }
 
-            if let kana = card.kana {
-                MutedText("\(kana.romaji) · \(kana.counterpartLabel) \(kana.counterpart)")
+            if let kana = card.kana, !showsMeaning {
+                MutedText(kana.romaji)
             }
 
             if card.showsReadings {

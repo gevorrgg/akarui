@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.protocol.AnswerOption
@@ -76,6 +78,7 @@ fun OptionButton(
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val textStyle = if (isJapanese) {
             TextStyle(fontFamily = Akarui.appearance.characterFont, fontSize = 26.sp, color = colors.ink)
@@ -83,12 +86,12 @@ fun OptionButton(
             TextStyle(fontSize = 16.sp, color = colors.ink)
         }
 
-        Text(option.label, style = textStyle)
+        Text(option.label, style = textStyle, textAlign = TextAlign.Center)
 
         val explanation = option.explanation
 
         if (explanation != null && showsExplanation) {
-            MutedText(explanation, fontSize = 13.sp)
+            MutedText(explanation, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
     }
 }
@@ -112,8 +115,11 @@ fun lookAfterAnswer(isAnswered: Boolean, value: String, chosen: Set<String>, sol
 @Composable
 fun OptionLayout(isGrid: Boolean, content: @Composable (Modifier) -> Unit) {
     if (isGrid) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            content(Modifier.widthIn(min = 120.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val tile = if (maxWidth < 255.dp) maxWidth else (maxWidth - 10.dp) / 2
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                content(Modifier.width(tile))
+            }
         }
     } else {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -129,7 +135,7 @@ fun ChoiceQuestionView(context: QuestionContext, question: Question.Choice) {
 
     PromptView(context, prompt)
 
-    question.timeLimitSeconds?.let { seconds ->
+    question.timeLimitSeconds?.takeIf { it > 0 }?.let { seconds ->
         TimeBar(seconds, isRunning = !context.isAnswered) { context.answer(Answers.choice(null)) }
     }
 

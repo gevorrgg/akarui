@@ -27,8 +27,9 @@ object Answers {
 
     fun strokeOrder(strokeIndex: Int): JsonElement = JsonPrimitive(strokeIndex)
 
-    fun pairing(mistakenPairIds: Collection<String>): JsonElement = buildJsonObject {
+    fun pairing(mistakenPairIds: Collection<String>, mistakenAnswers: Map<String, String> = emptyMap()): JsonElement = buildJsonObject {
         putJsonArray("mistakenIds") { mistakenPairIds.forEach { add(JsonPrimitive(it)) } }
+        if (mistakenAnswers.isNotEmpty()) put("mistakenAnswers", JsonObject(mistakenAnswers.mapValues { JsonPrimitive(it.value) }))
     }
 
     fun tiles(tilesInOrder: List<String>): JsonElement = texts(tilesInOrder)

@@ -44,6 +44,7 @@ import app.akarui.android.protocol.SettingsSection
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.QuietButton
+import app.akarui.android.ui.components.SliderRecommendation
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -54,6 +55,7 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.roundToInt
 
 // The engine describes each setting and the kind of control it takes; these draw the controls.
 
@@ -112,7 +114,7 @@ private fun SettingControlView(setting: SettingDescription, value: JsonElement, 
         "toggle" -> Switch(checked = value.jsonPrimitive.boolean, onCheckedChange = { change(JsonPrimitive(it)) })
         "choice" -> ChoiceMenuControl(setting.control, value, change)
         "multiple-choice" -> CheckboxListControl(setting.control, value, change)
-        "slider" -> SliderControl(setting.control, value, change)
+        "slider" -> SliderControl(setting, value, change)
         "voice" -> VoiceMenu(state, setting.control.choices.orEmpty(), value, change)
         "palette" -> PaletteSwatches(state, value, change)
         else -> MutedText("Unknown control ${setting.control.type}")
@@ -170,15 +172,15 @@ private fun CheckboxListControl(control: SettingControl, value: JsonElement, cha
 
 /** A slider in the engine's steps that saves when let go, its value beside it in the engine's format. */
 @Composable
-private fun SliderControl(control: SettingControl, value: JsonElement, change: (JsonElement) -> Unit) {
-    val minimum = (control.minimum ?: 0.0).toFloat()
-    val maximum = (control.maximum ?: 100.0).toFloat()
-    val step = (control.step ?: 1.0).toFloat()
+private fun SliderControl(setting: SettingDescription, value: JsonElement, change: (JsonElement) -> Unit) {
+    val control = setting.control
+    val minimum = control.minimum ?: 0.0
+    val maximum = control.maximum ?: 100.0
+    val step = control.step ?: 1.0
     // A Material slider counts the stops between its ends, not the steps.
-    val stopsBetweenEnds = (((maximum - minimum) / step).toInt() - 1).coerceAtLeast(0)
-    val isWholeNumber = step >= 1f
+    val stopsBetweenEnds = (((maximum - minimum) / step).roundToInt() - 1).coerceAtLeast(0)
     val sliderState = remember(value, minimum, maximum, stopsBetweenEnds) {
-        SliderState(value.jsonPrimitive.double.toFloat(), stopsBetweenEnds, minimum..maximum)
+        SliderState(value.jsonPrimitive.double.toFloat(), stopsBetweenEnds, minimum.toFloat()..maximum.toFloat())
     }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -186,12 +188,20 @@ private fun SliderControl(control: SettingControl, value: JsonElement, change: (
             state = sliderState,
             onValueChange = { sliderState.value = it },
             onValueChangeFinished = {
-                val chosen = sliderState.value
-                change(if (isWholeNumber) JsonPrimitive(chosen.toInt()) else JsonPrimitive(chosen.toDouble()))
+                // Convert the thumb's Float back to an engine stop (0.97f itself exceeds 0.97).
+                val stop = ((sliderState.value - minimum) / step).roundToInt()
+                val chosen = (minimum + stop * step).coerceIn(minimum, maximum)
+                change(if (control.format == "count") JsonPrimitive(chosen.roundToInt()) else JsonPrimitive(chosen))
             },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics { contentDescription = setting.title },
         )
         Text(formatSliderValue(sliderState.value.toDouble(), control.format), Modifier.padding(start = 12.dp), color = Akarui.colors.ink)
+    }
+
+    control.recommended?.let { recommended ->
+        SliderRecommendation(formatSliderValue(recommended, control.format)) {
+            change(if (control.format == "count") JsonPrimitive(recommended.roundToInt()) else JsonPrimitive(recommended))
+        }
     }
 }
 

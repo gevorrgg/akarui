@@ -1,0 +1,160 @@
+/** Select a small, learnable set before generating any questions or changing progress. */
+import type { ContentLibrary } from '../content/ContentLibrary.ts';
+import { FIRST_WORDS } from '../content/firstWords.ts';
+import { findKanaRow } from '../content/kanaRows.ts';
+import type { Script, Word } from '../content/types.ts';
+import { isKanji } from '../core/kana.ts';
+import type { Learner } from '../core/Learner.ts';
+import type { WordReview } from '../core/LearnedWords.ts';
+import { isDue } from '../core/memory.ts';
+import type { TrainingOptions } from './trainingOptions.ts';
+import { listSymbolsInWord } from './wordSymbols.ts';
+
+export type WordSkill = WordReview['tested'];
+export const WORD_SKILLS: WordSkill[] = ['meaning', 'reading', 'listening', 'writing'];
+
+export interface PracticeWord {
+  word: Word;
+  script: Script;
+  /** In spelling order, including repetitions. A combined sound is never split into two tiles. */
+  parts: string[];
+  /** The distinct characters that must be familiar before the word can be shown. */
+  symbols: string[];
+}
+
+function splitSpelling(text: string): string[] {
+  const parts: string[] = [];
+  for (let index = 0; index < text.length; index++) {
+    const pair = text.slice(index, index + 2);
+    if (pair.length === 2 && findKanaRow(pair)) {
+      parts.push(pair);
+      index++;
+    } else {
+      parts.push(text[index]);
+    }
+  }
+
+  return parts;
+}
+
+/** Do not silently drop an unknown kanji, an unfamiliar ending, or the second half of a glide. */
+function asPracticeWord(library: ContentLibrary, learner: Learner, word: Word): PracticeWord | undefined {
+  const { text, reading, meanings } = word;
+  if (!text || !reading || !meanings[0]) {
+    return undefined;
+  }
+
+  const script: Script = [...text].some(isKanji) ? 'kanji' : /[ァ-ヺ]/u.test(text) ? 'katakana' : 'hiragana';
+  const inScript = script === 'katakana' ? /^[ァ-ヺー]+$/u : /^[ぁ-ゖー]+$/u;
+  const parts = splitSpelling(text);
+  if (script !== 'kanji' && (!inScript.test(text) || !inScript.test(reading))) {
+    return undefined;
+  }
+
+  const symbols = script === 'kanji' ? [...new Set(parts)] : listSymbolsInWord(library, word);
+  const familiar = symbols.every(symbol => {
+    const character = library.find(symbol);
+    return character && learner.isIntroduced(symbol) && (character.script === script || (script === 'kanji' && character.script === 'hiragana'));
+  });
+
+  if (!symbols.length || !familiar) {
+    return undefined;
+  }
+
+  return { word, script, symbols, parts };
+}
+
+/** Reading and corrections may name their own words. Keep one script and the supplied order. */
+export function requestedPracticeWords(library: ContentLibrary, learner: Learner, texts: string[]): PracticeWord[] {
+  const chosen: PracticeWord[] = [];
+  for (const text of new Set(texts)) {
+    const entry = library.findWord(text);
+    const candidate = entry && asPracticeWord(library, learner, entry);
+    if (candidate && (!chosen.length || candidate.script === chosen[0].script)) {
+      chosen.push(candidate);
+    }
+  }
+
+  return chosen;
+}
+
+/** An example from the dictionary is optional. Never show a foreign alphabet or a new sign in it. */
+export function introductoryWord({ word, script }: PracticeWord, learner: Learner): Word {
+  const sentence = word.sentences.find(({ markup, translation }) => {
+    const written = markup.replace(/\{([^|]+)\|[^}]+\}/gu, '$1').replace(/[^ぁ-ゖァ-ヺ一-鿿ー]/gu, '');
+    const foreign = script === 'katakana' ? /[ぁ-ゖ一-鿿]/u : script === 'hiragana' ? /[ァ-ヺ一-鿿]/u : /[ァ-ヺ]/u;
+    return !foreign.test(markup + translation) && splitSpelling(written).every(symbol => symbol === 'ー' || learner.isIntroduced(symbol));
+  });
+
+  return { ...word, sentences: sentence ? [sentence] : [] };
+}
+
+/** Per-character word lists and the everyday list are already ordered by dictionary frequency. */
+function vocabulary(library: ContentLibrary, learner: Learner, script: Script, options: TrainingOptions): Map<string, number> {
+  const ranks = new Map<string, number>();
+  const add = (text: string, rank: number) => ranks.set(text, Math.min(rank, ranks.get(text) ?? Infinity));
+  const levels = options.onlyLevel === undefined ? learner.settings.study.levels : [options.onlyLevel];
+  if (script !== 'kanji') {
+    FIRST_WORDS.forEach((word, order) => add(word.text, order));
+    library.everydayWords.forEach((word, order) => add(word.text, 10 + order));
+  }
+
+  for (const symbol of learner.introducedSymbols) {
+    const character = library.find(symbol);
+    if (!character || character.script !== script || (script === 'kanji' && !levels.includes(character.level))) {
+      continue;
+    }
+    library.getWordsFor(symbol).forEach((word, order) => add(word.text, 5 + order));
+  }
+
+  return ranks;
+}
+
+/** Return the weakest skill with an outstanding review first. The caller can remove unavailable modes. */
+export function reviewPriority({ word, symbols }: PracticeWord, skill: WordSkill, options: TrainingOptions, now: number): number {
+  const { learner, hasAudio } = options;
+  const memory = learner.getWordProgress(word.text)?.[skill];
+  if (!memory || (skill === 'listening' && !hasAudio)) {
+    return 0;
+  }
+
+  const due = isDue(memory, learner.getReviewPolicy(symbols), now);
+  return (due ? 4 : 0) + (memory.wasLastAnswerCorrect ? 0 : 3) + memory.lapseCount / memory.reviewCount;
+}
+
+/** Due and missed words outweigh new material. Among new words prefer recently met signs and common words. */
+export function choosePracticeWords(options: TrainingOptions, count: number, texts?: string[]): PracticeWord[] {
+  const { library, learner } = options;
+  if (texts) {
+    return requestedPracticeWords(library, learner, texts);
+  }
+
+  const { script, levels } = learner.settings.study;
+  const selectedScript = options.onlyLevel === undefined ? script : 'kanji';
+  const now = (options.getNow ?? Date.now)();
+  const activeLevels = options.onlyLevel === undefined ? levels : [options.onlyLevel];
+  const ranks = vocabulary(library, learner, selectedScript, options);
+  const recent = learner.introducedSymbols.filter(symbol => library.find(symbol)?.script === selectedScript)
+    .sort((first, second) => learner.getProgress(second)!.introducedAt - learner.getProgress(first)!.introducedAt);
+  const mostRecent = new Set(recent.slice(0, 10));
+  const candidates: { candidate: PracticeWord; score: number }[] = [];
+
+  for (const [text, rank] of ranks) {
+    const word = library.findWord(text);
+    const candidate = word && asPracticeWord(library, learner, word);
+    if (!candidate || candidate.script !== selectedScript) {
+      continue;
+    }
+    if (selectedScript === 'kanji' && candidate.symbols.some(symbol => isKanji(symbol) && !activeLevels.includes(library.get(symbol).level))) {
+      continue;
+    }
+
+    const priority = Math.max(...WORD_SKILLS.map(skill => reviewPriority(candidate, skill, options, now)));
+    const recentShare = candidate.symbols.filter(symbol => mostRecent.has(symbol)).length / candidate.symbols.length;
+    const needsPractice = learner.isWordShown(text) ? 0 : 0.75;
+    candidates.push({ candidate, score: priority + needsPractice + recentShare + 1 / (rank + 1) });
+  }
+
+  const batchSize = Math.min(count, Math.max(4, Math.min(8, Math.ceil(count / 4))));
+  return candidates.sort((first, second) => second.score - first.score).slice(0, batchSize).map(({ candidate }) => candidate);
+}

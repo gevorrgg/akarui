@@ -3,6 +3,7 @@ package app.akarui.android.ui.session
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -82,18 +83,26 @@ private fun MissPanel(feedback: Feedback, speak: ((String) -> Unit)?, onContinue
 /** The word or character, its reading and meaning, and a speaker. */
 @Composable
 private fun CorrectAnswerRow(answer: CorrectAnswer, speak: ((String) -> Unit)?) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        JapaneseText(answer.text, fontSize = 36.sp)
-
-        Column(Modifier.weight(1f)) {
-            if (answer.reading.isNotEmpty()) {
-                Text(answer.reading, fontSize = 17.sp, fontFamily = Akarui.appearance.characterFont, color = Akarui.colors.ink)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stack = maxWidth < 300.dp || answer.text.length > 3
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (stack) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    JapaneseText(answer.text, fontSize = 28.sp, modifier = Modifier.weight(1f))
+                    SpeakerButton(answer.speech, speak)
+                }
             }
-
-            Text(answer.meaning, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (!stack) JapaneseText(answer.text, fontSize = 36.sp)
+                Column(Modifier.weight(1f)) {
+                    if (answer.reading.isNotEmpty()) {
+                        Text(answer.reading, fontSize = 17.sp, fontFamily = Akarui.appearance.characterFont, color = Akarui.colors.ink)
+                    }
+                    Text(answer.meaning, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
+                }
+                if (!stack) SpeakerButton(answer.speech, speak)
+            }
         }
-
-        SpeakerButton(answer.speech, speak)
     }
 }
 

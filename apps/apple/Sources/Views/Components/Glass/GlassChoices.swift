@@ -5,6 +5,7 @@ import SwiftUI
 /// keyboard and VoiceOver reach it like any other.
 struct GlassChoice: View {
     @Environment(\.akarui) private var akarui
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
     let choices: [Choice]
     let chosenValue: String
@@ -28,10 +29,14 @@ struct GlassChoice: View {
 
     private func choiceButton(_ choice: Choice, isChosen: Bool) -> some View {
         Button {
-            withAnimation(akarui.animation(.snappy(duration: 0.25))) { choose(choice.valueText) }
+            withAnimation(reduceMotion ? nil : akarui.animation(.snappy(duration: 0.25))) { choose(choice.valueText) }
         } label: {
-            Text(choice.label)
-                .font(.callout.weight(isChosen ? .semibold : .regular))
+            // Reserve the selected weight even when unselected. Moving the highlight must
+            // never change the width or hit target of a neighbouring segment.
+            ZStack {
+                Text(choice.label).font(.callout.weight(.semibold)).hidden()
+                Text(choice.label).font(.callout.weight(isChosen ? .semibold : .regular))
+            }
                 .foregroundStyle(isChosen ? akarui.colors.accent : akarui.colors.ink.opacity(isEnabled ? 0.85 : 0.4))
                 .padding(.horizontal, 8)
                 .frame(height: 30)
@@ -66,7 +71,7 @@ struct GlassChoiceMenu: View {
 
     var body: some View {
         Menu {
-            Picker(label, selection: Binding(get: { chosenValue }, set: choose)) {
+            Picker(label, selection: Binding(get: { chosenValue }, set: { choose($0) })) {
                 ForEach(choices, id: \.valueText) { choice in
                     Text(choice.label).tag(choice.valueText)
                 }
@@ -111,6 +116,18 @@ struct PageChoice: Identifiable {
 
     var asMenu: GlassChoiceMenu {
         GlassChoiceMenu(choices: choices, chosenValue: chosenValue, label: label, choose: choose)
+    }
+
+    /// The same selector on Cards and Lessons, independent of Start Learning.
+    static func libraryScript(_ state: AppState) -> PageChoice {
+        let choices = [
+            Choice(value: "kanji", label: "Kanji"),
+            Choice(value: "hiragana", label: "Hiragana"),
+            Choice(value: "katakana", label: "Katakana"),
+        ]
+        return PageChoice(label: "Script", choices: choices, chosenValue: state.libraryScript) {
+            state.libraryScript = $0
+        }
     }
 
     /// Whether going from one choice to another moves forward in the list, so the new content can

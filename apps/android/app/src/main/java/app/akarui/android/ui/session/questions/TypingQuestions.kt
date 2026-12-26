@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -52,6 +53,7 @@ fun TypingQuestionView(context: QuestionContext, question: Question.Typing) {
     var typed by remember(question) { mutableStateOf("") }
     var kanaPreview by remember(question) { mutableStateOf("") }
     val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val wantsKana = question.input == "kana" || question.input == "reading"
 
     LaunchedEffect(typed) {
@@ -69,6 +71,8 @@ fun TypingQuestionView(context: QuestionContext, question: Question.Typing) {
     LaunchedEffect(question) { focus.requestFocus() }
 
     fun submit() {
+        if (typed.isBlank() || context.isAnswered) return
+        focusManager.clearFocus()
         scope.launch {
             val answer = if (wantsKana) {
                 context.state.attempt("Reading your answer") {
@@ -120,18 +124,20 @@ private fun answerFieldColors(isRight: Boolean): TextFieldColors {
     }
 }
 
-/** As many words as possible with this character before the time runs out. */
+/** Find words with the character. Only timed variants submit when the clock runs out. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WordSprintView(context: QuestionContext, question: Question.WordSprint) {
     val scope = rememberCoroutineScope()
     var typed by remember(question) { mutableStateOf("") }
     val found = remember(question) { mutableStateListOf<String>() }
-    var secondsLeft by remember(question) { mutableStateOf(question.timeLimitSeconds) }
+    val duration = question.timeLimitSeconds?.takeIf { it > 0 }
+    var secondsLeft by remember(question) { mutableStateOf(duration ?: 0) }
 
     fun finish() = context.answer(Answers.wordSprint(found.toList()))
 
     LaunchedEffect(question, context.isAnswered) {
+        if (duration == null) return@LaunchedEffect
         while (secondsLeft > 0 && !context.isAnswered) {
             delay(1000)
             secondsLeft -= 1
@@ -162,7 +168,8 @@ fun WordSprintView(context: QuestionContext, question: Question.WordSprint) {
     }
 
     BigCharacter(question.symbol)
-    MutedText("${found.size} of ${question.goalCount} · ${secondsLeft}s", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    val count = "${found.size} of ${question.goalCount}"
+    MutedText(if (duration == null) count else "$count · ${secondsLeft}s", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
 
     OutlinedTextField(
         value = typed,

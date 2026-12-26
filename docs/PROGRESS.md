@@ -3,17 +3,181 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
-## Status
+## Compact Mac windows (27 December 2026)
+
+The native sidebar hides when the window opens or shrinks below 800 pt. It returns
+at 832 pt only if the app hid it. The 32 pt gap prevents repeated toggles near the
+boundary. Reopening it by hand keeps it visible until the next wide-to-narrow
+crossing. Temporary collapses do not replace AppKit's saved choice. A study session
+defers layout changes until the learner returns to the pages.
+
+All 11 targeted Mac UI checks passed, including a narrow relaunch, manual hiding
+across restarts, navigation, study, search focus, scroll position and an open card.
+The largest title offset in 27 measurements was 0.75 pt. At 720 pt, compare
+[automatic hiding with search open](checks/sidebar/full-column-cards.png) and
+[the same window after manual reveal](checks/sidebar/manual-cards.png).
+
+## Four practice slots and centred library headers (26 December 2026)
+
+The [interface verification notes](INTERFACE-POLISH.md) supersede the split button and
+unlimited pin editor shown in earlier screenshots. Learn uses the saved session directly;
+Exercise Settings chooses it. The sidebar now puts Exercises before Reading. Cards shows each
+kana row with its short name above it. Search shares the title bar without reserving an
+expanded field while closed. The four-slot projection leaves older progress and backups intact.
+
+The Mac title offset was under 1 pt across all six main pages in the minimum window.
+Resizing did not reload the library; moving search below the toolbar preserved keyboard input.
+The engine (482), .NET (85), Android (26) and Mac (28) unit tests passed. Native checks
+covered macOS, iPhone, iPad, Android and GTK. The Windows C# check passed, but the full
+WinUI build and visual inspection still require a Windows host.
+
+## Earlier library navigation and course controls (26 December 2026)
+
+The sidebar starts with Learn, Lessons and Cards. Desktop page shortcuts follow those positions;
+compact phone tabs retain their original order. Learn's split action starts the course or opens
+the saved profile picker, with the alphabet confirmation centred below. Lessons centres the
+visible selectors together and wraps them when needed. Cards places Start Exam opposite search
+and keeps the current count and last result below the filters. A pending filter cannot launch
+the previous selection. A global search still shows all matches, but the engine checks which
+belong to the exam category before the launcher becomes available.
+
+These are native presentation changes, with no changes to scheduling, stored progress or backups.
+Current Mac captures (isolated test progress): [Learn](checks/headers/learn.png),
+[Lessons](checks/headers/lessons.png), [Cards](checks/headers/cards.png) and
+[narrow search](checks/headers/search.png). The [earlier screenshots](LEARNING-SCREENS.md)
+document the dashboard before this follow-up.
+
+Navigation checks clicked each sidebar row and compared selection with the destination on
+Mac, Android tablet and GTK. iPhone and iPad simulator checks covered the first three
+destinations and the expanded search field. Mac checks also covered the two library shortcuts,
+normal and reduced motion, a long saved profile, changing exam scope and an empty selection.
+The app builds passed for macOS, iOS, Android and Linux. The engine (475), shared .NET (84),
+Mac (28) and Android (26) unit tests passed. Windows C# compiled separately; the WinUI XAML
+compiler could not run on this host, so the Windows build and UI remain unverified.
+
+The Mac cross-library UI script took 18.80 s in the earlier run and 26.18–30.27 s in the
+last three runs. This is not a frame or input-latency measurement: the last run spent
+4.21 s launching and 6.19 s synthesizing events versus 0.54 s and 3.86 s previously.
+Screenshots and assertion waits are also included. The layout checks passed, but these
+results do not establish unchanged interactive performance.
+
+## Learning, practice and exams (26 December 2026)
+
+Learn now previews the active course and separates it from editable, untimed Quick Practice
+shortcuts. Words have independent evidence for meaning, reading, listening and writing.
+Lessons show progress and review state. Compare and the offline post-session reader use
+real history. Cards owns scoped exams, last scores and retakes; Progress shows trends.
+The earlier four-part introduction, script-specific lessons, backups and manual study choices
+are preserved. A reading or dictation of a word no longer reschedules isolated kana recall.
+
+See the [delivery report](LEARNING-DELIVERY.md), [screens](LEARNING-SCREENS.md),
+[paired simulations](LEARNING-COMPARISON.md) and [checklist](IMPLEMENTATION-CHECKLIST.md).
+These measurements are for the working tree, not a release. Dashboard verification: 475 engine
+tests, 83 shared .NET tests, GTK under Xvfb, 26 Android unit tests and device scenarios on
+separate emulator profiles, Apple Debug builds and 28 Mac unit tests plus native UI runs.
+The current Windows C# sources were type-checked separately. **The Windows XAML build
+and running this version on Windows are unverified**; the historical Windows result below
+does not apply to this revision.
+
+## Earlier platform baseline (before the dashboard and exams)
 
 | Part | Written | Built | Run and looked at | Automated tests |
 | --- | --- | --- | --- | --- |
-| Engine (`engine/interface`) | yes | yes | through every app below | 276 unit tests pass, including the built bundle |
-| Windows | yes | yes | yes: every page, a session, the title bar, the cards | `Akarui.Shared.Tests`: 53 pass |
+| Engine (`engine/interface`) | yes | yes | through every app below | 420 tests pass, including the built bundle |
+| Windows | yes | yes | yes: every page, a session, the title bar, the cards | `Akarui.Shared.Tests`: 72 pass |
 | Linux | yes | yes (WSL, Ubuntu 24.04) | yes: every page, a session, settings, a second launch | same shared tests |
-| Android | yes | yes: debug and release (R8) | yes, on an emulator (phone, and a tablet-sized display) | 7 unit tests and 16 of 18 device tests pass (the other two need the reading library) |
+| Android | yes | yes: debug and release (R8) | yes, on an emulator (phone, and a tablet-sized display) | 20 unit tests; device coverage includes matching layout, Quick Reading, lesson navigation and the shared engine vectors |
 | iPhone, iPad | yes | yes: debug and release | yes, in simulators: iPhone 18 Pro, iPhone 17e, iPad Pro 13", iPhone Duo (folded) | 5 UI tests pass on iPhone 18 Pro and iPad Pro 13" |
-| Mac | yes | yes: debug and release | yes: main window, sidebar, dark appearance, the Settings window | 21 unit tests pass, including the shared engine vectors; 5 UI tests of the Settings window |
-| Mac: Reading | yes | yes: debug (December 2026) | no | none written; no tests were run |
+| Mac | yes | yes: debug and release | yes: main window, sidebar, dark appearance, Settings, kana lessons and a full session | 28 unit tests pass, including the shared vectors, library invalidation and multiline matching layout; UI tests for Settings and study |
+
+## Beginner course and slider recommendations (December 2026)
+
+Fresh installations start in hiragana, then advance to katakana and kanji. The saved study
+script and the course flag are independent of the library shelf. Tests cover a first session,
+finishing the last row through graded practice in each script, group filters, manual selection,
+manual selection with and without prior reviews, relaunch, old settings, erase, backup
+restore and sync. Confirming the current alphabet as known moves to the next stage, even
+on a manual plan. Selecting Kanji directly grants no credit. There is no extra skip button.
+
+In a deterministic check with two ordinary sessions per day, correct answers, all groups and
+10 new characters a day, the old word-first ordering reached katakana on day 48 and kanji on
+day 101 with sound (47 and 102 without). Giving the next available row priority over **new**
+words in the course reached the same stages on days 24 and 43 (26 and 53 without sound).
+All 104 signs of each alphabet had learning dates at the respective transition. This is a
+route check with perfect answers, not an estimate of how quickly a person will learn.
+
+Mac UI tests distinguish manual selection from marking each alphabet known, verify the first
+card and the saved selection, and move recall to 80% while “Recommended: 50%” stays visible.
+GTK checks cover all ten sliders in an edited Handwriting profile and settings. Windows
+shares the protocol and presentation tests. The native XAML build and WinUI checks require Windows.
+
+## Custom lessons in every script (December 2026)
+
+The plus button beside Search creates a lesson for the current script. Search, editor text,
+tiles and practice all use that same script. A combined kana sound is never split. Old lessons
+without a script remain kanji. Tests cover create, edit, delete, filtered search, backups,
+sync and resuming practice. The clients reuse ordinary library pages across switches.
+On Mac, the list no longer waits for a debounce timer, recreates a grouped form, or hides the
+whole page for a second sidebar transition. Large catalogue replies are decoded directly on
+the engine queue; the header and the last complete list stay visible during a switch.
+
+- Mac: seven UI tests for the course, recommendations, both editors, reopening edited
+  lessons, launching きゃ and キャ, switching tabs and stable controls with and without animation.
+  In a same-engine comparison of Debug views on this Mac, median time from selection to
+  mounting the new list went from 128 to 51 ms (seven script changes); Cards ↔ Lessons
+  went from 88 to 71 ms (four tab changes). These are local measurements, not animation
+  durations. A separate recording with rapid clicks about 65 ms apart showed the correct
+  final script. Changes during a cross-fade now replace the list without another fade.
+- iPhone 17e: created a hiragana lesson with mixed pasted text, launched it, checked library
+  navigation and confirmed each alphabet from Learn.
+- Android: seven device tests on an isolated phone emulator, including both lesson editors,
+  relaunching a manual plan, both confirmations and three edited sliders.
+- Linux: 22 GTK actions under Xvfb, including create, edit, search and launch in all three
+  scripts. Both manual and automatic learners advanced on confirmation. Windows C# compiled
+  separately; the Windows SDK's native XAML compiler does not run on this ARM Linux host.
+
+## Kana rows and character introductions (December 2026)
+
+Both Cards and Lessons have a script selector and share their browsing choice without changing
+Learn. Hiragana and katakana each have 26 named rows on Cards and 17 independently startable
+lesson families. The two alphabets never share a lesson or its progress. A lesson can contain
+up to 15 signs in distinct rows. Starting it again continues at the first unseen sign, with
+at most one new row and the remaining daily allowance. Ordinary study finishes the current enabled row before starting
+another; look-alikes within it are deliberate. Each new kana or kanji has a card, guided strokes,
+writing on a blank pad and a four-way choice. A matching board precedes scheduled practice. All
+single-answer choices now have four options. The [90-day comparison](LEARNING.md#rows-handwriting-and-four-way-choices)
+includes the time spent on these steps, even though the progress counter and FSRS do not count them.
+The [family comparison](LEARNING.md#families-and-shorter-practice-for-marked-rows) includes shorter
+graded practice on marked rows and scheduled writing for combined sounds. Results vary by profile.
+Lessons keeps the previous list until its replacement is ready. The script selector and title
+stay in place with or without animation.
+
+- Mac: ran the five hiragana vowels through both pads, sound choices, matching and the session
+  summary with isolated progress. The UI test uses straight drags and skips unfinished curves;
+  the engine vectors submit the actual curved paths. In the combined katakana lesson, walked
+  キャ, キュ and キョ through both pads and checks, saw their board and resumed at ギャ.
+  Checked tile frames row by row and measured a wrapped meaning at a width of 280 points.
+  Verified all three script selectors and the title by frame, with animation on and off;
+  inspected a screen recording of rapid switching and the three rows of Ha + Ba + Pa.
+- iOS: built for the simulator. On iPhone 17e, checked that the two pads and four choices appeared
+  for each of the five vowels and that both tiles in each matching row had equal widths and edges.
+  Verified Cards → Lessons and that the katakana Ka + Ga family fits in two aligned rows of five.
+- Android: built the debug app and test APK. A Compose device test measures both columns, top and
+  bottom edges, row spacing and text overflow with a long, wrapped meaning. The library test
+  switches scripts, checks the header and searches for a combined family.
+- Linux: built the GTK app and measured 16 boards under Xvfb at 320–632 pixels, including shuffled
+  and completed rows, long meanings, unannotated kana and words with readings. Nine GTK script
+  switches including rapid clicks and disabled transitions kept the same header coordinates.
+- Windows: the C# views compiled, including the equal-width columns and auto-sized rows. The full
+  XAML build and visual check need Windows; the SDK's XamlCompiler.exe cannot run on Linux ARM64.
+
+## Progress and sync checks (December 2026)
+
+Tests cover restoring older backups, rejecting damaged progress without losing a running session,
+recovering from SQLite failures, and merging offline edits and removals in custom lessons and My list.
+The statistics tests include answers that produce several skill records or none, and forecasts across
+midnight and daylight-saving changes. The latest check built macOS, iOS, Android and Linux. The
+Windows C# views compiled separately; the full WinUI/XAML build still needs a Windows host.
 
 ## The learning plan (December 2026)
 
@@ -25,16 +189,14 @@ katakana", and a task screen with nothing on it but the task.
 | App | Checked after the change |
 | --- | --- |
 | Windows | run with a separate data folder: each new feature, a whole session, also in a narrow window |
-| Android | run on an emulator: a whole session, word cards, writing a word, difficult cards, a known alphabet. The two device tests that open Reading fail where the reading library has not been built (`npm run reading`) |
+| Android | run on an emulator: a whole session, word cards, writing a word, difficult cards, a known alphabet and Quick Reading with the bundled library (`npm run packs`) |
 | Linux | compiled only |
-| iPhone, iPad, Mac | built on a Mac (December 2026): the Mac unit tests pass, the shared engine vectors among them, and the iOS app builds. The Mac app was opened on the Lessons page; a whole session has not been studied in it yet |
+| iPhone, iPad, Mac | built on a Mac (December 2026): the Mac unit tests pass, the shared engine vectors among them, and the iOS app builds. See the kana checks above for the Mac session |
 
 The everyday kana words came later and live in the engine only. They were looked at in the
 Windows app: the word card, recalling a word, a miss and the summary. Linux and Android were built, and later the Apple apps too. The two
 recorded voices (female and male, December 2026) have every kana, reading and word, these words among
 them: 12,276 phrases each.
-
-The UI tests of the Apple apps were last run before this change.
 
 ## Voices
 
@@ -46,29 +208,31 @@ iOS builds with both packs inside, and the Windows app compiled. Not listened to
 
 ## Settings and Exercises
 
-Since December 2026 the Apple and Android apps split what the engine describes by each section's
+The native apps split what the engine describes by each section's
 `scope`. Settings (on the Mac, the Settings window with Appearance, Sound and Data tabs) holds the
 app's own settings, the learner's data and the version. A separate Exercises page holds the session
 type that Start Learning uses (length, difficulty, recall, mix, characters, and each exercise: on or
 off, how often, how many times at least) and, under "All sessions", the learning settings that apply
 to every session. Both edit the engine's one configuration, saved in the progress database, so it is
-the same on every platform and survives a restart. The Windows and Linux apps still show every section
-in their settings page; they have no Exercises page yet.
+the same on every platform and survives a restart. Each slider shows a separate recommendation
+from the engine's original defaults, not a value inferred from the current controls.
 
 There is no notifications, language, keyboard-shortcut or update setting, because the app has none of
 these features. Trying an exercise on its own and the per-exercise statistics existed only in the web
 app, which was removed in December 2026: it had fallen behind the native apps (no Reading, no Decks).
 
-## Reading (Mac)
+## Reading
 
-Since December 2026 the Mac app has a Reading page: a library of 3,201 texts (3,111 public-domain works
-from Aozora Bunko by 269 authors, 90 AKARUI texts for beginner to N3), furigana, word and kanji
-popovers with Add to My List, reading history, and Quick Reading, which chooses the best text for the
-learner from the library without generating anything. The library is built by `npm run reading`
-into `content-packs/reading/akarui-reading.sqlite`; how, and every limitation, is in
-[READING.md](READING.md). The engine gained one read-only command, `reading.profile`; no other
-platform shows Reading yet. The Mac and iOS apps were built after the change; neither was run, and
-the Reading page has not been looked at.
+Reading is implemented on iPhone, iPad, Mac, Android, Windows and Linux. The offline library has
+3,201 texts (3,111 from Aozora Bunko and 90 Akarui originals), with furigana, word and kanji
+details and Add to My List. Quick Reading uses the engine's `reading.profile` and keeps the chosen
+filters while even one matching suggestion remains. It never changes the requested script.
+
+Read badges and recommendations use the entire reading history, not just recent texts. The history
+and resume positions stay local to each device, separate from Akarui's progress backups and sync.
+Apple, Android and .NET have regression tests for filter fallback and history beyond 200 texts.
+These tests work without the full pack; the iOS and Android UI checks that open the reader require it.
+See [READING.md](READING.md) for the pack, selection rules, tests and limitations.
 
 ## Not verified yet
 

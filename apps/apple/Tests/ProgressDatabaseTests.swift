@@ -51,6 +51,54 @@ final class ProgressDatabaseTests: XCTestCase {
         XCTAssertTrue(try database.allReviews().isEmpty)
     }
 
+    func testAnInterruptedReadCannotBeExportedOrMergedAsAnEmptyHistory() async throws {
+        let database = try ProgressDatabase.open(at: fileUrl)
+        let engine = try await EngineConnection.start(progress: database, hasAudio: false)
+        // A valid first row, then a runtime error in sqlite3_step rather than in prepare.
+        try executeSQL("""
+            INSERT INTO reviews (symbol, skill, exercise_id, score, reviewed_at)
+                VALUES ('一', 'meaning', 'choice', 1, 1000), ('二', 'meaning', 'choice', 1, 2000);
+            ALTER TABLE reviews RENAME TO saved_reviews;
+            CREATE VIEW reviews AS SELECT id, symbol, skill, exercise_id, reviewed_at,
+                CASE WHEN id = 2 THEN abs(-9223372036854775808) ELSE score END AS score FROM saved_reviews;
+            """)
+
+        XCTAssertThrowsError(try database.allReviews())
+        for command in ["backup.export", "sync.merge"] {
+            do {
+                _ = try await engine.send(command)
+                XCTFail("An unreadable history must stop \(command).")
+            } catch is EngineError {}
+        }
+
+        try executeSQL("DROP VIEW reviews; ALTER TABLE saved_reviews RENAME TO reviews;")
+        let backup = try await engine.send("backup.export")
+        let file = try XCTUnwrap(JSONComparison.parseDocument(backup["text"]?.text ?? ""))
+        XCTAssertEqual(file["reviews"]?.arrayValue.count, 2)
+    }
+
+    func testAFailedSaveRequiresASuccessfulReloadBeforeAnotherRequest() async throws {
+        let database = try ProgressDatabase.open(at: fileUrl)
+        let engine = try await EngineConnection.start(progress: database, hasAudio: true)
+        try executeSQL("""
+            CREATE TRIGGER deny_save BEFORE INSERT ON general BEGIN SELECT RAISE(ABORT, 'Cannot write'); END;
+            """)
+        do {
+            _ = try await engine.send("settings.change", ["group": "appearance", "key": "palette", "value": "red"])
+            XCTFail("The write should have failed.")
+        } catch is DatabaseError {}
+
+        try executeSQL("DROP TRIGGER deny_save; ALTER TABLE words RENAME TO missing_words;")
+        do {
+            _ = try await engine.send("settings")
+            XCTFail("The unsaved change must not be visible if reloading fails.")
+        } catch is DatabaseError {}
+
+        try executeSQL("ALTER TABLE missing_words RENAME TO words;")
+        let restored = try await engine.send("settings")
+        XCTAssertEqual(restored["values"]?["appearance"]?["palette"]?.text, "blue")
+    }
+
     func testWordsAreKeptReplacedAndDeleted() throws {
         let database = try ProgressDatabase.open(at: fileUrl)
         try database.applyTogether([.saveWord(["text": "学校", "version": 1]), .saveWord(["text": "先生"])])
@@ -89,12 +137,17 @@ final class ProgressDatabaseTests: XCTestCase {
         XCTAssertEqual(try database.allWordTexts().count, 1)
     }
 
-    private func createProgressOfTheFirstVersion() throws {
+    private func executeSQL(_ sql: String) throws {
         var connection: OpaquePointer?
-        XCTAssertEqual(sqlite3_open(fileUrl.path, &connection), SQLITE_OK)
+        let result = sqlite3_open(fileUrl.path, &connection)
         defer { sqlite3_close(connection) }
+        guard result == SQLITE_OK, sqlite3_exec(connection, sql, nil, nil, nil) == SQLITE_OK else {
+            throw DatabaseError(message: String(cString: sqlite3_errmsg(connection)))
+        }
+    }
 
-        let firstVersion = """
+    private func createProgressOfTheFirstVersion() throws {
+        try executeSQL("""
             CREATE TABLE characters (symbol TEXT PRIMARY KEY, progress TEXT NOT NULL);
             CREATE TABLE general (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL);
             CREATE TABLE reviews (
@@ -109,8 +162,7 @@ final class ProgressDatabaseTests: XCTestCase {
             INSERT INTO general VALUES (1, '{}');
             INSERT INTO reviews (symbol, skill, exercise_id, score, reviewed_at) VALUES ('日', 'meaning', 'choice', 1, 1000);
             PRAGMA user_version = 1;
-            """
-        XCTAssertEqual(sqlite3_exec(connection, firstVersion, nil, nil, nil), SQLITE_OK)
+            """)
     }
 
     func testUnknownChangesAreRefused() {

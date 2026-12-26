@@ -3,10 +3,12 @@ import { ALL_LEVELS, getLevelName } from '../../content/ContentLibrary.ts';
 import type { Character, KanjiLevel, Script } from '../../content/types.ts';
 import { getOverallStrength, matchesFilter, searchCharacters } from '../../training/progress.ts';
 import { listChosenSymbols, saveChosenSymbols } from '../../training/studyList.ts';
+import { advanceStudyRoute } from '../../training/studyRoute.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { presentCharacterDetail } from '../presentation.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readCardFilter, readLevel, readOptionalText, readScript, readString } from '../requests.ts';
+import { describeKanaRows } from './kanaLessons.ts';
 
 const CARD_FILTERS = [
   { value: 'all', label: 'All' },
@@ -52,6 +54,7 @@ function markCharacterAsKnown(context: EngineContext, request: EngineRequest): u
   const character = findRequestedCharacter(context, request);
   const skills = context.library.getSkills(character);
   learner.markAsKnown(character.symbol, skills, context.now);
+  advanceStudyRoute(learner);
 
   return presentDetail(context, character);
 }
@@ -103,12 +106,12 @@ function toggleInMyList(context: EngineContext, request: EngineRequest): unknown
   const character = findRequestedCharacter(context, request);
   const { symbol } = character;
   const listed = listChosenSymbols(learner);
-  saveChosenSymbols(learner, listed.includes(symbol) ? listed.filter(other => other !== symbol) : [...listed, symbol]);
+  saveChosenSymbols(learner, listed.includes(symbol) ? listed.filter(other => other !== symbol) : [...listed, symbol], context.now);
 
   return presentDetail(context, character);
 }
 
-function browse(context: EngineContext, request: EngineRequest): unknown {
+export function browse(context: EngineContext, request: EngineRequest) {
   const learner = context.requireLearner();
   const search = readOptionalText(request, 'search').trim();
   const filter = readCardFilter(request);
@@ -116,17 +119,23 @@ function browse(context: EngineContext, request: EngineRequest): unknown {
   const level = readLevel(request.level, learner.settings.study.levels[0] ?? DEFAULT_LEVEL);
 
   const symbols = listBrowsedSymbols(context, search, script, level);
-  const matchingSymbols = symbols.filter(symbol => matchesFilter(symbol, filter, learner, context.library, context.now));
+  const tiles = [];
+  let learnedCount = 0;
 
-  const tiles = matchingSymbols.map(symbol => {
-    const isIntroduced = learner.isIntroduced(symbol);
-    const strength = isIntroduced ? getOverallStrength(learner, context.library, symbol, context.now) : 0;
+  for (const symbol of symbols) {
+    const progress = learner.getProgress(symbol);
+    const isIntroduced = progress !== undefined;
+    // The count is for the entire level, alphabet or search, even with a filter applied.
+    if (progress && progress.learnedAt !== null) {
+      learnedCount++;
+    }
 
-    return { symbol, isIntroduced, strength };
-  });
-
-  // Learned as Progress counts it, of everything on the level or script (or found), whatever the filter.
-  const learnedCount = symbols.filter(symbol => Boolean(learner.getProgress(symbol)?.learnedAt)).length;
+    // A Learning or Strong tile uses the same strength for filtering and presentation.
+    const strength = isIntroduced && filter !== 'unseen' ? getOverallStrength(learner, context.library, symbol, context.now) : 0;
+    if (matchesFilter(filter, isIntroduced, strength)) {
+      tiles.push({ symbol, isIntroduced, strength });
+    }
+  }
 
   const levels = ALL_LEVELS.map(value => {
     const label = value === 0 ? 'Advanced' : getLevelName(value);
@@ -134,7 +143,13 @@ function browse(context: EngineContext, request: EngineRequest): unknown {
     return { value, label };
   });
 
+  const examKey = JSON.stringify([script, script === 'kanji' ? level : null, filter, search.toLowerCase()]);
+  const last = learner.exams.find(exam => exam.key === examKey);
+  const lastExamText = last ? 'Last exam: ' + Math.round(100 * last.rightCount / last.questionCount) + '%' : '';
+
   return {
+    examKey,
+    lastExamText,
     script,
     level,
     filter,
@@ -145,17 +160,35 @@ function browse(context: EngineContext, request: EngineRequest): unknown {
     learnedCount,
     totalCount: symbols.length,
     tiles,
+    ...(script !== 'kanji' && !search ? { kanaRows: describeKanaRows(context.library, script, tiles.map(tile => tile.symbol)) } : {}),
   };
 }
+
+/** Cache only the immutable matches. Strength and the active filter still change between requests. */
+const searchIndexes = new WeakMap<EngineContext, Record<string, string>>();
+const lastSearch = new WeakMap<EngineContext, { text: string; symbols: string[] }>();
 
 /** A search looks through every level; otherwise one level of kanji, or one kana script. */
 function listBrowsedSymbols(context: EngineContext, search: string, script: Script, level: KanjiLevel): string[] {
   const isSearching = search !== '';
 
   if (isSearching) {
-    context.ensureLevelsLoaded(ALL_LEVELS);
+    const cached = lastSearch.get(context);
+    if (cached?.text === search) {
+      return cached.symbols;
+    }
 
-    return searchCharacters(context.library, search);
+    const file = context.library.characterSearchFile;
+    let index = searchIndexes.get(context);
+    if (file && !index) {
+      index = context.readContentFile<Record<string, string>>(file);
+      searchIndexes.set(context, index);
+    }
+    if (!index) context.ensureLevelsLoaded(ALL_LEVELS);
+    const matches = searchCharacters(context.library, search, index);
+    lastSearch.set(context, { text: search, symbols: matches });
+
+    return matches;
   }
 
   if (script === 'kanji') {

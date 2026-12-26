@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using Akarui.Shared;
 using Akarui.Shared.Protocol;
 using Akarui.Windows.Controls;
 using Akarui.Windows.Services;
+using Akarui.Windows.Views.Cards;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -13,23 +15,23 @@ using Microsoft.UI.Xaml.Shapes;
 namespace Akarui.Windows.Views;
 
 /// <summary>
-/// All characters, by level, with a line under each that grows as it becomes familiar. Search finds
+/// Kanji by level and kana by row, with a line under each that grows as it becomes familiar. Search finds
 /// characters by meaning, reading or the character itself.
 /// </summary>
-public sealed class CardsView(AppState app, INavigator navigator) : AppView(app, navigator)
+public sealed partial class CardsView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
-    private const double TileSize = 72;
+    internal const int TileSize = 72;
+    internal const int TileGap = 8;
 
-    private static readonly string TileTemplate = """
+    private static readonly string TileTemplate = $"""
         <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
-          <Grid Width="72" Height="72" CornerRadius="16">
+          <Grid Width="{TileSize}" Height="{TileSize}" CornerRadius="16">
             <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="34" />
             <Rectangle Height="4" RadiusX="2" RadiusY="2" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,12,8" />
           </Grid>
         </DataTemplate>
         """;
 
-    private string script = "kanji";
     private int level = 5;
     private string filter = "all";
     private string search = "";
@@ -37,12 +39,18 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     private ObservableCollection<CharacterTile> shownTiles = [];
     private readonly Grid layout = new() { RowSpacing = 14, Padding = new Thickness(24, 20, 24, 0) };
     private readonly GridView tiles = new() { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
+    private readonly ScrollViewer kana = new()
+    {
+        Visibility = Visibility.Collapsed,
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+    };
     private readonly TextBlock countText = new();
     private readonly StackPanel controls = new() { Spacing = 12 };
-    private readonly WrapPanel choiceRow = new() { Spacing = 12 };
+    private readonly WrapPanel choiceRow = new() { Spacing = 12, CentersLines = true };
     private SegmentedChoice? levelChoice;
-    private CancellationTokenSource? searchDelay;
-    private int browseRequestNumber;
+    private readonly CardBrowser browser = new(app.Engine);
     private TileBrushes? brushes;
 
     /// <summary>Made once per page instead of once per tile, since tiles are filled while scrolling.</summary>
@@ -50,8 +58,14 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
 
     public override async Task LoadAsync()
     {
-        script = App.Settings.Study.Script;
         brushes = new TileBrushes(new SolidColorBrush(Theme.Ink), new SolidColorBrush(Theme.Muted), new SolidColorBrush(Theme.Good));
+        if (App.LastCardSelection is { } previous && previous.Script == App.LibraryScript)
+        {
+            level = previous.Level;
+            filter = previous.Filter;
+            search = previous.Search;
+        }
+
         BuildLayout();
 
         var firstState = await RequestBrowseAsync();
@@ -91,59 +105,51 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         ScrollViewer.SetVerticalScrollBarVisibility(tiles, ScrollBarVisibility.Hidden);
         AutomationProperties.SetName(tiles, "Characters");
 
-        Grid.SetRow(countText, 1);
+        countText.TextWrapping = TextWrapping.Wrap;
+        countText.TextAlignment = TextAlignment.Center;
+        lastExam.TextAlignment = TextAlignment.Center;
+        lastExam.Foreground = Theme.MutedBrush;
+        var counts = Ui.Column(2, countText, lastExam);
+        Grid.SetRow(counts, 1);
         Grid.SetRow(tiles, 2);
+        Grid.SetRow(kana, 2);
         layout.Children.Add(controls);
-        layout.Children.Add(countText);
+        layout.Children.Add(counts);
         layout.Children.Add(tiles);
-        Content = CreateCenteredColumns(layout, 980);
+        layout.Children.Add(kana);
+        Content = PageStack.WithHeader(CreateHeader(), CreateCenteredColumns(layout, 980));
     }
 
     /// <summary>
     /// Asks the engine for the cards to show. When the learner has already asked for something
     /// else in the meantime, the older answer is dropped so it cannot replace the newer one.
     /// </summary>
-    private async Task<BrowseState?> RequestBrowseAsync()
+    private Task<BrowseState?> RequestBrowseAsync(bool afterTyping = false)
     {
-        var requestNumber = ++browseRequestNumber;
-        var answer = await App.Engine.SendAsync<BrowseState>("browse", new { script, level, filter, search });
-        var isLatestRequest = requestNumber == browseRequestNumber;
+        examButton.IsEnabled = false;
+        countText.Opacity = 0;
+        lastExam.Opacity = 0;
 
-        return isLatestRequest ? answer : null;
+        return browser.LoadAsync(new ExamCategory(App.LibraryScript, level, filter, search), afterTyping);
     }
+
+    public override void Leave() => browser.Invalidate();
 
     /// <summary>The controls are made once; afterwards only the cards under them change.</summary>
     private void BuildControls(BrowseState browse)
     {
-        var scripts = new[]
-        {
-            new Choice(AkaruiJsonValue("kanji"), "Kanji"),
-            new Choice(AkaruiJsonValue("hiragana"), "Hiragana"),
-            new Choice(AkaruiJsonValue("katakana"), "Katakana"),
-        };
-
+        var scripts = BrowseState.ScriptChoices;
         var scriptChoice = new SegmentedChoice("Script", scripts, browse.Script, Theme);
-        scriptChoice.Changed += async value => await ChangeAsync(() => script = value, scripts, value);
+        scriptChoice.Changed += async value => await ChangeAsync(() => App.LibraryScript = value, scripts, value);
 
-        var searchField = new SearchField("Search characters", "Meaning, reading or character", Theme);
-        searchField.Changed += async text => await SearchSoonAsync(text);
+        scriptChoice.HorizontalAlignment = HorizontalAlignment.Center;
 
-        var topRow = new Grid { ColumnSpacing = 12 };
-        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        // At the right edge, and narrower only when the window leaves no room.
-        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100, GridUnitType.Star), MaxWidth = 320 });
-        Grid.SetColumn(searchField, 2);
-        topRow.Children.Add(scriptChoice);
-        topRow.Children.Add(searchField);
-
-        var filterChoice = new SegmentedChoice("Show", browse.Filters, browse.Filter, Theme);
+        var filterChoice = new SegmentedChoice("Show", browse.Filters, browse.Filter, Theme, compact: true);
         filterChoice.Changed += async value => await ChangeAsync(() => filter = value, browse.Filters, value);
 
         choiceRow.Children.Add(filterChoice);
-        controls.Children.Add(topRow);
+        controls.Children.Add(scriptChoice);
         controls.Children.Add(choiceRow);
-        ShowLevelChoiceFor(browse);
     }
 
     /// <summary>
@@ -165,12 +171,10 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
             return;
         }
 
-        levelChoice = new SegmentedChoice("Level", browse.Levels, browse.Level.ToString(), Theme);
+        levelChoice = new SegmentedChoice("Level", browse.Levels, browse.Level.ToString(), Theme, compact: true);
         levelChoice.Changed += async value => await ChangeAsync(() => level = int.Parse(value), browse.Levels, value);
         choiceRow.Children.Insert(0, levelChoice);
     }
-
-    private static System.Text.Json.JsonElement AkaruiJsonValue(string value) => Akarui.Shared.Protocol.AkaruiJson.ToElement(value);
 
     /// <summary>
     /// Applies a choice and slides the new cards in from the side of the chosen button, as if
@@ -189,13 +193,6 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         }
 
         var slide = ChooseSlideDirection(previousState, choices, chosenValue);
-        var scriptHasChanged = previousState?.Script != nextState.Script;
-
-        if (scriptHasChanged)
-        {
-            ShowLevelChoiceFor(nextState);
-        }
-
         ShowTiles(nextState, slide);
     }
 
@@ -225,6 +222,13 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     /// <summary>"12 of 79 learned", the learned number brighter, and how many are shown when a filter hides some.</summary>
     private void ShowCount(BrowseState browse)
     {
+        App.LastCardSelection = ExamCategory.From(browse);
+        lastExam.Text = browse.LastExamText;
+        lastExam.Visibility = browse.LastExamText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        countText.Opacity = 1;
+        lastExam.Opacity = 1;
+        examButton.IsEnabled = browser.CanStartExam;
+
         countText.Inlines.Clear();
 
         if (browse.LearnedCount is int learned && browse.TotalCount is int total && total > 0)
@@ -247,15 +251,70 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
 
     private void ShowTiles(BrowseState browse, SlideDirection? slide)
     {
+        if (state?.Script != browse.Script)
+        {
+            ShowLevelChoiceFor(browse);
+        }
+
         state = browse;
         ShowCount(browse);
-        shownTiles = new ObservableCollection<CharacterTile>(browse.Tiles);
-        tiles.ItemsSource = shownTiles;
+
+        if (browse.KanaRows is { } rows)
+        {
+            tiles.Visibility = Visibility.Collapsed;
+            kana.Visibility = Visibility.Visible;
+            ShowKanaRows(rows, browse.Tiles, scrollPosition: 0);
+        }
+        else
+        {
+            kana.Visibility = Visibility.Collapsed;
+            kana.Content = null;
+            tiles.Visibility = Visibility.Visible;
+            shownTiles = new ObservableCollection<CharacterTile>(browse.Tiles);
+            tiles.ItemsSource = shownTiles;
+        }
 
         if (slide is SlideDirection direction)
         {
-            Motion.SlideIn(tiles, direction, Theme.UsesAnimations);
+            Motion.SlideIn(browse.KanaRows is null ? tiles : kana, direction, Theme.UsesAnimations);
         }
+    }
+
+    private void ShowKanaRows(IReadOnlyList<BrowseKanaRow> rows, IReadOnlyList<CharacterTile> cards, double scrollPosition)
+    {
+        var tilesBySymbol = cards.ToDictionary(tile => tile.Symbol);
+        kana.Content = KanaRows.Create(rows, symbol => CreateKanaTile(tilesBySymbol[symbol]), Theme);
+        ScrollTo(kana, scrollPosition);
+    }
+
+    private Button CreateKanaTile(CharacterTile tile)
+    {
+        var content = (Grid)tiles.ItemTemplate.LoadContent();
+        FillTileContent(content, tile);
+        var button = new Button
+        {
+            Content = new Viewbox { Child = content, StretchDirection = StretchDirection.DownOnly },
+            MaxWidth = TileSize,
+            MaxHeight = TileSize,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0),
+            BorderThickness = new Thickness(0),
+            CornerRadius = content.CornerRadius,
+            MinWidth = 0,
+        };
+        AutomationProperties.SetName(button, DescribeTile(tile));
+        Navigator.Peek.AttachCharacter(button, () => tile.Symbol, App.Engine, Theme);
+        button.Click += async (_, _) =>
+        {
+            if (Navigator.Peek.ShouldOpen(button))
+            {
+                await Navigator.OpenCharacterAsync(tile.Symbol);
+            }
+        };
+
+        return button;
     }
 
     /// <summary>
@@ -273,6 +332,13 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
 
         state = newState;
         ShowCount(newState);
+
+        if (newState.KanaRows is { } rows)
+        {
+            ShowKanaRows(rows, newState.Tiles, kana.VerticalOffset);
+
+            return;
+        }
 
         var newSymbols = newState.Tiles.Select(tile => tile.Symbol).ToHashSet();
         var tilesThatLeft = shownTiles.Where(tile => !newSymbols.Contains(tile.Symbol)).ToList();
@@ -305,21 +371,13 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     /// <summary>Searches when typing pauses, not on every key.</summary>
     private async Task SearchSoonAsync(string text)
     {
-        searchDelay?.Cancel();
-        var delay = new CancellationTokenSource();
-        searchDelay = delay;
-
-        try
-        {
-            await Task.Delay(250, delay.Token);
-        }
-        catch (TaskCanceledException)
+        if (search == text.Trim())
         {
             return;
         }
 
-        search = text;
-        var nextState = await RequestBrowseAsync();
+        search = text.Trim();
+        var nextState = await RequestBrowseAsync(afterTyping: true);
 
         if (nextState is not null)
         {
@@ -339,7 +397,7 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
         }
 
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
-        style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(4)));
+        style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(TileGap / 2)));
 
         return style;
     }
@@ -404,20 +462,25 @@ public sealed class CardsView(AppState app, INavigator navigator) : AppView(app,
     {
         var tile = (CharacterTile)args.Item;
         var grid = (Grid)args.ItemContainer.ContentTemplateRoot;
+        FillTileContent(grid, tile);
+        AddPeekOnce(args.ItemContainer);
+        AutomationProperties.SetName(args.ItemContainer, DescribeTile(tile));
+    }
+
+    private void FillTileContent(Grid grid, CharacterTile tile)
+    {
         var symbolText = (TextBlock)grid.Children[0];
         var strengthLine = (Rectangle)grid.Children[1];
         AddHoverOnce(grid);
-        AddPeekOnce(args.ItemContainer);
 
         symbolText.Text = tile.Symbol;
+        symbolText.FontSize = tile.Symbol.EnumerateRunes().Skip(1).Any() ? 24 : 34;
         symbolText.FontFamily = Theme.CharacterFont;
         symbolText.Foreground = tile.IsIntroduced ? brushes!.Ink : brushes!.Muted;
 
         var lineWidth = (TileSize - 24) * Math.Clamp(tile.Strength, 0, 1);
         strengthLine.Width = tile.IsIntroduced ? Math.Max(4, lineWidth) : 0;
         strengthLine.Fill = brushes.Strength;
-
-        AutomationProperties.SetName(args.ItemContainer, DescribeTile(tile));
     }
 
     private static string DescribeTile(CharacterTile tile)

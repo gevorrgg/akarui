@@ -12,12 +12,16 @@ import SwiftUI
 struct CardsPage: View {
     @Environment(AppState.self) private var state
     @Environment(\.akarui) private var akarui
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
-    @State private var query: CardQuery?
+    @State private var query = CardQuery()
     @State private var typedSearch = ""
     @State private var cards: BrowseState?
+    @State private var loadedKey: String?
+    @State private var searchOptions: ExamOptions?
+    @State private var examSelection: ExamSelection?
     @State private var slidesForward = true
     /// The level and filter choices, kept from the last cards shown, so that the controls stay as
     /// they are while other cards load: only the chosen one moves.
@@ -71,12 +75,14 @@ struct CardsPage: View {
     /// the page's colour, as the decks do under theirs.
     private var cardsWithControls: some View {
         cardGrid
-            .contentMargins(.horizontal, 16, for: .scrollContent)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .pageHeader(title: "Cards", search: $typedSearch, prompt: "Meaning, reading or kanji", titleLineOnPhone: true) {
+            .balancedPageHeader(title: "Cards", search: $typedSearch, prompt: "Meaning, reading or kanji") {
+                ExamLauncher(open: showExam).disabled(!canOpenExam)
+            } controls: {
                 CardsControls(
                     pageChoices: pageChoices,
                     cards: cards,
+                    isCurrent: isCurrent,
                     slideTransition: slideTransition,
                     hasRoomForGlassChoices: hasRoomForGlassChoices
                 )
@@ -84,10 +90,22 @@ struct CardsPage: View {
                 .padding(.top, controlsTopPadding)
                 .padding(.bottom, 10)
             }
+            .sheet(item: $examSelection) { selection in
+                ExamSetup(selection: selection)
+            }
             .softWindowTop()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(akarui.colors.page)
-            .onAppear(perform: startQueryIfNeeded)
+            .onChange(of: state.libraryScript) { previous, current in
+                slidesForward = PageChoice.isMovingForward(in: PageChoice.libraryScript(state).choices, from: previous, to: current)
+                typedSearch = ""
+                query.search = ""
+                #if os(macOS)
+                openedCharacters = []
+                #else
+                inspectedCharacter = nil
+                #endif
+            }
             .task(id: reloadKey) {
                 await loadCards()
             }
@@ -99,7 +117,7 @@ struct CardsPage: View {
     @ViewBuilder
     private var cardGrid: some View {
         if let cards {
-            CharacterTileGrid(tiles: cards.tiles, groupKey: groupKey(of: cards), transition: slideTransition,
+            CharacterTileGrid(tiles: cards.tiles, kanaRows: cards.kanaRows, groupKey: groupKey(of: cards), transition: slideTransition,
                               chosenSymbol: chosenCharacter, open: openCharacter)
         } else {
             // A view even before the first cards: the controls above, and the loading, hang on it.
@@ -132,22 +150,19 @@ struct CardsPage: View {
     }
 
     private var slideTransition: AnyTransition {
-        .nextSlide(movesForward: slidesForward, usesAnimations: akarui.usesAnimations)
+        .nextSlide(movesForward: slidesForward, usesAnimations: akarui.usesAnimations && !reduceMotion)
     }
 
     // MARK: - Choices
 
     /// The script, the level (kanji only) and the filter, in that order.
     private var pageChoices: [PageChoice] {
-        let shownQuery = query ?? CardQuery(script: "kanji")
-        var choices = [
-            pageChoice("Script", CardQuery.scriptChoices, shownQuery.script) { $0.script = $1 },
-        ]
-        if shownQuery.script == "kanji", !kanjiLevelChoices.isEmpty {
-            choices.append(pageChoice("Level", kanjiLevelChoices, String(shownQuery.level)) { $0.level = Int($1) ?? 5 })
+        var choices = [PageChoice.libraryScript(state)]
+        if state.libraryScript == "kanji", !kanjiLevelChoices.isEmpty {
+            choices.append(pageChoice("Level", kanjiLevelChoices, String(query.level)) { $0.level = Int($1) ?? 5 })
         }
         if !filterChoices.isEmpty {
-            choices.append(pageChoice("Show", filterChoices, shownQuery.filter) { $0.filter = $1 })
+            choices.append(pageChoice("Show", filterChoices, query.filter) { $0.filter = $1 })
         }
         return choices
     }
@@ -156,10 +171,25 @@ struct CardsPage: View {
                             change: @escaping (inout CardQuery, String) -> Void) -> PageChoice {
         PageChoice(label: label, choices: choices, chosenValue: chosenValue) { newValue in
             slidesForward = PageChoice.isMovingForward(in: choices, from: chosenValue, to: newValue)
-            var changedQuery = query ?? CardQuery(script: "kanji")
-            change(&changedQuery, newValue)
-            query = changedQuery
+            change(&query, newValue)
         }
+    }
+
+    // MARK: - Exam
+
+    /// A visible grid can lag while a new selection or a debounced search is loading.
+    private var isCurrent: Bool {
+        loadedKey == reloadKey && typedSearch == query.search
+    }
+
+    private var canOpenExam: Bool {
+        guard isCurrent, let cards, !cards.tiles.isEmpty else { return false }
+        return cards.search.isEmpty || searchOptions?.modes.isEmpty == false
+    }
+
+    private func showExam() {
+        guard canOpenExam else { return }
+        examSelection = ExamSelection(scope: query.engineRequest(script: state.libraryScript), searchOptions: searchOptions)
     }
 
     // MARK: - Opening a character
@@ -188,36 +218,37 @@ struct CardsPage: View {
 
     // MARK: - Loading
 
-    private func startQueryIfNeeded() {
-        if query == nil {
-            query = CardQuery(script: state.settings?.study.script ?? "kanji")
-        }
-    }
-
     private var reloadKey: String {
-        guard let query else {
-            return ""
-        }
-        return "\(query.script)|\(query.level)|\(query.filter)|\(query.search)|\(state.progressVersion)"
+        "\(state.libraryScript)|\(query.level)|\(query.filter)|\(query.search)|\(state.progressVersion)"
     }
 
     private func loadCards() async {
-        guard let query else {
-            return
-        }
-
+        let requestedKey = reloadKey
+        let request = query.engineRequest(script: state.libraryScript)
         let loaded = await state.attempt("Loading the cards") {
-            try await state.engine.send("browse", query.engineRequest, as: BrowseState.self)
+            try await state.engine.cards(request)
         }
-        guard let loaded, !Task.isCancelled else {
-            return
-        }
+        guard let loaded, !Task.isCancelled, reloadKey == requestedKey else { return }
 
         rememberChoices(from: loaded)
         acceptEngineCorrections(from: loaded)
-        withAnimation(akarui.animation(.easeOut(duration: 0.24))) {
-            cards = loaded
+        searchOptions = nil
+        loadedKey = reloadKey
+        if cards != loaded {
+            let motion = cards == nil || reduceMotion ? nil : akarui.animation(.easeOut(duration: 0.18))
+            withAnimation(motion) {
+                cards = loaded
+            }
         }
+
+        // Search spans the whole dictionary, but an exam only uses the open category.
+        // Render matches first; keep only the launcher disabled while checking eligibility.
+        guard !loaded.search.isEmpty, !loaded.tiles.isEmpty else { return }
+        let options = await state.attempt("Checking exam availability") {
+            try await state.engine.send("exam.options", request, as: ExamOptions.self)
+        }
+        guard !Task.isCancelled, reloadKey == requestedKey else { return }
+        searchOptions = options
     }
 
     private func rememberChoices(from loaded: BrowseState) {
@@ -231,9 +262,7 @@ struct CardsPage: View {
 
     /// The engine has the last word on the level and the filter: one may no longer be offered.
     private func acceptEngineCorrections(from loaded: BrowseState) {
-        guard var shownQuery = query, shownQuery.script == loaded.script else {
-            return
-        }
+        var shownQuery = query
         let engineChangedSomething = shownQuery.level != loaded.level || shownQuery.filter != loaded.filter
         if engineChangedSomething {
             shownQuery.level = loaded.level
@@ -245,29 +274,22 @@ struct CardsPage: View {
     /// Searches when typing pauses, not on every key.
     private func searchWhenTypingPauses() async {
         try? await Task.sleep(for: .milliseconds(250))
-        guard !Task.isCancelled, query != nil else {
+        guard !Task.isCancelled else {
             return
         }
-        query?.search = typedSearch
+        query.search = typedSearch
     }
 }
 
-/// What the learner asked to see on the Cards page: a script, a level, a filter and a search.
+/// Choices local to Cards. The script itself is shared with Lessons.
 private struct CardQuery: Equatable {
-    static let scriptChoices = [
-        Choice(value: "kanji", label: "Kanji"),
-        Choice(value: "hiragana", label: "Hiragana"),
-        Choice(value: "katakana", label: "Katakana"),
-    ]
-
-    var script: String
     /// The JLPT level, 5 (N5) to 1; for kanji only.
     var level = 5
     var filter = "all"
     var search = ""
 
     /// The `browse` request for the engine.
-    var engineRequest: [String: JSONValue] {
+    func engineRequest(script: String) -> [String: JSONValue] {
         [
             "script": .string(script),
             "level": JSONValue(level),

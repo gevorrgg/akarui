@@ -24,7 +24,7 @@ describe('stars', () => {
   test('are explained on a lesson page, one name for each star of a kanji', () => {
     const app = new HarnessApp(SCENARIO_START);
     app.open(true);
-    const firstLesson = app.call('decks', {}).levels[0].decks[0];
+    const firstLesson = app.call('decks', { script: 'kanji' }).levels[0].decks[0];
     const lesson = app.call('deck', { id: firstLesson.id });
 
     expect(lesson.starsExplanation).toBe(describeKanjiStars());

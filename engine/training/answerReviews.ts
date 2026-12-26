@@ -65,7 +65,9 @@ export function createAnswerRecord(learner: Learner, library: ContentLibrary, ju
 
 function createTestedReviews(learner: Learner, judged: JudgedQuestion): SkillReview[] {
   const { exercise, question, evaluation, rating, milliseconds } = judged;
-  const shared = { evidence: exercise.evidence, isUnaided: exercise.answerMode === 'recall', isSupporting: false };
+  // A reading hint applies to the whole word, including every kanji drawn on its own pad.
+  const isUnaided = exercise.answerMode === 'recall' && !evaluation.hasSeenReading;
+  const shared = { evidence: exercise.evidence, isUnaided, isSupporting: false };
   const { symbol, skill } = question;
 
   if (evaluation.characterResults.length === 0) {
@@ -88,13 +90,17 @@ function createSupportingReviews(library: ContentLibrary, { exercise, question, 
   }
 
   const { symbol } = question;
-  const applicableSkills = library.getSkills(library.get(symbol));
+  const character = library.get(symbol);
+  const applicableSkills = library.getSkills(character);
   const supportingSkills = Object.entries(exercise.supportingSkills ?? {}) as [Skill, number][];
   const score = isPassed(evaluation) ? evaluation.score : 1;
 
   return supportingSkills
     .map(([skill, weight]) => ({ skill: getSkillUsedInWord(library, question, skill), weight }))
     .filter(({ skill }) => skill !== question.skill && applicableSkills.includes(skill))
+    // Hearing a sound in dictation or recognising a complete word does not prove that the
+    // individual kana can be read in isolation. Keep that sound's own FSRS date intact.
+    .filter(({ skill }) => skill !== 'recognition' || character.script === 'kanji')
     .map(({ skill, weight }) => ({ symbol, skill, score, rating, evidence: weight * exercise.evidence, isUnaided: false, isSupporting: true }));
 }
 
@@ -110,13 +116,16 @@ function getSkillUsedInWord(library: ContentLibrary, { symbol, wordText }: Quest
   return readingInWord.kind === 'on' ? 'onyomi' : 'kunyomi';
 }
 
-function createWordReview({ exercise, question, rating }: JudgedQuestion): WordReview | undefined {
+function createWordReview({ exercise, question, rating, evaluation }: JudgedQuestion): WordReview | undefined {
   const { testsWordReading, testsWordMeaning, isAboutEverydayWords, evidence, answerMode } = exercise;
-  const isAboutMeaning = isAboutEverydayWords || testsWordMeaning;
+  const isAboutMeaning = isAboutEverydayWords || testsWordMeaning || exercise.id === 'word-meaning' || exercise.id === 'loanword-meaning';
+  const testsListening = ['listen-type', 'listen-meaning', 'listen-kana-word'].includes(exercise.id);
+  const testsWriting = question.kind === 'word-drawing';
 
-  if (question.wordText === undefined || (!testsWordReading && !isAboutMeaning)) {
+  if (question.wordText === undefined || (!testsWordReading && !isAboutMeaning && !testsListening && !testsWriting)) {
     return undefined;
   }
 
-  return { text: question.wordText, tested: isAboutMeaning ? 'meaning' : 'reading', rating, evidence, isUnaided: answerMode === 'recall' };
+  const tested = testsListening ? 'listening' : testsWriting ? 'writing' : isAboutMeaning ? 'meaning' : 'reading';
+  return { text: question.wordText, tested, rating, evidence, isUnaided: answerMode === 'recall' && !evaluation.hasSeenReading };
 }

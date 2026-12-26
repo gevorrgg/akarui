@@ -61,7 +61,7 @@ describe('a lesson added to study', () => {
 
   test('comes next in ordinary sessions, though its level is not studied', () => {
     const learner = createLearner({ levels: [5], newPerDay: 10 });
-    saveChosenSymbols(learner, [...animals.symbols]);
+    saveChosenSymbols(learner, [...animals.symbols], START);
 
     expect(getTodaysWork(library, learner, START, true).newSymbols.slice(0, 4).join('')).toBe(animals.symbols);
     // 鳥 and 魚 look alike, so one of them waits for another day.
@@ -71,7 +71,7 @@ describe('a lesson added to study', () => {
 
   test('keeps to the number of new kanji a day', () => {
     const learner = createLearner({ levels: [5], newPerDay: 2 });
-    saveChosenSymbols(learner, [...animals.symbols]);
+    saveChosenSymbols(learner, [...animals.symbols], START);
 
     expect(listFirstMet(learner)).toHaveLength(2);
   });

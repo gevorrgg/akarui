@@ -3,8 +3,11 @@ package app.akarui.android.engine
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.akarui.android.data.ProgressChange
+import app.akarui.android.data.ProgressDao
 import app.akarui.android.data.ProgressDatabase
 import app.akarui.android.protocol.EngineJson
+import app.akarui.android.protocol.arguments
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -16,6 +19,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -32,6 +36,7 @@ import kotlin.math.max
 @RunWith(AndroidJUnit4::class)
 class SharedVectorTest {
     private lateinit var database: ProgressDatabase
+    private lateinit var engine: EngineConnection
 
     @Before
     fun openDatabase() {
@@ -40,7 +45,42 @@ class SharedVectorTest {
     }
 
     @After
-    fun closeDatabase() = database.close()
+    fun closeDatabase() {
+        if (::engine.isInitialized) runBlocking { engine.close() }
+        database.close()
+    }
+
+    @Test
+    fun aRolledBackChangeCannotLeakToLaterRequestsEvenIfReloadingFails() = runBlocking {
+        val saved = database.progress()
+        val progress = object : ProgressDao by saved {
+            var canWrite = true
+            var canRead = true
+
+            override fun applyTogether(changes: List<ProgressChange>) {
+                check(canWrite) { "Cannot save progress" }
+                saved.applyTogether(changes)
+            }
+
+            override fun allWords() = saved.allWords().also { check(canRead) { "Cannot read progress" } }
+        }
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        engine = EngineConnection.start(assets, progress, hasAudio = true).first
+
+        progress.canWrite = false
+        val change = arguments("group" to "appearance", "key" to "palette", "value" to "red")
+        val failedSave = runCatching { engine.send("settings.change", change) }
+        assertEquals("Cannot save progress", failedSave.exceptionOrNull()?.message)
+
+        progress.canWrite = true
+        progress.canRead = false
+        val failedReload = runCatching { engine.send("settings") }
+        assertEquals("Cannot read progress", failedReload.exceptionOrNull()?.message)
+
+        progress.canRead = true
+        val settings = engine.send("settings").jsonObject.getValue("values").jsonObject
+        assertEquals(JsonPrimitive("blue"), settings.getValue("appearance").jsonObject.getValue("palette"))
+    }
 
     @Test
     fun everyResponseMatchesTheReferenceEngine() = runBlocking {
@@ -49,7 +89,7 @@ class SharedVectorTest {
         val exchanges = EngineJson.parseToJsonElement(vectorsText).jsonObject.getValue("exchanges").jsonArray
         assertTrue("The scenario should hold a whole study history.", exchanges.size > 50)
 
-        val engine = EngineConnection.load(instrumentation.targetContext.assets, database.progress())
+        engine = EngineConnection.load(instrumentation.targetContext.assets, database.progress())
 
         for ((index, exchange) in exchanges.withIndex()) {
             val request = exchange.jsonObject.getValue("request")

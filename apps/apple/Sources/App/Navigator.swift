@@ -1,7 +1,7 @@
 import Observation
 import SwiftUI
 
-/// The pages, in the order of the tab bar. A later page slides in from the trailing side.
+/// Page identity is independent of a page's position in the sidebar or compact tab bar.
 enum AppPage: Int, CaseIterable, Identifiable, Hashable {
     case learn
     case cards
@@ -16,13 +16,14 @@ enum AppPage: Int, CaseIterable, Identifiable, Hashable {
     var id: Int { rawValue }
 
     /// The pages in the app's navigation. On the Mac, Settings is a window of its own instead.
-    static var shownPages: [AppPage] {
+    static let shownPages: [AppPage] = {
+        let mainPages: [AppPage] = [.learn, .decks, .cards, .exercises, .reading, .progress]
         #if os(macOS)
-        allCases.filter { page in page != .settings }
+        return mainPages
         #else
-        allCases
+        return mainPages + [.settings]
         #endif
-    }
+    }()
 
     /// The tabs of a narrow screen (iPhone, iPhone Duo folded), which has room for five. Reading and
     /// Exercises open from Learn there; the sidebar of a wide screen has every page.
@@ -66,6 +67,12 @@ struct StudyRequest: Identifiable, Equatable {
 /// A session started for one thing rather than with the session type in use: another session type,
 /// one JLPT level, one kind of exercise, or one exercise.
 struct SessionFocus: Equatable, Sendable {
+    var quickId: String?
+    var words: [String]?
+    var compare: [String]?
+    var exam: [String: JSONValue]?
+    var retake = false
+    var examMistakes = false
     var profileId: String?
     var category: String?
     var exerciseId: String?
@@ -74,6 +81,12 @@ struct SessionFocus: Equatable, Sendable {
 
     var request: [String: JSONValue] {
         var request: [String: JSONValue] = [:]
+        if let quickId { request["quickId"] = .string(quickId) }
+        if let words { request["words"] = JSONValue(words) }
+        if let compare { request["compare"] = JSONValue(compare) }
+        if let exam { request["exam"] = .object(exam) }
+        if retake { request["retake"] = .bool(true) }
+        if examMistakes { request["examMistakes"] = .bool(true) }
         if let level { request["level"] = JSONValue(level) }
         if let profileId { request["profileId"] = .string(profileId) }
         if let category { request["category"] = .string(category) }
@@ -130,6 +143,7 @@ final class Navigator {
     /// on a page that is not a tab there, Learn is shown with that page over it, as it is opened on a
     /// narrow screen; when it becomes wide again, the page over Learn becomes the page shown.
     func fitPages(_ pages: [AppPage]) {
+        visiblePages = pages
         if let pageOverLearn, pages.contains(pageOverLearn) {
             page = pageOverLearn
             self.pageOverLearn = nil
@@ -144,6 +158,9 @@ final class Navigator {
             pageOverLearn = hiddenPage
         }
     }
+
+    /// Phone tabs and sidebar rows have different orders; transitions follow the visible one.
+    private var visiblePages = AppPage.shownPages
 
     /// Which way the last page change went, so the new page slides in from that side.
     private(set) var movedForward = true
@@ -180,7 +197,7 @@ final class Navigator {
     }
 
     private func remember(movingFrom previousPage: AppPage) {
-        movedForward = page.rawValue >= previousPage.rawValue
+        movedForward = (visiblePages.firstIndex(of: page) ?? 0) >= (visiblePages.firstIndex(of: previousPage) ?? 0)
         hasChangedPage = hasChangedPage || page != previousPage
     }
 }
@@ -189,6 +206,7 @@ final class Navigator {
 struct SlidesInWhenShown: ViewModifier {
     @Environment(Navigator.self) private var navigator
     @Environment(\.akarui) private var akarui
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let page: AppPage
     @State private var offset: CGFloat = 0
     @State private var opacity: Double = 1
@@ -199,6 +217,16 @@ struct SlidesInWhenShown: ViewModifier {
     @State private var isWaitingForContent = false
 
     func body(content: Content) -> some View {
+        #if os(macOS)
+        // The sidebar already switches the active pane. A second slide used to hide mounted
+        // content and sometimes waited a whole second for a loading event that never came.
+        content
+        #else
+        sliding(content)
+        #endif
+    }
+
+    private func sliding(_ content: Content) -> some View {
         content
             .offset(x: offset)
             .opacity(opacity)
@@ -240,7 +268,7 @@ struct SlidesInWhenShown: ViewModifier {
     }
 
     private func slideIn(afterFirstDrawing: Bool = false) {
-        guard akarui.usesAnimations else {
+        guard akarui.usesAnimations, !reduceMotion else {
             return
         }
 

@@ -132,9 +132,16 @@ struct SessionTypeChoices: Decodable, Hashable, Sendable {
     let frequency: [NamedChoice]
 }
 
+/// A read-only reference mix, independent of edits to this session type.
+struct RecommendedMix: Decodable, Hashable, Sendable {
+    let recallShare: Int
+    let categoryShares: [String: Int]
+}
+
 /// The answer to profile.get.
 struct SessionTypeDetail: Decodable, Hashable, Sendable {
     let profile: JSONValue
+    let recommended: RecommendedMix
     let isBuiltIn: Bool
     let categories: [NamedChoice]
     let skills: [NamedChoice]

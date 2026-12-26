@@ -80,8 +80,9 @@ public sealed class InkLine(Rgba color, double width) : CanvasItem
 
         context.MoveTo(Points[0].X, Points[0].Y);
 
-        foreach (var point in Points.Skip(1))
+        for (var index = 1; index < Points.Count; index++)
         {
+            var point = InkPreview.At(Points, index);
             context.LineTo(point.X, point.Y);
         }
 

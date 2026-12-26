@@ -18,6 +18,12 @@ public static class WordCardView
             card.Append(CreateExample(example, app.Theme));
         }
 
+        if (word.Kanji is { Count: > 0 } kanji)
+        {
+            var parts = string.Join("   ·   ", kanji.Select(part => $"{part.Symbol}  {part.Meaning}"));
+            card.Append(Ui.Centered(Ui.Text(parts)));
+        }
+
         return card;
     }
 

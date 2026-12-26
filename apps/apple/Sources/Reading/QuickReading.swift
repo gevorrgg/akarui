@@ -63,8 +63,8 @@ struct QuickReadingChoice: Sendable, Identifiable {
 /// same library, progress, history and choices always give the same text, and nothing is generated.
 ///
 /// 1. The learner's level comes from how many kanji are strong in Cards (JLPT-sized steps).
-/// 2. Candidates: texts of the wanted level and the one easier, of a fitting length and topic,
-///    nearest the target difficulty; when too few, the length, then the topic, then the level widen.
+/// 2. Keep the chosen filters while any matching text remains. Automatic difficulty also accepts
+///    one level easier. Never change the script, even if that leaves no match.
 /// 3. Each candidate is scored from its precomputed profile:
 ///      known kanji      45%   share of its kanji occurrences the learner knows (about 95% is best)
 ///      known words      25%   share of its content words the learner can be expected to know
@@ -77,7 +77,6 @@ enum QuickReading {
     static let idealKanjiShare = 0.95
     static let idealWordShare = 0.9
     static let candidateCount = 300
-    static let enoughCandidates = 12
 
     /// JLPT-sized steps of strong kanji: about 100 for N5, 300 for N4, 650 for N3, 1,000 for N2, 2,000 for N1.
     static func learnerLevel(strongKanji: Int) -> ReadingLevel {
@@ -108,44 +107,43 @@ enum QuickReading {
     static func choose(
         library: ReadingLibrary,
         profile: ReaderProfile,
-        history: [ReadingHistory.Entry],
+        history: ReadingHistory.Snapshot,
         settings: QuickReadingSettings,
         skipping skipped: Set<Int>
     ) async throws -> QuickReadingChoice? {
         let learnerLevel = learnerLevel(strongKanji: profile.strongKanjiCount)
         let target = settings.level ?? learnerLevel
-        let historyByUid = Dictionary(history.map { ($0.uid, $0) }, uniquingKeysWith: { first, _ in first })
-
-        // Widen step by step until there are enough texts to choose from.
+        let minutes = settings.length.minutes(for: target)
         let easier = ReadingLevel(step: target.step - 1)
         let harder = ReadingLevel(step: target.step + 1)
-        let attempts: [(levels: [ReadingLevel], minutes: ClosedRange<Int>?, category: String?, relaxed: [String])] = [
-            ([target, easier], settings.length.minutes(for: target), settings.category, []),
-            ([target, easier], nil, settings.category, ["length"]),
-            ([target, easier, harder], nil, settings.category, ["length", "level"]),
-            ([target, easier], settings.length.minutes(for: target), nil, ["topic"]),
-            ([target, easier, harder], nil, nil, ["length", "level", "topic"]),
-            (ReadingLevel.allCases, nil, nil, ["length", "level", "topic"]),
-        ]
+        let preferred: Set<ReadingLevel> = settings.level == nil ? [target, easier] : [target]
+        let nearby: Set<ReadingLevel> = [target, easier, harder]
+
+        // Try nearby levels before dropping a topic. At each distance try the topic before
+        // omitting it, so we know whether the winning text really missed that preference.
+        let topics: [String?] = settings.category == nil ? [nil] : [settings.category, nil]
+        var attempts: [(levels: Set<ReadingLevel>, minutes: ClosedRange<Int>?, category: String?)] = []
+        for topic in topics {
+            attempts.append((preferred, minutes, topic))
+            attempts.append((preferred, nil, topic))
+            attempts.append((nearby, nil, topic))
+        }
+        for topic in topics {
+            attempts.append((Set(ReadingLevel.allCases), nil, topic))
+        }
 
         var candidates: [ReadingTextSummary] = []
-        var relaxed: [String] = []
-
+        var changedTopic = false
         for attempt in attempts {
+            // Skipped texts must not use up the query's limit and hide further exact matches.
             let found = try await library.candidates(
-                levels: Array(Set(attempt.levels)), minutes: attempt.minutes, category: attempt.category, script: settings.script,
-                targetDifficulty: targetDifficulty(target), limit: candidateCount
-            ).filter { !skipped.contains($0.id) }
-
-            if found.count >= enoughCandidates || (attempt.levels.count == ReadingLevel.allCases.count && !found.isEmpty) {
-                candidates = found
-                relaxed = attempt.relaxed
+                levels: Array(attempt.levels), minutes: attempt.minutes, category: attempt.category, script: settings.script,
+                targetDifficulty: targetDifficulty(target), limit: candidateCount + skipped.count
+            )
+            candidates = Array(found.lazy.filter { !skipped.contains($0.id) }.prefix(candidateCount))
+            if !candidates.isEmpty {
+                changedTopic = attempt.category != settings.category
                 break
-            }
-
-            if !found.isEmpty && candidates.isEmpty {
-                candidates = found
-                relaxed = attempt.relaxed
             }
         }
 
@@ -155,8 +153,7 @@ enum QuickReading {
 
         let profiles = try await library.profiles(ids: candidates.map(\.id), withVocabulary: true)
         let words = try await library.vocabularyFactsTable()
-        let likedCategories = try await recentlyFinishedCategories(history: history, library: library)
-        let minutes = settings.length.minutes(for: target)
+        let likedCategories = try await recentlyFinishedCategories(history: history.newestFirst, library: library)
 
         var best: (score: Double, choice: QuickReadingChoice)?
 
@@ -174,7 +171,7 @@ enum QuickReading {
             let topicFit = text.primaryCategory.map { likedCategories.contains($0) ? 1.0 : 0.0 } ?? 0
             var score = 0.45 * kanjiFit + 0.25 * wordFit + 0.15 * levelFit + 0.10 * lengthFit + 0.05 * topicFit
 
-            if let entry = historyByUid[text.uid] {
+            if let entry = history.byUid[text.uid] {
                 score -= entry.finishedAt != nil ? 0.6 : 0.15
             }
 
@@ -182,6 +179,10 @@ enum QuickReading {
 
             if isBetter {
                 let isHarder = kanji.share < idealKanjiShare - 0.12 || text.level > target || wordShare < idealWordShare - 0.15
+                var relaxed: [String] = []
+                if !minutes.contains(text.readingMinutes) { relaxed.append("length") }
+                if !preferred.contains(text.level) { relaxed.append("level") }
+                if changedTopic { relaxed.append("topic") }
                 let choice = QuickReadingChoice(
                     text: text, targetLevel: target, knownKanjiShare: kanji.share, newKanji: kanji.new, knownWordShare: wordShare,
                     isHarderThanWanted: isHarder,
@@ -243,7 +244,7 @@ enum QuickReading {
     private static func recentlyFinishedCategories(history: [ReadingHistory.Entry], library: ReadingLibrary) async throws -> Set<String> {
         var categories = Set<String>()
 
-        for entry in history.filter({ $0.finishedAt != nil }).prefix(10) {
+        for entry in history.lazy.filter({ $0.finishedAt != nil }).prefix(10) {
             if let summary = try await library.summary(uid: entry.uid) {
                 categories.formUnion(try await library.categories(ofText: summary.id))
             }
@@ -263,7 +264,13 @@ enum QuickReading {
         }
 
         reasons.append("About \(Int((wordShare * 100).rounded()))% of its words should be familiar.")
-        reasons.append(isAutomatic ? "Chosen for your level (\(learnerLevel.name), from the kanji you know)." : "At the level you chose (\(target.name)).")
+        if isAutomatic {
+            reasons.append("Your estimated level is \(learnerLevel.name), based on the kanji you know.")
+        } else if text.level == target {
+            reasons.append("At the level you chose (\(target.name)).")
+        } else {
+            reasons.append("You chose \(target.name); this text is \(text.level.name).")
+        }
         return reasons
     }
 }

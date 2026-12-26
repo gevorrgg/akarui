@@ -1,6 +1,7 @@
 /** Lets one simulated person study with one engine for some days, and measures what comes of it. */
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import type { Script } from '../../engine/content/types.ts';
 import type { RandomSource } from '../../engine/core/random.ts';
 import { DAY, HumanMemory, type PersonAbility } from './HumanMemory.ts';
 
@@ -23,11 +24,18 @@ export interface DailyRecord {
   correctCount: number;
   overdueCount: number;
   minutes: number;
+  reading: number;
+  writing: number;
+  recognition: number;
+  tracing: number;
+  reviews: number;
+  correctReviews: number;
 }
 
 export interface StudyResult {
   days: DailyRecord[];
   introducedCount: number;
+  studiedWordCount: number;
   knownCharacterCount: number;
   writableCharacterCount: number;
   knownWordCount: number;
@@ -105,6 +113,11 @@ function getGuessChance({ kind, options, guidance }: any): number {
 }
 
 function getSeconds(question: any, answerMode: string): number {
+  if (question.kind === 'pairing') {
+    // Matching takes two taps per pair. The whole board is still one question.
+    return 3 * question.pairs.length;
+  }
+
   if (question.kind === 'word-drawing') {
     return SECONDS_TO_DRAW * question.parts.filter((part: any) => part.isDrawn).length;
   }
@@ -116,13 +129,44 @@ function getSeconds(question: any, answerMode: string): number {
   return answerMode === 'recall' ? SECONDS_TO_TYPE : SECONDS_TO_CHOOSE;
 }
 
-export function studyDays(engine: EngineModules, ability: PersonAbility, seed: number, dayCount: number, newPerDay: number): StudyResult {
+/** A mismatched pair is a miss for that symbol only, not for the whole row. */
+function answerQuestion(engine: EngineModules, memory: HumanMemory, question: any, isRecall: boolean, now: number) {
+  if (question.kind === 'pairing') {
+    const mistakenIds: string[] = [];
+    let isUnseen = false;
+
+    for (const { id, symbol } of question.pairs) {
+      const topic = `meaning ${symbol}`;
+      isUnseen ||= memory.getRecallChance(topic, now) === 0;
+      if (!memory.answer([topic], 0, false, now)) {
+        mistakenIds.push(id);
+      }
+    }
+
+    const evaluation = engine.evaluation.evaluateAnswer(question, { mistakenIds });
+
+    return { evaluation, isRight: engine.evaluation.isPassed(evaluation), isUnseen };
+  }
+
+  const topics = listTopics(question);
+  const isUnseen = topics.some(topic => memory.getRecallChance(topic, now) === 0);
+  const isRight = memory.answer(topics, getGuessChance(question), isRecall, now);
+  const evaluation = isRight
+    ? engine.evaluation.evaluateAnswer(question, engine.evaluation.getPerfectAnswer(question))
+    : engine.evaluation.evaluateGivingUp();
+
+  return { evaluation, isRight, isUnseen };
+}
+
+export function studyDays(engine: EngineModules, ability: PersonAbility, seed: number, dayCount: number, newPerDay: number, script: Script = 'kanji'): StudyResult {
   const { library } = engine;
   const random = new engine.RandomSource(seed);
   const memory = new HumanMemory(ability, new engine.RandomSource(seed + 1000));
-  const learner = createLearner(engine, { levels: LEVELS, newPerDay });
+  const learner = createLearner(engine, { levels: LEVELS, newPerDay, script, kanaGroups: ['basic', 'voiced', 'combined'] });
   const profile = engine.createProfile({ adaptsToWeakSkills: true });
   const days: DailyRecord[] = [];
+  // Count a review once per graded question, not once for every FSRS row it creates.
+  const seenOnEarlierDays = new Set<string>();
   let unseenCount = 0;
   let now = START;
   const getWork = () => engine.getTodaysWork(library, learner, now, true);
@@ -130,7 +174,11 @@ export function studyDays(engine: EngineModules, ability: PersonAbility, seed: n
   for (let day = 0; day < dayCount; day++) {
     now = START + day * DAY;
     const endOfStudy = now + MINUTES_PER_DAY * MINUTE;
-    const record: DailyRecord = { answerCount: 0, correctCount: 0, overdueCount: 0, minutes: 0 };
+    const record: DailyRecord = {
+      answerCount: 0, correctCount: 0, overdueCount: 0, minutes: 0,
+      reading: 0, writing: 0, recognition: 0, tracing: 0, reviews: 0, correctReviews: 0,
+    };
+    const askedToday = new Set<string>();
     let hasWork = true;
 
     // Session after session until the time is up, or until neither a review nor anything new is left.
@@ -147,18 +195,33 @@ export function studyDays(engine: EngineModules, ability: PersonAbility, seed: n
         } else {
           const { question, exercise } = step;
           const milliseconds = getSeconds(question, exercise.answerMode) * 1000;
-          const topics = listTopics(question);
           now += milliseconds;
-          const isUnseen = topics.some(topic => memory.getRecallChance(topic, now) === 0);
+          const { evaluation, isRight, isUnseen } = answerQuestion(engine, memory, question, exercise.answerMode === 'recall', now);
           unseenCount += isUnseen ? 1 : 0;
-          const isRight = memory.answer(topics, getGuessChance(question), exercise.answerMode === 'recall', now);
-          const evaluation = isRight
-            ? engine.evaluation.evaluateAnswer(question, engine.evaluation.getPerfectAnswer(question))
-            : engine.evaluation.evaluateGivingUp();
           const rating = engine.suggestRating?.(learner, exercise, evaluation, milliseconds) ?? session.suggestRating(step, evaluation, milliseconds);
           session.recordAnswer(step, evaluation, rating, milliseconds);
           record.answerCount += 1;
           record.correctCount += isRight ? 1 : 0;
+          if (question.kind === 'drawing' || question.kind === 'word-drawing') {
+            record.writing++;
+            if (question.guidance === 'trace') {
+              record.tracing++;
+            }
+          } else if (question.skill === 'onyomi' || question.skill === 'kunyomi' || exercise.testsWordReading || exercise.id === 'type-romaji') {
+            record.reading++;
+          } else {
+            record.recognition++;
+          }
+
+          if (!step.introductionCheck) {
+            const target = question.wordText === undefined ? `character ${question.symbol}` : `word ${question.wordText}`;
+            const topic = `${target} ${question.skill}`;
+            if (!step.isRetry && seenOnEarlierDays.has(topic) && !askedToday.has(topic)) {
+              record.reviews++;
+              record.correctReviews += isRight ? 1 : 0;
+            }
+            askedToday.add(topic);
+          }
         }
 
         step = session.getNextStep();
@@ -169,6 +232,7 @@ export function studyDays(engine: EngineModules, ability: PersonAbility, seed: n
     }
 
     record.minutes = (now - (START + day * DAY)) / MINUTE;
+    askedToday.forEach(topic => seenOnEarlierDays.add(topic));
     const remainingWork = getWork();
     record.overdueCount = remainingWork.dueSymbols.length + (remainingWork.dueEverydayWords?.length ?? 0);
     days.push(record);
@@ -180,6 +244,7 @@ export function studyDays(engine: EngineModules, ability: PersonAbility, seed: n
   return {
     days, unseenCount,
     introducedCount: learner.introducedSymbols.length,
+    studiedWordCount: learner.shownWordTexts.length,
     knownCharacterCount: memory.countKnown('meaning', end),
     writableCharacterCount: memory.countKnown('writing', end),
     knownWordCount: memory.countKnown('word', end),

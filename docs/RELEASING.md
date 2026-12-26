@@ -20,14 +20,16 @@ SHA-256 in `tools/downloadPacks.ts`.
 
 Raise the version in all apps, the same everywhere:
 
+- `package.json` and the two root version fields in `package-lock.json`
 - `apps/apple/project.yml`: `MARKETING_VERSION`, and `CURRENT_PROJECT_VERSION` by one
 - `apps/android/app/build.gradle.kts`: `versionName`, and `versionCode` (major × 10000 + minor × 100 + patch)
 - `packaging/windows/Package.ps1` and `packaging/linux/app.akarui.Akarui.metainfo.xml`, when they name it
-- the "About" lines of the Linux and Windows settings (`SettingsView.cs`), which say "Akarui 3.0"
+- `apps/dotnet/Directory.Build.props`, `apps/dotnet/Akarui.Windows/app.manifest` and
+  the "About" lines of the Linux and Windows settings (`SettingsView.cs`)
 
 ## 2. Check
 
-Run every check of [CLAUDE.md](../CLAUDE.md#checking-a-change), with the packs in place
+Run every check of [AGENTS.md](../AGENTS.md#checking-a-change), with the packs in place
 (`npm run engine && npm run packs`).
 
 ## 3. Build on a Mac
@@ -70,20 +72,22 @@ are not in git. **Keep a copy somewhere safe**: if the key is lost, users have t
 
 ## 4. Publish
 
-1. Write the release notes, then create the release as a draft with the Mac-built files:
+1. Commit and push the tested change to main. Check the CI run, write the release notes
+   and create a draft for the exact commit to be tagged:
 
-       gh release create v3.0.0 --draft --title "Akarui 3.0.0" --notes-file notes.md \
+       gh release create v3.1.0 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.1.0" --notes-file notes.md \
          Akarui-macOS.dmg Akarui-iOS-unsigned.ipa Akarui-android.apk
 
-2. Commit, tag and push: `git tag v3.0.0 && git push origin main v3.0.0`. The Release workflow builds
+2. Tag and push: `git tag -a v3.1.0 -m "Akarui 3.1.0" && git push origin v3.1.0`. The Release workflow builds
    the Windows and Linux files and attaches them to the draft (about 15 minutes).
-3. When the release has all six files, publish it: `gh release edit v3.0.0 --draft=false --latest`.
+3. When the release has all six files, publish it: `gh release edit v3.1.0 --draft=false --latest`.
 
 The workflow can also be started by hand for a tag that exists (Actions › Release › Run workflow).
 
 ## Screenshots
 
-The README's screenshots show a learner with 80 simulated days of history. Make the sample once:
+The README uses isolated test profiles and a learner with 80 simulated days of history.
+To make the latter for other devices:
 
     node tests/makeSampleBackup.ts /tmp/sample-backup.json
 
@@ -91,14 +95,15 @@ The README's screenshots show a learner with 80 simulated days of history. Make 
   (`xcrun simctl status_bar booted override --time 9:41 …`), run the UI test
   `StudyFlowUITests/testScreenshotsOfALearnerWithHistory` with `TEST_RUNNER_AKARUI_SAMPLE_BACKUP`
   (the backup) and `TEST_RUNNER_AKARUI_SHOTS` (a folder for the screenshots).
-- **Mac**, in the light theme: `tools/screenshots/mac.sh <folder>` builds a Debug app, restores the
+- **Mac**: `tools/screenshots/mac.sh <folder>` builds a Debug app, restores the
   sample into a temporary progress database, opens each page with the launch arguments of
-  [BUILDING.md](BUILDING.md#apple) and captures only Akarui's own window (`screencapture -l`).
-  Set System Settings › Appearance to Light first, and pick the Sound pane in Settings once by hand:
-  the Settings window reopens on the pane last used.
+  [BUILDING.md](BUILDING.md#apple) and captures only the launched process's windows
+  (`screencapture -l`). The script sets the appearance and the Sound pane for that
+  process, including a separate dark Progress capture.
 - **Android**: push the backup to the emulator's Download folder, restore it in Settings › Restore,
   and take `adb exec-out screencap -p`.
 - **Linux**: run the app in Xvfb (the Docker image of [BUILDING.md](BUILDING.md#linux)) and capture
   the window with `import`; `xdotool` clicks through the pages.
 
-They go in `docs/screenshots/`, at most 1,600 pixels wide.
+Put dedicated captures in `docs/screenshots/`, at most 1,600 pixels wide. Link to existing
+UI-test images under `docs/checks/` directly rather than duplicating them.

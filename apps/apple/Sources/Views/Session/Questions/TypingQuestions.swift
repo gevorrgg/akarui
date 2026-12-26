@@ -123,7 +123,7 @@ struct AnswerField: View {
     }
 }
 
-/// As many words as possible with this character before the time runs out.
+/// Quick Practice has a word goal but never runs a countdown.
 struct WordSprintView: View {
     let context: QuestionContext
     let question: Question.WordSprint
@@ -135,7 +135,8 @@ struct WordSprintView: View {
 
     var body: some View {
         BigCharacter(symbol: symbol)
-        MutedText("\(found.count) of \(question.goalCount) · \(secondsLeft ?? question.timeLimitSeconds)s")
+        let countdown = (secondsLeft ?? question.timeLimitSeconds).map { " · \($0)s" } ?? ""
+        MutedText("\(found.count) of \(question.goalCount)\(countdown)")
             .monospacedDigit()
 
         AnswerField(placeholder: "A word with \(symbol), in kana or romaji", text: $typed, isEnabled: !context.isAnswered, submit: tryWord)
@@ -157,6 +158,7 @@ struct WordSprintView: View {
     }
 
     private func countDown() async {
+        guard question.timeLimitSeconds != nil else { return }
         if secondsLeft == nil {
             secondsLeft = question.timeLimitSeconds
         }

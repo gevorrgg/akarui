@@ -50,7 +50,7 @@ public sealed partial class MainWindow : Window, INavigator
     private int currentPagePosition;
 
     /// <summary>The order of the pages in the menu; a later page slides in from the right.</summary>
-    private static readonly string[] PageOrder = ["learn", "cards", "decks", "reading", "exercises", "progress", "settings"];
+    private static readonly string[] PageOrder = ["learn", "decks", "cards", "exercises", "reading", "progress", "settings"];
     private const int SessionPosition = -1;
 
     public MainWindow()
@@ -106,10 +106,10 @@ public sealed partial class MainWindow : Window, INavigator
         navigation.CompactModeThresholdWidth = 640;
         _ = new PaneOpensAfterResizing(navigation, widthForOpenPane: 1100);
         navigation.MenuItems.Add(CreateNavigationItem("Learn", Glyphs.Learn, "learn"));
-        navigation.MenuItems.Add(CreateCharacterNavigationItem("Cards", "字", "cards"));
         navigation.MenuItems.Add(CreateNavigationItem("Lessons", Glyphs.Decks, "decks"));
-        navigation.MenuItems.Add(CreateNavigationItem("Reading", Glyphs.Reading, "reading"));
+        navigation.MenuItems.Add(CreateCharacterNavigationItem("Cards", "字", "cards"));
         navigation.MenuItems.Add(CreateNavigationItem("Exercises", Glyphs.Exercises, "exercises"));
+        navigation.MenuItems.Add(CreateNavigationItem("Reading", Glyphs.Reading, "reading"));
         navigation.MenuItems.Add(CreateNavigationItem("Progress", Glyphs.Progress, "progress"));
         navigation.SelectionChanged += OnNavigationChanged;
         navigation.Content = contentArea;

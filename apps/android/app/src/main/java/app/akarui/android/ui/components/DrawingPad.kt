@@ -5,7 +5,10 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +33,7 @@ import app.akarui.android.protocol.HintResult
 import app.akarui.android.protocol.RestartResult
 import app.akarui.android.protocol.StrokePoint
 import app.akarui.android.protocol.StrokeVerdict
+import app.akarui.android.protocol.UndoResult
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.theme.Drawing
 import app.akarui.android.ui.theme.Akarui
@@ -64,7 +68,9 @@ fun DrawingPad(
     var hintIndex by remember(drawing) { mutableStateOf<Int?>(null) }
     var isFinished by remember(drawing) { mutableStateOf(false) }
     var isBusy by remember(drawing) { mutableStateOf(false) }
-    val freehandStrokes = remember(drawing) { mutableStateListOf<List<StrokePoint>>() }
+    val written = remember(drawing) { mutableStateListOf<List<StrokePoint>>() }
+    var accepted by remember(drawing) { mutableStateOf<List<Boolean>>(emptyList()) }
+    var replays by remember(drawing) { mutableIntStateOf(0) }
     val liveStroke = remember(drawing) { mutableStateListOf<StrokePoint>() }
 
     val isDisabled = isLocked || isFinished || isBusy
@@ -85,6 +91,7 @@ fun DrawingPad(
             hintIndex = verdict.hintStrokeIndex
 
             if (verdict.isAccepted) {
+                written.add(points)
                 drawnCount = verdict.drawnCount
                 nextStrokeIndex = verdict.nextStrokeIndex
             }
@@ -99,10 +106,11 @@ fun DrawingPad(
         isBusy = true
 
         try {
-            val strokes = JsonArray(freehandStrokes.map { pointsToJson(it) })
+            val strokes = JsonArray(written.map { pointsToJson(it) })
             val result = state.attempt("Checking the character") {
                 state.engine.send("drawing.check", arguments("strokes" to strokes), FreehandResult.serializer())
             } ?: return
+            accepted = result.acceptedStrokes
             finish(result.drawing)
         } finally {
             isBusy = false
@@ -111,14 +119,16 @@ fun DrawingPad(
 
     suspend fun showHint() {
         val hint = state.attempt("Showing a hint") {
-            state.engine.send("drawing.hint", arguments("freehandStrokeCount" to freehandStrokes.size), HintResult.serializer())
+            state.engine.send("drawing.hint", arguments("freehandStrokeCount" to written.size), HintResult.serializer())
         } ?: return
         hintIndex = hint.hintStrokeIndex
     }
 
     suspend fun startOver() {
         val result = state.attempt("Starting over") { state.engine.send("drawing.restart", arguments(), RestartResult.serializer()) } ?: return
-        freehandStrokes.clear()
+        written.clear()
+        accepted = emptyList()
+        replays = 0
         drawnCount = 0
         hintIndex = null
         message = ""
@@ -126,12 +136,46 @@ fun DrawingPad(
         nextStrokeIndex = result.nextStrokeIndex
     }
 
-    val scene = createScene(drawing, drawnCount, freehandStrokes, liveStroke, hintIndex, nextStrokeIndex, isRevealed = isLocked || isFinished, isRight = isRight)
+    suspend fun undo() {
+        if (drawing.isFreehand) {
+            written.removeLastOrNull()
+        } else {
+            val undo = state.attempt("Undoing the last stroke") {
+                state.engine.send("drawing.undo", arguments(), UndoResult.serializer())
+            } ?: return
+            nextStrokeIndex = undo.nextStrokeIndex
+            drawnCount = undo.drawnCount
+            while (written.size > drawnCount) written.removeAt(written.lastIndex)
+        }
+        hintIndex = null
+        message = ""
+    }
+
+    fun edit(operation: suspend () -> Unit) {
+        if (isBusy) return
+        isBusy = true
+        scope.launch {
+            try { operation() } finally { isBusy = false }
+        }
+    }
+
+    val revealed = isLocked || isFinished
+    val replay = if (revealed && replays > 0) rememberStrokeOrderAnimation(paths, replays, Akarui.appearance.usesAnimations) else null
+    val scene = if (replay != null) {
+        StrokeScene(
+            showsGrid = drawing.showsGrid,
+            strokes = replay.mapIndexed { index, share -> ModelStroke(index, colors.ink, progress = share) },
+            numbers = drawing.strokes.numberPositions.mapIndexed { index, point -> point to (index + 1).toString() },
+            numberColor = colors.accent,
+        )
+    } else {
+        createScene(drawing, drawnCount, written, liveStroke, hintIndex, nextStrokeIndex, revealed, isRight, accepted)
+    }
     val canvasSize = Akarui.appearance.canvasSize.dp
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(
-            modifier = Modifier.pointerInput(drawing, isDisabled) {
+            modifier = Modifier.semantics { contentDescription = "Writing pad" }.pointerInput(drawing, isDisabled) {
                 if (isDisabled) {
                     return@pointerInput
                 }
@@ -165,7 +209,7 @@ fun DrawingPad(
                     }
 
                     if (drawing.isFreehand) {
-                        freehandStrokes.add(points)
+                        written.add(points)
                     } else {
                         scope.launch { judgeStroke(points) }
                     }
@@ -177,18 +221,25 @@ fun DrawingPad(
 
         if (message.isNotEmpty() && !isLocked) {
             Text(message, color = colors.muted, fontSize = 14.sp, textAlign = TextAlign.Center)
+        } else if (!revealed && drawing.allowsHints && drawing.isTraced) {
+            MutedText("Stroke ${drawnCount + 1} of ${drawing.strokesToDraw.size}")
         }
 
-        if (!isLocked) {
+        if (revealed) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                LinkButton("Stroke order", onClick = { replays++ })
+                if (replay != null) LinkButton("Your drawing", onClick = { replays = 0 })
+                if (drawing.isPractice) LinkButton("Again", onClick = { edit { startOver() } })
+            }
+        } else {
             DrawingTools(
                 drawing = drawing,
-                isFinished = isFinished,
-                hasStrokes = freehandStrokes.isNotEmpty(),
-                onUndo = { freehandStrokes.removeLastOrNull() },
-                onClear = { freehandStrokes.clear() },
-                onHint = { scope.launch { showHint() } },
+                isBusy = isBusy,
+                hasStrokes = written.isNotEmpty(),
+                onUndo = { edit { undo() } },
+                onClear = { edit { startOver() } },
+                onHint = { edit { showHint() } },
                 onCheck = { scope.launch { checkFreehand() } },
-                onStartOver = { scope.launch { startOver() } },
             )
         }
     }
@@ -197,34 +248,18 @@ fun DrawingPad(
 @Composable
 private fun DrawingTools(
     drawing: DrawingState,
-    isFinished: Boolean,
+    isBusy: Boolean,
     hasStrokes: Boolean,
     onUndo: () -> Unit,
     onClear: () -> Unit,
     onHint: () -> Unit,
     onCheck: () -> Unit,
-    onStartOver: () -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        val isWritingFreely = drawing.isFreehand && !isFinished
-        val canStartOver = drawing.isPractice || (drawing.isFreehand && isFinished)
-
-        if (isWritingFreely) {
-            LinkButton("Undo", onUndo)
-            LinkButton("Clear", onClear)
-        }
-
-        if (!isFinished) {
-            LinkButton("Hint", onHint)
-        }
-
-        if (canStartOver) {
-            LinkButton("Again", onStartOver)
-        }
-
-        if (isWritingFreely) {
-            PrimaryButton("Check", onCheck, enabled = hasStrokes)
-        }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+        TextButton(onClick = onUndo, enabled = !isBusy && hasStrokes) { Text("Undo") }
+        TextButton(onClick = onClear, enabled = !isBusy && hasStrokes) { Text("Clear") }
+        if (drawing.allowsHints) TextButton(onClick = onHint, enabled = !isBusy) { Text("Hint") }
+        if (drawing.isFreehand) PrimaryButton("Check", onCheck, enabled = !isBusy && hasStrokes)
     }
 }
 
@@ -233,12 +268,13 @@ private fun DrawingTools(
 private fun createScene(
     drawing: DrawingState,
     drawnCount: Int,
-    freehandStrokes: List<List<StrokePoint>>,
+    written: List<List<StrokePoint>>,
     liveStroke: List<StrokePoint>,
     hintIndex: Int?,
     nextStrokeIndex: Int?,
     isRevealed: Boolean,
     isRight: Boolean,
+    accepted: List<Boolean>,
 ): StrokeScene {
     val colors = Akarui.colors
     val inkColor = if (isRight) colors.good else colors.ink
@@ -249,22 +285,25 @@ private fun createScene(
         val isDrawn = !drawing.isFreehand && position < drawnCount
 
         when {
-            isDrawn -> strokes.add(ModelStroke(strokeIndex, inkColor, Drawing.INK_WIDTH))
-            isRevealed -> strokes.add(ModelStroke(strokeIndex, colors.ink.copy(alpha = 0.55f)))
+            isRevealed -> strokes.add(ModelStroke(strokeIndex, colors.accent.copy(alpha = 0.33f)))
+            isDrawn -> Unit
+            !drawing.allowsHints -> Unit
+            drawing.isTraced && strokeIndex == nextStrokeIndex -> strokes.add(ModelStroke(strokeIndex, colors.accent.copy(alpha = 0.45f)))
             drawing.isTraced -> strokes.add(ModelStroke(strokeIndex, ghost))
         }
     }
 
-    hintIndex?.let { strokes.add(ModelStroke(it, colors.accent, Drawing.INK_WIDTH)) }
+    if (!isRevealed && drawing.allowsHints) hintIndex?.let { strokes.add(ModelStroke(it, colors.accent, Drawing.INK_WIDTH)) }
 
-    val ink = if (drawing.isFreehand) freehandStrokes + listOf(liveStroke) else listOf(liveStroke)
-    val showsDirection = drawing.showsDirection && !isRevealed && nextStrokeIndex != null
+    val ink = written + listOf(liveStroke)
+    val showsDirection = drawing.allowsHints && drawing.showsDirection && !isRevealed && nextStrokeIndex != null
 
     return StrokeScene(
-        showsGrid = drawing.showsGrid,
+        showsGrid = drawing.allowsHints && drawing.showsGrid,
         strokes = strokes,
         ink = ink,
         inkColor = inkColor,
+        lineColors = accepted.map { if (it) colors.good else colors.missed },
         directionOf = if (showsDirection) drawing.strokes.points[nextStrokeIndex] else null,
         directionColor = colors.accent,
     )

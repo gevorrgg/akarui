@@ -37,6 +37,11 @@ struct WordPresentation: Codable, Hashable, Sendable {
     let meaning: String
     @DefaultList<FuriganaSegment> var segments: [FuriganaSegment]
     let example: ExampleSentence?
+    struct Part: Codable, Hashable, Sendable {
+        let symbol: String
+        let meaning: String
+    }
+    @DefaultList<Part> var kanji: [Part] = []
 
     /// The word in pieces with their readings; as one piece when the engine sends none.
     var shownSegments: [FuriganaSegment] {
@@ -50,8 +55,6 @@ struct WordPresentation: Codable, Hashable, Sendable {
 
 struct KanaPresentation: Codable, Hashable, Sendable {
     let romaji: String
-    let counterpartLabel: String
-    let counterpart: String
 }
 
 struct CardPresentation: Codable, Hashable, Sendable {
@@ -169,10 +172,23 @@ struct KanaToConfirm: Codable, Hashable, Sendable {
     let confirmLabel: String
 }
 
+/// The course reminder shown while the engine chooses the next alphabet.
+struct AutomaticRoute: Codable, Hashable, Sendable {
+    let description: String
+}
+
 struct HomeState: Codable, Hashable, Sendable {
     let script: String
     let scripts: [Choice]
     let nextSymbol: String
+    let lessonName: String
+    let lessonPreview: String
+    let lessonProgress: Double
+    let sessionText: String
+    let goalText: String
+    let goalProgress: Double
+    let streakText: String
+    var quickPractice: [PracticePin]
     let dueCount: Int
     let newCount: Int
     let workText: String
@@ -182,6 +198,7 @@ struct HomeState: Codable, Hashable, Sendable {
     let today: TodaySummary
     let activity: ActivitySquares
     let hasStarted: Bool
+    let automaticRoute: AutomaticRoute?
     let kanaToConfirm: KanaToConfirm?
 }
 
@@ -240,6 +257,8 @@ struct DifficultCard: Codable, Hashable, Sendable, Identifiable {
 struct RepeatsState: Codable, Hashable, Sendable {
     let marked: [DifficultCard]
     let suggested: [DifficultCard]
+    @DefaultList<ConfusedPair> var confused: [ConfusedPair] = []
+    @DefaultList<String> var practiceSymbols: [String] = []
 }
 
 struct CharacterTile: Codable, Hashable, Sendable, Identifiable {
@@ -250,7 +269,15 @@ struct CharacterTile: Codable, Hashable, Sendable, Identifiable {
     var id: String { symbol }
 }
 
+/// A kana lesson in the card catalogue. A combined sound is a single tile identifier.
+struct KanaCardRow: Codable, Hashable, Sendable {
+    let name: String
+    let groupName: String
+    let symbols: [String]
+}
+
 struct BrowseState: Codable, Hashable, Sendable {
+    @DefaultText var lastExamText: String = ""
     let script: String
     let level: Int
     let filter: String
@@ -262,6 +289,7 @@ struct BrowseState: Codable, Hashable, Sendable {
     var learnedCount: Int? = nil
     var totalCount: Int? = nil
     let tiles: [CharacterTile]
+    let kanaRows: [KanaCardRow]?
 }
 
 // Statistics
@@ -313,6 +341,7 @@ struct ForecastDay: Codable, Hashable, Sendable {
 }
 
 struct SkillStrength: Codable, Hashable, Sendable {
+    @DefaultText var quickId: String = ""
     let skill: String
     let name: String
     let strength: Double
@@ -340,6 +369,9 @@ struct StatisticsCoverage: Codable, Hashable, Sendable {
 }
 
 struct StatisticsState: Codable, Hashable, Sendable {
+    @DefaultText var streakText: String = ""
+    @DefaultZero var knownWordCount: Int = 0
+    @DefaultList<ExamRecord> var examHistory: [ExamRecord] = []
     var coverage: StatisticsCoverage? = nil
     let totals: StatisticsTotals
     let activity: ActivitySquares
@@ -363,6 +395,7 @@ struct SettingControl: Codable, Hashable, Sendable {
     let maximum: Double?
     let step: Double?
     let format: String?
+    let recommended: Double?
 }
 
 struct SettingDescription: Codable, Hashable, Sendable, Identifiable {

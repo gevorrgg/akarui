@@ -1,6 +1,7 @@
 package app.akarui.android.ui.progress
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -8,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.StatisticsState
+import app.akarui.android.protocol.SessionFocus
+import app.akarui.android.ui.components.MutedText
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.Page
@@ -49,6 +52,7 @@ private data class StatisticsChoices(
 @Composable
 fun ProgressScreen(state: AppState, navigator: Navigator) {
     val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
+    LaunchedEffect(state) { state.attempt("Loading reading history") { state.reading.reloadHistory() } }
     var metric by rememberSaveable { mutableStateOf("time") }
     var range by rememberSaveable { mutableStateOf("week") }
     var chartDays by rememberSaveable(stateSaver = ChartDaysSaver) { mutableStateOf<ChartDays?>(null) }
@@ -61,6 +65,7 @@ fun ProgressScreen(state: AppState, navigator: Navigator) {
 
     ShowLoaded(statistics.value) { shown ->
         StatisticsContent(
+            state = state,
             statistics = shown,
             navigator = navigator,
             metric = metric,
@@ -83,6 +88,7 @@ fun ProgressScreen(state: AppState, navigator: Navigator) {
 /** The page, section by section, from the totals at the top to the common mix-ups at the bottom. */
 @Composable
 private fun StatisticsContent(
+    state: AppState,
     statistics: StatisticsState,
     navigator: Navigator,
     metric: String,
@@ -97,11 +103,13 @@ private fun StatisticsContent(
     Page {
         TotalsSection(statistics.totals)
         statistics.coverage?.let { CoverageSection(it) }
+        MutedText("${statistics.knownWordCount} words known · Texts: ${state.reading.historySnapshot.countText}")
         StudyDaysSection(statistics, squaresYear, chooseSquaresYear)
         ActivitySection(statistics.chart, metric, range, chartDays, chooseMetric, chooseRange, chooseChartDays)
         LevelsSection(statistics.levels)
         TomorrowsReviewsLine(statistics)
-        SkillsSection(statistics.skills)
+        SkillsSection(statistics.skills) { navigator.startSession(focus = SessionFocus(quickId = it)) }
+        ExamHistory(statistics.examHistory)
         DifficultCharactersSection(statistics.difficultCharacters, open = navigator::openCharacter)
         CommonMixUpsSection(statistics.traps)
     }

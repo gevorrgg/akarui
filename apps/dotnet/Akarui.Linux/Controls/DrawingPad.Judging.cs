@@ -17,7 +17,11 @@ public sealed partial class DrawingPad
         {
             var verdict = await app.Engine.SendAsync<StrokeVerdict>("drawing.stroke", new { points });
             drawnCount = verdict.DrawnCount;
-            messageText.SetText(verdict.Message);
+            var feedback = verdict.IsAccepted && drawing.IsTraced && !verdict.IsFinished
+                ? $"Stroke {drawnCount + 1} of {drawing.StrokesToDraw.Count}"
+                : verdict.Message;
+            messageText.SetText(feedback);
+            BuildTools();
 
             if (!verdict.IsAccepted)
             {

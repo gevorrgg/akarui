@@ -1,22 +1,19 @@
 package app.akarui.android.ui.exercises
 
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import app.akarui.android.protocol.ExerciseInfo
 import app.akarui.android.protocol.NamedChoice
 import app.akarui.android.protocol.ProfilesState
 import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.ui.Navigator
-import app.akarui.android.ui.components.BackToLearnButton
+import app.akarui.android.ui.components.PageHeader
 import app.akarui.android.ui.components.Page
 import app.akarui.android.ui.theme.Akarui
 
@@ -24,30 +21,22 @@ import app.akarui.android.ui.theme.Akarui
 internal typealias ChangePreference = (ExerciseInfo, String) -> Unit
 
 /**
- * What can be started, as on the Mac: the session types, the JLPT levels, liked exercises, then the
+ * What can be started, as on the Mac: the session types, liked exercises, then the
  * library of exercises by kind; every row starts its session at once. The gear opens Exercise Settings.
  */
 @Composable
-internal fun ExercisesHome(loaded: ExercisesState, navigator: Navigator, open: (ExercisesSubpage) -> Unit, changePreference: ChangePreference) {
-    Page {
-        ExercisesTitleBar(openSettings = { open(ExercisesSubpage.Settings) })
-        SessionTypesSection(loaded.profiles, loaded.activeSessionTypeName, navigator)
-        DifficultCardsRow(loaded.repeats, open = { open(ExercisesSubpage.DifficultCards) })
-        JLPTLevelsSection(loaded.activeSessionTypeName, navigator)
-        FavoritesSection(loaded.exercisesForTheScript.filter { it.preference == "like" }, navigator, changePreference)
-        LibrarySection(loaded, openCategory = { category -> open(ExercisesSubpage.Category(category)) })
-    }
-}
-
-/** The back button to Learn, the page title, and the gear that opens Exercise Settings. */
-@Composable
-private fun ExercisesTitleBar(openSettings: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        BackToLearnButton()
-        Text("Exercises", Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
-
-        IconButton(onClick = openSettings) {
-            Icon(Icons.Outlined.Settings, contentDescription = "Exercise Settings", tint = Akarui.colors.ink)
+internal fun ExercisesHome(loaded: ExercisesState, navigator: Navigator, pins: PinActions, open: (ExercisesSubpage) -> Unit, changePreference: ChangePreference) {
+    Column(Modifier.fillMaxSize()) {
+        PageHeader("Exercises") {
+            IconButton(onClick = { open(ExercisesSubpage.Settings) }) {
+                Icon(Icons.Outlined.Settings, contentDescription = "Exercise Settings", tint = Akarui.colors.ink)
+            }
+        }
+        Page {
+            SessionTypesSection(loaded.profiles, loaded.activeSessionTypeName, navigator)
+            DifficultCardsRow(loaded.repeats, open = { open(ExercisesSubpage.DifficultCards) })
+            FavoritesSection(loaded.exercisesForTheScript.filter { it.preference == "like" }, navigator, changePreference, pins)
+            LibrarySection(loaded, openCategory = { category -> open(ExercisesSubpage.Category(category)) })
         }
     }
 }
@@ -66,28 +55,16 @@ private fun SessionTypesSection(profiles: ProfilesState, activeSessionTypeName: 
     }
 }
 
-/** A session of only one JLPT level's kanji, from N5 (easiest) to N1. */
-@Composable
-private fun JLPTLevelsSection(activeSessionTypeName: String, navigator: Navigator) {
-    SettingsGroup("JLPT", "Only the kanji of that level, new and known, in the mix of $activeSessionTypeName.") {
-        for (level in JLPT_LEVELS_EASIEST_FIRST) {
-            LaunchRow(jlptLevelIcon(level), "JLPT N$level", jlptLevelDescription(level), badge = null) {
-                navigator.startSession(focus = SessionFocus(level = level))
-            }
-        }
-    }
-}
-
 /** The liked exercises, shown only when there are some. */
 @Composable
-private fun FavoritesSection(likedExercises: List<ExerciseInfo>, navigator: Navigator, changePreference: ChangePreference) {
+private fun FavoritesSection(likedExercises: List<ExerciseInfo>, navigator: Navigator, changePreference: ChangePreference, pins: PinActions) {
     if (likedExercises.isEmpty()) {
         return
     }
 
     SettingsGroup("Favorites", "Liked exercises come up more often in mixed sessions.") {
         for (exercise in likedExercises) {
-            ExerciseLaunchRow(exercise, navigator, changePreference)
+            ExerciseLaunchRow(exercise, navigator, changePreference, pins)
         }
     }
 }
@@ -108,7 +85,7 @@ private fun LibrarySection(loaded: ExercisesState, openCategory: (String) -> Uni
 
 /** One kind of exercise: a row that starts a session of all of them, then the exercises of the learning plan and the extra ones. */
 @Composable
-internal fun ExerciseCategoryPage(loaded: ExercisesState, category: NamedChoice, navigator: Navigator, changePreference: ChangePreference) {
+internal fun ExerciseCategoryPage(loaded: ExercisesState, category: NamedChoice, navigator: Navigator, changePreference: ChangePreference, pins: PinActions) {
     SettingsGroup("") {
         LaunchRow(categoryIcon(category.value), "Practice ${category.label}", category.description, badge = null) {
             navigator.startSession(focus = SessionFocus(category = category.value))
@@ -117,20 +94,20 @@ internal fun ExerciseCategoryPage(loaded: ExercisesState, category: NamedChoice,
 
     val (coreExercises, extraExercises) = loaded.exercisesLikedFirst(category.value).partition { it.isCore }
 
-    ExerciseGroup("Main exercises", "Your sessions are made of these. A heart brings one up more often, a thumbs-down less often.", coreExercises, navigator, changePreference)
-    ExerciseGroup("Extra exercises", "Tap one to practise only it. A heart brings it into your sessions too.", extraExercises, navigator, changePreference)
+    ExerciseGroup("Main exercises", "Your sessions are made of these. A heart brings one up more often, a thumbs-down less often.", coreExercises, navigator, changePreference, pins)
+    ExerciseGroup("Extra exercises", "Tap one to practise only it. A heart brings it into your sessions too.", extraExercises, navigator, changePreference, pins)
 }
 
 /** Exercises under a heading, each started with a tap. Nothing when there are none. */
 @Composable
-private fun ExerciseGroup(title: String, note: String, exercises: List<ExerciseInfo>, navigator: Navigator, changePreference: ChangePreference) {
+private fun ExerciseGroup(title: String, note: String, exercises: List<ExerciseInfo>, navigator: Navigator, changePreference: ChangePreference, pins: PinActions) {
     if (exercises.isEmpty()) {
         return
     }
 
     SettingsGroup(title, note) {
         for (exercise in exercises) {
-            ExerciseLaunchRow(exercise, navigator, changePreference)
+            ExerciseLaunchRow(exercise, navigator, changePreference, pins)
         }
     }
 }

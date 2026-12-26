@@ -249,8 +249,13 @@ final class ProgressDatabase: @unchecked Sendable {
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
 
-        while sqlite3_step(statement) == SQLITE_ROW {
-            readRow(statement)
+        // A read can fail after returning some rows. Only DONE means the snapshot is complete.
+        while true {
+            switch sqlite3_step(statement) {
+            case SQLITE_ROW: readRow(statement)
+            case SQLITE_DONE: return
+            default: throw currentError()
+            }
         }
     }
 

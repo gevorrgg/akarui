@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonObject
 @Serializable
 data class StudySettings(
     val script: String,
+    /** A manual choice can end the course without changing the current script. */
+    val followsKanaCourse: Boolean = false,
     val levels: List<Int> = emptyList(),
     val kanaGroups: List<String> = emptyList(),
     val newPerDay: Int,

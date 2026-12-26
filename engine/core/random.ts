@@ -8,6 +8,11 @@ export class RandomSource {
     this.state = seed;
   }
 
+  /** Independent draws from this point, without advancing the original stream. */
+  fork(): RandomSource {
+    return new RandomSource(this.state);
+  }
+
   /** A number from 0 up to, but not including, 1. (Mulberry32) */
   next(): number {
     this.state = (this.state + 0x6d2b79f5) | 0;

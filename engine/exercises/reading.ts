@@ -1,8 +1,10 @@
+import { parseFurigana } from '../content/furiganaMarkup.ts';
 import type { Character, ReadingKind, Word } from '../content/types.ts';
-import { isKanji, readingStem, toHiragana, withoutOkuriganaDot } from '../core/kana.ts';
+import { getNearMisses, isKanji, readingStem, toHiragana, withoutOkuriganaDot } from '../core/kana.ts';
 import type { Skill } from '../core/skills.ts';
+import type { AnswerOption } from '../questions/types.ts';
 import {
-  chooseOtherCharacters, chooseOtherReadings, chooseWord, FEWEST_WRONG_OPTIONS, getWordReadingStem, getWrongOptionCount,
+  chooseOtherCharacters, chooseOtherReadings, chooseWord, getWordReadingStem, WRONG_OPTION_COUNT,
 } from './distractors.ts';
 import { createCharacterOption, createReadingOption, describeMeaning } from './options.ts';
 import { getAcceptedForms, getAllKunReadings, getAllOnReadings, getCardReadings } from './readings.ts';
@@ -34,10 +36,9 @@ function createReadingChoice(kind: ReadingKind, description: string, trains: str
       }
 
       const correctReading = withoutOkuriganaDot(cardReading);
-      const count = getWrongOptionCount(difficulty);
-      const wrongReadings = chooseOtherReadings(context, character, { kind, correctReading, count, difficulty });
+      const wrongReadings = chooseOtherReadings(context, character, { kind, correctReading, count: WRONG_OPTION_COUNT, difficulty });
 
-      if (wrongReadings.length < FEWEST_WRONG_OPTIONS) {
+      if (wrongReadings.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -69,6 +70,39 @@ function listReadingsMetFirst(context: ExerciseContext, character: Character): s
   return [...metReadings.filter(reading => allReadings.includes(reading)), ...allReadings];
 }
 
+/** Prefer the kanji's other readings in context. For a lone kanji any of its own readings could be right. */
+function chooseWrongStems(context: ExerciseContext, character: Character, word: Word, difficulty: number): AnswerOption[] {
+  const { symbol } = character;
+  const correctReading = getWordReadingStem(word, symbol);
+  // In 火山, 山's dictionary reading サン and its actual sound ざん are both defensible.
+  const spoken = parseFurigana(word.markup).filter(part => part.text === symbol && part.reading);
+  const used = new Set([toHiragana(correctReading), ...spoken.map(part => toHiragana(part.reading!))]);
+  const options: AnswerOption[] = [];
+  const ownReadings = word.text === symbol ? [] : listReadingsMetFirst(context, character);
+
+  for (const reading of ownReadings) {
+    const stem = readingStem(reading);
+
+    if (!used.has(toHiragana(stem))) {
+      const explanation = character.onReadings.includes(reading) ? 'on' : 'kun';
+      options.push({ value: stem, label: stem, explanation, style: 'kana', trap: 'on-kun' });
+      used.add(toHiragana(stem));
+    }
+
+    if (options.length === WRONG_OPTION_COUNT) {
+      return options;
+    }
+  }
+
+  const kind = word.kanjiReadings[symbol].kind;
+  const alternatives = chooseOtherReadings(context, character, {
+    kind, correctReading, count: WRONG_OPTION_COUNT + spoken.length, difficulty, stemsOnly: true,
+  });
+  const others = alternatives.filter(reading => !used.has(toHiragana(reading)));
+
+  return [...options, ...others.map(reading => createReadingOption(reading, correctReading))].slice(0, WRONG_OPTION_COUNT);
+}
+
 function putKnownFirst(context: ExerciseContext, characters: Character[]): Character[] {
   const { knownSymbols } = context;
 
@@ -85,11 +119,14 @@ function describeReadingAtWork(context: ExerciseContext, character: Character, r
   return example && `${withoutOkuriganaDot(reading)}, as in ${example.text} (${example.reading}).`;
 }
 
-/** Splits たべる after each kana: 食べる, 食る. */
-function listPossibleSpellings(symbol: string, reading: string): string[] {
-  const splitPositions = Array.from({ length: reading.length - 1 }, (_, index) => index + 1);
+/** Try misplaced boundaries first, then misspellings of the tail for short words like 食べる. */
+function listPossibleSpellings(symbol: string, word: Word): string[] {
+  const splitPositions = Array.from({ length: word.reading.length - 1 }, (_, index) => index + 1);
+  const splits = splitPositions.map(position => symbol + word.reading.slice(position));
+  const tail = word.text.slice(symbol.length);
+  const misspellings = [...getNearMisses(tail).keys()].map(changed => symbol + changed);
 
-  return splitPositions.map(position => symbol + reading.slice(position));
+  return [...new Set([...splits, symbol + word.reading, ...misspellings, word.text.slice(0, -1), symbol])];
 }
 
 export const readingExercises: Exercise[] = [
@@ -208,7 +245,7 @@ export const readingExercises: Exercise[] = [
     supportingSkills: { vocabulary: 0.3 },
     needsWords: true,
     testsWordReading: true,
-    generate(context, character, { skill }) {
+    generate(context, character, { skill, difficulty }) {
       const { symbol } = character;
       const askedKind: ReadingKind = skill === 'kunyomi' ? 'kun' : 'on';
       const word = chooseWord(context, character, candidate => candidate.kanjiReadings[symbol]?.kind === askedKind);
@@ -218,14 +255,13 @@ export const readingExercises: Exercise[] = [
       }
 
       const correctReading = getWordReadingStem(word, symbol);
-      const stems = new Set(listReadingsMetFirst(context, character).map(readingStem));
-      const wrongReadings = [...stems].filter(stem => toHiragana(stem) !== toHiragana(correctReading)).slice(0, 3);
+      const wrongOptions = chooseWrongStems(context, character, word, difficulty);
 
-      if (wrongReadings.length === 0) {
+      if (wrongOptions.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
-      const readings = context.random.shuffle([correctReading, ...wrongReadings]);
+      const correctOption = { ...createReadingOption(correctReading, correctReading), explanation: askedKind };
 
       return {
         kind: 'choice',
@@ -233,13 +269,7 @@ export const readingExercises: Exercise[] = [
         skill,
         instruction: `Which reading does ${symbol} have in this word?`,
         prompt: { kind: 'word', wordText: word.text, highlight: symbol, note: word.meanings[0] },
-        options: readings.map(reading => ({
-          value: reading,
-          label: reading,
-          explanation: character.onReadings.includes(reading) ? 'on' : 'kun',
-          style: 'kana',
-          trap: 'on-kun',
-        })),
+        options: context.random.shuffle([correctOption, ...wrongOptions]),
         solution: correctReading,
         layout: 'list',
         wordText: word.text,
@@ -278,11 +308,10 @@ export const readingExercises: Exercise[] = [
         return null;
       }
 
-      const existingSpellings = context.library.getWordsFor(symbol).map(({ text }) => text);
-      const possibleSpellings = listPossibleSpellings(symbol, word.reading);
-      const wrongSpellings = possibleSpellings.filter(spelling => !existingSpellings.includes(spelling)).slice(0, 3);
+      const possibleSpellings = listPossibleSpellings(symbol, word);
+      const wrongSpellings = possibleSpellings.filter(spelling => !context.library.findWord(spelling)).slice(0, WRONG_OPTION_COUNT);
 
-      if (wrongSpellings.length === 0) {
+      if (wrongSpellings.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -330,10 +359,9 @@ export const readingExercises: Exercise[] = [
       const mostCommonFirst = relatives.toSorted((first, second) => first.frequencyRank - second.frequencyRank);
       const shownRelatives = putKnownFirst(context, mostCommonFirst).slice(0, 3);
 
-      const count = getWrongOptionCount(difficulty);
-      const wrongReadings = chooseOtherReadings(context, character, { kind: 'on', correctReading: reading, count, difficulty });
+      const wrongReadings = chooseOtherReadings(context, character, { kind: 'on', correctReading: reading, count: WRONG_OPTION_COUNT, difficulty });
 
-      if (shownRelatives.length === 0 || wrongReadings.length < FEWEST_WRONG_OPTIONS) {
+      if (shownRelatives.length === 0 || wrongReadings.length < WRONG_OPTION_COUNT) {
         return null;
       }
 

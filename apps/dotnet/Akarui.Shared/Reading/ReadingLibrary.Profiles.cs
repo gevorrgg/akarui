@@ -28,6 +28,20 @@ public sealed partial class ReadingLibrary
         return profiles;
     });
 
+    /// <summary>The selected text only: all distinct content words, without omissions on long texts.</summary>
+    public Task<IReadOnlyList<string>> StudyWordsAsync(TextProfile profile) => RunAsync<IReadOnlyList<string>>(() =>
+    {
+        var lemmas = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var chunk in profile.Vocabulary.Chunk(400))
+        {
+            var marks = string.Join(",", chunk.Select(_ => "?"));
+            QueryMarked($"SELECT DISTINCT lemma FROM vocabulary WHERE is_content_word = 1 AND id IN ({marks})",
+                chunk.Select(entry => (object)entry.Id).ToList(), row => lemmas.Add(row.GetString(0)));
+        }
+
+        return lemmas.ToList();
+    });
+
     /// <summary>Every content word's kanji and how common it is, read once.</summary>
     public Task<IReadOnlyDictionary<int, VocabularyFacts>> VocabularyFactsTableAsync() => RunAsync<IReadOnlyDictionary<int, VocabularyFacts>>(() =>
     {

@@ -110,7 +110,7 @@ struct QuickReadingPanel: View {
         }
 
         let learner = reading.profile
-        let history = reading.recent
+        let history = reading.historySnapshot
         let settings = settings
         func bestText(skipping skippedIDs: Set<Int>) async -> QuickReadingChoice? {
             await state.attempt("Choosing a text") {
@@ -264,7 +264,7 @@ private struct QuickReadingResult: View {
                 Text(reason).font(.callout).foregroundStyle(.secondary)
             }
             if !choice.relaxed.isEmpty {
-                Text("Nothing fitted every setting, so the \(choice.relaxed.joined(separator: ", ")) was widened.")
+                Text("Different from your preferences: \(choice.relaxed.joined(separator: ", ")).")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

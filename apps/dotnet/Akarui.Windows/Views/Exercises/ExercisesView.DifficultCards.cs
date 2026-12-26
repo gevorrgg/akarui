@@ -17,8 +17,8 @@ public sealed partial class ExercisesView
     /// <summary>The row of the list that opens the page, with the number of marked cards.</summary>
     private StackPanel DifficultCardsSection()
     {
-        var markedCount = ListRow.Detail(repeats.Marked.Count.ToString(CultureInfo.CurrentCulture), Theme);
-        var row = ListRow.Create(Theme, "Difficult cards", "Repeated more often, and often missed", ExerciseIcons.DifficultCards(), [markedCount], () => stack.Push(CreateDifficultCardsPage()));
+        var markedCount = ListRow.Detail(repeats.PracticeSymbols.Count.ToString(CultureInfo.CurrentCulture), Theme);
+        var row = ListRow.Create(Theme, "Difficult cards", "Marked, often missed and confused pairs", ExerciseIcons.DifficultCards(), [markedCount], () => stack.Push(CreateDifficultCardsPage()));
 
         return ExerciseRows.Section(Theme, null, [row], null);
     }
@@ -34,6 +34,17 @@ public sealed partial class ExercisesView
     private void FillDifficultCards(StackPanel column)
     {
         column.Children.Clear();
+        var practice = Ui.PrimaryButton($"Practice all ({repeats.PracticeSymbols.Count})", (_, _) =>
+            Navigator.StartSession(focus: new SessionFocus(QuickId: "difficult")));
+        practice.IsEnabled = repeats.PracticeSymbols.Count > 0;
+        var pin = Ui.TextButton("Pin to Quick Practice", async (_, _) => await PinDifficultAsync());
+        column.Children.Add(Ui.Row(8, practice, pin));
+
+        if (repeats.Confused.Count > 0)
+        {
+            column.Children.Add(ConfusedPairs());
+        }
+
         column.Children.Add(MarkedCardsSection(column));
         column.Children.Add(OftenMissedSection(column));
     }

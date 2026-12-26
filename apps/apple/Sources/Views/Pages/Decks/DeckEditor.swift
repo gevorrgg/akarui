@@ -1,21 +1,27 @@
 import SwiftUI
 
-/// Makes or changes a deck of the learner's own: its name, description and kanji. Kanji are typed
-/// or pasted; the engine keeps each known kanji once and drops anything else.
+/// A lesson stays in the script in which it was created. The engine parses the pasted text.
 struct DeckEditor: View {
     /// What the learner types into the editor.
-    struct Fields {
+    struct Fields: Identifiable {
+        let id = UUID()
+        let script: String
+        let editor: LessonEditorText
         var name = ""
         var description = ""
-        /// The kanji, one after another, as typed.
         var symbols = ""
 
-        init() {}
+        init(in library: DeckLibrary) {
+            script = library.script
+            editor = library.editor
+        }
 
         init(of deck: DeckDetail) {
+            script = deck.script
+            editor = deck.editor
             name = deck.name
             description = deck.description
-            symbols = deck.kanji.map(\.symbol).joined()
+            symbols = deck.kanji.map(\.symbol).joined(separator: deck.isKana ? " " : "")
         }
 
         var trimmed: Fields {
@@ -27,7 +33,7 @@ struct DeckEditor: View {
 
         /// The fields as the engine's `deck.create` and `deck.save` take them.
         var engineRequest: [String: JSONValue] {
-            ["name": .string(name), "description": .string(description), "symbols": .string(symbols)]
+            ["script": .string(script), "name": .string(name), "description": .string(description), "symbols": .string(symbols)]
         }
     }
 
@@ -78,15 +84,22 @@ struct DeckEditor: View {
         Form {
             Section {
                 TextField("Name", text: $fields.name)
+                    .accessibilityIdentifier("lesson-name")
                 TextField("Description", text: $fields.description, prompt: Text("Optional"))
             }
 
             Section {
-                TextField("Kanji", text: $fields.symbols, prompt: Text("Type or paste kanji"), axis: .vertical)
+                TextField(fields.editor.label, text: $fields.symbols, prompt: Text(fields.editor.placeholder), axis: .vertical)
+                    .accessibilityLabel(fields.editor.label)
+                    .accessibilityIdentifier("lesson-symbols")
                     .lineLimit(3...8)
                     .font(.title3)
+            } header: {
+                #if os(iOS)
+                Text(fields.editor.label)
+                #endif
             } footer: {
-                Text("Only kanji are kept, each once. Progress with them is shared with every other lesson.")
+                Text(fields.editor.hint)
                     .foregroundStyle(.secondary)
             }
         }

@@ -31,7 +31,7 @@ function createShares(shares: Partial<Record<Category, number>>): Record<Categor
 }
 
 describe('a session', () => {
-  test('starts with cards of new characters, then asks about them', () => {
+  test('starts writing the new character immediately after its card', () => {
     const learner = createLearner();
     const options = { library, learner, profile: createProfile({}), random: new RandomSource(3), hasAudio: true, getNow: () => START };
     const session = new Session(options);
@@ -46,7 +46,7 @@ describe('a session', () => {
 
     expect(learner.introducedSymbols).toEqual(session.introducedCharacters.map(({ symbol }) => symbol));
 
-    expect(step).toMatchObject({ kind: 'question', exercise: { id: 'kanji-meaning' } });
+    expect(step).toMatchObject({ kind: 'question', introductionCheck: 'guided', exercise: { id: 'trace' } });
   });
 
   test('a kind with a share of 0% stays out, and a large share brings its kind in', () => {
@@ -71,6 +71,11 @@ describe('a session', () => {
 
     for (let step = session.getNextStep(); step.kind !== 'end'; step = session.getNextStep()) {
       if (step.kind !== 'question') {
+        continue;
+      }
+
+      if (step.introductionCheck) {
+        session.recordAnswer(step, evaluateAnswer(step.question, getPerfectAnswer(step.question)), 'good', 5000);
         continue;
       }
 

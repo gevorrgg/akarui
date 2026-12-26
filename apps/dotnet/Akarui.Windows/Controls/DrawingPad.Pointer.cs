@@ -76,6 +76,13 @@ public sealed partial class DrawingPad
 
         livePoints.Add(roundedPoint);
         liveInk!.Points.Add(new Point(roundedPoint.X, roundedPoint.Y));
+
+        if (livePoints.Count > 2)
+        {
+            var index = livePoints.Count - 2;
+            var pointOnScreen = InkPreview.At(livePoints, index);
+            liveInk.Points[index] = new Point(pointOnScreen.X, pointOnScreen.Y);
+        }
     }
 
     private async void EndStroke(object sender, PointerRoutedEventArgs args)

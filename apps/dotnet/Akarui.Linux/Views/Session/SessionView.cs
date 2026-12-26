@@ -18,6 +18,7 @@ public sealed partial class SessionView : AppView
 
     private readonly IReadOnlyList<string>? onlySymbols;
     private readonly SessionFocus? focus;
+    private readonly string sourcePage;
     private readonly StudySession session;
     private readonly Gtk.ProgressBar progressBar = Gtk.ProgressBar.New();
     private readonly Gtk.Label progressLabel = Gtk.Label.New("");
@@ -30,10 +31,11 @@ public sealed partial class SessionView : AppView
     private Gtk.Button? giveUpButton;
     private bool isWorking;
 
-    public SessionView(AppState app, INavigator navigator, IReadOnlyList<string>? onlySymbols, SessionFocus? focus = null) : base(app, navigator)
+    public SessionView(AppState app, INavigator navigator, IReadOnlyList<string>? onlySymbols, SessionFocus? focus = null, string sourcePage = "learn") : base(app, navigator)
     {
         this.onlySymbols = onlySymbols;
         this.focus = focus;
+        this.sourcePage = sourcePage;
         session = new StudySession(app.Engine);
         BuildLayout();
     }
@@ -84,7 +86,7 @@ public sealed partial class SessionView : AppView
     {
         ShowMessage("Getting ready…");
         var step = await session.StartAsync(onlySymbols, focus);
-        ShowStep(step);
+        await ShowStepAsync(step);
     }
 
     public override void Leave()
@@ -96,7 +98,7 @@ public sealed partial class SessionView : AppView
     // Steps
 
     /// <summary>Shows the step the engine chose: a new character or word, a question or the summary. With none of them, the session is over and Learn is shown.</summary>
-    private void ShowStep(SessionStep step)
+    private async Task ShowStepAsync(SessionStep step)
     {
         questionView?.Stop();
         questionView = null;
@@ -120,11 +122,17 @@ public sealed partial class SessionView : AppView
         }
         else if (step.IsSummary)
         {
+            // Cards and Lessons can open directly from here, before Learn is next shown.
+            if (App.Settings.Study.FollowsKanaCourse)
+            {
+                await App.ReloadSettingsAsync();
+            }
+
             ShowSummary(step.Summary!);
         }
         else
         {
-            Navigator.ShowLearn();
+            Navigator.ShowPageNamed(sourcePage);
         }
 
         stepArea.GetVadjustment()?.SetValue(0);
@@ -221,12 +229,12 @@ public sealed partial class SessionView : AppView
 
     private async Task ContinueAsync(bool wasRight = false)
     {
-        ShowStep(await session.ContinueAsync(wasRight));
+        await ShowStepAsync(await session.ContinueAsync(wasRight));
     }
 
     private async Task MarkAsKnownAsync()
     {
-        ShowStep(await session.MarkAsKnownAsync());
+        await ShowStepAsync(await session.MarkAsKnownAsync());
     }
 
     /// <summary>A question with "I don’t know" below it; the question view reports the answer.</summary>
@@ -305,12 +313,12 @@ public sealed partial class SessionView : AppView
 
             if (summary is null)
             {
-                Navigator.ShowLearn();
+                Navigator.ShowPageNamed(sourcePage);
 
                 return;
             }
 
-            ShowStep(summary);
+            await ShowStepAsync(summary);
         });
     }
 

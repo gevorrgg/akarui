@@ -1,64 +1,70 @@
 import SwiftUI
 
-/// The controls above the cards: the choices of script, level and filter, and how many cards are
-/// learned.
-///
-/// - With room (Mac, iPad): glass choices in centred rows that wrap when the window is narrow, as
-///   on Decks, and the count centred under them.
-/// - On iPhone: small menus in one row, the count after them. Three rows of segments left no room
-///   for the cards, the phone on its side least of all.
+/// Filters wrap as centred groups. Compact screens use menus, with the count
+/// and the last exam on their own centred line regardless of the action widths.
 struct CardsControls: View {
     let pageChoices: [PageChoice]
     let cards: BrowseState?
+    let isCurrent: Bool
     let slideTransition: AnyTransition
     let hasRoomForGlassChoices: Bool
 
     var body: some View {
-        if hasRoomForGlassChoices {
-            VStack(alignment: .leading, spacing: 12) {
-                CenteredFlowLayout(spacing: 16, lineSpacing: 12) {
-                    ForEach(pageChoices) { $0.asGlassChoice }
+        VStack(spacing: hasRoomForGlassChoices ? 12 : 6) {
+            CenteredFlowLayout(spacing: hasRoomForGlassChoices ? 16 : 8, lineSpacing: 8) {
+                ForEach(pageChoices) { choice in
+                    if hasRoomForGlassChoices {
+                        choice.asGlassChoice
+                    } else {
+                        choice.asMenu
+                    }
                 }
-                .frame(maxWidth: .infinity)
-
-                slidingCount
-                    .frame(maxWidth: .infinity)
             }
-        } else {
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(pageChoices) { $0.asMenu }
-                    slidingCount
-                        .padding(.leading, 6)
+            ZStack {
+                if let cards {
+                    CardsCountLine(cards: cards, isCurrent: isCurrent)
+                        .id("\(cards.script)|\(cards.level)|\(cards.filter)")
+                        .transition(slideTransition)
                 }
-                .padding(.vertical, 2)
-            }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        }
-    }
-
-    /// The count of another level or filter slides in with its cards; old and new overlap as they pass.
-    private var slidingCount: some View {
-        ZStack(alignment: hasRoomForGlassChoices ? .center : .leading) {
-            if let cards {
-                CardsCountLine(cards: cards)
-                    .id("\(cards.script)|\(cards.level)|\(cards.filter)")
-                    .transition(slideTransition)
             }
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
-/// How many of the level's characters are learned, and how many cards are shown when a filter or
-/// a search leaves some of them out.
+/// Separate whole phrases before wrapping. The divider only belongs to a single line.
 private struct CardsCountLine: View {
     let cards: BrowseState
+    let isCurrent: Bool
 
     var body: some View {
-        if cards.learnedCount != nil, let total = cards.totalCount, total > 0 {
+        if isCurrent, !cards.lastExamText.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    progress
+                    MutedText("·", size: 13).accessibilityHidden(true)
+                    lastExam
+                }
+                .fixedSize()
+                VStack(spacing: 4) {
+                    progress
+                    lastExam
+                }
+            }
+        } else {
+            progress
+        }
+    }
+
+    private var lastExam: some View {
+        MutedText(cards.lastExamText, size: 13).monospacedDigit()
+    }
+
+    @ViewBuilder
+    private var progress: some View {
+        if let learned = cards.learnedCount, let total = cards.totalCount, total > 0 {
             HStack(spacing: 6) {
-                LearnedCountLine(learned: cards.learnedCount, total: total)
+                LearnedCountLine(learned: learned, total: total)
                 if cards.tiles.count != total {
                     MutedText("· \(cards.countText) shown", size: 13)
                 }

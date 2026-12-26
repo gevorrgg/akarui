@@ -4,6 +4,9 @@ import SwiftUI
 /// its kanji with its meaning, how well the learner knows it, and Add to My List.
 struct WordDetails: View {
     @Environment(AppState.self) private var state
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.dismiss) private var dismiss
+    @State private var practiceWords: [String] = []
     @Environment(ReadingState.self) private var reading
     @Environment(\.akarui) private var akarui
     let piece: ReadingPiece
@@ -26,6 +29,12 @@ struct WordDetails: View {
                 WordMeaning(word: word, writtenAs: piece.text)
             }
 
+            if !practiceWords.isEmpty {
+                Button("Practise Word") {
+                    dismiss()
+                    navigator.startSession(focus: SessionFocus(words: practiceWords))
+                }
+            }
             ForEach(piece.kanji, id: \.self) { symbol in
                 KanjiOfWordRow(
                     symbol: symbol,
@@ -84,6 +93,8 @@ struct WordDetails: View {
     private func loadDetails() async {
         if let id = piece.vocabularyId, let library = reading.library {
             word = try? await library.vocabulary(id: id)
+            let arguments = ["words": JSONValue([word?.lemma ?? piece.text])]
+            practiceWords = (try? await state.engine.send("reading.practice", arguments, as: PracticeWords.self))?.words ?? []
         }
 
         for symbol in piece.kanji {

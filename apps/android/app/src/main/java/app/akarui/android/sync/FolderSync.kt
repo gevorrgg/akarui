@@ -7,6 +7,8 @@ import app.akarui.android.engine.EngineConnection
 import app.akarui.android.protocol.SyncResult
 import app.akarui.android.protocol.arguments
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -16,16 +18,29 @@ import java.io.IOException
  * Akarui reads the others' files, lets the engine merge them, and writes its own file back.
  */
 class FolderSync(private val context: Context) {
-    suspend fun sync(engine: EngineConnection, folderAddress: String, deviceId: String): SyncResult {
-        val folder = openFolder(folderAddress)
+    private val syncLock = Mutex()
+
+    /** The foreground and background must not publish to the same staging file concurrently. */
+    suspend fun sync(
+        engine: EngineConnection,
+        folderAddress: String,
+        deviceId: String,
+        onProgressChanged: suspend () -> Unit,
+    ): SyncResult = syncLock.withLock {
+        val folder = withContext(Dispatchers.IO) { openFolder(folderAddress) }
         val ownFileName = "$deviceId$FILE_SUFFIX"
         val otherDeviceTexts = withContext(Dispatchers.IO) { readOtherDeviceFiles(folder, ownFileName) }
 
         val result = engine.send("sync.merge", arguments("texts" to otherDeviceTexts), SyncResult.serializer())
 
+        // The local merge is saved even if the provider cannot publish this device's file.
+        if (result.hasChanges) {
+            onProgressChanged()
+        }
+
         withContext(Dispatchers.IO) { writeOwnFile(folder, ownFileName, result.deviceFileText) }
 
-        return result
+        result
     }
 
     private fun openFolder(folderAddress: String): DocumentFile {
@@ -64,19 +79,22 @@ class FolderSync(private val context: Context) {
         return stream.bufferedReader().use { it.readText() }
     }
 
-    /** Writes a new file and only then removes the old one, so a cut-off write never loses the last copy. */
     private fun writeOwnFile(folder: DocumentFile, ownFileName: String, text: String) {
-        val temporaryName = "$ownFileName.writing"
-        folder.findFile(temporaryName)?.delete()
+        publishSyncFile(ownFileName, find = { name -> folder.findFile(name)?.let(::ProviderDocument) }) { name ->
+            val temporaryFile = folder.createFile("application/json", name)
+                ?: throw IOException("Akarui cannot create a file in the sync folder.")
 
-        val temporaryFile = folder.createFile("application/json", temporaryName)
-            ?: throw IOException("Akarui cannot write to the sync folder.")
+            context.contentResolver.openOutputStream(temporaryFile.uri, "wt")?.bufferedWriter()?.use { it.write(text) }
+                ?: throw IOException("Akarui cannot write to the sync folder.")
 
-        context.contentResolver.openOutputStream(temporaryFile.uri, "wt")?.bufferedWriter()?.use { it.write(text) }
-            ?: throw IOException("Akarui cannot write to the sync folder.")
+            ProviderDocument(temporaryFile)
+        }
+    }
 
-        folder.findFile(ownFileName)?.delete()
-        temporaryFile.renameTo(ownFileName)
+    private class ProviderDocument(private val file: DocumentFile) : SyncDocument {
+        override val name: String? get() = file.name
+        override fun renameTo(name: String) = file.renameTo(name)
+        override fun delete() = file.delete()
     }
 
     companion object {

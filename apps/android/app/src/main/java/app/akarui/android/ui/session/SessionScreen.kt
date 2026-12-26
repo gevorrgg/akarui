@@ -9,17 +9,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -44,14 +43,11 @@ import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
 import app.akarui.android.protocol.SessionStep
 import app.akarui.android.protocol.SessionFocus
-import app.akarui.android.protocol.SessionSummary
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.CharacterCard
 import app.akarui.android.ui.components.FoldSplit
-import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.currentFold
-import app.akarui.android.ui.components.JapaneseText
 import app.akarui.android.ui.components.LinkButton
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.PrimaryButton
@@ -81,25 +77,26 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
             val summary = session.close()
 
             if (summary == null) {
-                navigator.showLearn()
+                navigator.finishSession()
             }
         }
     }
 
     // Back ends the session the same way as the close button, so the engine can still sum it up;
-    // on a summary it goes back to Learn.
+    // on a summary it goes back to the page the session came from.
     BackHandler {
-        if (session.step?.isSummary == true) navigator.showLearn() else close()
+        if (session.step?.isSummary == true) navigator.finishSession() else close()
     }
 
     val fold = currentFold()
     val step = session.step
 
-    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+        val answerMaxHeight = maxHeight * 0.55f
         when {
             step == null -> Column(Modifier.fillMaxSize()) {
                 TopBar(null, onClose = ::close)
-                CenteredMessage("Getting ready…")
+                CenteredMessage(session.failure ?: "Getting ready…")
             }
 
             // On a half-opened foldable the step takes one half and the answers the other, so
@@ -109,13 +106,13 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
                 modifier = Modifier.fillMaxSize(),
                 first = {
                     Column(Modifier.fillMaxSize()) {
-                        TopBar(step, onClose = ::close)
+                        TopBar(step, onClose = { if (step.isSummary) navigator.finishSession() else close() })
                         StepArea(state, navigator, session, step, Modifier.weight(1f))
                     }
                 },
                 second = {
                     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.widthIn(max = ContentWidth)) {
+                        Column(Modifier.widthIn(max = ContentWidth)) {
                             AnswerBar(state, navigator, session, step)
                         }
                     }
@@ -123,11 +120,11 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
             )
 
             else -> Column(Modifier.fillMaxSize()) {
-                TopBar(step, onClose = ::close)
+                TopBar(step, onClose = { if (step.isSummary) navigator.finishSession() else close() })
                 StepArea(state, navigator, session, step, Modifier.weight(1f))
 
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.widthIn(max = ContentWidth)) {
+                    Column(Modifier.widthIn(max = ContentWidth).heightIn(max = answerMaxHeight).verticalScroll(rememberScrollState())) {
                         AnswerBar(state, navigator, session, step)
                     }
                 }
@@ -202,13 +199,13 @@ private fun StepContent(state: AppState, navigator: Navigator, session: SessionC
     when {
         step.isIntroduction && step.card != null -> CharacterCard(step.card, speak)
 
-        step.isWordIntroduction && step.word != null -> WordCard(step.word, speak)
+        step.isWordIntroduction && step.word != null -> WordCard(step.word, speak, openCharacter = navigator::openCharacter)
 
         step.isQuestion -> QuestionHost(state, step, session)
 
-        step.isSummary && step.summary != null -> Summary(step.summary, navigator)
+        step.isSummary && step.summary != null -> SessionResults(state, step.summary, navigator)
 
-        else -> LaunchedEffect(step) { navigator.showLearn() }
+        else -> LaunchedEffect(step) { navigator.finishSession() }
     }
 }
 
@@ -240,63 +237,11 @@ private fun AnswerBar(state: AppState, navigator: Navigator, session: SessionCon
         }
 
         step.isSummary -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            PrimaryButton("Done", onClick = navigator::showLearn)
+            PrimaryButton("Done", onClick = navigator::finishSession)
         }
     }
 
     session.failure?.let { failure ->
         MutedText(failure, Modifier.fillMaxWidth().padding(top = 6.dp), fontSize = 13.sp, textAlign = TextAlign.Center)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Summary(summary: SessionSummary, navigator: Navigator) {
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Title(summary.title, textAlign = TextAlign.Center)
-        MutedText(summary.text, textAlign = TextAlign.Center)
-
-        SymbolGroup("New", summary.newSymbols, navigator)
-        WordGroup(summary.newWords)
-        SymbolGroup("To look at again", summary.missedSymbols, navigator)
-
-        if (summary.categories.isNotEmpty()) {
-            Heading("By kind of question")
-
-            for (category in summary.categories) {
-                MutedText("${category.name}: ${category.rightCount} of ${category.answerCount}")
-            }
-        }
-    }
-}
-
-/** The words met for the first time. Nothing when there are none. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WordGroup(words: List<String>) {
-    if (words.isEmpty()) {
-        return
-    }
-
-    Heading("New words")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)) {
-        for (word in words) {
-            JapaneseText(word, fontSize = 24.sp)
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SymbolGroup(title: String, symbols: List<String>, navigator: Navigator) {
-    if (symbols.isEmpty()) {
-        return
-    }
-
-    Heading(title)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (symbol in symbols) {
-            JapaneseText(symbol, fontSize = 36.sp, modifier = Modifier.clickable { navigator.openCharacter(symbol) })
-        }
     }
 }

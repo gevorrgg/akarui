@@ -9,7 +9,13 @@ final class ReadingState {
     private(set) var library: ReadingLibrary?
     private(set) var history: ReadingHistory?
     private(set) var profile = ReaderProfile.empty
-    private(set) var recent: [ReadingHistory.Entry] = []
+    private(set) var knownWords: Set<String> = []
+    var completionText: String {
+        let entries = historySnapshot.newestFirst
+        let read = entries.filter { $0.finishedAt != nil }.count
+        return "\(read) read · \(entries.count - read) in progress"
+    }
+    private(set) var historySnapshot = ReadingHistory.Snapshot()
     private(set) var categories: [ReadingCategory] = []
     private(set) var textCount = 0
     private(set) var problem: String?
@@ -39,6 +45,7 @@ final class ReadingState {
             return
         }
 
+        knownWords = Set(result.knownWords ?? [])
         profile = ReaderProfile(
             strengths: Dictionary(result.characters.map { ($0.symbol, $0.strength) }, uniquingKeysWith: max),
             strongStrength: result.strongStrength
@@ -46,7 +53,7 @@ final class ReadingState {
     }
 
     func reloadHistory() async {
-        recent = await history?.recent(limit: 200) ?? []
+        historySnapshot = await history?.snapshot() ?? ReadingHistory.Snapshot()
         historyVersion += 1
     }
 
@@ -65,7 +72,7 @@ final class ReadingState {
     }
 
     func entry(_ uid: String) -> ReadingHistory.Entry? {
-        recent.first { $0.uid == uid }
+        historySnapshot.byUid[uid]
     }
 
     func categoryName(_ id: String?) -> String? {

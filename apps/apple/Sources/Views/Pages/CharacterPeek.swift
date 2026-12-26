@@ -363,6 +363,8 @@ private struct DeckPeekCard: View {
                 CenteredFlowLayout(spacing: 6, lineSpacing: 6) {
                     ForEach(detail.kanji.prefix(Self.shownKanji)) { kanji in
                         JapaneseText(kanji.symbol, size: 24)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                             .frame(width: 40, height: 40)
                             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(akarui.colors.page.opacity(0.6)))
                             .overlay {
@@ -407,7 +409,7 @@ private struct DeckPeekCard: View {
     }
 
     private func summary(of detail: DeckDetail) -> String {
-        var parts = [detail.count == 1 ? "1 kanji" : "\(detail.count) kanji"]
+        var parts = [detail.countText ?? "\(detail.count) kanji"]
 
         if detail.count > Self.shownKanji {
             parts[0] += " (\(detail.count - Self.shownKanji) more)"

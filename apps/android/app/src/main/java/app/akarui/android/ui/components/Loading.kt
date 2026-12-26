@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.CancellationException
 
 /** What a page has loaded from the engine: nothing yet, the data, or what went wrong. */
 sealed interface Loaded<out Value> {
@@ -24,6 +25,8 @@ fun <Value> rememberLoaded(vararg keys: Any?, load: suspend () -> Value): Mutabl
     LaunchedEffect(*keys) {
         loaded.value = try {
             Loaded.Ready(load())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             Loaded.Failed(error.message ?: error.toString())
         }

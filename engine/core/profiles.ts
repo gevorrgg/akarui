@@ -31,6 +31,7 @@ export interface TrainingProfile {
 }
 
 export const DEFAULT_PROFILE_ID = 'smart';
+export const MY_LIST_ID = 'my-list';
 
 function createShares(shares: Partial<Record<Category, number>>): Record<Category, number> {
   const entries = ALL_CATEGORIES.map(category => [category, shares[category] ?? 0]);

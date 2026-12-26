@@ -56,7 +56,7 @@ public static class CharacterCardView
 
         column.Children.Add(CreateSymbolOrPicture(card, theme));
 
-        if (card.ShowsMeaning && card.Meaning != "")
+        if (card.ShowsSeparateMeaning)
         {
             var meaning = Ui.Text(card.Meaning, theme, Ui.TitleSize);
             meaning.HorizontalAlignment = HorizontalAlignment.Center;
@@ -125,27 +125,13 @@ public static class CharacterCardView
         return symbol;
     }
 
-    private static Grid CreateKanaLine(KanaPresentation kana, CardPresentation card, AppState app)
+    private static StackPanel CreateKanaLine(KanaPresentation kana, CardPresentation card, AppState app)
     {
-        var theme = app.Theme;
-        var line = new Grid { ColumnSpacing = 12, HorizontalAlignment = HorizontalAlignment.Center };
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var romaji = Ui.Text(kana.Romaji, theme, Ui.TitleSize);
+        var romaji = Ui.Text(kana.Romaji, app.Theme, Ui.TitleSize);
         romaji.VerticalAlignment = VerticalAlignment.Center;
-        var counterpart = Ui.Muted($"{kana.CounterpartLabel} {kana.Counterpart}", theme);
-        counterpart.VerticalAlignment = VerticalAlignment.Center;
         var speaker = SpeakerButton(card.MainSound, $"Play {kana.Romaji}", app);
 
-        Grid.SetColumn(counterpart, 1);
-        Grid.SetColumn(speaker, 2);
-        line.Children.Add(romaji);
-        line.Children.Add(counterpart);
-        line.Children.Add(speaker);
-
-        return line;
+        return Ui.Centered(Ui.Row(12, romaji, speaker));
     }
 
     /// <summary>"On'yomi  ニチ  nichi  ▶" — the okurigana of a kun'yomi in a lighter colour.</summary>

@@ -14,8 +14,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "3.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "3.1.0"
+    CURRENT_PROJECT_VERSION: "2"
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -117,11 +117,15 @@ targets:
     dependencies:
       - target: Akarui-iOS
 
-  # The Mac Settings window: ⌘, its panes, the pane it reopens on, and settings kept after a relaunch.
+  # Mac settings and study flows. The writing test drags between the ends of real kana strokes.
   AkaruiMacUITests:
     type: bundle.ui-testing
     platform: macOS
-    sources: [MacUITests]
+    sources:
+      - path: MacUITests
+      - path: Sources/Core/SvgPath.swift
+      - path: ../../public/content/kana.json
+        buildPhase: resources
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

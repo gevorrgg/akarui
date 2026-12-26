@@ -118,7 +118,7 @@ data class ReadingDocument(
 )
 
 /** What the learner knows, from the engine (`reading.profile`). */
-data class ReaderProfile(val strengths: Map<String, Double>, val strongStrength: Double) {
+data class ReaderProfile(val strengths: Map<String, Double>, val strongStrength: Double, val knownWords: Set<String> = emptySet()) {
     fun isStrong(symbol: String): Boolean = (strengths[symbol] ?: 0.0) >= strongStrength
 
     /** 1 for a learned kanji, a share of that while it is being learned, 0 for one never met. */

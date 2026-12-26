@@ -1,11 +1,12 @@
 /** The learner's settings and session types (profiles), and the exercises a session may use. */
 import { ALL_CATEGORIES, CATEGORY_DESCRIPTIONS, CATEGORY_NAMES } from '../../core/categories.ts';
-import { createProfile, isBuiltInProfile, type TrainingProfile } from '../../core/profiles.ts';
+import { createBuiltInProfiles, createProfile, isBuiltInProfile, type TrainingProfile } from '../../core/profiles.ts';
 import { ALL_SKILLS } from '../../core/skills.ts';
 import type { Settings } from '../../core/settings.ts';
 import { SKILL_NAMES } from '../../core/skills.ts';
 import { ALL_EXERCISES } from '../../exercises/index.ts';
 import { isCoreExercise } from '../../training/learningPlan.ts';
+import { advanceStudyRoute } from '../../training/studyRoute.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readString } from '../requests.ts';
@@ -71,7 +72,15 @@ function changeSetting(context: EngineContext, request: EngineRequest): unknown 
     throw new EngineFailure('invalid-request', problem);
   }
 
-  learner.changeSettings(group, { [key]: value } as Partial<Settings[typeof group]>);
+  // A deliberate choice on Learn ends automatic progression without granting any credit.
+  // Library selection is a separate, read-only request and never comes through here.
+  const choosesScript = group === 'study' && key === 'script';
+  const changes = choosesScript ? { script: value, followsKanaCourse: false } : { [key]: value };
+  learner.changeSettings(group, changes as Partial<Settings[typeof group]>);
+  if (group === 'study' && key === 'kanaGroups') {
+    advanceStudyRoute(learner);
+  }
+
   const affectsLoadedContent = group === 'study' && key === 'levels';
 
   if (affectsLoadedContent) {
@@ -112,10 +121,14 @@ function activateProfile(context: EngineContext, request: EngineRequest): unknow
 
 function getProfile(context: EngineContext, request: EngineRequest): unknown {
   const profile = findProfile(context, readString(request, 'id'));
+  // Built-in types can be edited. Custom types have no fixed preset, so use the balanced starting mix.
+  const original = createBuiltInProfiles().find(preset => preset.id === profile.id);
+  const { recallShare, categoryShares } = original ?? createProfile({});
 
   return {
     profile,
-    isBuiltIn: isBuiltInProfile(profile.id),
+    isBuiltIn: original !== undefined,
+    recommended: { recallShare, categoryShares },
     categories: ALL_CATEGORIES.map(category => ({ value: category, label: CATEGORY_NAMES[category], description: CATEGORY_DESCRIPTIONS[category] })),
     skills: Object.entries(SKILL_NAMES).map(([value, label]) => ({ value, label })),
     choices: PROFILE_CHOICES,
@@ -136,7 +149,7 @@ function saveProfile(context: EngineContext, request: EngineRequest): unknown {
 
   profile.name = profile.name.trim();
   profile.customSymbols = (profile.customSymbols.match(KANJI) ?? []).join('');
-  learner.saveProfile(profile);
+  learner.saveProfile(profile, context.now);
 
   return { profile };
 }
@@ -154,7 +167,7 @@ function copyProfile(context: EngineContext, request: EngineRequest): unknown {
 
   const name = `${original.name} copy`.slice(0, MAXIMUM_NAME_LENGTH);
   const copy = createProfile({ ...original, id, name, description: 'Your own mix' });
-  learner.saveProfile(copy);
+  learner.saveProfile(copy, context.now);
   learner.activateProfile(copy.id);
 
   return { ...(describeProfiles(context) as object), profile: copy };
@@ -165,8 +178,9 @@ function isWholeNumberIn(value: unknown, minimum: number, maximum: number): bool
 }
 
 /** Rejects a session type no session could follow, so a bug in an app cannot store one. */
-export function findProfileProblem(profile: TrainingProfile): string | null {
+export function findProfileProblem(profile: TrainingProfile, allowRetiredExercises = false): string | null {
   const exerciseIds = new Set(ALL_EXERCISES.map(exercise => exercise.id));
+  const acceptsExercise = (id: string) => typeof id === 'string' && (allowRetiredExercises || exerciseIds.has(id));
   const shares = ALL_CATEGORIES.map(category => profile.categoryShares?.[category]);
   const hasKnownCategories = Object.keys(profile.categoryShares ?? {}).every(category => (ALL_CATEGORIES as string[]).includes(category));
 
@@ -210,19 +224,19 @@ export function findProfileProblem(profile: TrainingProfile): string | null {
 
   const disabledIds = profile.disabledExerciseIds;
 
-  if (!Array.isArray(disabledIds) || !disabledIds.every(id => exerciseIds.has(id))) {
+  if (!Array.isArray(disabledIds) || !disabledIds.every(acceptsExercise)) {
     return 'Some exercises are not ones the engine knows.';
   }
 
   const frequencies = Object.entries(profile.exerciseFrequencies ?? {});
 
-  if (!frequencies.every(([id, frequency]) => exerciseIds.has(id) && FREQUENCIES.includes(frequency))) {
+  if (!frequencies.every(([id, frequency]) => acceptsExercise(id) && FREQUENCIES.includes(frequency))) {
     return 'An exercise comes rarely, normally or often.';
   }
 
   const exactCounts = Object.entries(profile.exactQuestionCounts ?? {});
 
-  if (!exactCounts.every(([id, count]) => exerciseIds.has(id) && isWholeNumberIn(count, 0, MAXIMUM_EXACT_COUNT))) {
+  if (!exactCounts.every(([id, count]) => acceptsExercise(id) && isWholeNumberIn(count, 0, MAXIMUM_EXACT_COUNT))) {
     return `An exercise can always be included 0 to ${MAXIMUM_EXACT_COUNT} times.`;
   }
 
@@ -237,12 +251,7 @@ function deleteProfile(context: EngineContext, request: EngineRequest): unknown 
     throw new EngineFailure('invalid-request', 'Built-in session types cannot be deleted.');
   }
 
-  learner.deleteProfile(id);
-  const isDeletedProfileActive = learner.activeProfile.id === id;
-
-  if (isDeletedProfileActive) {
-    learner.activateProfile(learner.profiles[0].id);
-  }
+  learner.deleteProfile(id, context.now);
 
   return describeProfiles(context);
 }

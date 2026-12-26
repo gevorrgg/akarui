@@ -63,7 +63,7 @@ public static class CharacterCardView
 
         column.Append(CreateSymbolOrPicture(card, theme));
 
-        if (card.ShowsMeaning && card.Meaning != "")
+        if (card.ShowsSeparateMeaning)
         {
             column.Append(Ui.Centered(Ui.Text(card.Meaning, "title-text")));
         }
@@ -131,13 +131,11 @@ public static class CharacterCardView
     private static Gtk.Box CreateKanaLine(KanaPresentation kana, CardPresentation card, AppState app)
     {
         var romaji = Ui.Text(kana.Romaji, "title-text");
-        var counterpart = Ui.Muted($"{kana.CounterpartLabel} {kana.Counterpart}");
         var speaker = SpeakerButton(card.MainSound, $"Play {kana.Romaji}", app);
 
-        var line = Ui.Row(12, romaji, counterpart, speaker);
+        var line = Ui.Row(12, romaji, speaker);
         line.SetHalign(Gtk.Align.Center);
         romaji.SetValign(Gtk.Align.Center);
-        counterpart.SetValign(Gtk.Align.Center);
 
         return line;
     }

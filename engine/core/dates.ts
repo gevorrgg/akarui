@@ -10,6 +10,13 @@ export function toDayKey(timestamp: number): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** Number local calendar dates on a uniform scale so even a 23- or 25-hour day counts as one. */
+export function getLocalDayNumber(timestamp: number): number {
+  const date = new Date(timestamp);
+
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY;
+}
+
 /** Noon avoids the hour that disappears or repeats when clocks change. */
 export function getDaysBefore(timestamp: number, dayCount: number): Date {
   const date = new Date(timestamp);
@@ -45,19 +52,23 @@ export function formatDuration(milliseconds: number): string {
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
 }
 
-export function formatInterval(milliseconds: number): string {
-  const days = milliseconds / DAY;
+export function formatNextReview(now: number, nextReviewAt: number): string {
+  if (nextReviewAt <= now) {
+    return 'due now';
+  }
 
-  if (days < 1) {
+  const days = getLocalDayNumber(nextReviewAt) - getLocalDayNumber(now);
+
+  if (days === 0) {
     return 'later today';
   }
 
-  if (days < 1.5) {
+  if (days === 1) {
     return 'tomorrow';
   }
 
   if (days < 45) {
-    return `in ${Math.round(days)} days`;
+    return `in ${days} days`;
   }
 
   if (days < 365) {

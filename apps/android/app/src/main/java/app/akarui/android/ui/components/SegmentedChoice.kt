@@ -27,9 +27,20 @@ import app.akarui.android.ui.theme.Radius
  */
 @Composable
 fun SegmentedChoice(choices: List<Choice>, chosenValue: String, onChoose: (String) -> Unit, modifier: Modifier = Modifier) {
+    SegmentedTrack(choices, chosenValue, onChoose, modifier.horizontalScroll(rememberScrollState()))
+}
+
+/** The track without a scrolling viewport, so a library can measure its natural width first. */
+@Composable
+internal fun SegmentedTrack(
+    choices: List<Choice>,
+    chosenValue: String,
+    onChoose: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     Row(
         modifier = modifier
-            .horizontalScroll(rememberScrollState())
             .background(Akarui.colors.ink.copy(alpha = 0.06f), RoundedCornerShape(Radius.control + 3.dp))
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -42,7 +53,7 @@ fun SegmentedChoice(choices: List<Choice>, chosenValue: String, onChoose: (Strin
             Box(
                 modifier = Modifier
                     .then(if (isChosen) Modifier.shadow(2.dp, shape).background(chosenFill, shape) else Modifier)
-                    .clickable(role = Role.RadioButton) { onChoose(choice.valueText) }
+                    .clickable(enabled = enabled, role = Role.RadioButton) { onChoose(choice.valueText) }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Text(

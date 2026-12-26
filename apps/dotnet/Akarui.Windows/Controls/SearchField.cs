@@ -17,6 +17,7 @@ public sealed class SearchField : UserControl
     private const double FieldHeight = 38;
 
     private readonly Theme theme;
+    private string fullPlaceholder;
     private readonly TextBox textBox;
     private readonly FontIcon magnifier = Ui.Icon(Glyphs.Search, 15);
     /// <summary>Drawn over the field, so that a thicker line on focus moves nothing.</summary>
@@ -25,17 +26,43 @@ public sealed class SearchField : UserControl
     public SearchField(string name, string placeholder, Theme theme)
     {
         this.theme = theme;
+        fullPlaceholder = placeholder;
         textBox = CreateTextBox(name, placeholder);
         Content = CreateLayout();
         IsTabStop = false;
+        SizeChanged += (_, _) => ShowPlaceholder();
         ShowFocus(isFocused: false);
     }
 
-    public string Text => textBox.Text;
+    public string Text
+    {
+        get => textBox.Text;
+        set => textBox.Text = value;
+    }
+
+    /// <summary>Change what is being searched without replacing the field or moving the header.</summary>
+    public void Reset(string placeholder)
+    {
+        fullPlaceholder = placeholder;
+        ShowPlaceholder();
+        textBox.Text = "";
+    }
 
     public event Action<string>? Changed;
 
-    public void FocusText() => textBox.Focus(FocusState.Keyboard);
+    internal event Action? Opened;
+
+    public void FocusText()
+    {
+        if (Visibility == Visibility.Collapsed)
+        {
+            Visibility = Visibility.Visible;
+            Opened?.Invoke();
+        }
+        textBox.Focus(FocusState.Keyboard);
+    }
+
+    private void ShowPlaceholder() => textBox.PlaceholderText = ActualWidth < 280 ? "Search" : fullPlaceholder;
 
     private Grid CreateLayout()
     {

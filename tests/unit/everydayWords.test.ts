@@ -75,7 +75,7 @@ describe('everyday words', () => {
     const sentences = questions.flatMap(question => 'prompt' in question && question.prompt.kind === 'sentence' ? [question.prompt.segments] : []);
 
     expect(labels.length).toBeGreaterThan(0);
-    expect(labels.every(options => new Set(options).size === options.length)).toBe(true);
+    expect(labels.every(options => options.length === 4 && new Set(options).size === 4)).toBe(true);
     expect(sentences.length).toBeGreaterThan(0);
     expect(sentences.every(segments => segments.some(({ isTarget, text }) => isTarget && text === '＿＿'))).toBe(true);
   });

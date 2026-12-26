@@ -41,10 +41,14 @@ sealed interface StartupState {
  * What every screen shares: the engine, the saved progress, the settings, speech and sync. One
  * per app, made by [AkaruiApplication]. Screens ask the engine through it and observe its flows.
  */
-class AppState(context: Context) {
+class AppState(
+    context: Context,
+    readingHistory: app.akarui.android.reading.ReadingHistory? = null,
+    openDatabase: (Context) -> ProgressDatabase = { ProgressDatabase.open(it) },
+) {
     private val appContext = context.applicationContext
 
-    val database: ProgressDatabase by lazy { ProgressDatabase.open(appContext) }
+    val database: ProgressDatabase by lazy { openDatabase(appContext) }
     val preferences = DevicePreferences(appContext)
     val speech = JapaneseSpeech(appContext)
     val effects = EffectSounds()
@@ -55,7 +59,7 @@ class AppState(context: Context) {
     var launchPage: String? = null
 
     /** The reading library and history, opened the first time Reading is shown. */
-    val reading by lazy { app.akarui.android.reading.ReadingState(appContext) }
+    val reading by lazy { app.akarui.android.reading.ReadingState(appContext, readingHistory) }
     val tokens: DesignTokens by lazy { DesignTokens.load(appContext.assets) }
     private val folderSync = FolderSync(appContext)
 
@@ -71,10 +75,13 @@ class AppState(context: Context) {
     private val settingsFlow = MutableStateFlow<Settings?>(null)
     val settings: StateFlow<Settings?> = settingsFlow.asStateFlow()
 
+    /** Cards and Lessons browse the same script without changing what Start Learning practises. */
+    var libraryScript by mutableStateOf("kanji")
+
     private val appearanceFlow = MutableStateFlow<AkaruiAppearance?>(null)
     val appearance: StateFlow<AkaruiAppearance?> = appearanceFlow.asStateFlow()
 
-    /** Goes up whenever progress changes outside a session (import, sync, erase), so pages reload. */
+    /** Goes up when progress or the automatic course changes, so pages reload. */
     private val progressVersionFlow = MutableStateFlow(0)
     val progressVersion: StateFlow<Int> = progressVersionFlow.asStateFlow()
 
@@ -156,6 +163,9 @@ class AppState(context: Context) {
     }
 
     private fun useSettings(settings: Settings) {
+        if (settingsFlow.value?.study?.script != settings.study.script) {
+            libraryScript = settings.study.script
+        }
         settingsFlow.value = settings
         appearanceFlow.value = createAppearance(settings)
     }
@@ -199,7 +209,7 @@ class AppState(context: Context) {
         return result.values
     }
 
-    /** After an import, an erase or a profile change, settings may differ and every page reloads. */
+    /** The engine can advance the study script as part of a progress change. */
     suspend fun reloadAfterProgressChange() {
         useSettings(readSettings(engine.send("settings")))
         progressVersionFlow.value += 1
@@ -227,12 +237,8 @@ class AppState(context: Context) {
             return null
         }
 
-        val result = folderSync.sync(engine, folder, preferences.deviceId)
+        val result = folderSync.sync(engine, folder, preferences.deviceId, onProgressChanged = ::reloadAfterProgressChange)
         preferences.lastSyncedAt = System.currentTimeMillis()
-
-        if (result.hasChanges) {
-            progressVersionFlow.value += 1
-        }
 
         return result
     }

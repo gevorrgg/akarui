@@ -37,7 +37,7 @@ public sealed class ChoiceView : QuestionView
         Widget.SetSpacing((int)(Theme.Gap * 1.5));
         Widget.Append(promptArea);
 
-        if (question.TimeLimitSeconds is int seconds)
+        if (question.TimeLimitSeconds is int seconds && seconds > 0)
         {
             timeBar = new TimeBar(seconds, async () => await SubmitAsync(Answers.Choice(null)));
             Widget.Append(timeBar.Bar);

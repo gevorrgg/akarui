@@ -8,10 +8,18 @@ import { ALL_EXERCISES } from '../../exercises/index.ts';
 import { evaluateAnswer, evaluateGivingUp } from '../../questions/evaluateAnswer.ts';
 import type { Answer } from '../../questions/types.ts';
 import { suggestRating } from '../../training/answerReviews.ts';
+import { focusedExercises } from '../../training/focusedExercises.ts';
+import { DifficultPractice } from '../../training/DifficultPractice.ts';
+import { Exam } from '../../training/Exam.ts';
+import { WordPractice } from '../../training/WordPractice.ts';
+import { resolvePractice } from './quickPractice.ts';
+import { examOptions, startExam } from './exams.ts';
 import { Session, type QuestionStep } from '../../training/Session.ts';
+import { advanceStudyRoute } from '../../training/studyRoute.ts';
 import type { CommandTable, EngineContext, JudgedAnswer, RunningSession } from '../EngineContext.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readOptionalNumber, readOptionalStrings, readOptionalText } from '../requests.ts';
+import { getKanjiLesson } from './decks.ts';
 import { canBeOverruled, presentFeedback, presentStep, presentSummary } from './sessionPresentation.ts';
 
 const MINIMUM_PRACTICE_QUESTIONS = 6;
@@ -19,6 +27,7 @@ const QUESTIONS_PER_CHOSEN_SYMBOL = 3;
 
 export function createSessionCommands(context: EngineContext): CommandTable {
   return {
+    'exam.options': request => examOptions(context, request),
     'session.start': request => startSession(context, request),
     'session.continue': request => continueSession(context, request),
     'session.mark-known': () => markIntroducedAsKnown(context),
@@ -27,10 +36,38 @@ export function createSessionCommands(context: EngineContext): CommandTable {
   };
 }
 
-function startSession(context: EngineContext, request: EngineRequest): unknown {
+function startSession(context: EngineContext, original: EngineRequest): unknown {
   const learner = context.requireLearner();
-  const symbols = readOptionalStrings(request, 'symbols');
-  const seed = readOptionalNumber(request, 'seed');
+  const seed = readOptionalNumber(original, 'seed');
+  const request = resolvePractice(context, original);
+  const isExam = Boolean(request.exam || request.retake);
+  const session = isExam ? startExam(context, request, seed) : startPractice(context, request, seed);
+  const learnedBefore = new Set(learner.introducedSymbols.filter(symbol => learner.getProgress(symbol)?.learnedAt != null));
+  const automatic = !isExam && !request.quickId && !request.symbols && !request.words && !request.compare
+    && !request.examMistakes && !request.category && !request.exerciseId && request.level === undefined;
+
+  context.drawing = null;
+  context.running = {
+    session, step: session.getNextStep(), judged: null, startedAt: context.now, learnedBefore, automatic,
+    isQuick: Boolean(request.quickId || request.words || request.compare || request.examMistakes),
+  };
+  return presentStep(context, context.running);
+}
+
+function startPractice(context: EngineContext, request: EngineRequest, seed?: number) {
+  const learner = context.requireLearner();
+  const compare = readOptionalStrings(request, 'compare');
+  const words = readOptionalStrings(request, 'words');
+  if (words) context.ensureSymbolsLoaded(words.flatMap(word => [...word]));
+  const symbols = request.examMistakes ? context.lastExam?.missed : compare ?? readOptionalStrings(request, 'symbols');
+  if (request.examMistakes && !symbols?.length) throw new EngineFailure('invalid-request', 'No mistakes to practise.');
+  if (compare) {
+    const [first, second] = compare.map(symbol => context.findCharacter(symbol));
+    if (compare.length !== 2 || first === second || first.script !== second.script) {
+      throw new EngineFailure('invalid-request', 'Compare two different symbols in one script.');
+    }
+    request = { ...request, exerciseId: first.script === 'kanji' ? 'kanji-meaning' : 'kana-romaji' };
+  }
   const profile = focusProfile(context, request);
   const { study } = learner.settings;
   const onlyLevel = readOnlyLevel(request);
@@ -40,23 +77,35 @@ function startSession(context: EngineContext, request: EngineRequest): unknown {
   context.ensureStudyLevelsLoaded(levelsToLoad);
 
   const remainingToday = study.questionsPerDay - learner.getDay(context.now).answerCount;
-  const questionCount = getQuestionCount(profile, remainingToday, symbols);
-  const session = new Session({
+  const direct = request.quickId || request.exerciseId || request.category || words;
+  const questionCount = direct ? profile.questionCount : getQuestionCount(profile, remainingToday, symbols);
+  const options = {
     library: context.library,
     learner,
-    profile,
+    profile: request.quickId && request.category
+      ? focusedExercises(profile, String(request.quickId), scope.script, questionCount, context.hasAudio) : profile,
     random: new RandomSource(seed),
     hasAudio: context.hasAudio,
     onlySymbols: symbols,
+    contrastPair: compare,
+    getKanjiLesson: (symbol: string) => getKanjiLesson(context, symbol),
     onlyLevel,
     includesExtraExercises: request.category !== undefined || request.exerciseId !== undefined,
     getNow: () => context.now,
-  }, questionCount);
+  };
+  if (request.quickId === 'words' || words) return new WordPractice(options, questionCount, words);
 
-  context.drawing = null;
-  context.running = { session, step: session.getNextStep(), judged: null };
+  // Kanji have several pronunciations. Introduce a readable word before asking for its sound,
+  // even when there are no scheduled word reviews or previously introduced words.
+  if (request.quickId === 'listening' && scope.script === 'kanji') {
+    const listening = new WordPractice(options, questionCount, undefined, true);
+    if (listening.progress.totalCount) return listening;
+  }
 
-  return presentStep(context, context.running);
+  if (request.quickId === 'difficult' || request.examMistakes) {
+    return new DifficultPractice(options, questionCount);
+  }
+  return new Session(options, compare ? 6 : questionCount);
 }
 
 /** A JLPT level (5 to 1) or 0 for kanji beyond it, when the session is about that level only. */
@@ -81,11 +130,18 @@ function focusProfile(context: EngineContext, request: EngineRequest): TrainingP
   const profileId = readOptionalText(request, 'profileId');
   const category = readOptionalText(request, 'category');
   const exerciseId = readOptionalText(request, 'exerciseId');
-  const base = profileId ? learner.profiles.find(profile => profile.id === profileId) : learner.activeProfile;
+  const selected = profileId ? learner.profiles.find(profile => profile.id === profileId) : learner.activeProfile;
 
-  if (!base) {
+  if (!selected) {
     throw new EngineFailure('invalid-request', `There is no session type "${profileId}".`);
   }
+
+  const useFamiliar = request.quickId && learner.introducedSymbols.some(symbol =>
+    context.library.find(symbol)?.script === learner.settings.study.script);
+  const base = request.quickId || request.compare || request.examMistakes
+    ? { ...selected, source: useFamiliar ? 'known' as const : 'new-and-known' as const, skipsMastered: false, enabledSkills: [...ALL_SKILLS],
+        customSymbols: '', exactQuestionCounts: {}, questionCount: request.compare ? 6 : selected.questionCount }
+    : selected;
 
   if (request.level !== undefined) {
     // New and known kanji of the level, in the session type's mix; its own list or source does not apply.
@@ -115,6 +171,10 @@ function focusProfile(context: EngineContext, request: EngineRequest): TrainingP
     }
 
     const shares = Object.fromEntries(ALL_CATEGORIES.map(other => [other, other === category ? 100 : 0])) as TrainingProfile['categoryShares'];
+    if (request.quickId === 'characters' && learner.settings.study.script === 'kanji') {
+      shares.recognition = 55;
+      shares.reading = 45;
+    }
     const inCategory = ALL_EXERCISES.filter(exercise => exercise.category === category).map(exercise => exercise.id);
     const allSwitchedOff = inCategory.every(id => base.disabledExerciseIds.includes(id));
     // Recall in a category of its own asks only from memory; elsewhere the session type's mix stays.
@@ -170,6 +230,10 @@ function moveToNextStep(context: EngineContext, running: RunningSession): unknow
   running.judged = null;
   running.step = running.session.getNextStep();
 
+  if (running.step.kind === 'end' && running.automatic) {
+    advanceStudyRoute(context.requireLearner());
+  }
+
   return presentStep(context, running);
 }
 
@@ -190,6 +254,10 @@ function continueSession(context: EngineContext, request: EngineRequest): unknow
 }
 
 function recordAnswer(context: EngineContext, { session }: RunningSession, step: QuestionStep, judged: JudgedAnswer, wasRight: boolean): void {
+  if (session instanceof Exam) {
+    session.score(step, judged);
+    return;
+  }
   const { evaluation, milliseconds } = judged;
 
   if (wasRight && !canBeOverruled(step.question, judged)) {
@@ -197,13 +265,14 @@ function recordAnswer(context: EngineContext, { session }: RunningSession, step:
   }
 
   const rating = suggestRating(context.requireLearner(), step.exercise, evaluation, milliseconds, wasRight);
-  session.recordAnswer(step, evaluation, rating, milliseconds);
+  session.recordAnswer(step, evaluation, rating, milliseconds, judged.hasGivenUp);
 }
 
 function markIntroducedAsKnown(context: EngineContext): unknown {
   const running = context.requireSession();
   const { step, session } = running;
 
+  if (session instanceof Exam) throw new EngineFailure('invalid-request', 'An exam has no introduction.');
   if (step.kind === 'introduction') {
     session.markAsKnown(step.character);
   } else if (step.kind === 'word-introduction') {
@@ -228,9 +297,10 @@ function answerQuestion(context: EngineContext, request: EngineRequest): unknown
   const answer = (request.answer ?? null) as Answer;
   const evaluation = hasGivenUp ? evaluateGivingUp() : evaluateAnswer(step.question, answer);
 
+  if (step.isExam && step.question.kind === 'pairing' && evaluation.score < 1) evaluation.score = 0;
   running.judged = { answer, evaluation, milliseconds, hasGivenUp };
 
-  return presentFeedback(context, running.session, step.question, running.judged);
+  return presentFeedback(context, running.session, step, running.judged);
 }
 
 /** Ends the session early. An answered question still counts. */
@@ -247,12 +317,15 @@ function closeSession(context: EngineContext): unknown {
     recordAnswer(context, running, step, judged, false);
   }
 
-  context.stopEverythingRunning();
+  context.running = null;
+  context.drawing = null;
+  if (session instanceof Exam) return { kind: 'closed' };
+  if (running.automatic) advanceStudyRoute(context.requireLearner());
   const hasAnswers = session.results.length > 0;
   const hasAlreadyEnded = step.kind === 'end';
 
   if (hasAnswers && !hasAlreadyEnded) {
-    return { kind: 'summary', summary: presentSummary(context, session) };
+    return { kind: 'summary', summary: presentSummary(context, session, running) };
   }
 
   return { kind: 'closed' };

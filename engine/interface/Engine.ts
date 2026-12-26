@@ -10,6 +10,7 @@ import { createCharacterCommands } from './commands/characters.ts';
 import { createDeckCommands } from './commands/decks.ts';
 import { createDataCommands } from './commands/data.ts';
 import { createDrawingCommands } from './commands/drawing.ts';
+import { createQuickCommands } from './commands/quickPractice.ts';
 import { createHomeCommands } from './commands/home.ts';
 import { createReadingCommands } from './commands/reading.ts';
 import { createRepeatCommands } from './commands/repeats.ts';
@@ -64,6 +65,7 @@ export class Engine {
 function createAllCommands(context: EngineContext): CommandTable {
   return {
     ...createHomeCommands(context),
+    ...createQuickCommands(context),
     ...createSessionCommands(context),
     ...createDrawingCommands(context),
     ...createCharacterCommands(context),

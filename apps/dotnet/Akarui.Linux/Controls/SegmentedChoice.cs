@@ -26,6 +26,10 @@ public sealed class SegmentedChoice
 
             var value = choice.ValueText;
             button.OnToggled += (_, _) => OnToggled(button, value);
+            button.OnClicked += (_, _) =>
+            {
+                if (NotifyOnReselection) Changed?.Invoke(value);
+            };
             buttons.Add((value, button));
             Widget.Append(button);
         }
@@ -33,11 +37,15 @@ public sealed class SegmentedChoice
 
     public Gtk.Box Widget { get; }
 
+    /// <summary>Learn lets a click on the current alphabet turn an automatic choice into a manual one.</summary>
+    public bool NotifyOnReselection { get; init; }
+
     public event Action<string>? Changed;
 
     private void OnToggled(Gtk.ToggleButton button, string value)
     {
-        var isNewChoice = button.GetActive() && !isUpdating;
+        // Clicked covers both a new choice and a reselection; never report the same click twice.
+        var isNewChoice = button.GetActive() && !isUpdating && !NotifyOnReselection;
 
         if (isNewChoice)
         {

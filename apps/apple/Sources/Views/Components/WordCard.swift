@@ -18,6 +18,13 @@ struct WordCard: View {
                 .foregroundStyle(akarui.colors.ink)
                 .multilineTextAlignment(.center)
 
+            if !word.kanji.isEmpty {
+                WrappingRow(spacing: 14, lineSpacing: 6) {
+                    ForEach(word.kanji, id: \.symbol) { part in
+                        Text("\(part.symbol) · \(part.meaning)").foregroundStyle(.secondary)
+                    }
+                }
+            }
             if let example = word.example {
                 HairlineDivider()
                 Furigana(segments: example.segments, size: 22, wraps: true)

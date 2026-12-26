@@ -159,6 +159,7 @@ function evaluateWordDrawing(question: WordDrawingQuestion, { drawings, hasSeenR
 
   return createEvaluation({
     score: scores[weakest],
+    ...(hasSeenReading ? { hasSeenReading } : {}),
     traps: evaluations[weakest].traps,
     note: evaluations[weakest].note,
     characterResults: drawnSymbols.map((symbol, index) => ({ symbol, skill: question.skill, score: scores[index] })),
@@ -178,9 +179,12 @@ function evaluateStrokeOrder(question: StrokeOrderQuestion, answer: AnswerByKind
 
 function evaluatePairing(question: PairingQuestion, { mistakenIds }: AnswerByKind['pairing']): Evaluation {
   const { pairs } = question;
+  // In Words an incomplete board must put the missed words in the summary. Individual
+  // pairs still get independent memory updates, so a neighbour's miss costs no credit.
+  const failedWordBoard = question.wordSkill !== undefined && mistakenIds.length > 0;
 
   return createEvaluation({
-    score: Math.max(0, 1 - mistakenIds.length / pairs.length),
+    score: failedWordBoard ? 0 : Math.max(0, 1 - mistakenIds.length / pairs.length),
     note: mistakenIds.length > 0 ? `Mixed up: ${mistakenIds.join(', ')}` : '',
     characterResults: pairs.map(pair => ({
       symbol: pair.symbol,

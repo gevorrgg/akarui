@@ -15,51 +15,44 @@ namespace Akarui.Windows.Views;
 /// The home page. One thing matters here: the Start learning button. Around it, quietly, the next
 /// character, what today holds and the recent days of study.
 /// </summary>
-public sealed class LearnView(AppState app, INavigator navigator) : AppView(app, navigator)
+public sealed partial class LearnView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
     private Button? startButton;
 
     public override async Task LoadAsync()
     {
+        isEditingPins = false;
         var home = await App.GetHomeAsync();
-        Content = CreatePage(CreateContent(home), 640);
+        Content = PageStack.WithHeader(PageHeader.Create("Learn", Theme), CreatePage(CreateContent(home), 640));
     }
 
     private StackPanel CreateContent(HomeState home)
     {
-        var column = Ui.Column(Theme.Gap * 1.5);
-        column.Children.Add(CreateScriptChoice(home));
+        var column = Ui.Column(Theme.Gap);
+        column.Children.Add(CreateLesson(home));
         column.Children.Add(CreateHero(home));
+        column.Children.Add(CreateQuickPractice(home));
         column.Children.Add(CreateToday(home));
 
         return column;
     }
 
-    /// <summary>Kanji, hiragana or katakana.</summary>
-    private SegmentedChoice CreateScriptChoice(HomeState home)
+    private StackPanel CreateLesson(HomeState home)
     {
-        var choice = new SegmentedChoice("What to learn", home.Scripts, home.Script, Theme)
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
+        var progress = new ProgressBar { Maximum = 1, Value = home.LessonProgress };
+        var heading = Ui.Centered(Ui.Heading(home.LessonName, Theme));
+        var preview = Ui.Centered(Ui.Japanese(home.LessonPreview, Theme));
+        preview.TextAlignment = TextAlignment.Center;
 
-        choice.Changed += async script => await ChangeScriptAsync(script);
-
-        return choice;
-    }
-
-    private async Task ChangeScriptAsync(string script)
-    {
-        await App.ChangeSettingAsync("study", "script", script);
-        await LoadAsync();
+        return Ui.Column(8, heading, preview, progress);
     }
 
     private StackPanel CreateHero(HomeState home)
     {
-        var hero = Ui.Column(14);
-        hero.Margin = new Thickness(0, 24, 0, 8);
+        var hero = Ui.Column(8);
+        hero.Margin = new Thickness(0, 0, 0, 8);
 
-        var nextCharacter = Ui.Japanese(home.NextSymbol, Theme, Theme.CharacterSize * 1.1);
+        var nextCharacter = Ui.Japanese(home.NextSymbol, Theme, Theme.CharacterSize * 0.8);
         var nextCharacterButton = new Button
         {
             Content = nextCharacter,
@@ -73,28 +66,12 @@ public sealed class LearnView(AppState app, INavigator navigator) : AppView(app,
         ToolTipService.SetToolTip(nextCharacterButton, "Next up. Open its card");
         nextCharacterButton.Click += async (_, _) => await Navigator.OpenCharacterAsync(home.NextSymbol);
 
-        var work = Ui.Muted(home.WorkText, Theme, Ui.BodyLargeSize);
+        var work = Ui.Muted(home.SessionText, Theme, Ui.BodyLargeSize);
         work.HorizontalAlignment = HorizontalAlignment.Center;
         work.TextAlignment = TextAlignment.Center;
 
-        startButton = Ui.PrimaryButton("Start learning", (_, _) => Navigator.StartSession());
-        startButton.Content = Ui.Row(10, Ui.Icon(Glyphs.Play, 16), new TextBlock { Text = "Start learning", FontSize = Ui.BodyLargeSize, FontWeight = FontWeights.SemiBold });
-        startButton.HorizontalAlignment = HorizontalAlignment.Center;
-        startButton.Padding = new Thickness(40, 16, 40, 17);
-        startButton.CornerRadius = new CornerRadius(Theme.CardRadius);
-        startButton.MinWidth = 260;
-        ToolTipService.SetToolTip(startButton, "Start learning (Enter)");
-        AutomationProperties.SetName(startButton, "Start learning");
-        startButton.Loaded += (_, _) => startButton.Focus(FocusState.Programmatic);
-
-        var profileButton = Ui.TextButton(home.Profile.Name, async (sender, _) => await ShowProfilesAsync((FrameworkElement)sender));
-        profileButton.HorizontalAlignment = HorizontalAlignment.Center;
-        ToolTipService.SetToolTip(profileButton, home.Profile.Description);
-
         hero.Children.Add(nextCharacterButton);
         hero.Children.Add(work);
-        hero.Children.Add(startButton);
-        hero.Children.Add(profileButton);
 
         if (home.HasReachedLimit)
         {
@@ -104,9 +81,12 @@ public sealed class LearnView(AppState app, INavigator navigator) : AppView(app,
             hero.Children.Add(limit);
         }
 
+        startButton = CreateStartButton(home);
+        hero.Children.Add(startButton);
+
         if (home.KanaToConfirm is KanaToConfirm kana)
         {
-            var knownButton = Ui.QuietButton(kana.ButtonLabel, async (_, _) => await MarkKanaAsKnownAsync(kana));
+            var knownButton = Ui.TextButton(kana.ButtonLabel, async (_, _) => await MarkKanaAsKnownAsync(kana));
             hero.Children.Add(Ui.Centered(knownButton));
         }
 
@@ -125,47 +105,52 @@ public sealed class LearnView(AppState app, INavigator navigator) : AppView(app,
         }
     }
 
-    /// <summary>The kinds of study, such as "Daily mix" or "Only reviews", to switch between.</summary>
-    private async Task ShowProfilesAsync(FrameworkElement anchor)
+    /// <summary>Use the saved course profile; only Exercise Settings changes it.</summary>
+    private Button CreateStartButton(HomeState home)
     {
-        var profiles = await App.Engine.SendAsync<ProfilesState>("profiles");
-        var menu = new MenuFlyout();
+        var button = Ui.PrimaryButton(home.StartLabel, (_, _) => Navigator.StartSession());
+        button.FontSize = Ui.BodyLargeSize;
+        button.FontWeight = FontWeights.SemiBold;
+        button.HorizontalAlignment = HorizontalAlignment.Center;
+        button.HorizontalContentAlignment = HorizontalAlignment.Center;
+        button.Padding = new Thickness(26, 12, 26, 12);
+        button.CornerRadius = new CornerRadius(Theme.CardRadius);
+        button.MinHeight = 54;
+        button.Loaded += (_, _) => button.Focus(FocusState.Programmatic);
+        ToolTipService.SetToolTip(button, $"{home.StartLabel} (Enter)");
 
-        foreach (var profile in profiles.Profiles)
-        {
-            var isActive = profile.Id == profiles.ActiveProfileId;
-            var item = new ToggleMenuFlyoutItem { Text = profile.Name, IsChecked = isActive };
-            ToolTipService.SetToolTip(item, profile.Description);
-            item.Click += async (_, _) => await ActivateProfileAsync(profile.Id);
-            menu.Items.Add(item);
-        }
-
-        menu.ShowAt(anchor);
-    }
-
-    private async Task ActivateProfileAsync(string profileId)
-    {
-        await App.Engine.SendAsync("profile.activate", new { id = profileId });
-        await App.ReloadSettingsAsync();
-        await LoadAsync();
+        return button;
     }
 
     private StackPanel CreateToday(HomeState home)
     {
-        var today = Ui.Column(12, ActivitySquaresView.Create(home.Activity, Theme));
+        var goal = new ProgressBar { Maximum = 1, Value = home.GoalProgress };
+        var today = Ui.Column(8, Ui.Muted(home.GoalText, Theme), goal,
+            Ui.Muted(home.StreakText, Theme), ActivitySquaresView.Create(home.Activity, Theme));
         var todayLine = Ui.Muted(home.Today.Text, Theme, Ui.CaptionSize);
         todayLine.HorizontalAlignment = HorizontalAlignment.Center;
         today.Children.Add(todayLine);
-        today.Margin = new Thickness(0, 24, 0, 0);
+        today.Margin = new Thickness(0, 8, 0, 0);
 
         return today;
     }
 
     public override void HandleKey(KeyRoutedEventArgs args)
     {
+        if (isEditingPins)
+        {
+            if (args.Key == VirtualKey.Escape)
+            {
+                args.Handled = true;
+                _ = LoadAsync();
+            }
+
+            return;
+        }
+
         var isEnter = args.Key == VirtualKey.Enter;
 
-        if (isEnter && !IsEnterForFocusedControl(args, startButton))
+        if (isEnter && !args.Handled && !IsEnterForFocusedControl(args, startButton))
         {
             args.Handled = true;
             Navigator.StartSession();

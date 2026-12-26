@@ -52,6 +52,22 @@ export interface ActivitySquares {
   streakText: string;
 }
 
+/** Calendar keys preserve the day on which practice happened, even after travel or a DST change. */
+export function describeStreak(days: Record<string, DayActivity>, now: number): string {
+  const active = Object.keys(days).filter(key => days[key].answerCount > 0).sort();
+  let best = 0;
+  let run = 0;
+  let previous = -Infinity;
+  for (const key of active) {
+    const ordinal = Date.parse(key + 'T00:00:00Z') / DAY;
+    run = ordinal === previous + 1 ? run + 1 : 1;
+    previous = ordinal;
+    best = Math.max(run, best);
+  }
+
+  return [countStreak(days, now) + ' in a row', 'Best: ' + best, active.length + (active.length === 1 ? ' active day' : ' active days')].join(' · ');
+}
+
 function getShade(answerCount: number): number {
   const reachedThresholds = ANSWERS_BY_SHADE.filter(threshold => answerCount >= threshold);
 
@@ -77,7 +93,7 @@ function describeDay(date: Date, activity: DayActivity): string {
 
 export function countStreak(days: Record<string, DayActivity>, now: number): number {
   const hasStudied = (timestamp: number) => (days[toDayKey(timestamp)]?.answerCount ?? 0) > 0;
-  let day = hasStudied(now) ? now : now - DAY;
+  let day = hasStudied(now) ? now : getDaysBefore(now, 1).getTime();
   let streak = 0;
 
   while (hasStudied(day)) {
@@ -113,10 +129,10 @@ export function describeActivitySquares(days: Record<string, DayActivity>, now: 
     monthLabels.push(isNewMonth ? shorten(MONTH_NAMES[firstDate.getMonth()]) : '');
   }
 
-  return { weeks, monthLabels, ...describeStreak(days, now) };
+  return { weeks, monthLabels, ...describeCurrentStreak(days, now) };
 }
 
-function describeStreak(days: Record<string, DayActivity>, now: number): { streakDays: number; streakText: string } {
+function describeCurrentStreak(days: Record<string, DayActivity>, now: number): { streakDays: number; streakText: string } {
   const streakDays = countStreak(days, now);
   const streakText = streakDays === 1 ? '1 day in a row' : `${streakDays} days in a row`;
 
@@ -170,7 +186,7 @@ export function describeYearSquares(days: Record<string, DayActivity>, year: num
     weeks.push(week);
   }
 
-  return { weeks, monthLabels, ...describeStreak(days, now) };
+  return { weeks, monthLabels, ...describeCurrentStreak(days, now) };
 }
 
 /** The years that have any study in them, and this year, newest first. */

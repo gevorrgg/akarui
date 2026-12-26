@@ -17,6 +17,17 @@ actor ReadingHistory {
         let finishedAt: Date?
     }
 
+    /// Continue Reading uses the newest entries; badges and recommendations need every text.
+    struct Snapshot: Sendable {
+        let newestFirst: [Entry]
+        let byUid: [String: Entry]
+
+        init(_ entries: [Entry] = []) {
+            newestFirst = entries
+            byUid = Dictionary(uniqueKeysWithValues: entries.map { ($0.uid, $0) })
+        }
+    }
+
     // Only the actor and its deinit, after the last use, touch the connection.
     nonisolated(unsafe) private var connection: OpaquePointer?
 
@@ -49,7 +60,12 @@ actor ReadingHistory {
     static func openDefault() throws -> ReadingHistory {
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-AkaruiFreshProgress") {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-AkaruiTestProgress"), arguments.indices.contains(index + 1) {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("AkaruiUITests-\(arguments[index + 1])")
+            return try ReadingHistory(url: folder.appendingPathComponent("reading-history.sqlite"))
+        }
+        if arguments.contains("-AkaruiFreshProgress") {
             return try ReadingHistory(url: FileManager.default.temporaryDirectory.appendingPathComponent("AkaruiUITests-\(UUID().uuidString)/reading-history.sqlite"))
         }
         #endif
@@ -75,17 +91,8 @@ actor ReadingHistory {
         }
     }
 
-    func entry(uid: String) -> Entry? {
-        entries(where: "WHERE uid = ?", [.text(uid)]).first
-    }
-
-    /// Every text ever opened, the most recent first.
-    func all() -> [Entry] {
-        entries(where: "ORDER BY last_opened_at DESC", [])
-    }
-
-    func recent(limit: Int) -> [Entry] {
-        entries(where: "ORDER BY last_opened_at DESC LIMIT ?", [.integer(Int64(limit))])
+    func snapshot() -> Snapshot {
+        Snapshot(entries())
     }
 
     private enum Value {
@@ -122,9 +129,9 @@ actor ReadingHistory {
         sqlite3_step(statement)
     }
 
-    private func entries(where clause: String, _ values: [Value]) -> [Entry] {
-        let sql = "SELECT uid, title, first_opened_at, last_opened_at, open_count, paragraph, finished_at FROM history \(clause)"
-        guard let statement = prepare(sql, values) else { return [] }
+    private func entries() -> [Entry] {
+        let sql = "SELECT uid, title, first_opened_at, last_opened_at, open_count, paragraph, finished_at FROM history ORDER BY last_opened_at DESC, uid"
+        guard let statement = prepare(sql, []) else { return [] }
         defer { sqlite3_finalize(statement) }
         var found: [Entry] = []
 

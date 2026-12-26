@@ -1,4 +1,5 @@
 /** One learner's progress and preferences. Changes are kept in memory and handed to storage as they happen. */
+import type { ExamEntry, ExamPreferences } from './exams.ts';
 import { clamp, sum } from './numbers.ts';
 import { DAY, toDayKey } from './dates.ts';
 import {
@@ -9,7 +10,8 @@ import {
 import { getRecallChance, getStrength, isDue, MASTERED_STRENGTH, updateMemory, type Memory, type Rating, type ReviewPolicy } from './memory.ts';
 import { isKanji } from './kana.ts';
 import { LearnedWords, type WordReview, type WordStorage } from './LearnedWords.ts';
-import type { TrainingProfile } from './profiles.ts';
+import { isBuiltInProfile, MY_LIST_ID, type TrainingProfile } from './profiles.ts';
+import { recordEdit, recordListChanges } from './collectionEdits.ts';
 import type { Settings } from './settings.ts';
 import type { Skill } from './skills.ts';
 import type { PreferredReadings } from '../content/ContentLibrary.ts';
@@ -40,6 +42,8 @@ export interface AnswerRecord {
   reviews: SkillReview[];
   /** Set when the question asked for the reading of a word. */
   wordReview?: WordReview;
+  /** A matching board tests several words but consumes just one answer. */
+  wordReviews?: WordReview[];
   isCorrect: boolean;
   milliseconds: number;
   traps: string[];
@@ -147,6 +151,30 @@ export class Learner {
     this.updateGeneralData({ repeatMarks: { ...this.general.repeatMarks, [symbol]: { isMarked, changedAt: now } } });
   }
 
+  get practicePins(): string[] | undefined { return this.general.practicePins; }
+
+  savePracticePins(practicePins: string[]): void {
+    this.updateGeneralData({ practicePins });
+  }
+
+  get examPreferences(): ExamPreferences {
+    return this.general.examPreferences ?? { mode: 'mixed', questionCount: 20 };
+  }
+
+  get exams(): ExamEntry[] { return this.general.exams ?? []; }
+
+  saveExamPreferences(examPreferences: ExamPreferences): void {
+    this.updateGeneralData({ examPreferences });
+  }
+
+  /** An exam can expose a confusion but never introduces, graduates or reschedules a card. */
+  finishExam(entry: ExamEntry, confusions: AnswerRecord['confusions']): void {
+    this.countMistakes({ confusions, traps: [], answeredAt: entry.finishedAt });
+    this.updateGeneralData({ exams: [entry, ...this.exams] });
+  }
+
+  get confusedAt(): Record<string, number> { return this.general.confusedAt ?? {}; }
+
   get profiles(): TrainingProfile[] {
     return this.general.profiles;
   }
@@ -161,34 +189,64 @@ export class Learner {
     this.updateGeneralData({ activeProfileId: id });
   }
 
-  saveProfile(profile: TrainingProfile): void {
+  saveProfile(profile: TrainingProfile, now: number): void {
     const exists = this.profiles.some(({ id }) => id === profile.id);
     const updatedProfiles = this.profiles.map(existing => existing.id === profile.id ? profile : existing);
 
-    this.updateGeneralData({ profiles: exists ? updatedProfiles : [...this.profiles, profile] });
+    this.updateGeneralData({
+      ...this.profileEdit(profile.id, profile.customSymbols, now),
+      profiles: exists ? updatedProfiles : [...this.profiles, profile],
+    });
   }
 
   get decks(): CustomDeck[] {
     return this.general.decks;
   }
 
-  saveDeck(deck: CustomDeck): void {
+  saveDeck(deck: CustomDeck, now: number): void {
     const exists = this.decks.some(({ id }) => id === deck.id);
     const updatedDecks = this.decks.map(existing => existing.id === deck.id ? deck : existing);
 
-    this.updateGeneralData({ decks: exists ? updatedDecks : [...this.decks, deck] });
+    this.updateGeneralData({
+      decks: exists ? updatedDecks : [...this.decks, deck],
+      deckChangedAt: recordEdit(this.general.deckChangedAt, deck.id, now),
+    });
   }
 
-  deleteDeck(id: string): void {
-    this.updateGeneralData({ decks: this.decks.filter(deck => deck.id !== id) });
+  deleteDeck(id: string, now: number): void {
+    this.updateGeneralData({
+      decks: this.decks.filter(deck => deck.id !== id),
+      deckChangedAt: recordEdit(this.general.deckChangedAt, id, now),
+    });
   }
 
-  deleteProfile(id: string): void {
+  deleteProfile(id: string, now: number): void {
     const remainingProfiles = this.profiles.filter(profile => profile.id !== id);
 
-    if (remainingProfiles.length > 0) {
-      this.updateGeneralData({ profiles: remainingProfiles });
+    if (remainingProfiles.length > 0 && remainingProfiles.length < this.profiles.length) {
+      this.updateGeneralData({
+        ...this.profileEdit(id, '', now),
+        profiles: remainingProfiles,
+        activeProfileId: this.general.activeProfileId === id ? remainingProfiles[0].id : this.general.activeProfileId,
+      });
     }
+  }
+
+  /** Built-in session preferences stay on this device; user-created types travel with progress. */
+  private profileEdit(id: string, symbols: string, now: number): Partial<GeneralData> {
+    if (isBuiltInProfile(id)) {
+      return {};
+    }
+
+    const profileChangedAt = recordEdit(this.general.profileChangedAt, id, now);
+    if (id !== MY_LIST_ID) {
+      return { profileChangedAt };
+    }
+
+    const previous = this.profiles.find(profile => profile.id === id)?.customSymbols ?? '';
+    const listChanges = recordListChanges(this.general.listChanges, previous, symbols, profileChangedAt[id]);
+
+    return { profileChangedAt, listChanges };
   }
 
   getPreferredReadings(symbol: string): PreferredReadings {
@@ -270,21 +328,27 @@ export class Learner {
 
   /** For characters the learner already knew before using the app. */
   markAsKnown(symbol: string, skills: Skill[], now: number): void {
-    const wasIntroduced = this.isIntroduced(symbol);
+    const existing = this.getProgress(symbol);
     const memories: CharacterProgress['memories'] = {};
 
     for (const skill of skills) {
       memories[skill] = createKnownMemory(now);
     }
 
-    const introducedAt = this.getProgress(symbol)?.introducedAt ?? now;
-    const progress: CharacterProgress = { symbol, introducedAt, learnedAt: now, memories };
+    const introducedAt = existing?.introducedAt ?? now;
+    const progress: CharacterProgress = { symbol, introducedAt, learnedAt: existing?.learnedAt ?? now, memories };
     this.characters.set(symbol, progress);
     this.storage.saveCharacter(progress);
-    this.changeDay(now, day => ({
-      introducedCount: day.introducedCount - (wasIntroduced ? 1 : 0),
-      learnedCount: day.learnedCount + 1,
-    }));
+
+    if (!existing || existing.learnedAt === null) {
+      // A reminder can be for a card first seen days ago. Only return a slot it used today.
+      const wasIntroducedToday = existing && toDayKey(introducedAt) === toDayKey(now);
+      this.changeDay(now, day => ({
+        introducedCount: wasIntroducedToday ? Math.max(0, day.introducedCount - 1) : day.introducedCount,
+        learnedCount: day.learnedCount + 1,
+      }));
+    }
+
     this.announceChange();
   }
 
@@ -296,7 +360,7 @@ export class Learner {
     const existing = this.getProgress(symbol);
     const missingSkills = skills.filter(skill => existing?.memories[skill] === undefined);
 
-    if (existing && missingSkills.length === 0) {
+    if (existing && existing.learnedAt !== null && missingSkills.length === 0) {
       return;
     }
 
@@ -412,6 +476,10 @@ export class Learner {
       this.words.review(strengthenMiss(record.wordReview), exerciseId, answeredAt);
     }
 
+    for (const review of record.wordReviews ?? []) {
+      this.words.review(strengthenMiss(review), exerciseId, answeredAt);
+    }
+
     this.storage.addReviews(log);
     this.updateExerciseStatistics(record);
     this.countMistakes(record);
@@ -438,7 +506,7 @@ export class Learner {
     }
   }
 
-  private countMistakes(record: AnswerRecord): void {
+  private countMistakes(record: Pick<AnswerRecord, 'confusions' | 'traps' | 'answeredAt'>): void {
     const traps = { ...this.general.traps };
     const confusions = { ...this.general.confusions };
 
@@ -446,13 +514,15 @@ export class Learner {
       traps[trap] = (traps[trap] ?? 0) + 1;
     }
 
+    const confusedAt = { ...this.confusedAt };
     for (const { expected, given } of record.confusions) {
+      confusedAt[[expected, given].sort().join('|')] = record.answeredAt;
       const givenCounts = { ...confusions[expected] };
       givenCounts[given] = (givenCounts[given] ?? 0) + 1;
       confusions[expected] = givenCounts;
     }
 
-    this.general = { ...this.general, traps, confusions };
+    this.general = { ...this.general, traps, confusions, ...(record.confusions.length ? { confusedAt } : {}) };
   }
 
   // Statistics
@@ -462,8 +532,11 @@ export class Learner {
   }
 
   getDay(timestamp: number): DayActivity {
-    // Days saved by an earlier version lack the newer counts.
-    return { ...createDay(), ...this.days[toDayKey(timestamp)] };
+    // Older versions may omit counts or have returned a slot for a previous day's card.
+    const day = { ...createDay(), ...this.days[toDayKey(timestamp)] };
+    day.introducedCount = Math.max(0, day.introducedCount);
+
+    return day;
   }
 
   private changeDay(timestamp: number, getChanges: (day: DayActivity) => Partial<DayActivity>): void {
@@ -593,7 +666,7 @@ export class Learner {
   }
 
   createErasedFile(now: number): ExportFile {
-    const { settings, profiles, activeProfileId } = this.general;
+    const { settings, profiles, activeProfileId, profileChangedAt, listChanges } = this.general;
 
     return {
       app: APP_NAME,
@@ -601,7 +674,8 @@ export class Learner {
       exportedAt: new Date(now).toISOString(),
       characters: [],
       words: [],
-      general: { ...createGeneralData(), settings, profiles, activeProfileId },
+      general: { ...createGeneralData(), settings, profiles, activeProfileId, profileChangedAt, listChanges,
+        practicePins: this.practicePins, examPreferences: this.general.examPreferences },
       reviews: [],
     };
   }

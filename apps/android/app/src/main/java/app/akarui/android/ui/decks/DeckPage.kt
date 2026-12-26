@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +73,7 @@ import kotlinx.coroutines.launch
 internal fun DeckPage(state: AppState, navigator: Navigator, deckId: String, back: () -> Unit, changed: () -> Unit, deleted: () -> Unit) {
     val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
     var deck by remember(deckId) { mutableStateOf<DeckDetail?>(null) }
-    var isEditing by remember { mutableStateOf(false) }
+    var isEditing by rememberSaveable(deckId) { mutableStateOf(false) }
     var isConfirmingDelete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -117,13 +118,12 @@ internal fun DeckPage(state: AppState, navigator: Navigator, deckId: String, bac
     val shown = deck
 
     if (isEditing && shown != null) {
-        val fields = DeckFields(shown.name, shown.description, shown.kanji.joinToString("") { it.symbol })
-        DeckEditor(title = "Edit lesson", fields = fields, dismiss = { isEditing = false }, save = ::saveFields)
+        DeckEditor(title = "Edit lesson", fields = DeckFields.from(shown), labels = shown.editor, dismiss = { isEditing = false }, save = ::saveFields)
     }
 
-    if (isConfirmingDelete) {
+    if (isConfirmingDelete && shown != null) {
         DeleteDeckDialog(
-            deckName = deck?.name.orEmpty(),
+            deck = shown,
             delete = {
                 isConfirmingDelete = false
                 scope.launch {
@@ -194,15 +194,21 @@ private fun DeckContent(state: AppState, navigator: Navigator, deck: DeckDetail,
     ) {
         DeckDescription(deck)
         DeckActions(deck, start = { navigator.startSession(deck.kanji.map { it.symbol }) }, toggleStudy = toggleStudy)
+        if (deck.difficultSymbols.isNotEmpty()) {
+            TextButton(onClick = { navigator.startSession(deck.difficultSymbols) }) {
+                Text("Practise difficult cards (${deck.difficultSymbols.size})")
+            }
+        }
 
         if (deck.studyCount > 0 && !deck.isInStudy) {
             MutedText("${deck.studyCount} of ${deck.count} already in My list", fontSize = 13.sp)
         }
 
         if (deck.kanji.isEmpty()) {
-            MutedText("No kanji yet. Add kanji to this lesson with Edit lesson.")
+            val scriptName = deck.editor.label.lowercase()
+            MutedText("No $scriptName yet. Add $scriptName to this lesson with Edit lesson.")
         } else {
-            DeckKanjiGrid(state, deck.kanji, open = { symbol -> navigator.openCharacter(symbol) })
+            DeckKanjiGrid(state, deck, open = { symbol -> navigator.openCharacter(symbol) })
             KnowledgeLegend(deck.starsExplanation, showsOutlines = deck.hasStartedKanji)
             LessonWords(state, deck.words)
         }
@@ -219,36 +225,40 @@ private fun DeckDescription(deck: DeckDetail) {
             Text(deck.description, fontSize = 18.sp, color = Akarui.colors.ink)
         }
 
-        MutedText("${kanjiCount(deck.count)} · ${deck.learnedCount} learned · ${deck.learningCount} learning · $notStartedCount not started")
+        MutedText("${lessonState(deck.state, deck.dueCount)} · ${deck.learnedCount}/${deck.count} learned · ${deck.count - deck.learnedCount} remaining")
+        MutedText("${deck.countText ?: kanjiCount(deck.count)} · ${deck.learningCount} learning · $notStartedCount not started")
+        LessonProgress(deck.learnedCount, deck.count)
     }
 }
 
-/** Start exercise with the deck's kanji, and Add to study (or Remove from study). */
+/** Start only this lesson. Kanji lessons can also be added to or removed from My list. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DeckActions(deck: DeckDetail, start: () -> Unit, toggleStudy: () -> Unit) {
     val colors = Akarui.colors
-    val hasKanji = deck.kanji.isNotEmpty()
+    val hasCharacters = deck.kanji.isNotEmpty()
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = start,
-            enabled = hasKanji,
+            enabled = hasCharacters,
             colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
         ) {
             Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Start lesson")
+            Text(deck.actionLabel)
         }
 
-        FilledTonalButton(
-            onClick = toggleStudy,
-            enabled = hasKanji,
-            colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.accentSoft, contentColor = colors.accent),
-        ) {
-            Icon(if (deck.isInStudy) Icons.Outlined.RemoveCircleOutline else Icons.Outlined.AddCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(if (deck.isInStudy) "Remove from study" else "Add to study")
+        if (!deck.isKana) {
+            FilledTonalButton(
+                onClick = toggleStudy,
+                enabled = hasCharacters,
+                colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.accentSoft, contentColor = colors.accent),
+            ) {
+                Icon(if (deck.isInStudy) Icons.Outlined.RemoveCircleOutline else Icons.Outlined.AddCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (deck.isInStudy) "Remove from study" else "Add to study")
+            }
         }
     }
 }
@@ -303,11 +313,11 @@ private fun LegendItem(color: Color, label: String) {
 
 /** Asks before deleting a deck of the learner's own. */
 @Composable
-private fun DeleteDeckDialog(deckName: String, delete: () -> Unit, cancel: () -> Unit) {
+private fun DeleteDeckDialog(deck: DeckDetail, delete: () -> Unit, cancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = cancel,
-        title = { Text("Delete “$deckName”?") },
-        text = { Text("The kanji and your progress with them stay.") },
+        title = { Text("Delete “${deck.name}”?") },
+        text = { Text("The ${deck.editor.label.lowercase()} and your progress with them stay.") },
         confirmButton = { TextButton(onClick = delete) { Text("Delete", color = Akarui.colors.missed) } },
         dismissButton = { TextButton(onClick = cancel) { Text("Cancel") } },
     )

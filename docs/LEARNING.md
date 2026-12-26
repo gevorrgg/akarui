@@ -16,7 +16,8 @@ reading, its meaning, its sound). The engine remembers both, so it never has to 
   asks something else.
 - A word in a sentence is asked only where its kanji are read as on its card: 来る does not lead to 来た.
 - A card counts as shown once the learner goes on from it. Closing the session on a card leaves it new.
-- What was shown but never answered right gets its card again, once a session, right before its question.
+- What was shown but never answered right in **scheduled practice** gets a reminder card once a session,
+  right before its question. A card already confirmed in this session needs no reminder.
 - Wrong options come from what was shown too. Others fill in only when there are too few.
 - The rule holds for every exercise, also for the extra ones and for one started on its own.
 
@@ -42,12 +43,12 @@ with `write-meaning` instead of `write-kana-sound`.
 FSRS-5 decides when each memory is due. It is neither replaced nor tuned. What is scheduled:
 
 - for a kanji: its meaning, its writing, its on'yomi, its kun'yomi, and hearing it in a word;
-- for a word: its reading;
+- for a word: its reading in ordinary study; Words can test meaning, reading, listening and handwriting independently;
 - for an everyday word written in kana: its meaning;
 - for a kana: its sound and its writing.
 
-Whether a word with kanji was completed (`missing-kanji`) is remembered too, as its meaning, but it is not scheduled: it only
-says that the word may be typed next.
+Whether a word with kanji was completed (`missing-kanji`) is remembered as a meaning result. In ordinary study it
+says that the word may be typed next. In Words its own date can bring the meaning back for review.
 
 The on'yomi and the kun'yomi of a kanji are two memories, each with its own questions and dates: 日 is asked once for ニチ
 and once for ひ, and the question says which of the two it wants. These are the readings on the card. The card is shown
@@ -87,9 +88,157 @@ left out, because they are grammar.
 - Statistics counts a word as learned once it was recalled without options on 2 different days and not missed since.
 - They are left out when the learner studies kana, one level, a list or chosen characters.
 
+## Learn and Quick Practice
+
+The main button follows the active session type. Its preview uses an unstarted session with a
+private seed, not the number of unseen signs in the library. It shows a row within a family,
+the learned share of the family, the new material and scheduled reviews. Time is an estimate:
+recent active time per graded question (bounded to 4–45 seconds; 9 before any answers today)
+plus 36 seconds per character introduction. There is no timer. Today's question setting
+doubles as a goal; it does not close practice. Activity counts local calendar days, not groups
+of 24 hours. An unfinished today does not break a run that included yesterday.
+
+Learn starts the saved profile directly (Smart session by default). Choose a different permanent
+profile in Exercises → Settings. Quick Practice has four slots: Characters, Words, Handwriting and
+Listening by default. Edit replaces or reorders them locally. Restore Defaults changes only the
+draft, Cancel discards it and Done saves it. Older lists show the first four recognised exercises,
+filling gaps from the defaults without duplicates. No pin changes automatic likes, dislikes or profile weights.
+An explicit drill can practise familiar signs even when their reviews are not due. It uses
+the active question budget, not the remaining daily goal. A tiny pool can end earlier rather
+than repeatedly ask the same question. Even traditionally timed exercises are untimed when
+launched from a pin. Kanji listening can introduce a readable word, then test only its sound.
+
+Session accuracy is the share of correct first attempts, excluding the introduction sequence
+and retries. A new sign is one introduced in this session; it need not be learned yet. A newly
+readable spelling requires every sign in it to be learned, including kana endings, and at least
+one of them to have crossed that threshold during the session. This is **not** a vocabulary
+credit. The separate word counter uses spaced recall. Review missed signs and missed words
+independently; a wrong translation is not evidence against a particular character.
+
+## Quick Practice: Words
+
+**Words** starts immediately with the usual session length. It does not introduce characters, change
+the regular plan or count a word result as a review of its first letter. The engine chooses words from
+the bundled vocabulary. A word must be spelled with familiar signs, including the whole sound きゃ,
+not just き. For kanji, the automatic pool respects the selected levels. Reading and the summary
+can request particular words; the first usable word selects one script for the entire set.
+
+Words with a missed or due skill come first. Among new words the engine favours signs met recently
+and earlier entries in the dictionary's common-word lists. After あいうえお alone, a learner can
+already meet あい, いえ, うえ and あお. These are the dictionary readings of 愛, 家, 上 and 青.
+Katakana has its own starter words, not mechanical transcriptions of those four.
+
+Before a word is tested for the first time, its card shows the spelling, reading, meaning and
+pronunciation. It includes the kanji and their meanings when available. A dictionary example
+appears with its translation only if it fits the learner's script and familiar signs. There is no
+generated example. Leaving on the card does not save it as shown.
+
+The session rotates between choosing a meaning or a word, matching words and meanings, rebuilding a
+word from tiles, choosing or typing a reading, identifying or typing what was heard, and handwriting.
+Only shown words are matched. Choices always have four different answers; an insufficient pool
+switches to a different task instead of adding foreign signs. With no voice, listening is skipped.
+Handwriting needs a successful meaning test, unaided reading and a writable model for each sign
+that has already been written from memory. A tile such as キャ stays together on the pad too.
+
+Each skill has its own FSRS date in the word's saved row. A board counts as one question, but a
+miss affects only the mistaken words. Listening or drawing a word never advances its count of
+days read unaided. Earlier backups without listening or writing start those skills untested.
+Sync merges each memory independently. The time budget in the [simulation](LEARNING-COMPARISON.md)
+covers ordinary study, not optional additional Words sessions.
+
+## The first Start Learning
+
+With no saved settings, characters, words or reviews, Learn starts a course:
+**Hiragana → Katakana → Kanji**. The first session starts with あ. All three kana groups are
+enabled initially. The first rows are あいうえお, かきくけこ, がぎぐげご, then さしすせそ.
+The same order starts again with ア in katakana. Each session uses one script. Due work still
+comes first; when a row fits, the course prefers it to a batch of new words. This prevents an
+alphabet with many familiar signs from spending session after session on new words instead
+of reaching the last lessons. The usual daily limit spans script changes.
+
+A row is ready to give way to the next once **shown**. An alphabet is finished when every
+sign in its **enabled** rows counts as **learned** in Lessons, including signs explicitly
+marked known. Confirming the final card, answering an ungraded check or running out of new
+cards for today does not end a stage. The engine checks at the end of practice, never between
+two questions, and also when marking signs known, changing groups, reopening or merging progress.
+There is no second list of completed lessons to keep in sync.
+
+On Learn, **I already know hiragana** asks for confirmation, gives credit for hiragana and
+moves to katakana. **I already know katakana** then leads to kanji. This also works on a
+manually selected alphabet. Existing memories and practice dates stay intact. Learn has
+no script switcher or separate skip button. To try kanji without claiming any kana, open a
+kanji lesson in Lessons. Launching a lesson or an exam does not choose a different course.
+The saved plan survives restart and backup restore.
+Stored plans without a course flag stay manual, even if their first card has not been opened.
+Erasing progress preserves manual choices; an active course starts over at hiragana.
+
 ## Lessons
 
-The page Lessons shows the whole plan for kanji. Every kanji of every level is in exactly one lesson, and new kanji come in
+Cards and Lessons each have a Kanji / Hiragana / Katakana selector. They share the same browsing
+choice, initially the script on Learn. Selecting Hiragana on Cards and opening Lessons shows
+hiragana rows, even while studying kanji. The automatic course can advance independently.
+Neither browsing nor starting one lesson switches the regular study plan.
+
+### My Lessons
+
+The **+** next to Search opens the editor for the selected script. Each script has its own
+list and search results. Name, description and symbols can be edited later, but the script
+of a saved lesson is fixed. Old lessons without a script remain kanji lessons.
+
+The engine removes duplicates and characters outside that script. For example, pasting
+`きゃ キャ きゃ きゅ 水` in a hiragana lesson gives two cards: きゃ and きゅ. A combination
+is a single sound in the editor, tiles, progress and questions. Start Lesson uses the first
+unfinished row in the order entered and the same daily allowance as built-in kana lessons.
+Editing or deleting a lesson never deletes character progress.
+
+### Hiragana and katakana
+
+**Cards** shows the traditional 26 rows per alphabet. **Lessons** groups these into 17
+independently startable families per alphabet, with the base row first. These are the lessons in
+study order; each plus sign separates **sessions**, not alphabets:
+
+| Group | Rows, named by their first sound |
+| --- | --- |
+| Basic (71 sounds) | あ, か + が, さ + ざ, た + だ, な, は + ば + ぱ, ま, や, ら, わ |
+| Combined (33 sounds) | きゃ + ぎゃ, しゃ + じゃ, ちゃ, にゃ, ひゃ + びゃ + ぴゃ, みゃ, りゃ |
+
+Basic and voiced rows have five signs except や ゆ よ and わ を ん. Each combined row has three
+sounds: きゃ, きゅ, きょ are three cards, not six. The content builder, Lessons and the training plan use
+the same chart in `engine/content/kanaRows.ts`. No second list of kana lessons is stored in `decks.json`.
+
+- Cards shows a centred line for each row under Basic, Voiced and Combined. Built-in names
+  use the first sound (Ka) or the family's first sounds (Ka + Ga), without a suffix. Filtering
+  hides empty rows without merging the rest or renaming a row when its first sign is missing.
+  A text search on Cards still looks across scripts. Search on Lessons uses the selected script.
+- Katakana follows the same order in separate lessons. きゃ + ぎゃ and キャ + ギャ have separate
+  cards, choices, boards and progress. No example or feedback introduces the other script.
+  The explicit exercise for comparing the two scripts remains available outside lessons.
+- Regular study walks the families in order, filtering **rows** by `study.kanaGroups`. The
+  three settings remain Basic, Voiced (including handakuten) and Combined. Basic alone skips
+  が after か; Voiced alone starts at が. Combined includes its own marked sounds such as ぎゃ.
+- “Up next” is the family containing the first enabled row with an unseen character. The fraction is **learned** out of
+  total, not merely shown. Marking a sound or the whole alphabet known counts as learned too.
+- An ordinary session introduces at most one row. It finishes a partially shown row first and never
+  fills the gap with the next row. Reviews can leave no room for a new row; otherwise its 3–5 cards
+  stay together even in short sessions. Only the remaining daily allowance can split a row. For a
+  limit of three, the first two batches are あいう and えお, not あいう and えおか.
+- On a manual plan, if yesterday had about one session's worth of answers (including its retry
+  allowance) and brought new words but no new signs, today's first available row comes before
+  another batch of new words. Due reviews and the daily limit still come first. Longer days
+  allow more room for the ordinary vocabulary queue.
+- Look-alikes **in** a row are met together on purpose, for instance あ and お. If another row met
+  today contains a look-alike (い and こ), the next row waits intact rather than dropping a sound or
+  skipping ahead. A row is complete once all its cards have been confirmed, not when all are mastered.
+- **Start Lesson** overrides the automatic order, group filter and look-alike check, but not
+  the daily new-character allowance. It introduces at most one row and can review familiar signs
+  from the same family. Start the same lesson again to continue: は → ば → ぱ takes at least
+  three sessions. At the limit, reviews still work; a completely new lesson explains why it
+  cannot start. Marking a reminder from a previous day as known never refunds a slot today. There is no
+  “Add to Study” for kana: My list is for kanji, while My Lessons supports all three scripts.
+
+### Kanji
+
+Every kanji of every level is in exactly one lesson, and new kanji come in
 the order of the lessons, easiest level first. The lesson the next kanji belongs to is marked "Up next".
 
 - N5 to N2 have 18, 33, 77 and 84 lessons of 3 to 6 kanji, put together by hand (`tools/data/curatedLessons.ts`): Count 1 to 5,
@@ -110,7 +259,7 @@ Reading and writing advance separately:
 | Next step | Opens when | Why |
 | --- | --- | --- |
 | Meaning without options | the meaning was chosen right once | Choosing can be luck; recalling it at once is what makes it last. |
-| Writing from memory | the character was traced right once, or twice in any case | Tracing teaches the order of strokes, but copying more does not teach recall. |
+| Writing from memory | the independent introduction drawing succeeded in this session, or the character was traced right once in practice, or twice in any case | A successful introduction can remove a guide, but cannot award a review. |
 | The on'yomi and the kun'yomi | the meaning was typed right once | Four new things at once would be too many. |
 | Words | the meaning was typed right once | A word is easier to keep when its kanji already mean something. |
 | The next word of a kanji, up to 12 (3 for a kana) | the last one is Confident | One word that is known well beats three half-known ones. |
@@ -119,8 +268,10 @@ Reading and writing advance separately:
 | Confident (sentences) | the word was read right, without options, on 2 different days | Two answers on one day only show short-term memory. A night in between shows more. |
 | Writing the word | Confident, and every kanji in it was written from memory | The word itself must not be the hard part. |
 
-Trouble with writing must not hold reading back, so writing takes at most 35% of a session while reading is
-waiting. With 20 or more writing reviews due, characters that were only traced wait before they are written from
+Trouble with writing must not hold reading back. While reading is waiting the ordinary plan reserves at
+most 35% for kanji writing and 40% for kana writing, unless the learner asked for a higher share.
+A two-question plan can fit one sound and one drawing. Retries and the ungraded introduction are
+separate from these shares. With 20 or more writing reviews due, characters that were only traced wait before they are written from
 memory; otherwise a learner who finds writing very hard would owe more reviews every week.
 
 After a miss, that memory steps back: a word is asked on its own before it returns in a sentence, and a
@@ -145,7 +296,10 @@ mix up, and for words that were missed. Extra practice, which fills a session wh
 
 ## Stars
 
-A kanji has four stars, a kana three, one for each thing the learner can do with it (`engine/training/mastery.ts`):
+A kanji has four stars. Kana have two for sound and writing, plus one if there are words to practise
+(`engine/training/mastery.ts`). Combined sounds use their composed stroke model in scheduled practice
+as well as during introductions. Kana that cannot be distinguished by ear do not require a separate
+listening result to count as learned.
 
 | Star | Reached when |
 | --- | --- |
@@ -188,20 +342,80 @@ The card and the page of such a kanji show its parts with their names, and a lin
    allows (counted separately for characters and words). A session brings one or the other: words when 3 or
    more characters wait for their first word, or when there are fewer than 2 words with kanji for each kanji met,
    otherwise characters.
-3. Characters that look alike are never introduced on the same day. Once both are known, they appear as
+3. In the automatic plan, look-alikes wait for different days except within a kana row. Once both are known, they appear as
    each other's wrong options, and their questions follow one another.
 
 ## A session
 
+### Meeting new characters
+
+Before scheduled practice, finish **one character at a time**, for both kana and kanji:
+
+1. Read the card and confirm it.
+2. Trace the character in stroke order, with a model and stroke hints.
+3. Write it again from its sound or meaning. The pad is blank: no grid, preview, hints, direction
+   arrows or stroke-by-stroke feedback. Check the whole drawing at the end.
+4. Choose the sound in romaji for kana or the meaning for kanji. Only then show the next card.
+
+Combined kana are one sound and one drawing. The model places a smaller ゃ, ゅ or ょ (or its
+katakana counterpart) after the first sign. Content without stroke paths can still use the choice.
+
+Every single-answer choice, including the first one, has **four distinct options**. The three wrong
+labels in a card check favour confirmed characters from this row or lesson, then other familiar
+characters. Where necessary, use plain labels from comparable unseen cards without revealing their
+symbols. Exclude equivalent sounds and overlapping meanings. Never offer a shorter list just
+because a particular exercise cannot find enough unambiguous alternatives. Matching boards and
+multiple-selection questions are not single-answer choices.
+
+A wrong choice brings back the same card and then just its choice, not another two drawings.
+It is not a second introduction. Choosing
+“I don't know” again after the reminder moves on without awarding credit, so skipping cannot trap the
+learner in a loop. “I know this already” skips the check and leaves that character off the board.
+One shuffled matching board then covers the new characters and their sounds or meanings. It uses only
+distinct answers shown on the cards and is omitted if fewer than two can be matched. It runs once.
+
+Neither the two drawings nor the checks measure durable recall: the model was just on screen.
+Neither a success nor a miss updates FSRS, changes due dates, opens a skill, schedules a normal retry
+or contributes to accuracy, daily questions or the summary. Instead of incrementing the counter the
+label reads “Guided writing”, “Write from memory” or “Quick check”, including during feedback.
+Ordinary practice (including scheduled writing) still starts at
+`0 / 20` for a twenty-question plan. The new-character allowance is charged when the card is confirmed.
+If the session ends here, the next session can still give the normal reminder before testing that character.
+
+### Scheduled practice
+
 About 20 questions of at most 3 kinds, in blocks from easy to hard.
 
+- New dakuten and handakuten rows keep the full introduction, including the mixed board. When
+  typing is enabled, go straight to graded sound recall instead of repeating the four-way choice.
+  Budget one sound and up to one writing question per new sign, plus waiting reviews, within
+  the session limit. With correct answers and no reviews, that is 10 rather than 15 graded
+  questions for five sounds, or 6 rather than 9 for a combined row. A miss still receives
+  normal feedback and retries, with the original retry allowance. Choice-only sessions and
+  explicit question counts are respected. No FSRS credit comes from the introduction.
 - The kinds are the ones with the most, and most urgent, reviews. New material brings the kinds it needs.
+- An independent drawing that passed can replace the next automatic trace of that sign with a
+  graded drawing from a cue. A miss, a requested trace, disabled recall or a paused writing queue keeps
+  the guide. Only the graded drawing can earn a review. This permission expires with the session.
+- Hearing a sound in dictation and reading a whole word do not postpone the separate test of reading
+  an isolated kana. In an adaptive session a single missing kanji is preferred to writing an entire
+  compound. Whole-word writing remains directly available and can be scheduled after three writing
+  reviews if no suitable gap is available.
 - A liked exercise may take one block of a quarter of the session.
-- New characters and words are shown right before the block that asks about them.
+- New words still get their cards right before the block that asks about them, not a character check.
 - A missed question comes back after the number of other questions the learner chose, with another kind of
   this session where one fits, otherwise the same one.
 - The percentages of a session type steer which kinds are chosen, and 0% leaves a kind out. Exact counts
   ("at least 5 times") are followed as they are, even if they make more than 3 kinds.
+
+### Recommended settings
+
+Every slider shows its current value and a separate **Recommended** value from the engine.
+For the daily limits and retention these are the original settings, not the last saved values.
+For recall and category weights a built-in session type uses its own original mix, and a custom
+type uses the balanced mix. Category recommendations are shares of that reference mix, not
+percentages recalculated with the learner's other weights. A recommended 0% means off by default.
+Reading a recommendation never edits a setting or a session type.
 
 ## Difficult cards
 
@@ -215,13 +429,101 @@ Only the date a review is due changes, never the stored memory, so removing the 
   reviews. The app never marks them by itself.
 - In a session of chosen characters only ("Practise these now"), these two limits do not apply.
 
+An additional signal is missing the same sign in two completed exams within 30 days. Compare
+combines both directions of a pair within one script. It requires three mix-ups and at least
+5% of attempts, or five mix-ups. Dated pairs age out after 45 days; old backups without dates
+use their counts. The two real cards, their sounds and a six-question contrast drill are
+available on demand. Drilling the complete list creates separate rounds for each script.
+
+## Cards exams
+
+An exam snapshots the active shelf and intersects it with search and the selected strength
+filter. Start with Mixed, or a supported single skill. All covers the eligible deck; a matching
+board tests multiple characters but is one question. Fixed sizes deal without replacement
+until another pass is needed. Mixed shuffles skill cycles and avoids repeating a skill when an
+alternative is available. Matching needs distinct labels. A final singleton can reuse a partner.
+Small pools use typing rather than fabricating three alternatives. Writing uses a blank pad;
+indistinguishable prompts are excluded from that skill.
+
+No introduction, model, timed countdown, automatic retry, course change, review or daily
+credit is awarded by an exam. Leaving before completion discards the attempt. Completed exams
+store category, filter key, mode, completion time, question and correct counts, and missed
+symbols separately from study. The result shows this attempt's responses and time, and compares
+percentages for the same scope, mode and chosen length. Two All attempts are comparable even
+if they needed different numbers of matching boards. Cards displays
+the latest score for its scope regardless of mode. Retake shuffles the same pool. Practising
+mistakes is a new, ordinary learning activity, never a retroactive change to the exam.
+
 ## "I already know hiragana"
 
 Marks every character of the script as known. What was already practised keeps its memory as it is.
 
 ## Checked by simulation
 
-    node tools/simulation/run.ts [folder of the engine] [new characters a day] [person]
+The [current paired comparison](LEARNING-COMPARISON.md) reports all twelve profiles, the controlled
+experiments behind the changes, the trade-offs and the limits of the model. Older comparisons below
+describe previous versions of the plan.
+
+    node tools/simulation/run.ts [folder of the engine] [new characters a day] [person or all] [kanji | hiragana | katakana]
+
+### Families and shorter practice for marked rows
+
+The earlier row-by-row version and the family version ran for 90 days with the same 25-minute
+budget, all groups, 10 new characters per day and seeds 1, 2, 3. The family version also makes
+all 33 combined sounds per script eligible for scheduled writing. All runs met all 104 sounds,
+with no unseen targets. “Known” is simulated sound recall of at least 80% on day 91, **not**
+the app's learned count. Answers/day includes ungraded checks and handwriting.
+
+| Alphabet | Profile | Sounds known, separate → families | Answers/day, separate → families | Writable, families |
+| --- | --- | ---: | ---: | ---: |
+| Hiragana | weak | 34 → 32 | 101 → 116 | 101 |
+| Hiragana | medium | 53 → 58 | 66 → 71 | 104 |
+| Hiragana | strong | 83 → 76 | 53 → 56 | 104 |
+| Hiragana | poor-hand | 41 → 35 | 81 → 95 | 78 |
+| Katakana | weak | 29 → 14 | 118 → 125 | 103 |
+| Katakana | medium | 53 → 57 | 74 → 80 | 104 |
+| Katakana | strong | 73 → 66 | 57 → 61 | 104 |
+| Katakana | poor-hand | 33 → 31 | 88 → 100 | 87 |
+
+Shorter first practice for a marked row does not imply fewer questions over 90 days. More
+sounds now receive scheduled handwriting, and sound recall fell in six of eight comparisons.
+In a separate trial on weak katakana, going straight to scheduled dictation instead of another
+guided trace for marked forms gave 19 known and 125 answers/day, still below the previous 29.
+That alternative is not enabled: neither the introductory drawings nor error correction were
+removed. The simulation models writing and sound recall separately and cannot establish how
+much handwriting transfers to reading for a real learner.
+
+### Rows, handwriting and four-way choices
+
+The same 90 days, 25 minutes a day, 10 new characters a day and seeds 1, 2, 3 were run before
+and after this change. Each script was studied separately (N5 to N3, or all three kana groups).
+For example: `node tools/simulation/run.ts . 10 all hiragana`. Known means at least an 80% chance
+of recalling the meaning or sound on day 91 in the simulated human memory, not an FSRS grade.
+Answers/day counts actual work, including both drawings, choices, retries and one answer per board;
+the app's graded counter deliberately excludes the introduction. No run asked about an unseen target.
+
+| Script | Person | Known before → after | Answers/day before → after |
+| --- | --- | ---: | ---: |
+| Kanji | weak | 77 → 58 | 148 → 141 |
+| Kanji | medium | 156 → 129 | 146 → 142 |
+| Kanji | strong | 227 → 219 | 146 → 146 |
+| Kanji | poor-hand | 70 → 111 | 120 → 138 |
+| Hiragana | weak | 39 → 34 | 98 → 101 |
+| Hiragana | medium | 56 → 53 | 62 → 66 |
+| Hiragana | strong | 84 → 83 | 49 → 53 |
+| Hiragana | poor-hand | 47 → 41 | 82 → 81 |
+| Katakana | weak | 30 → 29 | 119 → 118 |
+| Katakana | medium | 35 → 53 | 72 → 74 |
+| Katakana | strong | 69 → 73 | 54 → 57 |
+| Katakana | poor-hand | 38 → 33 | 90 → 88 |
+
+Two drawings at 14 seconds each, a 5-second choice and 3 seconds per pair add about 3 minutes
+to an introduction of five signs, before any misses. In this earlier comparison the normal block was not shortened. This
+can crowd out reviews or new material within a fixed daily budget. An alternative worth testing
+is omitting a redundant trace from that block, not giving FSRS credit for copying. These numbers
+compare the changes together; they neither isolate the effect of writing nor predict human outcomes.
+
+### Earlier comparison: the original learning plan
 
 Someone studies 90 days, at most 25 minutes a day, with N5 to N3 and 10 new characters a day. The table is the average of 3 seeds.
 "Known" means at least 80% likely to be remembered a day after the last session. "Before" is the engine without this plan
@@ -230,13 +532,13 @@ Someone studies 90 days, at most 25 minutes a day, with N5 to N3 and 10 new char
 | Person | | Characters met | known | can write | Words known | Answers a day | Due at the end of days 26-30, 56-60, 86-90 | Asked before shown |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Weak | before | 133 | 17 | 56 | 78 | 206 | 66, 65, 68 | 667 |
-| | now | 103 | 77 | 75 | 215 | 148 | 8, 10, 9 | 0 |
+| | original plan | 103 | 77 | 75 | 215 | 148 | 8, 10, 9 | 0 |
 | Medium | before | 256 | 75 | 153 | 256 | 208 | 52, 65, 79 | 1254 |
-| | now | 178 | 156 | 150 | 415 | 146 | 5, 6, 7 | 0 |
+| | original plan | 178 | 156 | 150 | 415 | 146 | 5, 6, 7 | 0 |
 | Strong | before | 332 | 153 | 262 | 421 | 206 | 57, 73, 76 | 1612 |
-| | now | 241 | 227 | 226 | 585 | 146 | 5, 7, 6 | 0 |
+| | original plan | 241 | 227 | 226 | 585 | 146 | 5, 7, 6 | 0 |
 | Medium, writing very hard | before | 190 | 60 | 11 | 197 | 194 | 63, 80, 80 | 990 |
-| | now | 110 | 70 | 24 | 263 | 120 | 8, 9, 11 | 0 |
+| | original plan | 110 | 70 | 24 | 263 | 120 | 8, 9, 11 | 0 |
 
 "Due" counts characters with something overdue, by what each version schedules: the old engine also scheduled readings and
 vocabulary for each character, so the two numbers are not quite the same thing. For the learner who finds writing very hard the

@@ -45,7 +45,7 @@ fun CharacterCard(card: CardPresentation, speak: ((String) -> Unit)?, modifier: 
         card.breakdown?.let { breakdown -> KanjiBreakdownView(breakdown) }
 
         card.kana?.let { kana ->
-            MutedText("${kana.romaji} · ${kana.counterpartLabel} ${kana.counterpart}")
+            if (!card.showsMeaning || card.meaning != kana.romaji) MutedText(kana.romaji)
         }
 
         if (card.showsReadings) {

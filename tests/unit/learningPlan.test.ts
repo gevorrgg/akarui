@@ -30,7 +30,10 @@ function listStepsOfOneSession(learner: Learner, now: number, seed = 1, onStep?:
     onStep?.(step);
 
     if (step.kind === 'question') {
-      steps.push(step);
+      if (!step.introductionCheck) {
+        steps.push(step);
+      }
+
       session.recordAnswer(step, { score: 1, traps: [], confusions: [], note: '', characterResults: [] }, 'good', 5000);
     } else {
       introducedCount += 1;

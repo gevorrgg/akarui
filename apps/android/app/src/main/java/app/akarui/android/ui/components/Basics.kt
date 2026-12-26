@@ -16,12 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -65,24 +60,6 @@ fun readableListPadding(maximumWidth: Dp = 820.dp, margin: Dp = 16.dp, top: Dp =
     return PaddingValues(start = side, end = side, top = top, bottom = bottom)
 }
 
-/** A page's bar: its name at the start and its actions at the end, on the page's own colour. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun PageTopBar(title: String, actions: @Composable RowScope.() -> Unit = {}) {
-    TopAppBar(
-        title = { Text(title, fontWeight = FontWeight.SemiBold) },
-        // A page shown over Learn on a phone goes back to it from here.
-        navigationIcon = { BackToLearnButton() },
-        actions = actions,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Akarui.colors.page,
-            titleContentColor = Akarui.colors.ink,
-            actionIconContentColor = Akarui.colors.ink,
-        ),
-        windowInsets = WindowInsets(0),
-    )
-}
-
 /** "312 of 2,136 learned", as Cards and Decks count it. Nothing when the counts are not known. */
 @Composable
 fun LearnedCountLine(learned: Int?, total: Int?, modifier: Modifier = Modifier) {
@@ -110,6 +87,14 @@ fun Title(text: String, modifier: Modifier = Modifier, textAlign: TextAlign? = n
 @Composable
 fun MutedText(text: String, modifier: Modifier = Modifier, fontSize: TextUnit = 14.sp, textAlign: TextAlign? = null) {
     Text(text, modifier = modifier, fontSize = fontSize, color = Akarui.colors.muted, textAlign = textAlign)
+}
+
+/** A stable reference below a slider, distinct from the changing value next to it. */
+@Composable
+fun SliderRecommendation(formattedValue: String, reset: () -> Unit) {
+    TextButton(onClick = reset, contentPadding = PaddingValues(horizontal = 4.dp)) {
+        Text("Recommended: $formattedValue", fontSize = 13.sp, color = Akarui.colors.accent)
+    }
 }
 
 /** Japanese text in the learner's chosen typeface. */

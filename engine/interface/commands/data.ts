@@ -1,11 +1,15 @@
 /** The learner's data as files: backups, erasing, and merging with other devices for sync. */
 import type { ExportFile } from '../../core/learnerData.ts';
 import { parseBackup } from '../../core/backup.ts';
+import { Learner } from '../../core/Learner.ts';
+import { advanceStudyRoute } from '../../training/studyRoute.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readOptionalStrings, readString } from '../requests.ts';
 import { mergeProgressFiles } from '../sync.ts';
 import { describeHome } from './home.ts';
+import { validateSavedSettings } from '../settingsSchema.ts';
+import { findProfileProblem } from './settings.ts';
 
 export const BACKUP_FILE_PREFIX = 'akarui-backup';
 
@@ -27,9 +31,30 @@ function exportBackup(context: EngineContext): unknown {
   return { fileName: `${BACKUP_FILE_PREFIX}-${date}.json`, text: JSON.stringify(file), characterCount: file.characters.length };
 }
 
+/** Check the same controls the app uses, but allow exercise IDs retired since the file was made. */
+function readProgressFile(text: string): ExportFile {
+  const file = parseBackup(text);
+  const { settings, profiles } = file.general;
+
+  const settingsProblem = validateSavedSettings(settings);
+
+  if (settingsProblem) {
+    throw new Error(settingsProblem);
+  }
+
+  for (const profile of profiles) {
+    const problem = findProfileProblem(profile, true);
+    if (problem) {
+      throw new Error(problem);
+    }
+  }
+
+  return file;
+}
+
 function readBackup(request: EngineRequest): ExportFile {
   try {
-    return parseBackup(readString(request, 'text'));
+    return readProgressFile(readString(request, 'text'));
   } catch (error) {
     const message = error instanceof Error ? error.message : 'This file could not be read.';
     throw new EngineFailure('invalid-backup', message);
@@ -43,28 +68,41 @@ function inspectBackup(request: EngineRequest): unknown {
   return { characterCount: file.characters.length, reviewCount: file.reviews.length, exportedAt: file.exportedAt, question };
 }
 
-/** Replaces all progress with a file; the host saves it as one change. */
-function adoptFile(context: EngineContext, file: ExportFile): void {
-  const learner = context.requireLearner();
+/** Prepare the entire replacement before touching the active learner, session or drawing. */
+function adoptFile(context: EngineContext, file: ExportFile) {
+  context.requireLearner();
+  const candidate = new Learner(context.storage, {
+    characters: new Map(file.characters.map(progress => [progress.symbol, progress])),
+    words: new Map(file.words.map(progress => [progress.text, progress])),
+    general: file.general,
+  });
+  context.ensureStudyLevelsLoaded(candidate.settings.study.levels, candidate);
+  advanceStudyRoute(candidate);
+  const home = describeHome(context, candidate);
+
+  // Include any stage change in the replacement itself. Earlier saves are superseded by it.
+  const replacement = { ...file, general: { ...file.general, settings: candidate.settings } };
+  context.storage.replaceEverything(replacement);
+  context.learner = candidate;
   context.stopEverythingRunning();
-  context.storage.replaceEverything(file);
-  learner.adoptEverything(file);
-  context.ensureStudyLevelsLoaded();
+
+  return { home, file: replacement };
 }
 
 function importBackup(context: EngineContext, request: EngineRequest): unknown {
-  const file = readBackup(request);
-  adoptFile(context, file);
-
-  return describeHome(context);
+  return adoptFile(context, readBackup(request)).home;
 }
 
 function eraseProgress(context: EngineContext): unknown {
   const learner = context.requireLearner();
-  const erasedFile = learner.createErasedFile(context.now);
-  adoptFile(context, erasedFile);
+  const erased = learner.createErasedFile(context.now);
+  const { study } = erased.general.settings;
+  if (study.followsKanaCourse) {
+    // Restart the same course from the beginning. A manually chosen script stays put.
+    erased.general.settings = { ...erased.general.settings, study: { ...study, script: 'hiragana' } };
+  }
 
-  return describeHome(context);
+  return adoptFile(context, erased).home;
 }
 
 /**
@@ -79,11 +117,7 @@ function mergeFromOtherDevices(context: EngineContext, request: EngineRequest): 
   const localFile = learner.createExportFile(context.now, context.storage.loadReviewsNow());
   const merged = mergeProgressFiles(localFile, readableFiles, context.now);
 
-  if (merged.hasChanges) {
-    adoptFile(context, merged.file);
-  }
-
-  const ownFile = merged.hasChanges ? merged.file : localFile;
+  const { home, file } = merged.hasChanges ? adoptFile(context, merged.file) : { home: describeHome(context), file: localFile };
 
   return {
     hasChanges: merged.hasChanges,
@@ -91,8 +125,8 @@ function mergeFromOtherDevices(context: EngineContext, request: EngineRequest): 
     updatedCharacterCount: merged.updatedCharacterCount,
     unreadableFileCount,
     /** What this device writes to the shared folder for the others. */
-    deviceFileText: JSON.stringify(ownFile),
-    home: describeHome(context),
+    deviceFileText: JSON.stringify(file),
+    home,
   };
 }
 
@@ -103,7 +137,7 @@ function readDeviceFiles(texts: string[]): { readableFiles: ExportFile[]; unread
 
   for (const text of texts) {
     try {
-      readableFiles.push(parseBackup(text));
+      readableFiles.push(readProgressFile(text));
     } catch {
       unreadableFileCount += 1;
     }

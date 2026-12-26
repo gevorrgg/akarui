@@ -4,6 +4,7 @@ import Foundation
 
 struct StudySettings: Codable, Hashable, Sendable {
     let script: String
+    let followsKanaCourse: Bool?
     @DefaultList<Int> var levels: [Int]
     @DefaultList<String> var kanaGroups: [String]
     let newPerDay: Int

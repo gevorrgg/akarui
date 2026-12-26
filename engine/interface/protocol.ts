@@ -14,7 +14,7 @@ import type { CharacterProgress, ExportFile, GeneralData, ReviewRecord, WordProg
 export interface EngineHost {
   /** The JSON text of one content file, such as "index.json" or "kanji-level-5.json". */
   readContent(fileName: string): string;
-  /** Every saved review as a JSON array, oldest first. Only read for statistics and backups. */
+  /** Every saved review, oldest first. Also checked on open if all other tables are empty. */
   readReviews(): string;
 }
 

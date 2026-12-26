@@ -1,8 +1,10 @@
 /** What a session is about: the script, the levels, and the characters in it, met or still new. */
 import { ALL_LEVELS } from '../content/ContentLibrary.ts';
+import { findKanaRow } from '../content/kanaRows.ts';
 import type { Character, KanaGroup, KanjiLevel, Script } from '../content/types.ts';
 import type { Skill } from '../core/skills.ts';
-import { getStudiedSkills } from './progress.ts';
+import { hasUniqueSound } from '../exercises/kana.ts';
+import { getStudiedSkills, listNewKanaToday, remainingIntroductions } from './progress.ts';
 import { listChosenSymbols } from './studyList.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
 
@@ -10,18 +12,21 @@ export class SessionScope {
   private readonly options: TrainingOptions;
   /** Kanji the learner put on their list. They are studied in ordinary sessions whatever their level, and come first. */
   private readonly chosenSymbols: Set<string>;
+  /** An explicit lesson uses its own script without changing what the learner normally studies. */
+  readonly script: Script;
   /** The characters the learner has met and this session may ask about. */
   readonly pool: Set<Character>;
 
   constructor(options: TrainingOptions) {
     this.options = options;
-    const isOrdinarySession = options.onlySymbols === undefined && options.onlyLevel === undefined && options.profile.source !== 'custom';
-    this.chosenSymbols = new Set(isOrdinarySession ? listChosenSymbols(options.learner) : []);
-    this.pool = new Set(this.listKnownCharacters());
-  }
+    const { onlySymbols, onlyLevel, library, learner } = options;
+    const firstChosen = onlySymbols?.find(symbol => library.has(symbol));
+    const chosenScript = firstChosen ? library.get(firstChosen).script : learner.settings.study.script;
+    this.script = onlyLevel === undefined ? chosenScript : 'kanji';
 
-  get script(): Script {
-    return this.options.onlyLevel === undefined ? this.options.learner.settings.study.script : 'kanji';
+    const isOrdinaryKanji = this.script === 'kanji' && onlySymbols === undefined && onlyLevel === undefined && options.profile.source !== 'custom';
+    this.chosenSymbols = new Set(isOrdinaryKanji ? listChosenSymbols(learner) : []);
+    this.pool = new Set(this.listKnownCharacters());
   }
 
   get levels(): KanjiLevel[] {
@@ -34,7 +39,7 @@ export class SessionScope {
     return this.options.learner.settings.study.kanaGroups;
   }
 
-  /** The learner named the characters, so daily limits and the source of the session type do not apply. */
+  /** Named characters override the session type's source. Kana still follow the daily introduction limit. */
   get isAboutChosenSymbols(): boolean {
     return this.options.onlySymbols !== undefined;
   }
@@ -57,7 +62,7 @@ export class SessionScope {
     const { source, customSymbols, maximumStrokes } = this.options.profile;
 
     if (this.options.onlySymbols) {
-      return this.options.onlySymbols.includes(character.symbol);
+      return character.script === this.script && this.options.onlySymbols.includes(character.symbol);
     }
 
     if (character.script !== this.script) {
@@ -127,8 +132,32 @@ export class SessionScope {
     });
   }
 
-  /** Characters still to be met: those the learner chose, then the others in the order the learner wants them. */
-  listNewCharacters(): Character[] {
+  /** Ordinary practice trains listening through dictation. A homophone uses a written
+   * prompt instead, so a separate listening exercise is optional, never a prerequisite. */
+  countSkillsForLearning(character: Character): number {
+    const skills = this.getPracticedSkills(character);
+    const skipsDictation = character.script !== 'kanji' && !hasUniqueSound(character);
+
+    return skipsDictation && skills.includes('listening') ? Math.max(1, skills.length - 1) : skills.length;
+  }
+
+  /** A chosen kana lesson can include disabled groups, but never starts two rows at once. */
+  listNewCharacters(now: number): Character[] {
+    const { learner, library, onlySymbols } = this.options;
+
+    if (this.script !== 'kanji') {
+      if (onlySymbols) {
+        // A custom lesson may put any row first. Keep its order, even for a subset of a row.
+        const unseen = [...new Set(onlySymbols)].filter(symbol => findKanaRow(symbol)?.script === this.script && !learner.isIntroduced(symbol));
+        const nextRow = findKanaRow(unseen[0]);
+        const remaining = remainingIntroductions(learner, now);
+
+        return unseen.filter(symbol => findKanaRow(symbol) === nextRow).slice(0, remaining).map(symbol => library.get(symbol));
+      }
+
+      return listNewKanaToday(library, learner, this.script, now);
+    }
+
     const inOrder = this.listUnseenCharacters();
     const chosen = [...this.chosenSymbols].flatMap(symbol => inOrder.find(character => character.symbol === symbol) ?? []);
 
@@ -155,10 +184,6 @@ export class SessionScope {
 
     if (onlySymbols) {
       return onlySymbols.flatMap(symbol => library.find(symbol) ?? []);
-    }
-
-    if (this.script !== 'kanji') {
-      return library.getKana(this.script);
     }
 
     if (profile.source === 'custom') {

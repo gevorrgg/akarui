@@ -25,6 +25,9 @@ final class AppState {
     private(set) var settings: Settings?
     private(set) var appearance: AkaruiAppearance?
 
+    /// Cards and Lessons browse one library. Choosing a shelf does not change the study plan.
+    var libraryScript = "kanji"
+
     /// Goes up whenever progress has changed (a session, an import, sync, an erase), so pages reload.
     private(set) var progressVersion = 0
     /// Counts changes of session types, so that Learn and Exercises show the one in use.
@@ -78,6 +81,9 @@ final class AppState {
     }
 
     private func useSettings(_ newSettings: Settings) {
+        if settings?.study.script != newSettings.study.script {
+            libraryScript = newSettings.study.script
+        }
         settings = newSettings
         show(createAppearance(newSettings))
     }
@@ -156,15 +162,10 @@ final class AppState {
         sessionTypesVersion += 1
     }
 
-    /// After an import, an erase or a profile change, settings may differ and every page reloads.
+    /// Sessions, marks and sync can finish an alphabet. Read the new plan before refreshing pages.
     func reloadAfterProgressChange() async throws {
         let settingsState = try await engine.send("settings", as: SettingsValues.self)
         useSettings(try EngineCoding.decode(Settings.self, from: settingsState.values))
-        progressVersion += 1
-    }
-
-    /// The pages stay under a session while it runs, and would go on showing what was due before it.
-    func reloadPagesAfterSession() {
         progressVersion += 1
     }
 
@@ -248,12 +249,10 @@ final class AppState {
             return nil
         }
 
-        let result = try await FolderSync().sync(engine: engine, bookmark: bookmark, deviceId: preferences.deviceId)
-        preferences.lastSyncedAt = Date()
-
-        if result.hasChanges {
-            progressVersion += 1
+        let result = try await FolderSync().sync(engine: engine, bookmark: bookmark, deviceId: preferences.deviceId) {
+            try await self.reloadAfterProgressChange()
         }
+        preferences.lastSyncedAt = Date()
 
         return result
     }

@@ -8,8 +8,8 @@ using Akarui.Shared.Protocol;
 namespace Akarui.Linux.Views;
 
 /// <summary>
-/// Exercises as on the Mac: one column that lists what can be started (the session types, the JLPT
-/// levels, liked exercises, then the library of exercises by kind); every row starts its session at
+/// Exercises as on the Mac: one column that lists what can be started (the session types,
+/// liked exercises, then the library of exercises by kind); every row starts its session at
 /// once. Difficult cards open a page of their own (see ExercisesView.DifficultCards.cs). The gear opens Exercise Settings as a page of its own (see ExercisesView.ExerciseSettings.cs),
 /// and Back returns here.
 /// </summary>
@@ -22,8 +22,8 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     private readonly Gtk.Box homeColumn = Ui.Column(24);
     private ProfilesState profiles = null!;
     private List<ExerciseInfo> exercises = [];
+    private string exerciseScript = "";
     private RepeatsState repeats = null!;
-    private IReadOnlyList<SettingsSection> learningSections = [];
     private IReadOnlyList<NamedChoice> categories = [];
 
     /// <summary>Set when likes, the session type in use or its kinds change, so the list is rebuilt on return.</summary>
@@ -37,6 +37,12 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
         navigation.Add(CreateHomePage());
         navigation.OnPopped += (_, _) => RefreshHomeWhenBackOnIt();
         SetContentWithoutHeader(navigation);
+
+        if (App.OpensExerciseSettings)
+        {
+            App.OpensExerciseSettings = false;
+            navigation.Push(CreateSettingsPage());
+        }
     }
 
     private async Task ReloadStateAsync()
@@ -44,8 +50,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
         profiles = await App.Engine.SendAsync<ProfilesState>("profiles");
         exercises = await App.Engine.SendAsync<List<ExerciseInfo>>("exercises");
         repeats = await App.Engine.SendAsync<RepeatsState>("repeats");
-        var settings = await App.Engine.SendAsync<SettingsState>("settings");
-        learningSections = settings.Sections.Where(section => section.IsForLearning).ToList();
+        exerciseScript = App.Settings.Study.Script;
         var activeSessionType = await App.Engine.SendAsync("profile.get", new { id = profiles.ActiveProfileId });
         categories = activeSessionType.GetProperty("categories").Deserialize<List<NamedChoice>>(AkaruiJson.Options) ?? [];
     }
@@ -61,7 +66,8 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
 
     private async Task RefreshHomeAsync()
     {
-        if (!homeIsStale)
+        // Changing the enabled kana groups can also advance the course to another script.
+        if (!homeIsStale && exerciseScript == App.Settings.Study.Script)
         {
             return;
         }
@@ -104,7 +110,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
         FillHome();
 
         var toolbar = Adw.ToolbarView.New();
-        toolbar.AddTopBar(header);
+        toolbar.AddTopBar(PageHeader.Balanced(header));
         toolbar.SetContent(Ui.Page(homeColumn, PageWidth));
 
         var page = Adw.NavigationPage.New(toolbar, "Exercises");
@@ -118,7 +124,6 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
         Ui.RemoveAllChildren(homeColumn);
         homeColumn.Append(SessionTypesSection());
         homeColumn.Append(DifficultCardsSection());
-        homeColumn.Append(JlptLevelsSection());
 
         if (FavoritesSection() is { } favorites)
         {
@@ -141,20 +146,6 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
         }
 
         return ExerciseRows.Section(group, $"Start Learning uses {ActiveSessionTypeName}. Change it in Exercise Settings.");
-    }
-
-    /// <summary>A session of one JLPT level, from N5 to N1.</summary>
-    private Gtk.Widget JlptLevelsSection()
-    {
-        var group = ExerciseRows.Group("JLPT");
-
-        foreach (var level in ExerciseIcons.JlptLevelsEasiestFirst)
-        {
-            var focus = new SessionFocus(Level: level);
-            group.Add(ExerciseRows.LaunchRow(ExerciseIcons.JlptLevel(level), $"JLPT N{level}", ExerciseIcons.JlptLevelDescription(level), null, () => Navigator.StartSession(focus: focus)));
-        }
-
-        return ExerciseRows.Section(group, $"Only the kanji of that level, new and known, in the mix of {ActiveSessionTypeName}.");
     }
 
     /// <summary>The liked exercises, or nothing when none is liked.</summary>

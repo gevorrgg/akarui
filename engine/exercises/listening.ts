@@ -2,7 +2,7 @@ import { getReading } from '../content/furiganaMarkup.ts';
 import type { Character, Word } from '../content/types.ts';
 import { getNearMisses, toHiragana } from '../core/kana.ts';
 import type { AnswerOption } from '../questions/types.ts';
-import { chooseOtherWords, chooseWord, FEWEST_WRONG_OPTIONS, getWrongOptionCount } from './distractors.ts';
+import { chooseOtherWords, chooseWord, chooseWrongWordReadings, WRONG_OPTION_COUNT } from './distractors.ts';
 import { createWordMeaningOption, createWordOption } from './options.ts';
 import { describeWord } from './reading.ts';
 import { chooseSentence } from './sentences.ts';
@@ -39,9 +39,9 @@ export const listeningExercises: Exercise[] = [
       }
 
       const similarity = Math.max(difficulty, 0.4);
-      const others = chooseOtherWords(context, character, word, getWrongOptionCount(difficulty), similarity);
+      const others = chooseOtherWords(context, character, word, WRONG_OPTION_COUNT, similarity);
 
-      if (others.length < FEWEST_WRONG_OPTIONS) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -81,9 +81,9 @@ export const listeningExercises: Exercise[] = [
         return null;
       }
 
-      const others = chooseOtherWords(context, character, word, getWrongOptionCount(difficulty), difficulty);
+      const others = chooseOtherWords(context, character, word, WRONG_OPTION_COUNT, difficulty);
 
-      if (others.length < FEWEST_WRONG_OPTIONS) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 
@@ -114,13 +114,9 @@ export const listeningExercises: Exercise[] = [
     targetSkills: ['listening'],
     needsAudio: true,
     needsWords: true,
-    generate(context, character, { skill, difficulty }) {
+    generate(context, character, { skill }) {
       const isSuitable = usesKnownReading(character);
-      const word = chooseWord(context, character, candidate => {
-        const hasEnoughNearMisses = getNearMisses(candidate.reading).size >= FEWEST_WRONG_OPTIONS;
-
-        return isSuitable(candidate) && isWrittenInKana(candidate.reading) && hasEnoughNearMisses;
-      });
+      const word = chooseWord(context, character, candidate => isSuitable(candidate) && isWrittenInKana(candidate.reading));
 
       if (!word) {
         return null;
@@ -130,13 +126,13 @@ export const listeningExercises: Exercise[] = [
       const personalTrapsFirst = shuffledNearMisses.toSorted(([, firstTrap], [, secondTrap]) => {
         return (context.traps[secondTrap] ?? 0) - (context.traps[firstTrap] ?? 0);
       });
-      const wrongCount = Math.min(3, getWrongOptionCount(difficulty));
-      const chosenNearMisses = personalTrapsFirst.slice(0, wrongCount);
+      const wrongOptions = chooseWrongWordReadings(context, word.reading, personalTrapsFirst);
+
+      if (wrongOptions.length < WRONG_OPTION_COUNT) {
+        return null;
+      }
 
       const correctOption: AnswerOption = { value: word.reading, label: word.reading, style: 'kana' };
-      const wrongOptions = chosenNearMisses.map(([reading, trap]): AnswerOption => {
-        return { value: reading, label: reading, style: 'kana', trap };
-      });
 
       return {
         kind: 'choice',
@@ -213,14 +209,13 @@ export const listeningExercises: Exercise[] = [
 
       const { word, segments, text, translation } = sentence;
       const spokenText = toHiragana(getReading(segments));
-      const wrongCount = getWrongOptionCount(difficulty);
-      const others = chooseOtherWords(context, character, word, wrongCount, difficulty, candidate => {
+      const others = chooseOtherWords(context, character, word, WRONG_OPTION_COUNT, difficulty, candidate => {
         const isSpoken = spokenText.includes(toHiragana(candidate.reading));
 
         return !isSpoken && !text.includes(candidate.text);
       });
 
-      if (others.length < FEWEST_WRONG_OPTIONS) {
+      if (others.length < WRONG_OPTION_COUNT) {
         return null;
       }
 

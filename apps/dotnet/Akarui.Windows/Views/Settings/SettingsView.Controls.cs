@@ -104,7 +104,22 @@ public sealed partial class SettingsView
         slider.PointerCaptureLost += async (_, _) => await ChangeSliderAsync(setting, slider.Value);
         slider.KeyUp += async (_, _) => await ChangeSliderAsync(setting, slider.Value);
 
-        return Ui.Row(12, slider, valueText);
+        AutomationProperties.SetName(slider, setting.Title);
+        var column = Ui.Column(0, Ui.Row(12, slider, valueText));
+
+        if (control.Recommended is double target && SliderSetting.RecommendationText(control) is string recommendation)
+        {
+            var reset = Ui.TextButton(recommendation, async (_, _) =>
+            {
+                slider.Value = target;
+                await ChangeSliderAsync(setting, target);
+            });
+            AutomationProperties.SetName(reset, $"Reset {setting.Title}. {recommendation}");
+            column.Children.Add(reset);
+            AutomationProperties.SetHelpText(slider, recommendation);
+        }
+
+        return column;
     }
 
     /// <summary>Saves where the slider stands, moved to its nearest step, unless that is the saved value.</summary>

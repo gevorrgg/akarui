@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { ContentLibrary } from '../../engine/content/ContentLibrary.ts';
 import type { Character, Script } from '../../engine/content/types.ts';
-import { toHiragana } from '../../engine/core/kana.ts';
+import { toHiragana, toRomaji } from '../../engine/core/kana.ts';
 import { RandomSource } from '../../engine/core/random.ts';
-import { ALL_EXERCISES, listExercises } from '../../engine/exercises/index.ts';
+import { ALL_EXERCISES, findExercise, listExercises } from '../../engine/exercises/index.ts';
 import { getAllReadings } from '../../engine/exercises/readings.ts';
 import type { Exercise, ExerciseContext } from '../../engine/exercises/types.ts';
 import { evaluateAnswer, getPerfectAnswer } from '../../engine/questions/evaluateAnswer.ts';
@@ -57,7 +57,7 @@ function checkOptions(question: Question, character: Character): void {
 
   if (question.kind === 'choice') {
     expect(values).toContain(question.solution);
-    expect(values.length).toBeGreaterThanOrEqual(2);
+    expect(values).toHaveLength(4);
   } else {
     expect(values).toEqual(expect.arrayContaining(question.solutions));
     expect(question.solutions).toContain(character.symbol);
@@ -78,11 +78,68 @@ function checkWrongOptions(question: Question, exercise: Exercise, character: Ch
     expect(validWrongOptions, `${character.symbol} can be read like a wrong option`).toEqual([]);
   }
 
-  if (['kanji-meaning', 'meaning-kanji', 'spot-kanji'].includes(exercise.id)) {
+  if (['kanji-meaning', 'meaning-kanji', 'spot-kanji', 'true-false'].includes(exercise.id)) {
     const overlapping = wrongOptions.filter(option => meaningsOverlap(library.get(option.value).meanings, character.meanings));
     expect(overlapping, `${character.symbol} shares a meaning with a wrong option`).toEqual([]);
   }
 }
+
+describe('four choices even when only the target was shown', () => {
+  test.each([
+    ['kanji-meaning', '日', 'meaning', undefined],
+    ['true-false', '日', 'recognition', undefined],
+    ['spot-kanji', '火', 'recognition', undefined],
+    ['spot-kana', 'きゃ', 'recognition', undefined],
+    ['kana-romaji', 'じ', 'recognition', undefined],
+    ['listen-kana', 'ヅ', 'listening', undefined],
+    ['reading-in-word', '日', 'kunyomi', '日'],
+    ['reading-in-word', '山', 'onyomi', '火山'],
+    ['okurigana', '食', 'kunyomi', '食べる'],
+    ['minimal-pair', '日', 'listening', '日'],
+    ['listen-kana-word', 'パ', 'listening', 'パン'],
+    ['compound-reading', '火', 'vocabulary', '火山'],
+    ['word-meaning', '学', 'vocabulary', '学校'],
+    ['everyday-word-meaning', 'こ', 'vocabulary', 'これ'],
+  ] as const)('%s for %s', (id, symbol, skill, onlyWordText) => {
+    const character = library.get(symbol);
+    const context: ExerciseContext = {
+      library, random: new RandomSource(7), knownSymbols: new Set([symbol]), levels: [5],
+      confusions: {}, traps: {}, recentWordTexts: new Set(), preferredReadings: {},
+      onlyWordText, shownWordTexts: new Set(onlyWordText ? [onlyWordText] : []),
+    };
+    const exercise = findExercise(id)!;
+
+    for (const difficulty of [0, 1]) {
+      const question = exercise.generate(context, character, { skill, difficulty });
+
+      if (question?.kind !== 'choice') {
+        throw new Error(`Missing choice for ${symbol} at difficulty ${difficulty}`);
+      }
+
+      checkOptions(question, character);
+      checkWrongOptions(question, exercise, character);
+      const correct = question.options.filter(option => evaluateAnswer(question, option.value).score === 1);
+      expect(correct).toHaveLength(1);
+      const wrong = question.options.filter(option => option.value !== question.solution);
+
+      if (id === 'reading-in-word' && onlyWordText === '日') {
+        expect(wrong.some(option => getAllReadings(character).has(toHiragana(option.value)))).toBe(false);
+      }
+
+      if (id === 'reading-in-word' && onlyWordText === '火山') {
+        expect(wrong.map(option => toHiragana(option.value))).not.toContain('ざん');
+      }
+
+      if (id === 'okurigana') {
+        expect(wrong.some(option => library.findWord(option.value))).toBe(false);
+      }
+
+      if (id === 'listen-kana-word' || id === 'minimal-pair' || id === 'listen-kana') {
+        expect(new Set(question.options.map(option => toRomaji(option.value))).size).toBe(4);
+      }
+    }
+  });
+});
 
 describe.each<Script>(['kanji', 'hiragana', 'katakana'])('%s questions', script => {
   // Everyday words are no character's; everydayWords.test.ts checks them.

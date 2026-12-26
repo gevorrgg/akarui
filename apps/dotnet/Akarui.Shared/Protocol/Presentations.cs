@@ -22,9 +22,12 @@ public sealed record WordPresentation(
     string Reading,
     string Meaning,
     IReadOnlyList<FuriganaSegment> Segments,
-    ExampleSentence? Example);
+    ExampleSentence? Example,
+    IReadOnlyList<WordCharacter>? Kanji = null);
 
-public sealed record KanaPresentation(string Romaji, string CounterpartLabel, string Counterpart);
+public sealed record WordCharacter(string Symbol, string Meaning);
+
+public sealed record KanaPresentation(string Romaji);
 
 public sealed record CardPresentation(
     string Symbol,
@@ -45,6 +48,9 @@ public sealed record CardPresentation(
     KanjiBreakdown? Breakdown = null)
 {
     public bool IsKanji => Script == "kanji";
+
+    /// <summary>Kana already show their sound beside the speaker button.</summary>
+    public bool ShowsSeparateMeaning => ShowsMeaning && Meaning.Length > 0 && Meaning != Kana?.Romaji;
 }
 
 /// <summary>A simpler character or radical inside a kanji. The name may be empty.</summary>
@@ -95,6 +101,9 @@ public sealed record ActivitySquares(
 /// <summary>The offer to mark a whole alphabet as known, with the question to confirm it.</summary>
 public sealed record KanaToConfirm(string Script, string ButtonLabel, string Title, string Question, string ConfirmLabel);
 
+/// <summary>The remaining scripts of the automatic course, as shown in Learn.</summary>
+public sealed record AutomaticRoute(string Description);
+
 public sealed record HomeState(
     string Script,
     IReadOnlyList<Choice> Scripts,
@@ -108,7 +117,19 @@ public sealed record HomeState(
     TodaySummary Today,
     ActivitySquares Activity,
     bool HasStarted,
-    KanaToConfirm? KanaToConfirm = null);
+    KanaToConfirm? KanaToConfirm = null,
+    AutomaticRoute? AutomaticRoute = null,
+    string LessonName = "",
+    string LessonPreview = "",
+    double LessonProgress = 0,
+    string SessionText = "",
+    string GoalText = "",
+    double GoalProgress = 0,
+    string StreakText = "",
+    IReadOnlyList<Practice>? QuickPractice = null)
+{
+    public string StartLabel => HasStarted ? "Continue Learning" : "Start Learning";
+}
 
 // One character
 
@@ -139,9 +160,19 @@ public sealed record CharacterDetail(
 public sealed record DifficultCard(string Symbol, string Meaning, string MissText);
 
 /// <summary>The cards marked "Repeat more often", and those the learner often misses without a mark.</summary>
-public sealed record RepeatsState(IReadOnlyList<DifficultCard> Marked, IReadOnlyList<DifficultCard> Suggested);
+public sealed record RepeatsState(
+    IReadOnlyList<DifficultCard> Marked,
+    IReadOnlyList<DifficultCard> Suggested,
+    IReadOnlyList<ConfusedPair> Confused,
+    IReadOnlyList<string> PracticeSymbols);
+
+public sealed record ConfusedPair(
+    IReadOnlyList<string> Symbols, int Count, IReadOnlyList<string> Labels, IReadOnlyList<string> Sounds);
 
 public sealed record CharacterTile(string Symbol, bool IsIntroduced, double Strength);
+
+/// <summary>An engine-ordered row of visible tiles. A combined sound such as きゃ is one symbol.</summary>
+public sealed record BrowseKanaRow(string Name, string GroupName, IReadOnlyList<string> Symbols);
 
 public sealed record BrowseState(
     string Script,
@@ -154,7 +185,19 @@ public sealed record BrowseState(
     IReadOnlyList<CharacterTile> Tiles,
     // Learned, of every character on the level or script (or found by the search), whatever the filter.
     int? LearnedCount = null,
-    int? TotalCount = null);
+    int? TotalCount = null,
+    // Kanji and global search results keep the ordinary, free-flowing grid.
+    IReadOnlyList<BrowseKanaRow>? KanaRows = null,
+    string LastExamText = "")
+{
+    /// <summary>Cards and Lessons use the same script picker, independent of the study plan.</summary>
+    public static IReadOnlyList<Choice> ScriptChoices { get; } =
+    [
+        new(AkaruiJson.ToElement("kanji"), "Kanji"),
+        new(AkaruiJson.ToElement("hiragana"), "Hiragana"),
+        new(AkaruiJson.ToElement("katakana"), "Katakana"),
+    ];
+}
 
 // Statistics
 
@@ -186,7 +229,7 @@ public sealed record LevelProgress(string Name, int LearnedCount, int StartedCou
 
 public sealed record ForecastDay(string Label, int Count);
 
-public sealed record SkillStrength(string Skill, string Name, double Strength);
+public sealed record SkillStrength(string Skill, string Name, double Strength, string QuickId = "");
 
 public sealed record DifficultCharacter(string Symbol, int MissCount, string WeakestSkill);
 
@@ -203,7 +246,10 @@ public sealed record StatisticsState(
     IReadOnlyList<TrapCount> Traps,
     StatisticsCoverage? Coverage = null,
     /// <summary>The years with any study in them and this year, newest first: what the squares can show.</summary>
-    IReadOnlyList<int>? ActivityYears = null);
+    IReadOnlyList<int>? ActivityYears = null,
+    string StreakText = "",
+    int KnownWordCount = 0,
+    IReadOnlyList<ExamRecord>? ExamHistory = null);
 
 /// <summary>How much of what AKARUI teaches is learned: characters, and words with every character learned.</summary>
 public sealed record StatisticsCoverage(int LearnedCharacterCount, int CharacterCount, int ReadableWordCount, int WordCount);
@@ -217,7 +263,8 @@ public sealed record SettingControl(
     double? Minimum,
     double? Maximum,
     double? Step,
-    string? Format);
+    string? Format,
+    double? Recommended = null);
 
 public sealed record SettingDescription(string Group, string Key, string Title, string Description, SettingControl Control);
 
@@ -228,6 +275,9 @@ public sealed record SettingsSection(string Id, string Title, string Explanation
 }
 
 public sealed record SettingsState(Settings Values, IReadOnlyList<SettingsSection> Sections);
+
+/// <summary>One snapshot for all dynamically generated controls, including settings not in the app's typed subset.</summary>
+public sealed record SettingsForm(JsonElement Values, IReadOnlyList<SettingsSection> Sections);
 
 public sealed record SettingsValues(Settings Values);
 

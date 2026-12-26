@@ -8,6 +8,14 @@ namespace Akarui.Shared.Protocol;
 /// </summary>
 public static class SliderSetting
 {
+    /// <summary>The engine's recommendation, in the same units as the value beside the slider.</summary>
+    public static string? RecommendationText(SettingControl control, CultureInfo? culture = null) =>
+        control.Recommended is double value ? $"Recommended: {ValueText(control, value, culture)}" : null;
+
+    /// <summary>Profile recommendations are whole percentages of the original mix, not the edited mix.</summary>
+    public static string? ShareRecommendationText(int? share) =>
+        share is int value ? $"Recommended: {value}%" : null;
+
     /// <summary>
     /// The value as the learner reads it beside the slider: "80%", "1.2×" or "15".
     /// </summary>

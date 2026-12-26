@@ -23,6 +23,16 @@ public sealed class ReadingHistory : IDisposable
         int Paragraph,
         DateTimeOffset? FinishedAt);
 
+    /// <summary>Continue Reading uses the newest entries; badges and recommendations need every text.</summary>
+    public sealed class Snapshot(IReadOnlyList<Entry> newestFirst)
+    {
+        public IReadOnlyList<Entry> NewestFirst { get; } = newestFirst;
+        public int FinishedCount { get; } = newestFirst.Count(entry => entry.FinishedAt is not null);
+        public int InProgressCount => NewestFirst.Count - FinishedCount;
+        public string CountText => $"{InProgressCount} in progress · {FinishedCount} finished";
+        public IReadOnlyDictionary<string, Entry> ByUid { get; } = newestFirst.ToDictionary(entry => entry.Uid);
+    }
+
     private ReadingHistory(SqliteConnection connection)
     {
         this.connection = connection;
@@ -107,12 +117,11 @@ public sealed class ReadingHistory : IDisposable
     public Task SetFinishedAsync(string uid, bool isFinished) => RunAsync(() =>
         Execute("UPDATE history SET finished_at = $time WHERE uid = $uid", ("$time", isFinished ? Now() : null), ("$uid", uid)));
 
-    public Task<IReadOnlyList<Entry>> RecentAsync(int limit) => RunAsync<IReadOnlyList<Entry>>(() =>
+    public Task<Snapshot> SnapshotAsync() => RunAsync(() =>
     {
         var entries = new List<Entry>();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT uid, title, first_opened_at, last_opened_at, open_count, paragraph, finished_at FROM history ORDER BY last_opened_at DESC LIMIT $limit";
-        command.Parameters.AddWithValue("$limit", limit);
+        command.CommandText = "SELECT uid, title, first_opened_at, last_opened_at, open_count, paragraph, finished_at FROM history ORDER BY last_opened_at DESC, uid";
         using var row = command.ExecuteReader();
 
         while (row.Read())
@@ -127,6 +136,6 @@ public sealed class ReadingHistory : IDisposable
                 FinishedAt: row.IsDBNull(6) ? null : FromSeconds(row.GetDouble(6))));
         }
 
-        return entries;
+        return new Snapshot(entries);
     });
 }

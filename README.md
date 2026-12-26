@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Learn to read Japanese: kanji, hiragana and katakana.</b><br>
-  Read real texts early, hear every word in a natural voice, and write by hand. A native app for
+  Start with five vowels, practise by hand and read your first words. Native apps for
   iPhone, iPad, Mac, Android, Windows and Linux: offline, with no account.
 </p>
 
@@ -28,151 +28,134 @@
 <p align="center">
   <img src="docs/screenshots/mac-reader.png" width="100%" alt="Akarui on a Mac: 蜘蛛の糸 by Akutagawa in the reader, with furigana over the kanji">
   <br>
-  <sub>蜘蛛の糸 by Akutagawa Ryūnosuke in the reader: furigana over every kanji you have not learned yet.</sub>
+  <sub>蜘蛛の糸 by Akutagawa Ryūnosuke in the reader: read with furigana over unfamiliar kanji and practise words from the story.</sub>
 </p>
 
 <table>
   <tr>
     <td width="33%" align="center">
-      <img src="docs/screenshots/mac-session.png" alt="A question in a study session">
-      <br><sub>Short study sessions</sub>
+      <img src="docs/screenshots/mac-learn.png" alt="Learn with a lesson preview, today's reviews and four Quick Practice shortcuts">
+      <br><sub>Continue your course</sub>
     </td>
     <td width="33%" align="center">
-      <img src="docs/screenshots/mac-character.png" alt="水 with its picture, readings and stroke order">
-      <br><sub>Every kanji explained</sub>
+      <img src="docs/screenshots/mac-character.png" alt="The card for 水 shows a picture, readings and stroke order">
+      <br><sub>See how 水 means “water”</sub>
     </td>
     <td width="33%" align="center">
-      <img src="docs/screenshots/mac-cards.png" alt="Every kanji of JLPT N5, those learned underlined">
-      <br><sub>All 5,000 kanji, N5 to N1</sub>
-    </td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td width="25%" valign="top">
-      <h3>📖 Real Japanese, early</h3>
-      3,201 texts with furigana, from short stories written for beginners to Akutagawa and Miyazawa Kenji.
-    </td>
-    <td width="25%" valign="top">
-      <h3>🔊 Every word spoken</h3>
-      Two natural voices, a woman's and a man's, for every kana, reading and word: 12,276 phrases each.
-    </td>
-    <td width="25%" valign="top">
-      <h3>🧠 Remembers for you</h3>
-      FSRS-5 schedules each kanji's meaning, writing and readings separately, so reviews come just in time.
-    </td>
-    <td width="25%" valign="top">
-      <h3>✍️ Written by hand</h3>
-      Draw kanji stroke by stroke with a finger, pen or mouse; each stroke is judged as you draw.
+      <img src="docs/screenshots/mac-cards.png" alt="Cards filtered to JLPT N5 with Start Exam in the title bar">
+      <br><sub>Test the cards you choose</sub>
     </td>
   </tr>
 </table>
 
 ## Features
 
+**Learn** follows your course. **Quick Practice** starts a favourite exercise in one tap.
+**Cards → Start Exam** checks what you know without changing your review schedule.
+
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-learn.png" alt="Learn: what is due today and every day studied">
-      <br><sub>The Learn page of a learner after 80 days</sub>
-      <h3>A plan for every day</h3>
-      Learn shows what is due today, the next lesson and every day you studied. Fifteen to thirty
-      minutes a day are enough: a few new kanji, their words, and the reviews that are due.
+      <img src="docs/checks/polish/lessons.png" alt="Hiragana lessons with related rows such as Ka + Ga grouped together">
+      <h3>Start with あいうえお</h3>
+      Learn hiragana, then katakana, then kanji. Related sounds share a lesson: first
+      かきくけこ, then がぎぐげご. Each alphabet has its own progress. Already know one?
+      Confirm it on Learn to move on.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-character.png" alt="水 with its picture, readings, stars and stroke order">
-      <br><sub>水, water: picture, readings, words and stroke order</sub>
-      <h3>Every kanji explained</h3>
-      Nothing is asked before it is shown. Each kanji comes with its readings, meaning, sound and
-      words; 74 simple ones have a picture, and most show the parts they are made of.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-session.png" alt="A question in a study session">
-      <br><sub>A question in a study session</sub>
-      <h3>Short study sessions</h3>
-      Recognition, reading, listening and writing questions about what is due, a few minutes
-      at a time. Difficult cards can be marked "Repeat more often".
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-reading.png" alt="The reading library with Quick Reading">
-      <br><sub>The reading library and Quick Reading</sub>
-      <h3>A library that grows with you</h3>
-      Each text shows its level and length, and the library grows with what you know. Quick
-      Reading picks one that suits you now; finished texts and the place where you stopped are
-      remembered.
+      <img src="docs/screenshots/mac-lessons.png" alt="The N5 lesson list shows progress and reviews due for each topic">
+      <h3>Choose a lesson yourself</h3>
+      Explore 5,000 kanji from JLPT N5 to Advanced. Start with small themes like
+      “Count 1 to 5”, review a difficult lesson or create your own in any script.
+      Opening a lesson leaves your regular course in place.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-exercises.png" alt="Exercises: sessions to start">
-      <br><sub>Sessions to start from Exercises</sub>
-      <h3>Exercises for one skill</h3>
-      Practise only handwriting, only listening, your weak spots, or one JLPT level, whenever
-      you want more than the daily plan.
+      <img src="docs/checks/learning/mac-guided-a.png" alt="The first stroke of あ highlighted on a guided writing pad">
+      <h3>Trace, then write from memory</h3>
+      See one new character, follow the strokes, write on a blank pad and answer a
+      four-choice question before moving on. A short matching exercise brings the
+      new characters together.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-cards.png" alt="Every kanji of JLPT N5, those learned underlined">
-      <br><sub>Every kanji of JLPT N5, those learned underlined</sub>
-      <h3>5,000 kanji</h3>
-      From JLPT N5 to N1 and beyond, with about 11,000 words from
-      <a href="#data-and-licences">open dictionaries</a>. Lessons of
-      N5 to N2 were put together by hand, in small themes such as "Count 1 to 5".
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-progress.png" alt="Progress: answers, retention and study days">
-      <br><sub>What you know, how well you remember, when you studied</sub>
-      <h3>Progress you can see</h3>
-      Four stars per kanji (meaning, reading, writing, words) show what you know and what comes
-      next; charts show your answers, retention and study days.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-settings-sound.png" alt="Settings: the female or male natural voice">
-      <br><sub>Settings › Sound › Voice</sub>
-      <h3>Two natural voices</h3>
-      Choose the female or the male voice, or any Japanese voice of your device. Readings can play
-      by themselves when a card appears, slower or repeated.
+      <img src="docs/checks/learning/mac-word-card.png" alt="A first word card for あい, love or affection, with a playback button">
+      <h3>Read words from your first lesson</h3>
+      The five vowels already give you あい (love) and いえ (house). Hear each new
+      word and see what it means before practising it. Knowing 日 and 本 does not
+      mean you can read 日本 yet. Akarui remembers those skills separately.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-progress-dark.png" alt="Progress in the dark theme">
-      <br><sub>The same progress in the dark theme</sub>
-      <h3>Light and dark</h3>
-      Follows the system's appearance, or stays light or dark, in eight accent colours.
+      <img src="docs/screenshots/mac-exercises.png" alt="Exercises with Smart session, Handwriting, Reading, Listening and Weak spots">
+      <h3>Keep four exercises close</h3>
+      Characters, Words, Handwriting and Listening are on Learn by default.
+      Choose Edit to replace or reorder them. Quick Practice starts immediately,
+      without a timer. Change your regular session in Exercises → Settings.
     </td>
     <td width="50%" valign="top">
-      <h3>And also</h3>
-      <ul>
-        <li><b>Private by design</b>: no account, no server, no tracking. Your progress stays on your device.</li>
-        <li><b>Sync without a cloud of ours</b>: devices share progress through a folder that Syncthing, iCloud Drive, Dropbox or Nextcloud already syncs.</li>
-        <li><b>Native everywhere</b>: SwiftUI with Liquid Glass on Apple devices, Material 3 on Android, WinUI 3 on Windows, GTK 4 and libadwaita on Linux.</li>
-        <li><b>The same on every device</b>: one learning engine runs inside all the apps, so scheduling, exercises and judging never differ.</li>
-        <li><b>Works offline</b>: every download has all 5,000 kanji, both voices and the reading library inside.</li>
-        <li><b>Words in kana too</b>: 300 everyday words written in kana (これ, とても) come along the way.</li>
-      </ul>
+      <img src="docs/screenshots/mac-session.png" alt="A review question in an Akarui study session">
+      <h3>Practise what gets mixed up</h3>
+      Difficult Cards separates your own marks from repeated misses and pairs
+      you often confuse. Compare two characters side by side, listen to them and
+      practise telling them apart.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/mac-progress.png" alt="Progress with retention, study days, time and readable words">
+      <h3>See what you remember</h3>
+      Track study days, retention and accuracy by skill. See how many words you
+      can read and how many you have recalled. Open exam history to compare
+      attempts or check the last score on Cards.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/mac-reading.png" alt="Quick Reading and a selection of short kana texts for beginners">
+      <h3>Read real Japanese</h3>
+      Choose from 3,201 texts, from kana dialogues to stories by Akutagawa and
+      Miyazawa Kenji. Quick Reading suggests a text for your level. Pick up where
+      you left off or practise words from the text.
     </td>
   </tr>
 </table>
 
-On iPhone and iPad, Android and Linux:
+- **Offline and private.** No account or tracking. Your progress stays on your devices.
+  Back up to a file or sync through a folder you already share with Syncthing, iCloud Drive,
+  Dropbox or Nextcloud.
+- **Two recorded voices.** Choose a [voice in Sound settings](docs/screenshots/mac-settings-sound.png)
+  or use a Japanese voice on your device. Each recorded voice covers 12,276 clips.
+- **Native controls.** Use a pen, finger, mouse or keyboard. Choose a light or [dark appearance](docs/screenshots/mac-progress-dark.png)
+  and one of eight accent colours. On Mac, the [sidebar hides in narrow windows](docs/checks/sidebar/full-column-cards.png);
+  [open it by hand](docs/checks/sidebar/manual-cards.png) and it stays open while you navigate.
+
+### On phones, tablets and Linux
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/iphone-learn.png" alt="Learn page on iPhone"></td>
-    <td><img src="docs/screenshots/iphone-character.png" alt="A kanji on iPhone"></td>
-    <td><img src="docs/screenshots/iphone-lessons.png" alt="Lessons of JLPT N5 on iPhone"></td>
-    <td><img src="docs/screenshots/iphone-settings-voice.png" alt="Choosing the voice on iPhone"></td>
-    <td><img src="docs/screenshots/android-progress.png" alt="Progress on Android"></td>
-    <td><img src="docs/screenshots/android-voice-menu.png" alt="Voice menu on Android"></td>
+    <td width="25%"><img src="docs/checks/polish/iphone-learn.png" alt="The first hiragana lesson and Quick Practice on iPhone"></td>
+    <td width="25%"><img src="docs/checks/polish/iphone-cards.png" alt="Hiragana rows on iPhone"></td>
+    <td width="25%"><img src="docs/checks/polish/android-editor.png" alt="Reordering the four Quick Practice shortcuts on Android"></td>
+    <td width="25%"><img src="docs/checks/learning/android-guided.png" alt="Drawing あ stroke by stroke on Android"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>iPhone · Learn and Cards</sub></td>
+    <td colspan="2" align="center"><sub>Android · Quick Practice and handwriting</sub></td>
   </tr>
 </table>
 
-<img src="docs/screenshots/linux-reading.png" alt="The reading library on Linux (GTK 4 and libadwaita)" width="100%">
+<details>
+  <summary>iPad, Android tablet and Linux screenshots</summary>
+  <table>
+    <tr>
+      <td width="50%"><img src="docs/checks/polish/ipad-lessons.png" alt="Lessons on iPad"></td>
+      <td width="50%"><img src="docs/checks/polish/android-combined.png" alt="Combined kana on an Android tablet"></td>
+    </tr>
+  </table>
+  <img src="docs/screenshots/linux-reading.png" alt="The reading library on Linux with GTK 4 and libadwaita" width="100%">
+</details>
+
+<sub>Screenshots use test profiles, including an 80-day simulation. The numbers illustrate the screens, not an expected learning pace.</sub>
 
 ## Download
 
@@ -208,16 +191,21 @@ XcodeGen on a Mac, the Android SDK or Android Studio for Android. The steps are 
 
 ## How it teaches
 
-The aim is to read Japanese as soon as possible with 15 to 30 minutes a day.
+1. **Meet a few characters.** Learn previews the next lesson, new characters, reviews and
+   estimated time. Kana come one row at a time. A longer lesson can span several sessions.
+2. **Try each one straight away.** A missed first check brings the card back. These easy checks
+   do not count towards review accuracy or move a review date.
+3. **Recall it later.** FSRS-5 schedules reviews by skill. If you can recognise a character
+   but struggle to write it, the two skills need not come back at the same time.
+4. **Put it to use.** Practise vocabulary and read with furigana over unfamiliar kanji.
+   The dictionary includes around 11,000 words, including 300 everyday words written in kana.
 
-1. **Learn** a few new kanji a day, in the order of the lessons; N5 to N2 were put together by hand.
-2. **Meet their words** right after: two-kanji compounds first, and 300 everyday words written in kana
-   (これ, とても) along the way.
-3. **Review** what is due, in short sessions of recognition, reading, listening and writing questions.
-4. **Read** texts from the library that use what you know, with furigana where you need it.
+For a separate test, filter **Cards** by script, JLPT level, progress or search, then choose
+**Start Exam**. Pick a mode and a question count, or **All**. There are no hints or automatic
+retries. Review mistakes, practise just those characters or retake the exam in a new order.
 
-The stages, thresholds and the 90-day simulation that checked them are in
-[docs/LEARNING.md](docs/LEARNING.md); the reading library is described in [docs/READING.md](docs/READING.md).
+See [the learning rules](docs/LEARNING.md), [90-day simulations and their limits](docs/LEARNING-COMPARISON.md)
+and [how the reading library works](docs/READING.md).
 
 ## For developers
 
@@ -271,14 +259,13 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ### Take the screenshots
 
-    tools/screenshots/mac.sh <folder>            every screenshot
+    tools/screenshots/mac.sh <folder>            all Mac sample screenshots
     tools/screenshots/mac.sh <folder> reader     only the ones named
 
-On a Mac in the light theme, this builds the app, fills it with 80 simulated days of study and
-captures each page: learn, cards, a kanji, lessons, reading, a text in the reader, exercises,
-progress, a study session and the Sound settings. Only Akarui's own window is captured. Resize them to at most 1,600 pixels wide
-(`sips -Z 1600 <file>`) and put them in `docs/screenshots/`. The other platforms are in
-[docs/RELEASING.md](docs/RELEASING.md#screenshots).
+The script builds the Mac app, restores simulated study history into scratch storage and
+captures only the sample process's windows. It selects the theme and Sound pane for the
+sample and sizes the images for `docs/screenshots/`. The gallery also uses UI test captures
+from `docs/checks/`. See [release screenshots](docs/RELEASING.md#screenshots).
 
 ### Rebuild the content
 

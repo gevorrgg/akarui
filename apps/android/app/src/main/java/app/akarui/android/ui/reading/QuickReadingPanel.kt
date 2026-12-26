@@ -182,14 +182,14 @@ private suspend fun chooseNextText(
     offeredTextIds: Set<Int>,
     startOverWith: (Set<Int>) -> Unit,
 ): QuickReadingChoice? {
-    val next = state.attempt("Choosing a text") { QuickReading.choose(library, reading.profile, reading.recent, settings, offeredTextIds) }
+    val next = state.attempt("Choosing a text") { QuickReading.choose(library, reading.profile, reading.historySnapshot, settings, offeredTextIds) }
 
     if (next != null || offeredTextIds.isEmpty()) {
         return next
     }
 
     startOverWith(emptySet())
-    return state.attempt("Choosing a text") { QuickReading.choose(library, reading.profile, reading.recent, settings, emptySet()) }
+    return state.attempt("Choosing a text") { QuickReading.choose(library, reading.profile, reading.historySnapshot, settings, emptySet()) }
 }
 
 @Composable
@@ -298,7 +298,7 @@ private fun QuickReadingResult(choice: QuickReadingChoice, categoryName: String?
             }
 
             if (choice.relaxed.isNotEmpty()) {
-                MutedText("Nothing fitted every setting, so the ${choice.relaxed.joinToString(", ")} was widened.", fontSize = 13.sp)
+                MutedText("Different from your preferences: ${choice.relaxed.joinToString(", ")}.", fontSize = 13.sp)
             }
         }
 

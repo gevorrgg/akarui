@@ -11,34 +11,35 @@ public sealed class PairingView : QuestionView
     private readonly Dictionary<string, Pair> pairsById;
     private readonly Dictionary<string, Gtk.Button> leftButtons = [];
     private readonly Dictionary<string, Gtk.Button> rightButtons = [];
-    private readonly HashSet<string> matchedIds = [];
-    private readonly HashSet<string> mistakenIds = [];
+    private readonly PairingSelections selections;
     private readonly List<Gtk.Button> rejectedButtons = [];
-    private readonly Gtk.Box leftColumn = Ui.Column(10);
-    private readonly Gtk.Box rightColumn = Ui.Column(10);
+    private readonly Gtk.Grid board = Gtk.Grid.New();
     private (string Side, string Id)? selected;
 
     public PairingView(QuestionContext context) : base(context)
     {
         question = (PairingQuestion)context.Question;
+        selections = new PairingSelections(context.Step.IsExam);
         pairsById = question.Pairs.ToDictionary(pair => pair.Id);
 
-        foreach (var id in question.LeftOrder)
+        // Equal columns give long labels room to wrap. Both buttons grow with the taller label.
+        board.SetColumnHomogeneous(true);
+        board.SetColumnSpacing(14);
+        board.SetRowSpacing(10);
+        board.SetHexpand(true);
+
+        for (var row = 0; row < question.LeftOrder.Count; row++)
         {
-            var button = CreateTile(CreateLeftContent(id, showsReadings: question.ShowsReadings), "left", id);
-            leftButtons[id] = button;
-            leftColumn.Append(button);
+            var leftId = question.LeftOrder[row];
+            var rightId = question.RightOrder[row];
+            var left = CreateTile(CreateLeftContent(leftId, question.ShowsReadings), "left", leftId);
+            var right = CreateTile(CreateRightContent(rightId), "right", rightId);
+            leftButtons[leftId] = left;
+            rightButtons[rightId] = right;
+            board.Attach(left, 0, row, 1, 1);
+            board.Attach(right, 1, row, 1, 1);
         }
 
-        foreach (var id in question.RightOrder)
-        {
-            var button = CreateTile(CreateRightContent(id), "right", id);
-            rightButtons[id] = button;
-            rightColumn.Append(button);
-        }
-
-        var board = Ui.Row(14, leftColumn, rightColumn);
-        board.SetHomogeneous(true);
         Widget.Append(board);
     }
 
@@ -49,13 +50,20 @@ public sealed class PairingView : QuestionView
         if (question.LeftIsMarkup)
         {
             var segments = FuriganaMarkup.Parse(left);
-            var word = Furigana.Create(segments, Theme, Ui.TitleSize, showsReadings);
-            word.SetHalign(Gtk.Align.Center);
 
-            return word;
+            if (showsReadings && segments.Any(segment => segment.Reading is not null))
+            {
+                return Furigana.Create(segments, Theme, Ui.TitleSize, wraps: true);
+            }
+
+            // Even unannotated words like ビューティフル come through the markup exercise.
+            // A normal Japanese label can wrap inside the word, unlike a single ruby segment.
+            left = string.Concat(segments.Select(segment => segment.Text));
         }
 
-        return Ui.Japanese(left, Theme, Ui.HeadlineSize);
+        var size = question.LeftIsMarkup ? Ui.TitleSize : Ui.HeadlineSize;
+
+        return TileLabel(Ui.Japanese(left, Theme, size));
     }
 
     private Gtk.Label CreateRightContent(string id)
@@ -63,12 +71,24 @@ public sealed class PairingView : QuestionView
         var right = pairsById[id].Right;
         var text = question.RightIsJapanese ? Ui.Japanese(right, Theme, Ui.TitleSize) : Ui.Text(right, "body-large");
 
-        return Ui.Centered(text);
+        return TileLabel(text);
+    }
+
+    // Centre the text within the whole tile. Centring a wrapping label itself can squeeze
+    // even a two-letter sound down to its minimum width, inserting a hyphen between letters.
+    private static Gtk.Label TileLabel(Gtk.Label label)
+    {
+        label.SetHalign(Gtk.Align.Fill);
+        label.SetXalign(0.5f);
+        label.SetJustify(Gtk.Justification.Center);
+
+        return label;
     }
 
     private Gtk.Button CreateTile(Gtk.Widget content, string side, string id)
     {
         var button = Gtk.Button.New();
+        button.SetHexpand(true);
         button.SetChild(content);
         button.AddCssClass("option");
         button.SetSizeRequest(-1, 66);
@@ -108,7 +128,7 @@ public sealed class PairingView : QuestionView
 
     private async Task ChooseAsync(string side, string id)
     {
-        var isUnavailable = IsAnswered || matchedIds.Contains(id);
+        var isUnavailable = IsAnswered || selections.IsUsed(side, id);
 
         if (isUnavailable)
         {
@@ -128,16 +148,32 @@ public sealed class PairingView : QuestionView
         var previous = selected!.Value;
         Unselect();
 
-        if (previous.Id == id)
+        var leftId = side == "left" ? id : previous.Id;
+        var rightId = side == "right" ? id : previous.Id;
+
+        if (!selections.TryPair(leftId, rightId, pairsById[rightId].Right))
         {
-            await MatchAsync(id);
+            Reject(leftButtons[leftId], rightButtons[rightId]);
 
             return;
         }
 
-        var leftId = side == "left" ? id : previous.Id;
-        mistakenIds.Add(leftId);
-        Reject(ButtonOf(side, id), ButtonOf(previous.Side, previous.Id));
+        if (Context.Step.IsExam)
+        {
+            // Do not reveal whether the selection was right while there are tiles left.
+            leftButtons[leftId].SetSensitive(false);
+            rightButtons[rightId].SetSensitive(false);
+        }
+        else
+        {
+            Paint(leftButtons[leftId], "right");
+            Paint(rightButtons[rightId], "right");
+        }
+
+        if (selections.Count == question.Pairs.Count)
+        {
+            await SubmitAsync(selections.Answer());
+        }
     }
 
     private Gtk.Button ButtonOf(string side, string id) => side == "left" ? leftButtons[id] : rightButtons[id];
@@ -151,26 +187,12 @@ public sealed class PairingView : QuestionView
 
     private void Unselect()
     {
-        if (selected is (string side, string id) && !matchedIds.Contains(id))
+        if (selected is (string side, string id))
         {
             Paint(ButtonOf(side, id), "");
         }
 
         selected = null;
-    }
-
-    private async Task MatchAsync(string id)
-    {
-        matchedIds.Add(id);
-        Paint(leftButtons[id], "right");
-        Paint(rightButtons[id], "right");
-
-        var isComplete = matchedIds.Count == question.Pairs.Count;
-
-        if (isComplete)
-        {
-            await SubmitAsync(Answers.Pairing(mistakenIds));
-        }
     }
 
     private void Reject(params Gtk.Button[] buttons)
@@ -199,20 +221,25 @@ public sealed class PairingView : QuestionView
         foreach (var id in question.LeftOrder)
         {
             var button = leftButtons[id];
+            button.SetSensitive(true);
             button.SetCanTarget(false);
             button.SetChild(CreateLeftContent(id, showsReadings: true));
             Paint(button, "right");
         }
 
         // Each partner moves next to its pair, so the result reads row by row.
-        Ui.RemoveAllChildren(rightColumn);
-
-        foreach (var id in question.LeftOrder)
+        foreach (var button in rightButtons.Values)
         {
-            var button = rightButtons[id];
+            board.Remove(button);
+        }
+
+        for (var row = 0; row < question.LeftOrder.Count; row++)
+        {
+            var button = rightButtons[question.LeftOrder[row]];
+            button.SetSensitive(true);
             button.SetCanTarget(false);
             Paint(button, "right");
-            rightColumn.Append(button);
+            board.Attach(button, 1, row, 1, 1);
         }
     }
 }

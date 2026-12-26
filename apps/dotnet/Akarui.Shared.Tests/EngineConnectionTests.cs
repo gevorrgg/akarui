@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Akarui.Shared;
 using Akarui.Shared.Protocol;
+using Microsoft.Data.Sqlite;
 using Xunit;
 
 namespace Akarui.Shared.Tests;
@@ -19,11 +20,16 @@ public sealed class EngineConnectionTests
             var (engine, home) = await EngineTestSetup.StartAsync(database, () => now);
             using var _ = engine;
             Assert.False(home.HasStarted);
+            Assert.Equal("hiragana", home.Script);
+            Assert.Equal("あ", home.NextSymbol);
+            Assert.Equal("Automatic: Hiragana → Katakana → Kanji", home.AutomaticRoute?.Description);
 
             var session = new StudySession(engine);
             var step = await session.StartAsync();
+            Assert.Equal(home.NextSymbol, step.Card?.Symbol);
 
-            for (var count = 0; count < 12 && !session.HasEnded; count++)
+            // New cards, their two drawings and the quick check are not reviews.
+            for (var count = 0; count < 40 && !session.HasEnded && database.CountReviews() == 0; count++)
             {
                 now += 5000;
                 step = await GoOnAsync(session, step);
@@ -37,6 +43,7 @@ public sealed class EngineConnectionTests
         using var __ = reopenedEngine;
 
         Assert.True(reopenedHome.HasStarted);
+        Assert.NotNull(reopenedHome.AutomaticRoute);
         Assert.True(reopenedDatabase.CountReviews() > 0);
     }
 
@@ -62,6 +69,44 @@ public sealed class EngineConnectionTests
     }
 
     [Fact]
+    public async Task AFailedWriteDiscardsUnsavedProgressBeforeTheNextQueuedRequest()
+    {
+        using var scratch = new ScratchDirectory();
+        using var database = ProgressDatabase.Open(scratch.PathOf("progress.sqlite"));
+        var (engine, _) = await EngineTestSetup.StartAsync(database, () => EngineTestSetup.ScenarioStart);
+        using var __ = engine;
+        await engine.SendAsync("character.mark-known", new { symbol = "水" });
+        await engine.SendAsync("session.start", new { symbols = new[] { "日" } });
+
+        // Fail the second part of the transaction, after the character itself was written.
+        using var connection = new SqliteConnection($"Data Source={database.FilePath};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            CREATE TRIGGER prevent_save BEFORE INSERT ON general
+            BEGIN SELECT RAISE(ABORT, 'temporary write failure'); END;
+            """;
+        command.ExecuteNonQuery();
+
+        var failedWrite = engine.SendAsync("character.mark-known", new { symbol = "日" });
+        var queuedRead = engine.SendAsync<CharacterDetail>("character", new { symbol = "日" });
+        await Assert.ThrowsAsync<SqliteException>(() => failedWrite);
+        Assert.False((await queuedRead).IsIntroduced);
+        Assert.Equal("水", Assert.Single(database.LoadProgress().Characters).GetProperty("symbol").GetString());
+        Assert.Equal(1, (await engine.SendAsync<HomeState>("home")).Today.LearnedCount);
+        var sessionError = await Assert.ThrowsAsync<EngineException>(() => engine.SendAsync("session.continue"));
+        Assert.Equal("no-session", sessionError.Code);
+        var exercises = await engine.SendAsync<ExerciseInfo[]>("exercises");
+        Assert.Contains(exercises, exercise => exercise.NeedsAudio && exercise.CanBeHeard);
+
+        command.CommandText = "DROP TRIGGER prevent_save";
+        command.ExecuteNonQuery();
+        await engine.SendAsync("character.mark-known", new { symbol = "日" });
+        Assert.Equal(2, (await engine.SendAsync<HomeState>("home")).Today.LearnedCount);
+        Assert.Contains(database.LoadProgress().Characters, character => character.GetProperty("symbol").GetString() == "日");
+    }
+
+    [Fact]
     public async Task ACardMarkedToRepeatMoreOftenIsListedUntilItIsUnmarked()
     {
         using var scratch = new ScratchDirectory();
@@ -80,7 +125,7 @@ public sealed class EngineConnectionTests
     }
 
     [Fact]
-    public async Task AKnownAlphabetIsOfferedOnceAndKeptAfterRestarting()
+    public async Task AnAlphabetMarkedAsKnownIsNotOfferedAgain()
     {
         using var scratch = new ScratchDirectory();
         using var database = ProgressDatabase.Open(scratch.PathOf("progress.sqlite"));
@@ -91,7 +136,9 @@ public sealed class EngineConnectionTests
         var before = await engine.SendAsync<HomeState>("home");
         var after = await engine.SendAsync<HomeState>("kana.mark-known", new { script = before.KanaToConfirm!.Script });
 
-        Assert.Null(after.KanaToConfirm);
+        Assert.Equal("katakana", after.KanaToConfirm?.Script);
+        await engine.SendAsync("settings.change", new { group = "study", key = "script", value = "hiragana" });
+        Assert.Null((await engine.SendAsync<HomeState>("home")).KanaToConfirm);
         Assert.True(database.LoadProgress().Characters.Count > 40);
     }
 

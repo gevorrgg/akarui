@@ -5,12 +5,8 @@ extension View {
     /// the page's own controls (levels, filters) in one bar, with one haze of the page's colour
     /// behind it, so whatever scrolls under the bar fades away instead of being cut off at an edge.
     ///
-    /// Where the pieces go:
-    /// - Mac: the search in the top right corner of the window's toolbar (the window names the page);
-    ///   the controls in the bar.
-    /// - iPad (and iPhone with `titleLineOnPhone`): the bar starts with a title line, `title` in
-    ///   large type with the search at its end, and the system's navigation bar is hidden.
-    /// - iPhone otherwise: the system's large title and search field; the controls in the bar.
+    /// The Mac uses the window toolbar. On iOS the same actions sit in a title line above
+    /// the filters. Both budget space from the centre of the content outwards.
     ///
     /// The search is a round glass magnifying glass that grows into a field when tapped or clicked
     /// (or with ⌘F), and shrinks back when the learner taps or clicks anywhere else.
@@ -19,132 +15,118 @@ extension View {
     ///   - title: The page's name, for the title line.
     ///   - search: The text typed into the search.
     ///   - prompt: What the empty search field suggests looking for.
-    ///   - titleLineOnPhone: The title line on iPhone as well, where the page's controls need the
-    ///     room a search field under the title would take.
     ///   - trailing: Something that belongs beside the search, such as a New button.
     ///   - controls: The page's own controls, under the title line.
     func pageHeader<Trailing: View, Controls: View>(
         title: String,
         search: Binding<String>,
         prompt: String,
-        titleLineOnPhone: Bool = false,
         @ViewBuilder trailing: () -> Trailing,
         @ViewBuilder controls: () -> Controls
     ) -> some View {
         modifier(PageHeader(
-            title: title, search: search, prompt: prompt, titleLineOnPhone: titleLineOnPhone,
-            trailing: trailing(), controls: controls()
+            title: title, search: search, prompt: prompt,
+            leading: EmptyView(), trailing: trailing(), controls: controls()
         ))
     }
 
-    /// The same, with nothing beside the search.
-    func pageHeader<Controls: View>(
-        title: String,
-        search: Binding<String>,
-        prompt: String,
-        titleLineOnPhone: Bool = false,
-        @ViewBuilder controls: () -> Controls
+    /// With a leading action, keep the title centred between equal, flexible side regions.
+    func balancedPageHeader<Leading: View, Controls: View>(
+        title: String, search: Binding<String>, prompt: String,
+        @ViewBuilder leading: () -> Leading, @ViewBuilder controls: () -> Controls
     ) -> some View {
-        pageHeader(title: title, search: search, prompt: prompt, titleLineOnPhone: titleLineOnPhone,
-                   trailing: { EmptyView() }, controls: controls)
+        modifier(PageHeader(
+            title: title, search: search, prompt: prompt,
+            leading: leading(), trailing: EmptyView(), controls: controls()
+        ))
     }
 
-    /// The same, with only the title and the search.
-    func pageHeader(title: String, search: Binding<String>, prompt: String, titleLineOnPhone: Bool = false) -> some View {
-        pageHeader(title: title, search: search, prompt: prompt, titleLineOnPhone: titleLineOnPhone,
-                   trailing: { EmptyView() }, controls: { EmptyView() })
+    /// Reading has search, but no extra toolbar action or filters.
+    func pageHeader(title: String, search: Binding<String>, prompt: String) -> some View {
+        pageHeader(title: title, search: search, prompt: prompt, trailing: { EmptyView() }, controls: { EmptyView() })
     }
 }
 
-private struct PageHeader<Trailing: View, Controls: View>: ViewModifier {
+private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewModifier {
     let title: String
     @Binding var search: String
     let prompt: String
-    let titleLineOnPhone: Bool
+    let leading: Leading
     let trailing: Trailing
     let controls: Controls
     @Environment(\.akarui) private var akarui
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    /// Counts the taps on the page; each closes the search.
+    @Environment(\.isCoveredBySession) private var isCoveredBySession
+    #if os(macOS)
+    @State private var columnWidth: CGFloat = 0
+    @State private var searchOpen = false
+
+    /// AppKit moves the principal item if either toolbar wing is too wide. Budget for
+    /// the measured text, the toolbar margins and a gap, even when the other wing is empty.
+    private var wingWidth: CGFloat {
+        let font = NSFont.preferredFont(forTextStyle: .headline)
+        let titleWidth = (title as NSString).size(withAttributes: [.font: font]).width
+        let marginAndGap: CGFloat = 36
+        return max(ExpandingSearchField.closedWidth, floor((columnWidth - titleWidth) / 2) - marginAndGap)
+    }
+
+    private var fieldWidth: CGFloat {
+        let otherAction = Trailing.self == EmptyView.self ? 0 : ExpandingSearchField.closedWidth + 12
+        return max(ExpandingSearchField.closedWidth, min(ExpandingSearchField.openWidth, wingWidth - otherAction))
+    }
+    /// The Mac window has a minimum width but the user can widen the sidebar.
+    private var searchBelowTitle: Bool { searchOpen && fieldWidth < 112 }
+    #else
     @State private var tapsElsewhere = 0
     #endif
 
     func body(content: Content) -> some View {
         #if os(macOS)
         content
-            .headerBar(isShown: hasControls, appearance: akarui) { controlsWithHaze(reachesScreenTop: true) }
-            .toolbar { SearchInToolbar(search: $search, prompt: prompt, trailing: trailing) }
-        #else
-        if hasTitleLine {
-            content
-                .simultaneousGesture(TapGesture().onEnded { tapsElsewhere += 1 })
-                // Scrolling puts the keyboard away, and with it the open search, as a tap elsewhere does.
-                .scrollDismissesKeyboard(.immediately)
-                .toolbarVisibility(.hidden, for: .navigationBar)
-                .headerBar(isShown: true, appearance: akarui) {
-                    VStack(spacing: 0) {
-                        titleLine
-                        controls
+            .headerBar(appearance: akarui) { controlsWithHaze }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                columnWidth = $0
+            }
+            .toolbar {
+                if !isCoveredBySession {
+                    if Leading.self != EmptyView.self {
+                        if #available(macOS 26, *) {
+                            ToolbarItem(placement: .navigation) { leading.frame(maxWidth: wingWidth, alignment: .leading) }
+                                .sharedBackgroundVisibility(.hidden)
+                        } else {
+                            ToolbarItem(placement: .navigation) { leading.frame(maxWidth: wingWidth, alignment: .leading) }
+                        }
                     }
-                    .background(haze(reachesScreenTop: true))
+                    SearchInToolbar(search: $search, prompt: prompt, trailing: trailing, width: fieldWidth,
+                                    isOpen: $searchOpen, searchBelowTitle: searchBelowTitle)
                 }
-        } else {
-            content
-                .headerBar(isShown: hasControls, appearance: akarui) { controlsWithHaze(reachesScreenTop: false) }
-                .searchable(text: $search, prompt: Text(prompt))
-                .toolbar { ToolbarItem(placement: .primaryAction) { trailing } }
-        }
+            }
+        #else
+        content
+            .simultaneousGesture(TapGesture().onEnded { tapsElsewhere += 1 })
+            .scrollDismissesKeyboard(.immediately)
+            .toolbarVisibility(.hidden, for: .navigationBar)
+            .headerBar(appearance: akarui) {
+                VStack(spacing: 0) {
+                    LibraryTitleLine(title: title, search: $search, prompt: prompt, closeRequests: tapsElsewhere,
+                                     leading: leading, trailing: trailing)
+                    controls
+                }
+                .background(PageHaze(color: akarui.colors.page).ignoresSafeArea(edges: .top))
+            }
         #endif
     }
 
-    /// A page with nothing under its title needs no bar of its own.
-    private var hasControls: Bool {
-        Controls.self != EmptyView.self
-    }
-
-    private func controlsWithHaze(reachesScreenTop: Bool) -> some View {
-        controls.background(haze(reachesScreenTop: reachesScreenTop))
-    }
-
-    /// The page's colour behind the bar, thinning out just below it. It reaches up to the top of
-    /// the screen where nothing else covers what scrolls there; under the system's navigation bar on
-    /// iPhone it stops at the bar, which has a haze of its own, and a large title drawn in the page.
-    @ViewBuilder
-    private func haze(reachesScreenTop: Bool) -> some View {
-        if reachesScreenTop {
-            PageHaze(color: akarui.colors.page).ignoresSafeArea(edges: .top)
-        } else {
-            PageHaze(color: akarui.colors.page)
+    #if os(macOS)
+    private var controlsWithHaze: some View {
+        VStack(spacing: 0) {
+            if searchBelowTitle {
+                ExpandingSearchField(text: $search, prompt: prompt, isOpen: $searchOpen,
+                                     expandedWidth: max(ExpandingSearchField.closedWidth, columnWidth - 32))
+                    .padding(.bottom, 8)
+            }
+            controls
         }
-    }
-
-    #if os(iOS)
-    private var hasTitleLine: Bool {
-        sizeClass == .regular || titleLineOnPhone
-    }
-
-    /// The page's large title, with the search and what follows it at the end of the same line.
-    private var titleLine: some View {
-        HStack(spacing: 12) {
-            Text(title)
-                .font(.largeTitle.bold())
-                .foregroundStyle(akarui.colors.ink)
-                .lineLimit(1)
-                .fixedSize()
-                .accessibilityAddTraits(.isHeader)
-
-            Spacer(minLength: 16)
-
-            // As wide as the line leaves room for, up to its usual width: narrower on a phone.
-            ExpandingSearchField(text: $search, prompt: prompt, closeRequests: tapsElsewhere)
-                .frame(maxWidth: ExpandingSearchField.openWidth, alignment: .trailing)
-
-            trailing
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 4)
-        .padding(.bottom, 8)
+        .background(PageHaze(color: akarui.colors.page).ignoresSafeArea(edges: .top))
     }
     #endif
 }
@@ -155,23 +137,33 @@ private struct SearchInToolbar<Trailing: View>: ToolbarContent {
     @Binding var search: String
     let prompt: String
     let trailing: Trailing
+    let width: CGFloat
+    @Binding var isOpen: Bool
+    let searchBelowTitle: Bool
 
     var body: some ToolbarContent {
-        if #available(macOS 26, *) {
-            // The field has glass of its own, so the toolbar's shared glass is not drawn behind it.
-            ToolbarItem(placement: .primaryAction) { searchAndTrailing }
-                .sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: .primaryAction) { searchAndTrailing }
+        // Give each action its own toolbar item. Otherwise AppKit uses the first
+        // control's accessibility label for both Search and New Lesson.
+        if !searchBelowTitle {
+            if #available(macOS 26, *) {
+                ToolbarItem(placement: .primaryAction) { field }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .primaryAction) { field }
+            }
+        }
+        if Trailing.self != EmptyView.self {
+            if #available(macOS 26, *) {
+                ToolbarItem(placement: .primaryAction) { trailing }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .primaryAction) { trailing }
+            }
         }
     }
 
-    private var searchAndTrailing: some View {
-        HStack(spacing: 12) {
-            ExpandingSearchField(text: $search, prompt: prompt)
-                .frame(width: ExpandingSearchField.openWidth, alignment: .trailing)
-            trailing
-        }
+    private var field: some View {
+        ExpandingSearchField(text: $search, prompt: prompt, isOpen: $isOpen, expandedWidth: width)
     }
 }
 #endif
@@ -190,17 +182,11 @@ private extension View {
     /// Either way the bar follows a new theme at once, without animating its colours.
     /// - Parameter appearance: The app's look, whose changes the bar follows at once.
     @ViewBuilder
-    func headerBar(isShown: Bool, appearance: AkaruiAppearance, @ViewBuilder _ bar: () -> some View) -> some View {
+    func headerBar(appearance: AkaruiAppearance, @ViewBuilder _ bar: () -> some View) -> some View {
         #if os(macOS)
-        if isShown {
-            safeAreaInset(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }
-        } else {
-            self
-        }
+        safeAreaInset(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }
         #else
-        if !isShown {
-            self
-        } else if #available(iOS 26, *) {
+        if #available(iOS 26, *) {
             safeAreaBar(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }
         } else {
             safeAreaInset(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }
