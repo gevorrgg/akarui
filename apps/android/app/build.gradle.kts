@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -80,6 +82,16 @@ androidComponents {
     }
 }
 
+/**
+ * The release signing key, kept outside the repository: a properties file named by the Gradle property
+ * or environment variable AKARUI_SIGNING (storeFile, storePassword, keyAlias, keyPassword). Without it
+ * release builds are unsigned. See docs/RELEASING.md.
+ */
+val releaseSigning: Properties? = run {
+    val signingFile = (findProperty("AKARUI_SIGNING") as String?) ?: System.getenv("AKARUI_SIGNING")
+    signingFile?.let { path -> Properties().apply { file(path).inputStream().use { input -> load(input) } } }
+}
+
 android {
     namespace = "app.akarui.android"
     compileSdk {
@@ -97,8 +109,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseSigning != null) {
+            create("release") {
+                storeFile = file(releaseSigning.getProperty("storeFile"))
+                storePassword = releaseSigning.getProperty("storePassword")
+                keyAlias = releaseSigning.getProperty("keyAlias")
+                keyPassword = releaseSigning.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

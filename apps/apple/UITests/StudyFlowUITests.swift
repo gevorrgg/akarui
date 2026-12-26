@@ -117,6 +117,87 @@ final class StudyFlowUITests: XCTestCase {
         keepScreenshot("settings")
     }
 
+    /// Screenshots for the README, of a learner with 80 days of history. Runs only when
+    /// TEST_RUNNER_AKARUI_SAMPLE_BACKUP names a backup (`node tests/makeSampleBackup.ts <path>`) and
+    /// TEST_RUNNER_AKARUI_SHOTS a folder to write the screenshots to.
+    func testScreenshotsOfALearnerWithHistory() throws {
+        guard let backupPath = ProcessInfo.processInfo.environment["AKARUI_SAMPLE_BACKUP"] else {
+            throw XCTSkip("Only for the README's screenshots: set TEST_RUNNER_AKARUI_SAMPLE_BACKUP.")
+        }
+
+        app.terminate()
+        app.launchArguments = ["-AkaruiFreshProgress"]
+        app.launchEnvironment["AKARUI_SAMPLE_BACKUP"] = backupPath
+        app.launch()
+        XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 30))
+        sleep(2)
+        keepScreenshot("learn")
+
+        openPage("Lessons")
+        XCTAssertTrue(app.staticTexts["Count 1 to 5"].waitForExistence(timeout: 10))
+        sleep(1)
+        keepScreenshot("lessons")
+
+        openPage("Cards")
+        sleep(3)
+        keepScreenshot("cards")
+        let water = button(startingWith: "水,")
+        if water.waitForExistence(timeout: 5) {
+            water.tap()
+            sleep(2)
+            keepScreenshot("character")
+            app.buttons["Close"].firstMatch.tap()
+        }
+
+        openPage("Reading")
+        XCTAssertTrue(app.staticTexts["Quick Reading"].waitForExistence(timeout: 20))
+        app.buttons["Find a Text"].tap()
+        let read = app.buttons["Read"].firstMatch
+        if read.waitForExistence(timeout: 20) {
+            read.tap()
+            if app.buttons["Text Options"].waitForExistence(timeout: 30) {
+                sleep(2)
+                keepScreenshot("reader")
+                goBack()
+            }
+        }
+
+        openPage("Progress")
+        sleep(2)
+        keepScreenshot("progress")
+
+        openPage("Settings")
+        let voice = app.descendants(matching: .any)["setting.sound.voiceName"].firstMatch
+        if scrollTo(voice) {
+            voice.tap()
+            sleep(1)
+            keepScreenshot("settings-voice")
+            app.buttons["Natural, male"].firstMatch.tap()
+        }
+
+        // Scrolled down, the tab bar is folded away; a new launch starts on Learn.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 30))
+        app.buttons["Start Learning"].tap()
+        var questionCount = 0
+        for _ in 0..<40 where questionCount < 3 {
+            if app.buttons["Got it"].exists {
+                keepScreenshot("introduction")
+                app.buttons["Got it"].tap()
+            } else if let continueButton = firstButton(startingWith: "Continue") {
+                continueButton.tap()
+            } else if app.buttons["I don't know"].exists {
+                questionCount += 1
+                sleep(1)
+                keepScreenshot("question-\(questionCount)")
+                app.buttons["I don't know"].tap()
+            }
+
+            _ = app.buttons.firstMatch.waitForExistence(timeout: 2)
+        }
+    }
+
     /// The app's settings hold how it looks and sounds and the learner's data; what shapes learning
     /// is with the exercises, and nothing is in both places.
     func testSettingsAndExercisesEachHoldTheirOwnSettings() {

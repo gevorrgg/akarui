@@ -65,6 +65,9 @@ final class AppState {
             let database = try ProgressDatabase.openDefault()
             let connection = try await EngineConnection.start(progress: database, hasAudio: speech.isAvailable)
             engineConnection = connection
+            #if DEBUG
+            try await SampleProgressForScreenshots.restoreIfAsked(into: connection)
+            #endif
 
             let settingsState = try await connection.send("settings", as: SettingsValues.self)
             useSettings(try EngineCoding.decode(Settings.self, from: settingsState.values))

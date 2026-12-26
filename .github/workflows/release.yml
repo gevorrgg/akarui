@@ -1,0 +1,100 @@
+# Builds the Windows and Linux downloads of a release and attaches them to it on GitHub:
+#
+#   Akarui-windows-x64.zip      WinUI 3, self-contained: unzip and run Akarui.exe
+#   Akarui-windows-arm64.zip
+#   Akarui-linux-x86_64.AppImage
+#
+# The names carry no version, so that the README's links to releases/latest/download/<name> always
+# give the newest build.
+#
+# Runs when a tag v<version> is pushed, or by hand for a tag that exists. The release is created as a
+# draft when it does not exist yet. The Mac, iPhone and Android files are built on a Mac and attached
+# by hand: see docs/RELEASING.md. Every app carries the voices and the reading library, which are not
+# in git; npm run packs downloads them from their own releases.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag, such as v3.0.0
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  windows:
+    name: Windows (${{ matrix.architecture }})
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        architecture: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Engine bundle and content packs
+        run: npm ci && npm run engine && npm run packs
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: apps/dotnet/global.json
+      - name: Publish
+        working-directory: apps/dotnet
+        run: dotnet publish Akarui.Windows -c Release -r win-${{ matrix.architecture }} --self-contained -o ../../build-windows/Akarui -nologo
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path build-windows/Akarui -DestinationPath "Akarui-windows-${{ matrix.architecture }}.zip"
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "Akarui ${TAG#v}" --notes "Akarui ${TAG#v}" || true
+          gh release upload "$TAG" Akarui-windows-${{ matrix.architecture }}.zip --clobber
+
+  linux:
+    name: Linux (AppImage)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Engine bundle and content packs
+        run: npm ci && npm run engine && npm run packs
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: apps/dotnet/global.json
+      # Open JTalk is bundled when found, so that sentences are spoken on machines without it.
+      - name: Open JTalk and appimagetool
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq open-jtalk open-jtalk-mecab-naist-jdic hts-voice-nitech-jp-atr503-m001
+          sudo curl -sSL -o /usr/local/bin/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          sudo chmod +x /usr/local/bin/appimagetool
+      - name: Build the AppImage
+        env:
+          # The runner has no FUSE: appimagetool unpacks itself instead.
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          packaging/linux/build-appimage.sh
+          mv build-appimage/Akarui-x86_64.AppImage Akarui-linux-x86_64.AppImage
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "Akarui ${TAG#v}" --notes "Akarui ${TAG#v}" || true
+          gh release upload "$TAG" Akarui-linux-x86_64.AppImage --clobber

@@ -9,6 +9,15 @@ Every native app loads the same engine bundle, `engine-dist/akarui-engine.js`, a
     npm ci
     npm run engine
 
+The two natural voices and the reading library are content packs, not kept in git. Download them once
+(about 190 MB; each file is checked against its SHA-256):
+
+    npm run packs
+
+Every app bundles them when they are there and still builds without them: it then speaks with the
+device's voice and has no reading library. To make them yourself instead, see `npm run speech`
+(needs VOICEVOX) and [READING.md](READING.md).
+
 ## Windows and Linux
 
 Both are .NET 10 apps that share `apps/dotnet/Akarui.Shared` (engine connection, SQLite progress,
@@ -61,8 +70,11 @@ The engine runs in QuickJS (quickjs-kt, whose native library is aligned for 16 K
 progress is kept with Room. Uses AGP 9 with its built-in Kotlin support, so there is no
 `kotlin-android` plugin.
 
-Release builds are unsigned: give a signing configuration of your own (keystore outside the
-repository) before distributing.
+Release builds are signed when the Gradle property or environment variable `AKARUI_SIGNING` names a
+properties file outside the repository (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`);
+without it they are unsigned. See [RELEASING.md](RELEASING.md).
+
+    AKARUI_SIGNING=~/.akarui/release-signing.properties ./gradlew assembleRelease
 
 Tests:
 
@@ -84,10 +96,8 @@ file; the project is generated and not kept in the repository.
     xcodegen
     open Akarui.xcodeproj
 
-The Mac app bundles the reading library, which is a build output: build it once before the first Mac
-build, from the repository's root (see [READING.md](READING.md)):
-
-    npm run reading:acquire && npm run reading
+The apps bundle the reading library and the voices from `content-packs/` (`npm run packs`, see
+above).
 
 One SwiftUI code base builds the iPhone and iPad app (`Akarui-iOS`) and the Mac app (`Akarui-macOS`).
 The engine runs in JavaScriptCore; progress is kept in SQLite. Choose your team under Signing before
@@ -106,4 +116,7 @@ tests: add `-only-testing:AkaruiTests`, which also runs with `CODE_SIGNING_ALLOW
 session, end one early and open every page, keeping a screenshot of each kind of screen in the
 result bundle. In Debug builds the launch argument `-AkaruiFreshProgress` opens an empty, temporary
 progress database, so the UI tests never touch real progress; `-AkaruiTestProgress <name>` opens a
-temporary one by that name, which a test can relaunch the app to find again.
+temporary one by that name, which a test can relaunch the app to find again. With
+`-AkaruiFreshProgress`, the environment variable `AKARUI_SAMPLE_BACKUP=<path>` restores that backup
+into the temporary database: the README's screenshots show 80 simulated days made with
+`node tests/makeSampleBackup.ts <path>` (see [RELEASING.md](RELEASING.md#screenshots)).
