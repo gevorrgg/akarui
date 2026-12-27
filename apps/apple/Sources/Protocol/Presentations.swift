@@ -32,6 +32,7 @@ struct ExampleSentence: Codable, Hashable, Sendable {
 }
 
 struct WordPresentation: Codable, Hashable, Sendable {
+    var mark: CardMark? = nil
     let text: String
     let reading: String
     let meaning: String
@@ -229,6 +230,7 @@ struct SkillPresentation: Codable, Hashable, Sendable {
 }
 
 struct CharacterDetail: Codable, Hashable, Sendable {
+    var mark: CardMark? = nil
     let card: CardPresentation
     let strokes: StrokePresentation
     @DefaultList<ReadingChoice> var onReadingChoices: [ReadingChoice]
@@ -246,6 +248,7 @@ struct CharacterDetail: Codable, Hashable, Sendable {
 
 /// A card on the page of difficult cards. `missText` says how often it was missed, or nothing.
 struct DifficultCard: Codable, Hashable, Sendable, Identifiable {
+    var mark: CardMark? = nil
     let symbol: String
     let meaning: String
     @DefaultText var missText: String

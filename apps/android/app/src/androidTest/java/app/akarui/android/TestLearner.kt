@@ -11,19 +11,33 @@ internal class TestLearner : AutoCloseable {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val database = Room.inMemoryDatabaseBuilder(context, ProgressDatabase::class.java).build()
     private val history = ReadingHistory(context, name = null)
-    val state = AppState(context, history) { database }
+    var state = AppState(context, history) { database }
+        private set
 
     init {
         runBlocking { state.start(deviceIsDark = false) }
         check(state.startup.value == StartupState.Ready) { "Could not start: ${state.startup.value}" }
     }
 
-    override fun close() {
+    /** Recreate the application and its QuickJS runtime, retaining only the isolated database. */
+    fun restart() {
+        closeRuntime()
+        state = AppState(context, history) { database }
+        runBlocking { state.start(deviceIsDark = false) }
+        check(state.startup.value == StartupState.Ready) { "Could not restart: ${state.startup.value}" }
+    }
+
+    private fun closeRuntime() {
         state.speech.close()
         runBlocking {
+            state.marks.awaitWrites()
             state.engine.close()
             state.reading.library?.close()
         }
+    }
+
+    override fun close() {
+        closeRuntime()
         database.close()
         history.close()
     }

@@ -134,10 +134,20 @@
   and one of eight accent colours. On Mac, the [sidebar hides in narrow windows](docs/checks/sidebar/full-column-cards.png);
   [open it by hand](docs/checks/sidebar/manual-cards.png) and it stays open while you navigate.
 
+### Flags and bookmarks
+
+Tap the **flag** during practice to mark the current word or character as difficult. Tap the
+**bookmark** to save it without changing review dates. You can use both. Flagging 美しい
+does not flag 美. In matching exercises, choose individual cards after checking your answer.
+
+Open **Cards → Collections** to find and practise saved or difficult words and characters.
+Pin a collection in **Quick Practice → Edit**, or choose it in the Card Deck widget where personal decks are supported.
+[See the controls during a real session](docs/checks/marks/README.md).
+
 ### Card Deck widget
 
 Keep **one card at a time** on your Home Screen or Mac desktop. Choose a lesson from
-**My Lessons**, follow **Difficult Cards** as it changes, or browse an alphabet or JLPT level.
+**My Lessons**, follow saved or difficult words and characters, or browse an alphabet or JLPT level.
 Tap きゅ to reveal *kyu*, or 水 to see *みず · water*. Tap again to hide the answer.
 
 <table>

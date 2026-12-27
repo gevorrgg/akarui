@@ -283,6 +283,7 @@ struct DataSection: View {
         let backup: BackupExport
 
         do {
+            await state.marks.finishWriting()
             backup = try await state.engine.send("backup.export", as: BackupExport.self)
         } catch {
             message = "The backup could not be made: \(error.localizedDescription)"
@@ -318,7 +319,9 @@ struct DataSection: View {
         pendingRestore = nil
 
         do {
+            await state.marks.finishWriting()
             _ = try await state.engine.send("backup.import", ["text": .string(text)])
+            state.marks.invalidate()
             try await state.reloadAfterProgressChange()
             message = "Backup restored."
         } catch {
@@ -348,7 +351,9 @@ struct DataSection: View {
 
     private func eraseProgress() async {
         do {
+            await state.marks.finishWriting()
             _ = try await state.engine.send("progress.erase")
+            state.marks.invalidate()
             try await state.reloadAfterProgressChange()
             message = "Progress erased."
         } catch {

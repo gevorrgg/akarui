@@ -3,9 +3,14 @@ import { ALL_EXERCISES } from '../../exercises/index.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readOptionalStrings } from '../requests.ts';
-import { describeRepeats } from './repeats.ts';
+import { COLLECTION_PINS, collectionPractice } from './collections.ts';
 
 const DEFAULT_PINS = ['characters', 'words', 'handwriting', 'listening'];
+
+/** The renamed character drill is still the same slot. Resolve both names before deduplication. */
+function canonicalId(id: string): string {
+  return id === 'difficult' ? 'difficult-characters' : id;
+}
 
 /** Fill legacy short lists in default order. Opening a dashboard must not rewrite an older backup.
  * A temporarily unavailable exercise (for example Listening without a voice) keeps its slot.
@@ -13,7 +18,7 @@ const DEFAULT_PINS = ['characters', 'words', 'handwriting', 'listening'];
 function practiceSlots<Choice extends { id: string }>(choices: Choice[], ids: string[]): Choice[] {
   const byId = new Map(choices.map(choice => [choice.id, choice]));
   const slots: Choice[] = [];
-  for (const id of new Set([...ids, ...DEFAULT_PINS])) {
+  for (const id of new Set([...ids.map(canonicalId), ...DEFAULT_PINS])) {
     const choice = byId.get(id);
     if (choice) slots.push(choice);
     if (slots.length === DEFAULT_PINS.length) break;
@@ -25,7 +30,7 @@ export function createQuickCommands(context: EngineContext): CommandTable {
   return {
     'quick.list': () => practiceMenu(context),
     'quick.save': request => {
-      const ids = request.reset === true ? DEFAULT_PINS : readOptionalStrings(request, 'ids');
+      const ids = request.reset === true ? DEFAULT_PINS : readOptionalStrings(request, 'ids')?.map(canonicalId);
       const choices = practiceMenu(context).choices;
       if (!ids || new Set(ids).size !== ids.length || ids.some(id => !choices.some(choice => choice.id === id))) {
         throw new EngineFailure('invalid-request', 'Choose each exercise at most once.');
@@ -43,7 +48,7 @@ export function practiceMenu(context: EngineContext, learner = context.requireLe
     { id: 'words', name: 'Words', available: true },
     { id: 'handwriting', name: 'Handwriting', available: true },
     { id: 'listening', name: 'Listening', available: context.hasAudio },
-    { id: 'difficult', name: 'Difficult Cards', available: true },
+    ...COLLECTION_PINS.map(choice => ({ ...choice, available: true })),
     ...ALL_EXERCISES.map(({ id, name, scripts, needsAudio }) => ({
       id, name, available: scripts.includes(script) && (!needsAudio || context.hasAudio),
     })),
@@ -57,6 +62,8 @@ export function practiceMenu(context: EngineContext, learner = context.requireLe
 export function resolvePractice(context: EngineContext, request: EngineRequest): EngineRequest {
   const id = request.quickId;
   if (!id) return request;
+  const collection = collectionPractice(context, request);
+  if (collection) return collection;
   if (!practiceMenu(context).choices.some(choice => choice.id === id && choice.available)) {
     throw new EngineFailure('invalid-request', 'This exercise is unavailable for the current script or voice.');
   }
@@ -65,7 +72,6 @@ export function resolvePractice(context: EngineContext, request: EngineRequest):
     case 'characters': return { ...request, category: 'recognition' };
     case 'handwriting': return { ...request, category: 'writing' };
     case 'listening': return { ...request, category: 'listening' };
-    case 'difficult': return { ...request, symbols: describeRepeats(context).practiceSymbols };
     default: return { ...request, exerciseId: id };
   }
 }

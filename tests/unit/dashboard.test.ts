@@ -34,7 +34,7 @@ describe('Practice and the main course', () => {
     const defaults = ['characters', 'words', 'handwriting', 'listening'];
     expect(pins()).toEqual(defaults);
     const original = structuredClone(app.saved.general!.settings);
-    const ids = ['difficult', 'words', 'kana-romaji', 'characters'];
+    const ids = ['difficult-characters', 'words', 'kana-romaji', 'characters'];
     expect(app.call('quick.list').defaults.map((choice: { id: string }) => choice.id)).toEqual(defaults);
     app.call('quick.save', { ids });
     expect(app.send('quick.save', { ids: ['words', 'words'] }).ok).toBe(false);
@@ -55,7 +55,7 @@ describe('Practice and the main course', () => {
 
   test.each([
     { saved: [], expected: ['characters', 'words', 'handwriting', 'listening'] },
-    { saved: ['words', 'difficult'], expected: ['words', 'difficult', 'characters', 'handwriting'] },
+    { saved: ['words', 'difficult'], expected: ['words', 'difficult-characters', 'characters', 'handwriting'] },
     { saved: ['retired', 'listening'], expected: ['listening', 'characters', 'words', 'handwriting'] },
     { saved: ['words', 'listening', 'kana-romaji', 'characters', 'difficult'], expected: ['words', 'listening', 'kana-romaji', 'characters'] },
   ])('projects old pins $saved into four unique slots without rewriting the backup', ({ saved, expected }) => {

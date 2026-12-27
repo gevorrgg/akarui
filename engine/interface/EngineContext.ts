@@ -36,6 +36,7 @@ export interface RunningSession {
   completedIntroductions: number;
   startedAt: number;
   isQuick: boolean;
+  emptyText?: string;
   automatic: boolean;
   learnedBefore: Set<string>;
   step: SessionStep;
@@ -55,7 +56,11 @@ export class EngineContext {
   hasAudio = false;
   now = 0;
   running: RunningSession | null = null;
+  /** Valid only until the host either rolls back a failed mark write or sends its next command. */
+  undoMark?: () => void;
   lastExam: { plan: ExamPlan; missed: string[] } | null = null;
+  /** A correction launched from the summary must still work if a flag was removed during feedback. */
+  lastMissedWords = new Set<string>();
   drawing: RunningDrawing | null = null;
   private readonly host: EngineHost;
 
@@ -101,6 +106,7 @@ export class EngineContext {
   stopEverythingRunning(): void {
     this.running = null;
     this.lastExam = null;
+    this.lastMissedWords.clear();
     this.drawing = null;
   }
 

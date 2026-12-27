@@ -127,7 +127,7 @@ private struct CardFace: View {
             Text(verbatim: symbol)
                 .font(.custom("HiraginoSans-W3", fixedSize: 82))
                 .lineLimit(1)
-                .minimumScaleFactor(0.22)
+                .minimumScaleFactor(0.1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if card.revealed && !answer.isEmpty {
                 Text(verbatim: answer)

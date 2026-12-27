@@ -1,5 +1,7 @@
 /** Difficult cards: the ones the learner marked "Repeat more often", and the ones worth marking. */
 import { FEWEST_MISSES_TO_SUGGEST, LEAST_MISS_SHARE_TO_SUGGEST } from '../../training/learningPlan.ts';
+import type { Memory } from '../../core/memory.ts';
+import { markState } from '../markPresentation.ts';
 import { getScript } from '../../training/progress.ts';
 import { DAY } from '../../core/dates.ts';
 import { getMainSoundOf } from '../presentation.ts';
@@ -52,9 +54,12 @@ export function describeRepeats(context: EngineContext) {
 /** The widget needs exactly the same selection as Difficult Cards, without loading dictionary levels. */
 export function difficultGroups(context: EngineContext) {
   const learner = context.requireLearner();
-  const marked = learner.symbolsRepeatedMoreOften.filter(symbol => learner.isIntroduced(symbol));
+  const marked = learner.symbolsRepeatedMoreOften.filter(symbol => context.library.has(symbol) || context.library.getLevel(symbol) !== undefined);
   const examMisses = learner.exams.filter(exam => context.now - exam.finishedAt <= 30 * DAY)
-    .flatMap(exam => exam.missedSymbols);
+    .flatMap(exam => exam.missedSymbols.filter(symbol => {
+      const memories = Object.values(learner.getProgress(symbol)?.memories ?? {});
+      return !memories.some(memory => memory.lastReviewedAt > exam.finishedAt && hasRecovered(memory));
+    }));
   const seenMisses = new Set<string>();
   const frequentlyMissed = new Set<string>();
   for (const symbol of examMisses) {
@@ -105,10 +110,42 @@ export function countMisses(learner: Learner, symbol: string): number {
 }
 
 export function isOftenMissed(learner: Learner, symbol: string): boolean {
-  const missCount = countMisses(learner, symbol);
-  const reviewCount = sum(Object.values(learner.getProgress(symbol)?.memories ?? {}).map(memory => memory.reviewCount));
+  return frequentlyMissed(Object.values(learner.getProgress(symbol)?.memories ?? {}));
+}
+
+/** Three successful practice days since the last lapse retire that skill's old mistakes.
+ * Repeating a test within a day cannot retire them. Manual marks are never inferred or cleared.
+ */
+function hasRecovered(memory: Memory): boolean {
+  return memory.wasLastAnswerCorrect && (memory.rightDayCount ?? 0) >= 3;
+}
+
+function frequentlyMissed(memories: Memory[]): boolean {
+  const active = memories.filter(memory => !hasRecovered(memory));
+  const missCount = sum(active.map(memory => memory.lapseCount));
+  const reviewCount = sum(active.map(memory => memory.reviewCount));
 
   return missCount >= FEWEST_MISSES_TO_SUGGEST && missCount / reviewCount >= LEAST_MISS_SHARE_TO_SUGGEST;
+}
+
+function wordMemories(learner: Learner, text: string): Memory[] {
+  const progress = learner.getWordProgress(text);
+  if (!progress) return [];
+  return [progress.meaning, progress.reading, progress.listening, progress.writing].filter(memory => memory != null);
+}
+
+export function countWordMisses(learner: Learner, text: string): number {
+  return sum(wordMemories(learner, text).map(memory => memory.lapseCount));
+}
+
+/** Word practice, collections and system widgets share exactly the same membership. */
+export function difficultWords(learner: Learner) {
+  const marked = learner.difficultWordTexts;
+  const suggested = learner.shownWordTexts
+    .filter(text => !learner.isDifficultWord(text) && frequentlyMissed(wordMemories(learner, text)))
+    .sort((first, second) => countWordMisses(learner, second) - countWordMisses(learner, first));
+
+  return { marked, suggested, practiceWords: [...marked, ...suggested] };
 }
 
 function presentDifficultCharacter(context: EngineContext, symbol: string): unknown {
@@ -116,5 +153,5 @@ function presentDifficultCharacter(context: EngineContext, symbol: string): unkn
   const missCount = countMisses(context.requireLearner(), symbol);
   const missText = missCount === 1 ? 'missed once' : `missed ${missCount} times`;
 
-  return { symbol, meaning: script === 'kanji' ? meanings[0] : romaji, missText: missCount === 0 ? '' : missText };
+  return { symbol, mark: markState(context.requireLearner(), 'character', symbol), meaning: script === 'kanji' ? meanings[0] : romaji, missText: missCount === 0 ? '' : missText };
 }

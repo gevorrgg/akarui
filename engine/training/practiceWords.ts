@@ -39,7 +39,7 @@ function splitSpelling(text: string): string[] {
 }
 
 /** Do not silently drop an unknown kanji, an unfamiliar ending, or the second half of a glide. */
-function asPracticeWord(library: ContentLibrary, learner: Learner, word: Word): PracticeWord | undefined {
+function asPracticeWord(library: ContentLibrary, learner: Learner, word: Word, explicit = false): PracticeWord | undefined {
   const { text, reading, meanings } = word;
   if (!text || !reading || !meanings[0]) {
     return undefined;
@@ -58,7 +58,11 @@ function asPracticeWord(library: ContentLibrary, learner: Learner, word: Word): 
     return character && learner.isIntroduced(symbol) && (character.script === script || (script === 'kanji' && character.script === 'hiragana'));
   });
 
-  if (!symbols.length || !familiar) {
+  // A deliberate collection drill may introduce an unfamiliar word. Its card is still
+  // mandatory, and the word-only answer path never creates memories for its spelling.
+  const anchor = symbols.find(isKanji) ?? symbols[0];
+  const hasAnchor = Boolean(anchor && library.has(anchor));
+  if (!hasAnchor || (!explicit && !familiar)) {
     return undefined;
   }
 
@@ -119,8 +123,24 @@ export function reviewPriority({ word, symbols }: PracticeWord, skill: WordSkill
     return 0;
   }
 
-  const due = isDue(memory, learner.getReviewPolicy(symbols), now);
+  const due = isDue(memory, learner.getReviewPolicy(symbols, word.text), now);
   return (due ? 4 : 0) + (memory.wasLastAnswerCorrect ? 0 : MISSED_WORD_PRIORITY) + memory.lapseCount / memory.reviewCount;
+}
+
+/** A personal collection may span scripts. Each prompt draws distractors only from its own
+ * script. Prefer real outstanding work and rotate equal-priority targets across short drills.
+ */
+export function collectionWords(options: TrainingOptions, texts: string[], count: number): PracticeWord[] {
+  const { learner, library, random } = options;
+  const now = (options.getNow ?? Date.now)();
+  const ranked = random.shuffle(texts).flatMap(text => {
+    const word = library.findWord(text);
+    const target = word && asPracticeWord(library, learner, word, true);
+    if (!target) return [];
+    const priority = Math.max(...WORD_SKILLS.map(skill => reviewPriority(target, skill, options, now)));
+    return [{ target, priority }];
+  });
+  return ranked.sort((first, second) => second.priority - first.priority).slice(0, count).map(({ target }) => target);
 }
 
 /** Due and missed words outweigh new material. Among new words prefer recently met signs and common words. */
@@ -161,6 +181,26 @@ export function choosePracticeWords(options: TrainingOptions, count: number, tex
   }
 
   const batchSize = Math.min(count, Math.max(4, Math.min(8, Math.ceil(count / 4))));
-  return candidates.sort((first, second) => second.tier - first.tier || second.score - first.score)
-    .slice(0, batchSize).map(({ candidate }) => candidate);
+  const ranked = candidates.sort((first, second) => second.tier - first.tier || second.score - first.score);
+  // The earlier due date is the only boost. With alternatives, reserve at least half
+  // the rotation for ordinary words and space marked words around the cycle.
+  const selected: PracticeWord[] = [];
+  let marked = 0;
+  const isMarked = (target: PracticeWord) => learner.isDifficultWord(target.word.text);
+  if (!learner.difficultWordTexts.length) return ranked.slice(0, batchSize).map(({ candidate }) => candidate);
+  const normal = ranked.filter(({ candidate }) => !isMarked(candidate));
+  const limit = Math.max(Math.floor(batchSize / 2), batchSize - normal.length);
+  for (const { candidate } of ranked) {
+    if (isMarked(candidate)) {
+      if (marked >= limit) continue;
+      marked++;
+    }
+    selected.push(candidate);
+    if (selected.length >= batchSize) break;
+  }
+  const difficult = selected.filter(isMarked);
+  if (difficult.length < 2) return selected;
+  const regular = selected.filter(target => !isMarked(target));
+  return difficult.flatMap((target, index) => regular[index] ? [target, regular[index]] : [target])
+    .concat(regular.slice(difficult.length));
 }

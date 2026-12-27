@@ -133,6 +133,7 @@ data class SessionFocus(
     val exam: JsonObject? = null,
     val retake: Boolean = false,
     val examMistakes: Boolean = false,
+    val search: String? = null,
 ) {
     /** The request of "session.start": only the fields that are given. */
     fun request(onlySymbols: List<String>?): JsonObject = buildJsonObject {
@@ -142,6 +143,7 @@ data class SessionFocus(
         category?.let { put("category", it) }
         exerciseId?.let { put("exerciseId", it) }
         quickId?.let { put("quickId", it) }
+        search?.let { put("search", it) }
         words?.let { put("words", JsonArray(it.map(::JsonPrimitive))) }
         compare?.let { put("compare", JsonArray(it.map(::JsonPrimitive))) }
         exam?.let { put("exam", it) }

@@ -34,7 +34,7 @@ internal fun ExercisesHome(loaded: ExercisesState, navigator: Navigator, pins: P
         }
         Page {
             SessionTypesSection(loaded.profiles, loaded.activeSessionTypeName, navigator)
-            DifficultCardsRow(loaded.repeats, open = { open(ExercisesSubpage.DifficultCards) })
+            DifficultCardsRow(open = { open(ExercisesSubpage.DifficultCards) })
             FavoritesSection(loaded.exercisesForTheScript.filter { it.preference == "like" }, navigator, changePreference, pins)
             LibrarySection(loaded, openCategory = { category -> open(ExercisesSubpage.Category(category)) })
         }

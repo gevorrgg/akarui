@@ -62,18 +62,18 @@ final class LearnControlsUITests: XCTestCase {
         openEditor()
         capture("quick-practice-editor")
         sheet.buttons["Replace Words"].firstMatch.click()
-        let replacement = sheet.buttons["Difficult Cards"].firstMatch
+        let replacement = sheet.buttons["Difficult Characters"].firstMatch
         XCTAssertTrue(replacement.waitForExistence(timeout: 5))
         capture("quick-practice-choices")
         for name in ["Words", "Characters", "Handwriting", "Listening"] {
             XCTAssertFalse(sheet.buttons[name].exists)
         }
         replacement.click()
-        XCTAssertTrue(sheet.buttons["Replace Difficult Cards"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(sheet.buttons["Replace Difficult Characters"].firstMatch.waitForExistence(timeout: 5))
         sheet.buttons["Cancel"].firstMatch.click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 8))
         XCTAssertTrue(window.buttons["Words"].exists)
-        XCTAssertFalse(window.buttons["Difficult Cards"].exists)
+        XCTAssertFalse(window.buttons["Difficult Characters"].exists)
         assertUniformGrid()
     }
 

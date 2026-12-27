@@ -318,6 +318,7 @@ struct CategoryResult: Decodable, Hashable, Sendable {
 }
 
 struct SessionSummary: Decodable, Hashable, Sendable {
+    var emptyText: String? = nil
     @DefaultText var accuracyText: String = ""
     @DefaultText var durationText: String = ""
     @DefaultList<String> var missedWords: [String] = []
@@ -335,6 +336,7 @@ struct SessionSummary: Decodable, Hashable, Sendable {
 
 /// What comes next in a session: a new character or word, a question, the summary, or nothing.
 struct SessionStep: Decodable, Hashable, Sendable {
+    var mark: CardMark? = nil
     let kind: String
     let progress: StepProgress?
     /// What a new card is, above it; questions have none.
@@ -384,6 +386,8 @@ struct Evaluation: Decodable, Hashable, Sendable {
 /// How an answer went. The correct answer and the explanation (one line, which may be empty) are for
 /// a miss only: after a right answer nothing but the answer itself is shown.
 struct Feedback: Decodable, Hashable, Sendable {
+    var mark: CardMark? = nil
+    @DefaultList<MarkedTarget> var markedTargets: [MarkedTarget] = []
     let score: Double
     let isPassed: Bool
     let correctAnswer: CorrectAnswer

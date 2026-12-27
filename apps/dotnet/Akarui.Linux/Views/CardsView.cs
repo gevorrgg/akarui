@@ -16,6 +16,8 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
 {
     public override string Title => "Cards";
 
+    private readonly Adw.NavigationView navigation = Adw.NavigationView.New();
+    private CollectionPanel? collection;
     private readonly Gtk.Box controls = Ui.Column(12);
     private readonly SelectorPair choiceRow = new();
     private readonly Gtk.Label countText = Ui.Muted("", "caption-text");
@@ -59,7 +61,9 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         slides.SetTransitionDuration(Motion.SlideMilliseconds);
         slides.SetVexpand(true);
 
-        var counts = Ui.Column(2, Ui.Centered(countText), Ui.Centered(lastExam));
+        var open = Ui.TextButton("Words & collections", OpenCollection);
+        open.SetHalign(Gtk.Align.Center);
+        var counts = Ui.Column(2, Ui.Centered(countText), Ui.Centered(lastExam), open);
         var column = Ui.Column(14, controls, counts, Ui.Column(0, WatchGridWidth(), slides));
         column.SetMarginTop(20);
         column.SetMarginStart(24);
@@ -90,7 +94,27 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         var toolbar = Adw.ToolbarView.New();
         toolbar.AddTopBar(pageHeader.Widget);
         toolbar.SetContent(Ui.Column(0, WatchHeaderWidth(), clamp));
-        SetContentWithoutHeader(toolbar);
+        navigation.Add(Adw.NavigationPage.New(toolbar, Title));
+        navigation.OnPopped += async (_, _) =>
+        {
+            collection = null;
+            if (await RequestBrowseAsync() is { } refreshed)
+            {
+                ShowTiles(refreshed, slide: null);
+            }
+        };
+        SetContentWithoutHeader(navigation);
+    }
+
+    private void OpenCollection()
+    {
+        // An in-flight exam setup belongs to the grid, never to the collection that replaced it.
+        browser.Invalidate();
+        collection = new CollectionPanel(App, Navigator);
+        var header = Adw.HeaderBar.New();
+        header.SetTitleWidget(Adw.WindowTitle.New("Words & collections", ""));
+        var toolbar = WithHeader(header, Ui.Page(collection.Widget, 680));
+        navigation.Push(Adw.NavigationPage.New(toolbar, "Words & collections"));
     }
 
     /// <summary>Fit both the current and incoming slide without fetching the cards again.</summary>
@@ -117,7 +141,14 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
 
         if (isControl && key == Gdk.Constants.KEY_f)
         {
-            pageHeader.Open();
+            if (collection is not null)
+            {
+                collection.FocusSearch();
+            }
+            else
+            {
+                pageHeader.Open();
+            }
 
             return true;
         }

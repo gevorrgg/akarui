@@ -7,7 +7,7 @@ import type { Rating } from '../core/memory.ts';
 import type { Evaluation } from '../questions/types.ts';
 import { CardsToShow } from './CardsToShow.ts';
 import {
-  choosePracticeWords, introductoryWord, requestedPracticeWords, reviewPriority, WORD_SKILLS, type PracticeWord, type WordSkill,
+  choosePracticeWords, collectionWords, introductoryWord, requestedPracticeWords, reviewPriority, WORD_SKILLS, type PracticeWord, type WordSkill,
 } from './practiceWords.ts';
 import type { QuestionStep, SessionProgress, SessionResult, SessionStep } from './Session.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
@@ -28,10 +28,10 @@ export class WordPractice {
   readonly results: SessionResult[] = [];
   readonly introducedCharacters: Character[] = [];
   readonly isKanaLessonBlockedByLimit = false;
-  readonly script: Script;
+  private activeScript: Script;
   private readonly options: TrainingOptions;
   private readonly count: number;
-  private readonly listeningOnly: boolean;
+  private readonly focus: 'general' | 'listening' | 'collection';
   private readonly cards: CardsToShow;
   private readonly pool: PracticeWord[];
   private readonly retries: Retry[] = [];
@@ -40,14 +40,18 @@ export class WordPractice {
   private target?: PracticeWord;
   private nextTarget = 0;
 
-  constructor(options: TrainingOptions, count: number, words?: string[], listeningOnly = false) {
-    this.listeningOnly = listeningOnly;
+  constructor(options: TrainingOptions, count: number, words?: string[], focus: WordPractice['focus'] = 'general') {
+    this.focus = focus;
+    const collection = focus === 'collection';
     this.options = options;
-    this.count = count;
     this.cards = new CardsToShow(options.library, options.learner);
-    this.pool = choosePracticeWords(options, count, words);
-    this.script = this.pool[0]?.script ?? options.learner.settings.study.script;
+    this.pool = collection && words ? collectionWords(options, words, count) : choosePracticeWords(options, count, words);
+    // A lone saved word needs one useful retrieval, not an entire session of identical prompts.
+    this.count = collection ? Math.min(count, this.pool.length === 1 ? 1 : this.pool.length * 3) : count;
+    this.activeScript = this.pool[0]?.script ?? options.learner.settings.study.script;
   }
+
+  get script(): Script { return this.activeScript; }
 
   get introducedWords(): Word[] {
     return this.cards.introducedWords;
@@ -73,7 +77,9 @@ export class WordPractice {
       return { kind: 'end' };
     }
 
-    const retry = this.retries.find(candidate => candidate.after <= this.results.length);
+    const previous = this.results.at(-1)?.wordText;
+    const retry = this.retries.find(candidate => candidate.after <= this.results.length
+      && (this.pool.length === 1 || candidate.target.word.text !== previous));
     if (retry) {
       this.retries.splice(this.retries.indexOf(retry), 1);
       return this.ask(retry.target, retry.skill);
@@ -81,6 +87,10 @@ export class WordPractice {
 
     if (!this.target) {
       this.target = this.pool[this.nextTarget++ % this.pool.length];
+      if (this.pool.length > 1 && this.target.word.text === previous) {
+        this.target = this.pool[this.nextTarget++ % this.pool.length];
+      }
+      this.activeScript = this.target.script;
       if (!this.options.learner.isWordShown(this.target.word.text)) {
         this.cards.addNew([], [introductoryWord(this.target, this.options.learner)]);
         return this.cards.showNext()!;
@@ -95,13 +105,19 @@ export class WordPractice {
   /** A due or missed skill goes first; otherwise rotate skills and vary the form of each question. */
   private ask(target: PracticeWord, retry?: WordSkill): QuestionStep {
     const options = this.options;
+    this.activeScript = target.script;
+    const pool = this.pool.filter(candidate => candidate.script === target.script);
     const priority = (skill: WordSkill) => {
       const asked = this.attempts.get(skill + target.word.text) ?? 0;
-      return (skill === retry ? 100 : 0) + reviewPriority(target, skill, options, this.now) - 2 * asked;
+      // A one-word drill ends after one question. Across visits, give the next untested
+      // skill a turn rather than always starting again with a fresh meaning question.
+      const untested = this.focus === 'collection' && !options.learner.getWordProgress(target.word.text)?.[skill];
+      const need = untested ? 1 : reviewPriority(target, skill, options, this.now);
+      return (skill === retry ? 100 : 0) + need - 2 * asked;
     };
     const skills = WORD_SKILLS.filter(skill => {
       if (skill === 'listening') return options.hasAudio;
-      if (this.listeningOnly) return false;
+      if (this.focus === 'listening') return false;
       if (skill === 'writing') return canWriteWord(options, target);
       return true;
     }).sort((first, second) => priority(second) - priority(first));
@@ -110,7 +126,7 @@ export class WordPractice {
       const uses = (mode: WordMode) => this.timesAsked.get(mode) ?? 0;
       const modes = MODES[skill].toSorted((first, second) => uses(first) - uses(second));
       for (const mode of modes) {
-        const step = createWordStep(options, { target, pool: this.pool, skill, isRetry: retry !== undefined }, mode);
+        const step = createWordStep(options, { target, pool, skill, isRetry: retry !== undefined }, mode);
         if (step) {
           this.timesAsked.set(mode, uses(mode) + 1);
           return step;

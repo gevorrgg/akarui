@@ -34,7 +34,7 @@ internal fun SessionResults(state: AppState, summary: SessionSummary, navigator:
             return@Column
         }
         Title(summary.title, textAlign = TextAlign.Center)
-        MutedText(summary.text, textAlign = TextAlign.Center)
+        MutedText(summary.emptyText.ifBlank { summary.text }, textAlign = TextAlign.Center)
         if (summary.isEmpty) return@Column
 
         val score = listOfNotNull(

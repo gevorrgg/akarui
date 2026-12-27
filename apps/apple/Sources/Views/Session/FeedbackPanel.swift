@@ -89,3 +89,22 @@ private struct ContinueButton: View {
             .keyboardShortcut(.defaultAction)
     }
 }
+
+/// Keep multi-card actions inside the question's scroll area. Feedback and Continue
+/// remain reachable at the bottom even when the matching set has many long words.
+struct ReviewedTargets: View {
+    let targets: [MarkedTarget]
+
+    var body: some View {
+        WrappingRow(spacing: 16, lineSpacing: 6) {
+            ForEach(targets) { target in
+                HStack(spacing: 6) {
+                    Text(verbatim: target.text).font(.title3)
+                    CardMarkButtons(mark: target.mark)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text(verbatim: target.text))
+            }
+        }
+    }
+}

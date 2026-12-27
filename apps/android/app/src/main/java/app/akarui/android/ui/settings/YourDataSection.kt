@@ -77,6 +77,7 @@ internal fun YourDataSection(state: AppState) {
     fun exportBackup() {
         scope.launch {
             try {
+                state.marks.awaitWrites()
                 val backup = state.engine.send("backup.export", arguments(), BackupExport.serializer())
                 backupToSave = backup.text
                 saveBackupFile.launch(backup.fileName)
@@ -182,6 +183,7 @@ private suspend fun syncNow(state: AppState): String = try {
 }
 
 private suspend fun restoreBackup(state: AppState, backupText: String): String = try {
+    state.marks.awaitWrites()
     state.engine.send("backup.import", arguments("text" to backupText))
     state.reloadAfterProgressChange()
     "Backup restored."
@@ -190,6 +192,7 @@ private suspend fun restoreBackup(state: AppState, backupText: String): String =
 }
 
 private suspend fun eraseProgress(state: AppState): String = try {
+    state.marks.awaitWrites()
     state.engine.send("progress.erase")
     state.reloadAfterProgressChange()
     "Progress erased."

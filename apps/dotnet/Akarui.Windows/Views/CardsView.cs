@@ -32,6 +32,8 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         </DataTemplate>
         """;
 
+    private PageStack stack = null!;
+    private CollectionPanel? collection;
     private int level = 5;
     private string filter = "all";
     private string search = "";
@@ -109,7 +111,8 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         countText.TextAlignment = TextAlignment.Center;
         lastExam.TextAlignment = TextAlignment.Center;
         lastExam.Foreground = Theme.MutedBrush;
-        var counts = Ui.Column(2, countText, lastExam);
+        var open = Ui.Centered(Ui.TextButton("Words & collections", (_, _) => OpenCollection()));
+        var counts = Ui.Column(2, countText, lastExam, open);
         Grid.SetRow(counts, 1);
         Grid.SetRow(tiles, 2);
         Grid.SetRow(kana, 2);
@@ -117,7 +120,22 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         layout.Children.Add(counts);
         layout.Children.Add(tiles);
         layout.Children.Add(kana);
-        Content = PageStack.WithHeader(CreateHeader(), CreateCenteredColumns(layout, 980));
+        stack = new PageStack(Theme);
+        stack.SetRoot(PageStack.WithHeader(CreateHeader(), CreateCenteredColumns(layout, 980)));
+        stack.Popped += async () =>
+        {
+            collection = null;
+            await RefreshAsync();
+        };
+        Content = stack.Host;
+    }
+
+    private void OpenCollection()
+    {
+        // An in-flight exam setup belongs to the grid, never to the collection that replaced it.
+        browser.Invalidate();
+        collection = new CollectionPanel(App, Navigator);
+        stack.Push(stack.CreatePage("Words & collections", CreatePage(collection.Widget, 680)));
     }
 
     /// <summary>
@@ -327,6 +345,13 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
 
         if (newState is null)
         {
+            return;
+        }
+
+        // Opening a collection may have interrupted a script or search change in the grid.
+        if (newState.Script != state?.Script || (newState.KanaRows is null) != (state?.KanaRows is null))
+        {
+            ShowTiles(newState, slide: null);
             return;
         }
 

@@ -30,6 +30,13 @@ internal class WidgetStore(private val context: Context) {
     fun readSnapshot(): WidgetDecks? = read(sourcesFile)
     fun saveSnapshot(snapshot: WidgetDecks) = write(sourcesFile, EngineJson.encodeToString(snapshot))
 
+    /** Do not open the character catalog when only the selected words are needed. */
+    fun answers(source: WidgetSource?, snapshot: WidgetDecks? = null): Map<String, WidgetAnswer> {
+        if (source == null) return emptyMap()
+        val table = if (source.words) snapshot ?: readSnapshot() else catalog
+        return table?.answersFor(source).orEmpty()
+    }
+
     private inline fun <reified Value> read(file: AtomicFile): Value? = try {
         EngineJson.decodeFromString<Value>(file.readFully().decodeToString())
     } catch (_: FileNotFoundException) {

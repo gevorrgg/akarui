@@ -76,9 +76,10 @@ private struct CharacterDetailContent: View {
 
     var body: some View {
         Page {
-            if !studiesFromToolbar {
-                HStack {
-                    Spacer()
+            HStack {
+                if let mark = detail.mark { CardMarkButtons(mark: mark) }
+                Spacer()
+                if !studiesFromToolbar {
                     Button("Study it now", action: study)
                         .buttonStyle(.primary)
                 }
@@ -97,15 +98,19 @@ private struct CharacterDetailContent: View {
             ReadingChoices(title: "On'yomi to show", kind: "on", detail: detail, choices: detail.onReadingChoices, changed: changed)
             ReadingChoices(title: "Kun'yomi to show", kind: "kun", detail: detail, choices: detail.kunReadingChoices, changed: changed)
 
-            if detail.isIntroduced {
-                RepeatSwitch(detail: detail, changed: changed)
-            }
-
             if !detail.words.isEmpty {
                 Heading("Words")
 
                 ForEach(detail.words, id: \.self) { word in
-                    WordRow(word: word, speak: speakIfPossible)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack {
+                            Furigana(segments: word.shownSegments, size: 22, wraps: true)
+                            Spacer(minLength: 0)
+                            SpeakerButton(text: word.reading, speak: speakIfPossible)
+                            if let mark = word.mark { CardMarkButtons(mark: mark) }
+                        }
+                        MutedText(word.meaning)
+                    }
                 }
             }
 
@@ -147,37 +152,6 @@ private struct CharacterDetailContent: View {
     }
 
     private var speakIfPossible: ((String) -> Void)? { state.speakIfAvailable }
-}
-
-/// "Repeat more often", for a character that has been met: only those are repeated at all.
-private struct RepeatSwitch: View {
-    @Environment(AppState.self) private var state
-    let detail: CharacterDetail
-    let changed: (CharacterDetail) -> Void
-
-    var body: some View {
-        Toggle(isOn: Binding(get: { detail.isRepeatedOften }, set: repeatMoreOften)) {
-            RowLabel(title: "Repeat more often", detail: "For a difficult card: it comes back about twice as often")
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .akaruiSwitch()
-    }
-
-    private func repeatMoreOften(_ isRepeated: Bool) {
-        let request: [String: JSONValue] = ["symbol": .string(detail.card.symbol), "isRepeated": .bool(isRepeated)]
-
-        Task {
-            let changedDetail = await state.attempt("Changing how often it is repeated") {
-                let changedDetail = try await state.engine.send("character.repeat-often", request, as: CharacterDetail.self)
-                try await state.reloadAfterProgressChange()
-                return changedDetail
-            }
-
-            if let changedDetail {
-                changed(changedDetail)
-            }
-        }
-    }
 }
 
 /// The strokes drawn one after another, with their numbers; played again on request.

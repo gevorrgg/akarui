@@ -33,6 +33,9 @@ public sealed partial class SessionView : AppView
     private readonly TextBlock progressLabel = new() { FontSize = Ui.CaptionSize, VerticalAlignment = VerticalAlignment.Center, MinWidth = 52, TextAlignment = TextAlignment.Right };
     private readonly ScrollViewer stepArea = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
     private readonly Border feedbackArea = new() { Padding = new Thickness(16, 0, 16, 16) };
+    private readonly StackPanel markHost = Ui.Row(0);
+    private StackPanel targetHost = Ui.Column(0);
+    private string? currentMarkId;
     private QuestionView? questionView;
     private FeedbackPanel? feedbackPanel;
     private Button? continueButton;
@@ -70,6 +73,7 @@ public sealed partial class SessionView : AppView
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var closeButton = Ui.IconButton(Glyphs.Close, "End the session (Esc)", async (_, _) => await CloseAsync(), 36);
         closeButton.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         closeButton.BorderThickness = new Thickness(0);
@@ -84,6 +88,8 @@ public sealed partial class SessionView : AppView
         bar.Children.Add(closeButton);
         bar.Children.Add(progressBar);
         bar.Children.Add(progressLabel);
+        Grid.SetColumn(markHost, 3);
+        bar.Children.Add(markHost);
 
         return bar;
     }
@@ -113,6 +119,7 @@ public sealed partial class SessionView : AppView
         giveUpButton = null;
         feedbackArea.Child = null;
         ShowProgress(step.Progress);
+        ShowMark(step.Mark);
 
         if (step.IsIntroduction)
         {
@@ -167,6 +174,8 @@ public sealed partial class SessionView : AppView
     private void ShowStepContent(string? label, string? title, UIElement body, UIElement? answerBar)
     {
         var column = Ui.Column(Theme.Gap);
+        targetHost = Ui.Column(0);
+        targetHost.Visibility = Visibility.Collapsed;
 
         if (!string.IsNullOrEmpty(label))
         {
@@ -181,6 +190,7 @@ public sealed partial class SessionView : AppView
         }
 
         column.Children.Add(body);
+        column.Children.Add(targetHost);
 
         // The buttons stay in view at the bottom, however long the card is.
         feedbackArea.Child = answerBar is null ? null : CreateCenteredColumns(new Border { Child = answerBar, Padding = new Thickness(24, 8, 24, 4) }, ContentWidth);
@@ -277,6 +287,8 @@ public sealed partial class SessionView : AppView
 
         questionView?.ShowResult(feedback);
         ShowProgress(feedback.Progress);
+        ShowMark(feedback.Mark);
+        ShowCheckedTargets(feedback.MarkedTargets);
         SayIfAsked(feedback.SpeakNow);
         App.PlayEffect(feedback.SoundEffect);
 
@@ -376,7 +388,11 @@ public sealed partial class SessionView : AppView
             return;
         }
 
-        questionView?.HandleKey(args);
+        // Space activates a focused mark, not a shortcut to reveal the flashcard.
+        if (args.Key != VirtualKey.Space || args.OriginalSource is not Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)
+        {
+            questionView?.HandleKey(args);
+        }
     }
 
     /// <summary>While the result is shown, Enter continues.</summary>

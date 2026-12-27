@@ -4,21 +4,25 @@ import kotlinx.serialization.Serializable
 
 /** Symbols are opaque engine identifiers: in particular, きゃ is not two positions. */
 @Serializable
-internal data class WidgetSource(val id: String, val name: String, val symbols: List<String>)
+internal data class WidgetSource(val id: String, val name: String, val symbols: List<String>, val words: Boolean = false)
 
 @Serializable
 internal data class WidgetAnswer(val reading: String, val meaning: String) {
     val text: String get() = listOf(reading, meaning).filter(String::isNotBlank).joinToString(" · ")
 }
 
-/** The bundled table has the answers. The private snapshot needs only changing memberships. */
+/** The private snapshot supplies only the words needed by actual collections. A one-character
+ * word must never fall back to the character's reading or definition in the bundled table. */
 @Serializable
 internal data class WidgetDecks(
     val version: Int,
     val sources: List<WidgetSource>,
     val cards: Map<String, WidgetAnswer> = emptyMap(),
+    val wordCards: Map<String, WidgetAnswer> = emptyMap(),
 ) {
     init { require(version == 1) { "Unsupported widget snapshot" } }
+
+    fun answersFor(source: WidgetSource): Map<String, WidgetAnswer> = if (source.words) wordCards else cards
 }
 
 internal enum class DeckAction { BACK, NEXT, REVEAL }

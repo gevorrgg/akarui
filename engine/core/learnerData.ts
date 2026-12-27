@@ -96,6 +96,10 @@ export interface GeneralData {
   decks: CustomDeck[];
   /** By character. A removed mark stays as isMarked: false, so that other devices learn about it. */
   repeatMarks: Record<string, RepeatMark>;
+  /** Vocabulary uses the dictionary spelling, not the character it was introduced through. */
+  wordRepeatMarks?: Record<string, RepeatMark>;
+  /** Independent bookmarks, keyed by a typed target so that e.g. 日 can occur twice. */
+  savedMarks?: Record<string, RepeatMark>;
   /** Local dashboard and dialog choices. Missing in backups from before Quick Practice. */
   practicePins?: string[];
   examPreferences?: ExamPreferences;

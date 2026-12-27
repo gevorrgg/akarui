@@ -60,9 +60,12 @@ describe('widget.snapshot', () => {
     app.open();
     expect(app.send('widget.snapshot')).toEqual({
       ok: true, changes: [], result: {
-        version: 1,
+        version: 1, wordCards: {},
         sources: [
-          { id: 'difficult', name: 'Difficult Cards', symbols: [] },
+          { id: 'difficult', name: 'Difficult Characters', symbols: [] },
+          { id: 'difficult-words', name: 'Difficult Words', symbols: [], words: true },
+          { id: 'saved-characters', name: 'Saved Characters', symbols: [] },
+          { id: 'saved-words', name: 'Saved Words', symbols: [], words: true },
           { id: 'my-list', name: 'My List', symbols: [] },
           { id: 'confused', name: 'Often Confused', symbols: [] },
           { id: 'recent', name: 'Recently Learned', symbols: [] },

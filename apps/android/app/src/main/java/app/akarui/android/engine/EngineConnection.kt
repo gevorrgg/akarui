@@ -127,7 +127,7 @@ class EngineConnection private constructor(
     /**
      * QuickJS evaluation can suspend even on its own thread. Keep the request and save together,
      * releasing the lock there before dispatching the result back to a possibly paused UI.
-     * If Room rolled back, discard the unsaved learner and session before allowing another request.
+     * If Room rolled back, reload before the next request unless the engine undid a mark in place.
      */
     private suspend fun <Result> runRequest(work: suspend () -> Result): Result = withContext(engineThread) {
         requestLock.withLock {
@@ -144,7 +144,7 @@ class EngineConnection private constructor(
 
     private suspend fun handle(command: String, arguments: JsonObject): JsonElement {
         val request = JsonObject(arguments + mapOf("command" to JsonPrimitive(command), "now" to JsonPrimitive(readClock())))
-        val response = respond(request.toString())
+        val response = respond(request.toString(), isMarkWrite = command == "marks.set")
         val isSuccessful = response.getValue("ok").jsonPrimitive.content == "true"
 
         if (!isSuccessful) {
@@ -159,30 +159,40 @@ class EngineConnection private constructor(
     }
 
     /** Hands a whole request to the engine and saves the changes of its response, which it returns. */
-    private suspend fun respond(requestJson: String): JsonObject {
-        try {
+    private suspend fun respond(requestJson: String, isMarkWrite: Boolean = false): JsonObject {
+        val response = try {
             pendingRequest = requestJson
             val responseJson = quickJs.evaluate<String>("akaruiEngine.handle(akaruiTakeRequest())", "request.js")
-            val response = EngineJson.parseToJsonElement(responseJson).jsonObject
-            saveChanges(response.getValue("changes").jsonArray)
-            return response
+            EngineJson.parseToJsonElement(responseJson).jsonObject
         } catch (error: Exception) {
             needsReload = true
             throw error
+        }
+        val changes = response.getValue("changes").jsonArray
+        if (readOnly || changes.isEmpty()) return response
+        try {
+            progress.applyTogether(ProgressChange.readAll(changes))
+        } catch (error: Exception) {
+            // Still inside requestLock: nothing else can consume the engine's undo checkpoint.
+            needsReload = !isMarkWrite || !undoUncommittedMark(error)
+            throw error
+        }
+        afterCommit?.invoke(this)
+        return response
+    }
+
+    /** Restore exactly the mark that Room rejected, without throwing away the active question. */
+    private suspend fun undoUncommittedMark(original: Exception): Boolean {
+        return try {
+            handle("marks.rollback", JsonObject(emptyMap())).jsonObject["rolledBack"] == JsonPrimitive(true)
+        } catch (failure: Exception) {
+            original.addSuppressed(failure)
+            false
         }
     }
 
     /** Sends a request exactly as written, clock included, and returns the whole response; for the shared test vectors. */
     internal suspend fun sendRaw(requestJson: String): JsonObject = runRequest { respond(requestJson) }
-
-    private fun saveChanges(changes: JsonArray) {
-        if (readOnly || changes.isEmpty()) {
-            return
-        }
-
-        progress.applyTogether(ProgressChange.readAll(changes))
-        afterCommit?.invoke(this)
-    }
 
     private fun readError(error: JsonObject): EngineException {
         val code = error["code"]?.jsonPrimitive?.content ?: "internal"

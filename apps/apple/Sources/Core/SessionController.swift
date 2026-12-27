@@ -47,6 +47,7 @@ final class SessionController {
     /// Ends the session early; the engine answers with a summary when there is something to sum up.
     func close() async -> SessionStep? {
         state.speech.stop()
+        await state.marks.finishWriting()
         let closingStep = try? await state.engine.send("session.close", as: SessionStep.self)
 
         guard let closingStep, closingStep.isSummary else {
@@ -77,6 +78,8 @@ final class SessionController {
         let request: [String: JSONValue] = ["answer": answer, "hasGivenUp": .bool(hasGivenUp), "milliseconds": .number(milliseconds.rounded())]
 
         do {
+            // Capture response time first, but honour a flag tapped just before the answer.
+            await state.marks.finishWriting()
             let judged = try await state.engine.send("session.answer", request, as: Feedback.self)
             feedback = judged
             state.playEffect(judged.soundEffect)
@@ -92,6 +95,7 @@ final class SessionController {
         defer { isBusy = false }
 
         do {
+            await state.marks.finishWriting()
             let nextStep = try await next()
             state.speech.stop()
             feedback = nil

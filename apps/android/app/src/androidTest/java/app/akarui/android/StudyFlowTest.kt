@@ -335,35 +335,27 @@ class StudyFlowTest {
         compose.waitUntil(STEP_TIMEOUT) { !exists(hasText("Favorites")) }
     }
 
-    /** A character marked "Repeat more often" is listed under Difficult cards until it is removed there. */
+    /** Even an unseen character can now be flagged and unflagged without studying it. */
     @Test
     fun aMarkedCardIsListedUntilItIsRemoved() {
-        // Only a character that has been met can be marked. The next automatic session can start
-        // with a word or a different character, so study the exact card we intend to mark.
         openPage("Cards")
         chooseLibraryScript("Kanji")
         val symbol = "日"
         val tile = hasContentDescription("$symbol, ", substring = true)
         waitFor(tile, READING_TIMEOUT)
-        if (exists(hasContentDescription("$symbol, not studied yet"))) {
-            tap(tile)
-            tap(hasText("Study it now"))
-            tap(hasText("Got it"))
-            tap(hasContentDescription("End the session"))
-            waitFor(hasText("Start Exam") or hasContentDescription("Start Exam"), STEP_TIMEOUT)
-        }
-        waitFor(tile and hasContentDescription("% strong", substring = true), READING_TIMEOUT)
         tap(tile)
-        val repeatSwitch = hasContentDescription("Repeat more often")
+        val repeatSwitch = hasContentDescription("Mark as difficult")
         tap(repeatSwitch)
         waitFor(repeatSwitch and isOn(), STEP_TIMEOUT)
         InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
 
         openPage("Exercises")
         tap(hasText("Difficult cards") and hasClickAction())
-        waitFor(hasText("Practise these now"), STEP_TIMEOUT)
-        tap(hasContentDescription("Remove: $symbol"))
-        waitFor(hasText("No cards yet.", substring = true), STEP_TIMEOUT)
+        waitFor(hasText("Marked by you"), STEP_TIMEOUT)
+        val remove = hasContentDescription("Mark as difficult: $symbol") and isOn()
+        tap(remove)
+        waitFor(hasText("No difficult characters yet.", substring = true), STEP_TIMEOUT)
+        assertFalse(exists(remove))
     }
 
     /** "I already know hiragana" asks first, and then has nothing left to offer. */

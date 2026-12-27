@@ -63,7 +63,8 @@ internal class DeckWidgets(private val context: Context) {
                 val cursor = store.readCursor(id) ?: continue
                 val old = previous?.sources?.find { it.id == cursor.sourceId }
                 val new = snapshot.sources.find { it.id == cursor.sourceId }
-                if (old != new) show(id, cursor, new, previous = old)
+                val changedAnswer = new?.words == true && new.symbols.any { previous?.wordCards?.get(it) != snapshot.wordCards[it] }
+                if (old != new || changedAnswer) show(id, cursor, new, previous = old, snapshot = snapshot)
             }
         }
         return snapshot
@@ -133,13 +134,14 @@ internal class DeckWidgets(private val context: Context) {
         source: WidgetSource?,
         previous: WidgetSource? = null,
         restart: Boolean = false,
+        snapshot: WidgetDecks? = null,
     ) {
         val next = cursor.reconcile(source, previous)
             .schedule(source, System.currentTimeMillis(), restart)
             .copy(revision = cursor.revision + 1)
         store.saveCursor(id, next)
         DeckAlarm.schedule(context, id, next.nextChange)
-        val views = DeckViews(context, id, next, store.catalog.cards).render(source)
+        val views = DeckViews(context, id, next, store.answers(source, snapshot)).render(source)
         manager.updateAppWidget(id, views)
     }
 }

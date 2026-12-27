@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.akarui.android.data.ProgressDatabase
 import app.akarui.android.engine.EngineConnection
 import app.akarui.android.protocol.EngineJson
+import app.akarui.android.protocol.MarkLookup
 import app.akarui.android.protocol.arguments
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -32,6 +33,11 @@ class WidgetSnapshotTest {
                 engine.send("deck.create", arguments("name" to "Morning", "script" to "hiragana", "symbols" to "きゃきゅきょ"))
                 engine.send("character.mark-known", arguments("symbol" to "食"))
                 engine.send("character.repeat-often", arguments("symbol" to "食", "isRepeated" to true))
+                val lookup = arguments("kind" to "word", "text" to "美しい")
+                val word = checkNotNull(engine.send("marks.get", lookup, MarkLookup.serializer()).mark)
+                for (field in listOf("difficult", "saved")) {
+                    engine.send("marks.set", arguments("id" to word.id, "field" to field, "value" to true))
+                }
             } finally {
                 engine.close()
             }
@@ -40,6 +46,14 @@ class WidgetSnapshotTest {
             val decks = EngineJson.decodeFromJsonElement(WidgetDecks.serializer(), snapshot)
             assertEquals(listOf("きゃ", "きゅ", "きょ"), decks.sources.first().symbols)
             assertEquals(listOf("食"), decks.sources.single { it.id == "difficult" }.symbols)
+            for (id in listOf("saved-words", "difficult-words")) {
+                val source = decks.sources.single { it.id == id }
+                assertTrue(source.words)
+                assertEquals(listOf("美しい"), source.symbols)
+                assertEquals("うつくしい", decks.answersFor(source).getValue("美しい").reading)
+            }
+            assertEquals(setOf("美しい"), decks.wordCards.keys)
+            assertTrue(decks.sources.single { it.id == "saved-characters" }.symbols.isEmpty())
             assertEquals(before, listOf(progress.general(), progress.allCharacters(), progress.allWords(), progress.allReviews()))
         } finally {
             database.close()

@@ -223,7 +223,16 @@ final class EngineConnection: @unchecked Sendable {
     }
 
     private func handle(_ command: String, arguments: [String: JSONValue]) throws -> JSONValue {
-        let response = try respond(to: requestText(command, arguments))
+        let response: JSONValue
+        do {
+            response = try respond(to: requestText(command, arguments))
+        } catch {
+            // A failed SQLite commit must not discard a live question or the learner's
+            // strokes. The inverse is valid only for this command, on this serial queue,
+            // before any other engine request. Fall back to reloading on any mismatch.
+            if command == "marks.set", needsReload, undoUncommittedMark() { needsReload = false }
+            throw error
+        }
         let isSuccessful = response["ok"]?.boolValue ?? false
 
         guard isSuccessful else {
@@ -238,6 +247,17 @@ final class EngineConnection: @unchecked Sendable {
         }
 
         return response["result"] ?? .null
+    }
+
+    private func undoUncommittedMark() -> Bool {
+        do {
+            let request = try requestText("marks.rollback", [:])
+            let response = try EngineCoding.decoder.decode(JSONValue.self, from: invoke(request))
+            return response["ok"]?.boolValue == true && response["result"]?["rolledBack"]?.boolValue == true
+                && response["changes"]?.arrayValue.isEmpty == true
+        } catch {
+            return false
+        }
     }
 
     /// Recheck time-sensitive collections such as recent mix-ups on foreground,

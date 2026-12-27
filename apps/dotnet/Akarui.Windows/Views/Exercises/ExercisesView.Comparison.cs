@@ -10,13 +10,13 @@ namespace Akarui.Windows.Views;
 /// <summary>Recent confusions come from real answers, not a local list of similar-looking signs.</summary>
 public sealed partial class ExercisesView
 {
-    private async Task PinDifficultAsync()
+    private async Task PinDifficultAsync(string quickId)
     {
         try
         {
             var library = await App.Engine.SendAsync<PracticeLibrary>("quick.list");
             var draft = new PracticePins(library);
-            if (draft.Available.FirstOrDefault(choice => choice.Id == "difficult") is { } difficult)
+            if (draft.Available.FirstOrDefault(choice => choice.Id == quickId) is { } difficult)
             {
                 if (await ChooseShortcutAsync(draft) is not int slot)
                 {
@@ -27,7 +27,7 @@ public sealed partial class ExercisesView
                 await App.Engine.SendAsync("quick.save", new { ids = draft.Ids });
             }
 
-            Navigator.ShowToast("Difficult Cards pinned to Quick Practice.");
+            Navigator.ShowToast("Collection pinned to Quick Practice.");
         }
         catch (EngineException error)
         {
@@ -95,10 +95,20 @@ public sealed partial class ExercisesView
         }
     }
 
+    /// <summary>Edits in a comparison detail must be visible on returning to the collection.</summary>
+    private async Task OpenComparisonCharacterAsync(string symbol)
+    {
+        await Navigator.OpenCharacterAsync(symbol);
+        if (difficultCards is not null)
+        {
+            await difficultCards.RefreshAsync();
+        }
+    }
+
     private StackPanel ComparisonCard(CharacterDetail detail, string label, string sound)
     {
         var symbol = detail.Card.Symbol;
-        var card = Ui.QuietButton(symbol, async (_, _) => await Navigator.OpenCharacterAsync(symbol));
+        var card = Ui.QuietButton(symbol, async (_, _) => await OpenComparisonCharacterAsync(symbol));
         card.Content = Ui.Japanese(symbol, Theme, 48);
         card.HorizontalAlignment = HorizontalAlignment.Center;
         var speaker = CharacterCardView.SpeakerButton(sound, $"Play {symbol}", App);

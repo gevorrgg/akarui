@@ -26,10 +26,11 @@ class DeckStackService : RemoteViewsService() {
 
         override fun onDataSetChanged() {
             val cursor = store.readCursor(id) ?: return
-            source = store.readSnapshot()?.sources?.find { it.id == cursor.sourceId }
+            val snapshot = store.readSnapshot()
+            source = snapshot?.sources?.find { it.id == cursor.sourceId }
                 ?: store.catalog.sources.find { it.id == cursor.sourceId }
             start = cursor.position
-            views = DeckViews(context, id, cursor, store.catalog.cards)
+            views = DeckViews(context, id, cursor, store.answers(source, snapshot))
         }
 
         override fun getCount() = source?.symbols?.size ?: 0

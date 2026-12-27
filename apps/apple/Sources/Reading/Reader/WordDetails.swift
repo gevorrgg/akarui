@@ -12,6 +12,7 @@ struct WordDetails: View {
     let piece: ReadingPiece
     let openCharacter: (String) -> Void
     @State private var word: ReadingVocabulary?
+    @State private var mark: CardMark?
     /// The character pages of the word's kanji that AKARUI teaches.
     @State private var kanjiDetails: [String: CharacterDetail] = [:]
     @State private var kanjiNotTaught: Set<String> = []
@@ -29,10 +30,16 @@ struct WordDetails: View {
                 WordMeaning(word: word, writtenAs: piece.text)
             }
 
-            if !practiceWords.isEmpty {
-                Button("Practise Word") {
-                    dismiss()
-                    navigator.startSession(focus: SessionFocus(words: practiceWords))
+            HStack {
+                if !practiceWords.isEmpty {
+                    Button("Practise Word") {
+                        dismiss()
+                        navigator.startSession(focus: SessionFocus(words: practiceWords))
+                    }
+                }
+                if let mark {
+                    Spacer(minLength: 0)
+                    CardMarkButtons(mark: mark)
                 }
             }
             ForEach(piece.kanji, id: \.self) { symbol in
@@ -62,7 +69,7 @@ struct WordDetails: View {
         .padding(20)
         .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         #endif
-        .task { await loadDetails() }
+        .task(id: piece.id) { await loadDetails() }
     }
 
     /// The word's dictionary form, its reading when that differs, and a button that says it.
@@ -91,8 +98,19 @@ struct WordDetails: View {
     // MARK: - Loading and changing
 
     private func loadDetails() async {
+        mark = nil
         if let id = piece.vocabularyId, let library = reading.library {
             word = try? await library.vocabulary(id: id)
+            // An inflected spelling, or the first kanji of a word, is not its dictionary identity.
+            if let word {
+                var lookup: [String: JSONValue] = ["kind": "word", "text": .string(word.lemma)]
+                if let reading = word.reading { lookup["reading"] = .string(reading) }
+                let result = await state.attempt("Looking up word marks") {
+                    try await state.engine.send("marks.get", lookup, as: MarkLookup.self)
+                }
+                guard !Task.isCancelled else { return }
+                mark = result?.mark
+            }
             let arguments = ["words": JSONValue([word?.lemma ?? piece.text])]
             practiceWords = (try? await state.engine.send("reading.practice", arguments, as: PracticeWords.self))?.words ?? []
         }

@@ -81,7 +81,8 @@ private fun PracticeButton(practice: Practice, start: () -> Unit) {
         "words" -> Icons.AutoMirrored.Filled.MenuBook
         "handwriting" -> Icons.Filled.Draw
         "listening" -> Icons.Filled.Hearing
-        "difficult" -> Icons.Filled.GpsFixed
+        "difficult", "difficult-characters", "difficult-words" -> Icons.Filled.Flag
+        "saved-characters", "saved-words" -> Icons.Filled.Bookmark
         else -> Icons.Filled.AutoAwesome
     }
     FilledTonalButton(

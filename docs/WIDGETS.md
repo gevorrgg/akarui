@@ -1,9 +1,13 @@
 # Card Deck
 
-Keep one card on the Home Screen or Mac desktop. Tap the character to show or hide its
+Keep one card on the Home Screen or Mac desktop. Tap the character or word to show or hide its
 answer. Use **‹** and **›** to go back and forward, wrapping at the ends. A new card starts
 with the answer hidden unless you enable answers by default. A one-card deck has no arrows.
 This is for looking things up, **not** a study session or a way to grade yourself.
+
+You can use **Saved Words** for bookmarks and **Difficult Words** for flags and recurring
+mistakes. A word belongs to both lists if it meets both conditions. Removing a flag never
+removes a bookmark. See the [two lists in Pixel Launcher](checks/marks/README.md#pixel-launcher-and-large-text).
 
 ## Add a deck
 
@@ -29,8 +33,10 @@ the copy to give it a new bookmark. No selection means setup, never a random car
   follows the lesson ID through renames and reorders. If the current card disappears it
   tries the next surviving symbol in the old order. A deleted lesson asks for another
   selection. An empty collection stays empty until there is material.
-- **Difficult Cards**, **My List**, **Often Confused** and **Recently Learned** come from
-  the same learner as the app. A new profile can legitimately have four empty lists.
+- **Saved Characters**, **Saved Words**, **Difficult Characters** (formerly Difficult Cards),
+  **Difficult Words**, **My List**, **Often Confused** and **Recently Learned** come from the same
+  learner as the app. A new profile can legitimately have empty lists. A vocabulary card shows
+  one whole word, its dictionary reading and meaning, never a same-spelled character's answer.
   [Learning rules](LEARNING.md#looking-at-a-widget-is-not-practice) explain the distinction.
 - **Hiragana**, **Katakana**, their separate lesson families, **JLPT N5–N1** and
   **Advanced** use the bundled course. A sound such as きゃ or キャ is one card.
@@ -56,9 +62,9 @@ to reach any card. Optional changes use an inexact, non-waking alarm. Neither pl
 uses a running timer or promises a precise refresh time.
 
 There are two inputs: the bundled answer table and an offline
-[`widget.snapshot`](../spec/ENGINE-PROTOCOL.md) with changing memberships. No review log,
-word progress, notes or database copy is sent to the widget. Native bookmarks and the
-snapshot are local to the device, not backup or folder-sync content. Changes are published
+[`widget.snapshot`](../spec/ENGINE-PROTOCOL.md) with changing memberships and answers only for words in personal collections. No review log,
+word progress, notes or database copy is sent to the widget. Widget cursors and the
+snapshot are device-local. The actual Saved and Difficult marks are in backups and folder sync. Changes are published
 after successful saves and on reopening Akarui; time-dependent collections reflect the
 last refresh from the app. The system can delay drawing the new view.
 
@@ -77,7 +83,7 @@ must contain the compact catalogue, not the engine, reading library or audio pac
 Use a **disposable simulator or launcher profile**, not an existing desktop:
 
 1. Create a kana lesson with three sounds and mark two introduced cards for extra review.
-   Add a small widget for the lesson and a second one for Difficult Cards.
+   Add a small widget for the lesson and a second one for Difficult Characters.
 2. Terminate the study app. Turn both ways, reveal, hide and wrap. Check the other
    widget stays put and the app stays closed. On Android also swipe vertically, then
    tap the visible page. Verify saved positions after a restart.

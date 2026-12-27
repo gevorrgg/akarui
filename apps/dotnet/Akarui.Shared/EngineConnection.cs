@@ -276,7 +276,10 @@ public sealed class EngineConnection : IDisposable
         }
         catch
         {
-            needsReload = true;
+            // A mark never advances the session. Restore just that edit before the next queued
+            // request, keeping the current answer, timer and drawing alive even on a disk failure.
+            var isMarkWrite = request?["command"]?.GetValue<string>() == "marks.set";
+            needsReload = !isMarkWrite || !TryRollbackMark();
             throw;
         }
 
@@ -292,6 +295,20 @@ public sealed class EngineConnection : IDisposable
         }
 
         return response;
+    }
+
+    private bool TryRollbackMark()
+    {
+        try
+        {
+            var rollback = Handle("marks.rollback", null);
+            return rollback.GetProperty("rolledBack").GetBoolean();
+        }
+        catch (Exception)
+        {
+            // Fall back to the normal reload path and surface the original database error.
+            return false;
+        }
     }
 
     private Task<Result> RunOnWorker<Result>(Func<Result> action)

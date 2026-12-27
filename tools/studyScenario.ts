@@ -148,6 +148,24 @@ export function runStandardScenario(app: HarnessApp): void {
   app.call('backup.inspect', { text: JSON.stringify(earlierBackup) });
   app.send('backup.import', { text: JSON.stringify({ ...earlierBackup, reviews: [null] }) });
   studyKanaRow(app);
+  markOneWord(app);
+}
+
+/** Replay a word and its independent bookmark in JavaScriptCore, QuickJS and Jint.
+ * A mark between question and feedback must not replace the pending step.
+ */
+function markOneWord(app: HarnessApp): void {
+  const { mark } = app.call('marks.get', { kind: 'word', text: '美しい', reading: 'うつくしい' });
+  app.call('marks.set', { id: mark.id, field: 'saved', value: true });
+  const collection = app.call('collections', { kind: 'word', filter: 'saved' });
+  let step = app.call('session.start', { quickId: collection.quickId, seed: 15 });
+  if (step.kind === 'word-introduction') step = app.call('session.continue');
+  app.call('marks.set', { id: step.mark.id, field: 'difficult', value: true });
+  app.call('session.answer', { answer: createAnswer(app, step.question), milliseconds: 3000 });
+  app.call('marks.set', { id: mark.id, field: 'saved', value: false });
+  app.call('session.continue');
+  app.call('word.detail', { id: mark.id });
+  app.call('collections', { kind: 'word', filter: 'marked' });
 }
 
 /** Replay a compound kana lesson, including one failed check, on each native JavaScript runtime. */

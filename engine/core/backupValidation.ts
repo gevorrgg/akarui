@@ -115,8 +115,11 @@ export function validateGeneral(general: GeneralData): void {
   requireValid(validEntries(general.notes, note => typeof note === 'string')
     && validEntries(general.preferredReadings, preference => isRecord(preference)
       && Object.values(preference).every(reading => typeof reading === 'string')), 'notes or readings');
-  requireValid(validEntries(general.repeatMarks, mark => isRecord(mark) && typeof mark.isMarked === 'boolean'
-    && isTimestamp(mark.changedAt)), 'repeat marks');
+  for (const marks of [general.repeatMarks, general.wordRepeatMarks ?? {}, general.savedMarks ?? {}]) {
+    requireValid(validEntries(marks, mark => isRecord(mark) && typeof mark.isMarked === 'boolean'
+      && isTimestamp(mark.changedAt)), 'card marks');
+  }
+  requireValid(Object.keys(general.savedMarks ?? {}).every(id => /^(word|character):.+$/u.test(id)), 'bookmark identities');
 
   const { exercises } = general.settings;
   requireValid(isStringList(exercises.liked) && isStringList(exercises.disliked)

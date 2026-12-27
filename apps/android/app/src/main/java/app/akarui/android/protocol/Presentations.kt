@@ -37,6 +37,7 @@ data class WordPresentation(
     val segments: List<FuriganaSegment> = emptyList(),
     val example: ExampleSentence? = null,
     val kanji: List<WordKanji> = emptyList(),
+    val mark: MarkState? = null,
 )
 
 @Serializable
@@ -187,15 +188,14 @@ data class CharacterDetail(
     /** Nothing before the character was met. */
     val mastery: Mastery? = null,
     val isListed: Boolean,
-    /** Whether the learner marked it "Repeat more often". */
-    val isRepeatedOften: Boolean = false,
+    val mark: MarkState? = null,
     val skills: List<SkillPresentation> = emptyList(),
     val note: String = "",
 )
 
 /** A card on the page of difficult cards. [missText] says how often it was missed, or nothing. */
 @Serializable
-data class DifficultCard(val symbol: String, val meaning: String, val missText: String = "")
+data class DifficultCard(val symbol: String, val meaning: String, val missText: String = "", val mark: MarkState? = null)
 
 /** The cards marked "Repeat more often", and those the learner often misses without a mark. */
 @Serializable

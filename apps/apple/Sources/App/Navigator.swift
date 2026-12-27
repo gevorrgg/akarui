@@ -68,6 +68,7 @@ struct StudyRequest: Identifiable, Equatable {
 /// one JLPT level, one kind of exercise, or one exercise.
 struct SessionFocus: Equatable, Sendable {
     var quickId: String?
+    var search: String?
     var words: [String]?
     var compare: [String]?
     var exam: [String: JSONValue]?
@@ -82,6 +83,7 @@ struct SessionFocus: Equatable, Sendable {
     var request: [String: JSONValue] {
         var request: [String: JSONValue] = [:]
         if let quickId { request["quickId"] = .string(quickId) }
+        if let search, !search.isEmpty { request["search"] = .string(search) }
         if let words { request["words"] = JSONValue(words) }
         if let compare { request["compare"] = JSONValue(compare) }
         if let exam { request["exam"] = .object(exam) }

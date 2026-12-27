@@ -128,9 +128,9 @@ export class Learner {
    * When memories of a character, or of a word made of several, are due. A mark only raises the wanted
    * chance of recall; the memories themselves stay as they are, so removing it restores the usual dates.
    */
-  getReviewPolicy(symbols: string[]): ReviewPolicy {
+  getReviewPolicy(symbols: string[], wordText?: string): ReviewPolicy {
     const { study } = this.settings;
-    const isMarked = symbols.some(symbol => this.isRepeatedMoreOften(symbol));
+    const isMarked = (wordText !== undefined && this.isDifficultWord(wordText)) || symbols.some(symbol => this.isRepeatedMoreOften(symbol));
 
     return isMarked ? { ...study, desiredRetention: Math.max(study.desiredRetention, MARKED_RETENTION) } : study;
   }
@@ -144,11 +144,40 @@ export class Learner {
   }
 
   repeatMoreOften(symbol: string, isMarked: boolean, now: number): void {
-    if (this.isRepeatedMoreOften(symbol) === isMarked) {
-      return;
-    }
+    this.setMark('repeatMarks', symbol, isMarked, now);
+  }
 
-    this.updateGeneralData({ repeatMarks: { ...this.general.repeatMarks, [symbol]: { isMarked, changedAt: now } } });
+  isDifficultWord(text: string): boolean {
+    return this.general.wordRepeatMarks?.[text]?.isMarked ?? false;
+  }
+
+  isSaved(id: string): boolean {
+    return this.general.savedMarks?.[id]?.isMarked ?? false;
+  }
+
+  get difficultWordTexts(): string[] {
+    return Object.keys(this.general.wordRepeatMarks ?? {}).filter(text => this.isDifficultWord(text));
+  }
+
+  get savedIds(): string[] {
+    return Object.keys(this.general.savedMarks ?? {}).filter(id => this.isSaved(id));
+  }
+
+  /** One copy-on-write edit. The host can undo it in memory if its local transaction fails.
+   * Advance the edit clock even on the same millisecond or after a merge from a faster device.
+   */
+  setMark(collection: 'repeatMarks' | 'wordRepeatMarks' | 'savedMarks', key: string, isMarked: boolean, now: number): () => void {
+    const previous = this.general;
+    const marks = previous[collection] ?? {};
+    const existing = marks[key];
+    if ((existing?.isMarked ?? false) === isMarked) return () => {};
+    const changedAt = Math.max(now, (existing?.changedAt ?? -1) + 1);
+    this.updateGeneralData({ [collection]: { ...marks, [key]: { isMarked, changedAt } } });
+
+    return () => {
+      this.general = previous;
+      this.announceChange();
+    };
   }
 
   get practicePins(): string[] | undefined { return this.general.practicePins; }

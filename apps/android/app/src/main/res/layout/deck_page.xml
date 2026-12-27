@@ -53,22 +53,25 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:autoSizeTextType="uniform"
-            android:autoSizeMinTextSize="16sp"
+            android:autoSizeMinTextSize="8sp"
             android:autoSizeMaxTextSize="84sp"
             android:autoSizeStepGranularity="2sp"
             android:maxLines="1"
             android:textColor="@color/deck_primary" />
+        <!-- The launcher gives each page a fixed height. Allow two complete
+             lines for a word's reading and gloss even with large system text. -->
         <TextView
             android:id="@+id/deck_answer"
             android:layout_width="match_parent"
-            android:layout_height="24dp"
+            android:layout_height="34dp"
             android:includeFontPadding="false"
             android:gravity="center"
             android:autoSizeTextType="uniform"
-            android:autoSizeMinTextSize="10sp"
+            android:autoSizeMinTextSize="10dp"
             android:autoSizeMaxTextSize="17sp"
             android:autoSizeStepGranularity="1sp"
             android:maxLines="2"
+            android:ellipsize="end"
             android:textColor="@color/deck_secondary" />
     </LinearLayout>
 

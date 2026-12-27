@@ -443,15 +443,42 @@ Reading a recommendation never edits a setting or a session type.
 
 ## Difficult cards
 
-"Repeat more often" raises the wanted chance of recall for a character and the words with it to 95%, unless the
-learner's own setting is higher. By the FSRS curve this makes intervals 2.2 times shorter than at 90%.
-Only the date a review is due changes, never the stored memory, so removing the mark restores the normal dates.
+A **flag** requests more practice. A **bookmark** only saves a card for later. They can be set
+independently, even before the learner has seen or answered the card. Neither action is an answer,
+an introduction, a vote for an exercise, an entry in My List or a change to the study route.
+The orange flag replaces the old Repeat more often control; existing flags have the same effect.
+
+The engine chooses the target. A dictionary word such as 美しい is separate from 美 and from any
+other word containing it, even when word and character have the same spelling. A cue for a single
+missing sign is not itself the target. The learner can flag or save a single target on the card,
+while writing or answering, and during feedback. For a board, the engine returns individual
+targets **after** checking. Exams never show marks before checking and marks never affect scoring.
+
+Cards → Collections has separate character and vocabulary lists with search. Exercises → Difficult
+Cards separates manual flags, frequent mistakes and confused pairs. Any of the four saved/difficult
+collections can occupy a Quick Practice slot. A drill reads current membership and the search, not
+just the visible page of results. An empty list stays empty. Deliberately practising a saved word
+can introduce it even if the learner has not met all its characters. This does not teach the
+characters by implication. A single-word collection asks for one retrieval, not a whole session
+of the same prompt. Distractors and matches come from the same script.
+
+The **character** flag (formerly "Repeat more often") raises desired retention for the character
+and its words to 95%, or the learner's own setting if higher. By the FSRS curve this makes
+intervals 2.2 times shorter than at 90%. Only the due date changes, never the stored memory.
+Removing the mark restores the normal dates.
+
+Flagging a **word** applies the same retention floor to its own reading, meaning, listening and
+writing schedules, without copying the flag to its components or boosting retention twice.
+Due and missed skills come first; a flag does not create a review for every skill. With ordinary
+alternatives available, flagged words get at most half the regular Words rotation. Explicit
+collection practice is intentionally restricted to the requested material.
 
 - A marked character never comes twice in a row, and marked ones make up at most half of a session while
-  others are waiting.
-- "You often miss these" suggests characters with at least 3 misses that make up a quarter or more of their
-  reviews. The app never marks them by itself.
-- In a session of chosen characters only ("Practise these now"), these two limits do not apply.
+  others are waiting. These two limits do not apply in a drill restricted to chosen characters.
+- Frequently missed suggests unflagged characters and words with at least 3 misses in at least
+  a quarter of the reviews of their still-struggling skills. Three distinct days of correct
+  practice since the last lapse retire that skill's old mistakes from the suggestion, not from
+  history. Repeating on the same day cannot clear them. Recommendations never edit manual flags.
 
 An additional signal is missing the same sign in two completed exams within 30 days. Compare
 combines both directions of a pair within one script. It requires three mix-ups and at least
@@ -461,7 +488,7 @@ available on demand. Drilling the complete list creates separate rounds for each
 
 ## Looking at a widget is not practice
 
-The [Card Deck widget](WIDGETS.md) uses the same Difficult Cards selection as the app.
+The [Card Deck widget](WIDGETS.md) uses the same Saved and Difficult selections as the app.
 Often Confused contains the distinct members of qualifying pairs. Recently Learned uses the
 last 20 symbols with a learning date, not just an introduction. Viewing an unlearned card,
 revealing an answer or advancing the deck does not introduce a symbol, schedule a review,

@@ -42,12 +42,14 @@ function startSession(context: EngineContext, original: EngineRequest): unknown 
   const request = resolvePractice(context, original);
   const isExam = Boolean(request.exam || request.retake);
   const session = isExam ? startExam(context, request, seed) : startPractice(context, request, seed);
+  context.lastMissedWords.clear();
   const learnedBefore = new Set(learner.introducedSymbols.filter(symbol => learner.getProgress(symbol)?.learnedAt != null));
   const automatic = !isExam && !request.quickId && !request.symbols && !request.words && !request.compare
     && !request.examMistakes && !request.category && !request.exerciseId && request.level === undefined;
 
   context.drawing = null;
   context.running = {
+    emptyText: readOptionalText(request, 'emptyText'),
     session, step: session.getNextStep(), completedIntroductions: 0, judged: null, startedAt: context.now, learnedBefore, automatic,
     isQuick: Boolean(request.quickId || request.words || request.compare || request.examMistakes),
   };
@@ -93,16 +95,20 @@ function startPractice(context: EngineContext, request: EngineRequest, seed?: nu
     includesExtraExercises: request.category !== undefined || request.exerciseId !== undefined,
     getNow: () => context.now,
   };
-  if (request.quickId === 'words' || words) return new WordPractice(options, questionCount, words);
+  if (request.quickId === 'words' || words) {
+    const correction = words?.length && words.every(text => context.lastMissedWords.has(text));
+    const collection = words && (request.quickId || correction);
+    return new WordPractice(options, questionCount, words, collection ? 'collection' : 'general');
+  }
 
   // Kanji have several pronunciations. Introduce a readable word before asking for its sound,
   // even when there are no scheduled word reviews or previously introduced words.
   if (request.quickId === 'listening' && scope.script === 'kanji') {
-    const listening = new WordPractice(options, questionCount, undefined, true);
+    const listening = new WordPractice(options, questionCount, undefined, 'listening');
     if (listening.progress.totalCount) return listening;
   }
 
-  if (request.quickId === 'difficult' || request.examMistakes) {
+  if ((request.quickId && symbols) || request.examMistakes) {
     return new DifficultPractice(options, questionCount);
   }
   return new Session(options, compare ? 6 : questionCount);

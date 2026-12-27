@@ -1,133 +1,110 @@
 import SwiftUI
 
-/// The row of the Exercises list that opens the difficult cards, with the number of marked ones.
+/// Both kinds of material share this route, not a character-only count.
 struct DifficultCardsSection: View {
-    let repeats: RepeatsState
-
     var body: some View {
         FormSection(title: "") {
             NavigationLink(value: ExercisesRoute.difficultCards) {
                 HStack(spacing: 10) {
                     ExerciseIcon.difficultCards
-                    RowLabel(title: "Difficult cards", detail: "Repeated more often, and often missed")
+                    RowLabel(title: "Difficult cards", detail: "Characters and words you flag or often miss")
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("\(repeats.practiceSymbols.count)")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
                 }
             }
         }
     }
 }
 
-/// The difficult cards: those marked "Repeat more often", to practise now or to unmark, and those the
-/// learner often misses, which the app suggests but never marks by itself.
+/// Frequent misses and confusion pairs are suggestions, never an automatic flag.
 struct DifficultCardsPage: View {
     @Environment(AppState.self) private var state
     @Environment(Navigator.self) private var navigator
-    let repeats: RepeatsState
+    @State private var kind: CollectionKind = .character
+    @State private var selected: CardCollection.Entry?
+    @State private var repeats: RepeatsState?
+    @State private var wordPractice: String?
 
     var body: some View {
         Form {
-            if !repeats.practiceSymbols.isEmpty {
-                Button("Practise All Difficult Cards") { navigator.startSession(focus: SessionFocus(quickId: "difficult")) }
-            }
-            if !repeats.confused.isEmpty {
-                Section("Often confused") {
-                    ForEach(repeats.confused) { pair in
-                        CompareCards(pair: pair)
+            FormSection(title: "") { CollectionKindPicker(kind: $kind) }
+            if kind == .character {
+                if let repeats {
+                    characterSections(repeats)
+                } else {
+                    ProgressView()
+                }
+            } else {
+                if let wordPractice {
+                    Button("Practise All Difficult Words") {
+                        navigator.startSession(focus: SessionFocus(quickId: wordPractice))
                     }
                 }
+                CollectionRows(kind: .word, filter: "marked", title: "Marked by you", selected: $selected)
+                CollectionRows(kind: .word, filter: "missed", title: "Frequently missed", selected: $selected)
             }
-            MarkedCardsSection(cards: repeats.marked) { card in repeatMoreOften(card, false) }
-            OftenMissedCardsSection(cards: repeats.suggested) { card in repeatMoreOften(card, true) }
         }
         .akaruiForm()
         .toolbarHaze()
         .pageTitle("Difficult cards")
-    }
-
-    private func repeatMoreOften(_ card: DifficultCard, _ isRepeated: Bool) {
-        let request: [String: JSONValue] = ["symbol": .string(card.symbol), "isRepeated": .bool(isRepeated)]
-
-        Task {
-            await state.attempt("Changing how often \(card.symbol) is repeated") {
-                _ = try await state.engine.send("character.repeat-often", request)
-                try await state.reloadAfterProgressChange()
-            }
-        }
-    }
-}
-
-private struct MarkedCardsSection: View {
-    @Environment(Navigator.self) private var navigator
-    let cards: [DifficultCard]
-    let unmark: (DifficultCard) -> Void
-
-    var body: some View {
-        if cards.isEmpty {
-            FormSection(title: "Marked by you") {
-                Text("No cards yet. Open a character you have met and switch on “Repeat more often”.")
-                    .foregroundStyle(.secondary)
-            }
-        } else {
-            FormSection(title: "Marked by you", footer: "These cards come back about twice as often.") {
-                LaunchRow(icon: .difficultCards, title: "Practise these now", detail: "A session of only these cards", badge: nil) {
-                    navigator.startSession(onlySymbols: cards.map(\.symbol))
-                }
-
-                ForEach(cards) { card in
-                    DifficultCardRow(card: card, buttonLabel: "Remove") { unmark(card) }
+        .sheet(item: $selected) { DictionaryWordSheet(id: $0.id) }
+        .task(id: "\(kind.rawValue)|\(state.progressVersion)|\(state.marks.revision)") {
+            await state.attempt("Opening difficult cards") {
+                if kind == .character {
+                    let updated = try await state.engine.send("repeats", as: RepeatsState.self)
+                    if !Task.isCancelled { repeats = updated }
+                } else {
+                    let request: [String: JSONValue] = ["kind": "word", "filter": "difficult", "limit": 1]
+                    let collection = try await state.engine.send("collections", request, as: CardCollection.self)
+                    if !Task.isCancelled { wordPractice = collection.total > 0 ? collection.quickId : nil }
                 }
             }
         }
     }
-}
 
-private struct OftenMissedCardsSection: View {
-    let cards: [DifficultCard]
-    let mark: (DifficultCard) -> Void
+    @ViewBuilder
+    private func characterSections(_ repeats: RepeatsState) -> some View {
+        if !repeats.practiceSymbols.isEmpty {
+            Button("Practise All Difficult Characters") {
+                navigator.startSession(focus: SessionFocus(quickId: "difficult-characters"))
+            }
+        }
+        if !repeats.confused.isEmpty {
+            Section("Often confused") {
+                ForEach(repeats.confused) { pair in
+                    CompareCards(pair: pair)
+                }
+            }
+        }
+        difficultSection("Marked by you", quickId: "marked-characters", cards: repeats.marked, empty: "Flag a card to practise it more often.")
+        difficultSection("Frequently missed", quickId: "missed-characters", cards: repeats.suggested, empty: "Nothing here right now.")
+    }
 
-    var body: some View {
-        FormSection(title: "Frequently missed") {
+    private func difficultSection(_ title: String, quickId: String, cards: [DifficultCard], empty: String) -> some View {
+        FormSection(title: title) {
             if cards.isEmpty {
-                Text("Nothing here right now.")
-                    .foregroundStyle(.secondary)
-            }
-
-            ForEach(cards) { card in
-                DifficultCardRow(card: card, buttonLabel: "Repeat more often") { mark(card) }
-            }
-        }
-    }
-}
-
-/// One card: pressed, it opens; the button at its end marks or unmarks it.
-private struct DifficultCardRow: View {
-    @Environment(Navigator.self) private var navigator
-    let card: DifficultCard
-    let buttonLabel: String
-    let changeMark: () -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Button {
-                navigator.open(character: card.symbol)
-            } label: {
-                HStack(spacing: 12) {
-                    JapaneseText(card.symbol, size: 30)
-                    RowLabel(title: card.meaning, detail: card.missText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                Text(empty).foregroundStyle(.secondary)
+            } else {
+                LaunchRow(icon: .difficultCards, title: "Practise these now", detail: "Only these characters", badge: nil) {
+                    navigator.startSession(focus: SessionFocus(quickId: quickId))
                 }
-                .contentShape(Rectangle())
+                ForEach(cards) { card in
+                    HStack(spacing: 8) {
+                        Button {
+                            navigator.open(character: card.symbol)
+                        } label: {
+                            HStack(spacing: 12) {
+                                JapaneseText(card.symbol, size: 30)
+                                RowLabel(title: card.meaning, detail: card.missText)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(HoverRowStyle())
+                        .accessibilityHint("Opens the card")
+                        if let mark = card.mark { CardMarkButtons(mark: mark) }
+                    }
+                }
             }
-            .buttonStyle(HoverRowStyle())
-            .accessibilityHint("Opens the card")
-
-            Button(buttonLabel, action: changeMark)
-                .buttonStyle(.borderless)
-                .fixedSize()
-                .accessibilityLabel("\(buttonLabel): \(card.symbol)")
         }
     }
 }

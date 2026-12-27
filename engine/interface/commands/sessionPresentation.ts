@@ -14,6 +14,7 @@ import { finishExam, elapsedTime } from './exams.ts';
 import { countNewlyReadable } from './statistics.ts';
 import type { EngineContext, JudgedAnswer, RunningSession, PracticeFlow } from '../EngineContext.ts';
 import { getMainSoundOf, presentCardToStudy, presentKanaWord, presentWord } from '../presentation.ts';
+import { markState, questionMarks } from '../markPresentation.ts';
 import { collectQuestionResources } from '../questionResources.ts';
 import { describeTrapAdvice, presentExercise } from '../wording.ts';
 import { describeQuestionDrawing } from './drawing.ts';
@@ -50,6 +51,7 @@ export function presentStep(context: EngineContext, running: RunningSession): un
 
     return {
       kind: 'introduction',
+      mark: markState(learner, 'character', step.character.symbol),
       progress,
       label: `New ${step.character.script}`,
       title: 'Take a good look',
@@ -66,6 +68,7 @@ export function presentStep(context: EngineContext, running: RunningSession): un
     });
     return {
       kind: 'word-introduction',
+      mark: markState(learner, 'word', step.word.text),
       progress,
       label: 'New word',
       title: 'Take a good look',
@@ -90,6 +93,7 @@ function presentQuestionStep(context: EngineContext, step: QuestionStep, progres
 
   return {
     kind: 'question',
+    ...questionMarks(context, step, false),
     progress,
     title: presented.instruction,
     exercise: presentExercise(exercise),
@@ -134,6 +138,7 @@ export function presentFeedback(context: EngineContext, running: RunningSession,
   const pronouncesAnswer = !step.introductionCheck || (step.introductionCheck === 'independent' && hasPassed);
 
   return {
+    ...questionMarks(context, step, true),
     score: evaluation.score,
     isPassed: hasPassed,
     correctAnswer,
@@ -243,6 +248,7 @@ export function presentSummary(context: EngineContext, session: PracticeFlow, ru
   // The kana an everyday word begins with was not what was missed.
   const missedSymbols = [...new Set(missedResults.filter(result => !result.wordText && !result.exercise.isAboutEverydayWords).map(result => result.symbol))];
   const missedWords = [...new Set(missedResults.flatMap(result => result.missedWordTexts ?? result.wordText ?? []))];
+  context.lastMissedWords = new Set(missedWords);
   const details = {
     isQuick: running.isQuick,
     accuracyText: firstAttempts.length ? Math.round(100 * correctCount / firstAttempts.length) + '%' : '',
@@ -252,6 +258,10 @@ export function presentSummary(context: EngineContext, session: PracticeFlow, ru
   };
 
   if (results.length === 0) {
+    if (running.emptyText) {
+      return { ...details, isEmpty: true, title: 'No cards', text: running.emptyText, emptyText: running.emptyText,
+        newSymbols: [], newWords: [], missedSymbols: [], categories: [] };
+    }
     if (session.isKanaLessonBlockedByLimit) {
       const disabled = learner.settings.study.newPerDay === 0;
 

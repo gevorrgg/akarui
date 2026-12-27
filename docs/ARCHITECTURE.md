@@ -46,7 +46,7 @@ JavaScript engines would show up as a failing test.
 
 `engine/interface/Engine.ts` only parses requests and dispatches them. The commands live in
 `engine/interface/commands/`, one file per group: `home`, `session` (with `sessionPresentation`),
-`drawing`, `characters`, `reading`, `repeats`, `statistics`, `settings`, `data` (backups, erase, sync) and `text`. What
+`drawing`, `characters`, `marks`, `collections`, `reading`, `repeats`, `statistics`, `settings`, `data` (backups, erase, sync) and `text`. What
 they share (the content library, the learner, the running session and drawing) is the
 `EngineContext`.
 
@@ -84,11 +84,18 @@ tables:
 | --- | --- |
 | `characters` | one row per character: introduction and learning dates, and the memory of each skill |
 | `words` | one row per word that was shown: when, how well it is read or, for everyday kana words, understood |
-| `general` | settings, session types, practice pins, exam preferences and completed attempts, lessons, daily activity, notes, preferred readings, repeat marks and sync edit times |
+| `general` | settings, session types, practice pins, exam preferences and completed attempts, lessons, daily activity, notes, preferred readings, character and word flags, bookmarks and sync edit times |
 | `reviews` | skill reviews for statistics, backups and sync; one answer can produce several rows |
 
 Data versions are migrated by the engine
 (`DATA_VERSION` in `engine/core/learnerData.ts`); each platform's database has its own schema version.
+
+Personal marks live outside character and word memories, so saving something never creates a
+progress row. The engine resolves each target, including the canonical dictionary spelling of
+a word. A native tap changes just the controls. The engine connection serializes writes with the
+session and applies the general-data change in its normal transaction. If that transaction fails,
+it immediately sends `marks.rollback` on the same queue, restoring the previous immutable record
+without replacing the running session or drawing. The next command expires this rollback.
 
 The reading library is too large to pass through the engine. Every native app opens the same
 read-only SQLite pack built by `tools/reading/`. The engine supplies character strengths through
@@ -105,8 +112,8 @@ folder sync. See [READING.md](READING.md).
 The [system widget](WIDGETS.md) is a read-only consumer, not another engine host for studying.
 `npm run decks` projects fixed collections and short answers into `widget-cards.json`. One
 `widget.snapshot` from the learner's engine supplies the changing source IDs, titles and ordered
-symbol lists. Native stores reconcile small, per-widget bookmarks against this snapshot. Neither
-the projection nor the bookmarks are part of progress, sync or a backup. An unavailable widget
+card lists and short answers for just the words in those lists. Native stores reconcile small,
+per-widget cursors against this snapshot. Neither the projection nor those cursors are part of progress, sync or a backup. An unavailable widget
 store must never roll back a successful progress transaction.
 
 ## Sync without an account
@@ -116,7 +123,8 @@ by any sync service (iCloud Drive, OneDrive, Google Drive, Syncthing, Nextcloudâ
 reads the other devices' files, the engine merges them (`sync.merge`), and the app writes its own file
 back. Invalid or incomplete files are skipped. Replaying the same file does not duplicate progress.
 For custom lessons and session types, the last edit wins, including deletions. My list merges
-individual additions and removals so independent offline edits survive. Study settings, built-in
+individual additions and removals so independent offline edits survive. Flags and bookmarks also merge independently per target and
+field, retaining dated removals even if the target has no memory. Study settings, built-in
 session preferences and the active selection stay local. See the [protocol](../spec/ENGINE-PROTOCOL.md)
 for the optional edit metadata in version 4 files.
 

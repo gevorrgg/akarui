@@ -93,6 +93,8 @@ public sealed class Theme(ThemeColors colors)
         css.AppendLine($$"""
             headerbar { box-shadow: none; }
             .muted { color: {{c.Muted}}; }
+            .mark-difficult:checked { color: {{(c.IsDark ? "#ffac55" : "#af4a00")}}; }
+            .mark-saved:checked { color: {{(c.IsDark ? "#80baff" : "#165fca")}}; }
             .accent-text { color: {{c.Accent}}; }
             .caption-text { font-size: 13px; }
             .ghost-text { color: {{c.Ghost}}; }

@@ -76,11 +76,11 @@ Use `hasStarted` for Start/Continue and keep library selections independent of t
 ### Card Deck widget
 
 After `open`, send `widget.snapshot` with no arguments. It returns
-`{version: 1, sources: [{id, name, symbols: string[]}]}`, always with `changes: []`.
+`{version: 1, sources: [{id, name, symbols: string[], words?: true}], wordCards?}`, always with `changes: []`.
 The result is a **replacement**, not a patch. Refresh it after committed changes to the
 learner, including import, sync and erase. It contains no review logs, notes, lesson
-descriptions, memory records or widget positions. The command does not open a session,
-advance a running one, or load extra kanji levels.
+descriptions, memory records or widget positions. The command does not open a session
+or advance a running one. Personal word answers may require loading the levels of their kanji.
 
 Sources in display order:
 
@@ -88,6 +88,9 @@ Sources in display order:
 | --- | --- |
 | `lesson:<deck id>` | Each entry in My Lessons, in saved order. The label includes the script to distinguish similar titles. Renaming does not change the ID. |
 | `difficult` | Exactly `repeats.practiceSymbols`, including marks, frequent misses and confused pairs. |
+| `difficult-words` | Flagged and frequently missed vocabulary; `words: true`. |
+| `saved-characters` | Bookmarked characters, independent of My List. |
+| `saved-words` | Bookmarked vocabulary; `words: true`. |
 | `my-list` | The kanji collected in My List. |
 | `confused` | Distinct symbols from `repeats.confused`, in pair order. |
 | `recent` | At most 20 characters by newest `learnedAt`. Merely seeing an introduction does not qualify. |
@@ -96,7 +99,10 @@ Append the sources from the bundled `public/content/widget-cards.json`, generate
 `npm run decks`. It has the same version and source shape plus
 `cards: { [symbol]: { reading: string, meaning: string } }`. It includes `hiragana`,
 `katakana`, `jlpt:5` through `jlpt:1`, `jlpt:0` (Advanced) and each built-in kana family
-using its Lessons ID. One table supplies answers for **all** sources. Kana use the course
+using its Lessons ID. Use this table only for character sources. For `words: true`, each element
+of `symbols` is a whole spelling; look it up exclusively in the snapshot's
+`wordCards: { [spelling]: {reading, meaning} }`, which contains only the union of the two word
+lists. Kana use the course
 romaji. Kanji use a dictionary pronunciation and the first meaning, independent of personal
 reading preferences. Omit empty fields; do not supply guessed readings or translations.
 
@@ -105,6 +111,28 @@ never the label or list index. An empty array is a valid empty deck. A missing I
 successful refresh means that the source is gone; neither case selects a different deck.
 Each widget owns its cursor and answer visibility locally. Browsing, revealing and automatic
 advances do not call the training or grading commands.
+
+### Flags and bookmarks
+
+`MarkState` is `{id, difficult, saved}`. Use the ID unchanged; never speak it to the learner or
+infer a target from a prompt, a chosen option, or a word's first kanji. An introduction, question
+or feedback can carry a single `mark`. Boards instead carry `markedTargets: [{text, mark}]` only on
+feedback. Exams return neither field before checking. Omit controls if there is no identified target.
+The `character` detail, its individual `words` and the `repeats` character entries also carry marks.
+
+| Command | Arguments | Result |
+| --- | --- | --- |
+| `marks.get` | `id` or `kind: "character" / "word", text, reading?` | `{mark?}`; Reading supplies the dictionary lemma and its reading, not an inflection. A mismatch returns no target. |
+| `marks.set` | `id, field: "difficult" / "saved", value: boolean` | Updated MarkState; an idempotent request writes nothing. A real edit emits only `save-general`. |
+| `marks.rollback` | none | `{rolledBack}`. Host only: immediately after the local transaction fails, before any other command. No changes emitted; does not reset the question, judgment or drawing. |
+| `word.detail` | `id` | Word presentation with `mark`. |
+| `collections` | `kind` as above, `filter: all / saved / difficult / marked / missed`, optional `search, offset, limit` | `{entries: [{text, reading, meaning, mark, missText}], total, emptyText, quickId?}`. Default 60, maximum 200 per page. |
+
+Send `session.start` with the returned `quickId` and the same `search` for collection practice.
+Membership is resolved anew, without pagination. `marked` and `missed` select only manual or
+automatic difficulty respectively. They can be practised separately without occupying a slot.
+If the collection is now empty, the summary has `isEmpty: true` and `emptyText`. The browser does
+not replace the scope of `browse` or exams.
 
 ### Practice, assessment and reporting
 
@@ -118,7 +146,9 @@ advances do not call the training or grading commands.
 
 Additional **mutually exclusive** `session.start` arguments, all returning ordinary steps:
 
-- `quickId`: `characters`, `words`, `handwriting`, `listening`, `difficult` or a named exercise.
+- `quickId`: `characters`, `words`, `handwriting`, `listening`, `saved-characters`, `saved-words`,
+  `difficult-characters`, `difficult-words` or a named exercise. Legacy `difficult` resolves
+  to `difficult-characters` before the four slots are filled and deduplicated.
   Do not show a setup form. No `timeLimitSeconds`, even on Word Sprint; a missing limit never auto-submits.
 - `words: string[]`: selected words from Reading or a summary. A word introduction can include
   `word.kanji: [{symbol,meaning}]`. A word question specifies `wordSkill`: `meaning`, `reading`,
@@ -348,6 +378,13 @@ are rejected before replacing progress.
 Inspection and restore validate the same file contents. An invalid backup returns `invalid-backup`
 without interrupting the current session or replacing progress. Sync skips invalid files and reports
 their number in `unreadableFileCount`. A file with no new progress does not trigger a replacement.
+
+The optional version 4 `general.wordRepeatMarks` and `general.savedMarks` use the same
+`{isMarked, changedAt}` records as `general.repeatMarks`. The first is keyed by canonical word
+text; the second by typed ID (`word:<text>` or `character:<symbol>`). Character difficulty continues
+to use `repeatMarks` keyed by symbol. Merge each field and key separately: newest time wins,
+removal wins an exact tie, and false entries survive future exports. An absent field in an older
+file is not a deletion. Multiple edits of a key within one millisecond advance its clock.
 
 Version 4 files may include `general.deckChangedAt` and `general.profileChangedAt` (milliseconds by
 ID). An ID with a timestamp but no corresponding entry records a deletion. The latest edit wins;

@@ -14,8 +14,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "3.3.0"
-    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "3.4.0"
+    CURRENT_PROJECT_VERSION: "5"
     AKARUI_APP_ID: app.akarui.Akarui
     AKARUI_WIDGET_GROUP: group.$(AKARUI_APP_ID).cards
     # With no team, keep the existing ad-hoc Mac build sandboxed and omit

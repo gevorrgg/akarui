@@ -8,6 +8,7 @@ struct CardsControls: View {
     let isCurrent: Bool
     let slideTransition: AnyTransition
     let hasRoomForGlassChoices: Bool
+    @State private var showsCollections = false
 
     var body: some View {
         VStack(spacing: hasRoomForGlassChoices ? 12 : 6) {
@@ -19,6 +20,19 @@ struct CardsControls: View {
                         choice.asMenu
                     }
                 }
+                Button {
+                    showsCollections = true
+                } label: {
+                    Label("Collections", systemImage: "books.vertical")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 44, height: 44)
+                        .glassBackground(in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Collections")
+                .accessibilityHint("Browse words, saved cards and difficult cards")
+                .help("Words, saved cards and difficult cards")
+                .sheet(isPresented: $showsCollections) { CollectionBrowser() }
             }
             ZStack {
                 if let cards {

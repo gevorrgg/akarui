@@ -25,8 +25,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -140,9 +142,19 @@ private fun SearchField(search: HeaderSearch, shortPrompt: Boolean, close: () ->
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var hadFocus by remember { mutableStateOf(false) }
+    // The header is subcomposed during layout. Waiting for the next layout to echo a
+    // String back to the IME can put the caret before the first letter. Keep selection
+    // and composing text here, and publish only the filter to the surrounding page.
+    var input by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(search.query, TextRange(search.query.length)))
+    }
     OutlinedTextField(
-        value = search.query,
-        onValueChange = search.change,
+        value = input,
+        onValueChange = { updated ->
+            val changed = updated.text != input.text
+            input = updated
+            if (changed) search.change(updated.text)
+        },
         modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged {
             if (it.isFocused) hadFocus = true else if (hadFocus) close()
         },
@@ -150,7 +162,11 @@ private fun SearchField(search: HeaderSearch, shortPrompt: Boolean, close: () ->
         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
         trailingIcon = if (search.query.isEmpty()) null else {
             {
-                IconButton(onClick = { search.change(""); close() }) {
+                IconButton(onClick = {
+                    input = TextFieldValue()
+                    search.change("")
+                    close()
+                }) {
                     Icon(Icons.Outlined.Cancel, contentDescription = "Clear the search")
                 }
             }

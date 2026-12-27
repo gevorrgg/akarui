@@ -96,6 +96,12 @@ public sealed class CharacterDialog
         var column = Ui.Column(Theme.Gap);
         contentColumn = column;
         column.Children.Add(CreateHeader(current));
+        if (current.Mark is { } mark)
+        {
+            var marks = MarkButtons.Create(mark, app, navigator);
+            marks.HorizontalAlignment = HorizontalAlignment.Center;
+            column.Children.Add(marks);
+        }
 
         if (current.Mastery is { } mastery)
         {
@@ -104,7 +110,7 @@ public sealed class CharacterDialog
 
         column.Children.Add(CreateReadingChoices("On’yomi on the card", "on", current.OnReadingChoices));
         column.Children.Add(CreateReadingChoices("Kun’yomi on the card", "kun", current.KunReadingChoices));
-        AddRepeatSwitch(column, current);
+
         column.Children.Add(Ui.Divider(Theme));
         column.Children.Add(CreatePracticeArea(current));
         AddWords(column, current);
@@ -257,7 +263,16 @@ public sealed class CharacterDialog
 
         foreach (var word in current.Words)
         {
-            column.Children.Add(CharacterCardView.CreateWordRow(word, app));
+            var row = CharacterCardView.CreateWordRow(word, app);
+            if (word.Mark is { } mark)
+            {
+                var marks = MarkButtons.Create(mark, app, navigator);
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                Grid.SetColumn(marks, 3);
+                row.Children.Add(marks);
+            }
+
+            column.Children.Add(row);
 
             if (word.Example is ExampleSentence example)
             {
@@ -300,22 +315,6 @@ public sealed class CharacterDialog
             row.Children.Add(nextReview);
             column.Children.Add(row);
         }
-    }
-
-    /// <summary>"Repeat more often", for a character that has been met: only those are repeated at all.</summary>
-    private void AddRepeatSwitch(StackPanel column, CharacterDetail current)
-    {
-        if (current.IsIntroduced)
-        {
-            var description = "For a difficult card: it comes back about twice as often";
-            column.Children.Add(SettingRows.SwitchRow(Theme, "Repeat more often", description, current.IsRepeatedOften, isRepeated => _ = RepeatMoreOftenAsync(isRepeated)));
-        }
-    }
-
-    private async Task RepeatMoreOftenAsync(bool isRepeated)
-    {
-        detail = await app.Engine.SendAsync<CharacterDetail>("character.repeat-often", new { symbol, isRepeated });
-        HasChangedCharacter = true;
     }
 
     // Note and actions

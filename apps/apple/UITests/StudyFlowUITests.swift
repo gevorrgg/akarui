@@ -13,8 +13,111 @@ final class StudyFlowUITests: XCTestCase {
         app = XCUIApplication()
         // A scratch database does not reset the device's last browsed JLPT level.
         app.launchArguments = ["-AkaruiFreshProgress", "-decks.level", "5"]
+        if name.contains("testMarksDuringPracticeSurviveRelaunch") {
+            app.launchArguments += ["-AkaruiTestProgress", UUID().uuidString]
+        }
         app.launch()
         XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 20), "The Learn page should open.")
+    }
+
+    /// Use a named scratch profile so the second launch sees the same learner. Saving a
+    /// word that has not been studied must allow practising it without marking its kanji.
+    func testMarksDuringPracticeSurviveRelaunch() {
+        openWordCollections()
+        app.buttons["All"].firstMatch.tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText("utsukushii\n")
+        let word = app.buttons["collection.entry.美しい"].firstMatch
+        XCTAssertTrue(word.waitForExistence(timeout: 15))
+        word.tap()
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(app.navigationBars["Word"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(save.waitForExistence(timeout: 8))
+        save.tap()
+        XCTAssertTrue(save.isSelected)
+        keepScreenshot("marks-word-card")
+        // Both sheets have a Close button. Only the foremost toolbar is hittable.
+        let close = app.buttons["word.close"].firstMatch
+        if close.exists && close.isHittable {
+            close.tap()
+        } else {
+            app.navigationBars["Word"].firstMatch.swipeDown()
+        }
+        XCTAssertTrue(app.navigationBars["Word"].firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["Saved"].firstMatch.tap()
+        let practice = app.buttons["collection.practice"].firstMatch
+        XCTAssertTrue(practice.waitForExistence(timeout: 8))
+        practice.tap()
+
+        let gotIt = app.buttons["Got it"].firstMatch
+        XCTAssertTrue(gotIt.waitForExistence(timeout: 8))
+        let difficult = app.buttons["Mark as difficult"].firstMatch
+        XCTAssertTrue(save.isSelected)
+        XCTAssertFalse(difficult.isSelected)
+        keepScreenshot("marks-introduction")
+        gotIt.tap()
+
+        // A single word has no multiple-choice distractors: restore the spelling.
+        let first = app.buttons["美"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 8))
+        first.tap()
+        let progress = app.staticTexts["Session progress"].firstMatch
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        let before = progress.label
+        difficult.tap()
+        XCTAssertTrue(difficult.isSelected)
+        XCTAssertTrue(save.isSelected)
+        XCTAssertEqual(progress.label, before)
+        XCTAssertTrue(app.buttons["Check"].firstMatch.isEnabled, "Flagging discarded a placed tile.")
+        keepScreenshot("marks-question")
+        app.buttons["し"].firstMatch.tap()
+        app.buttons["い"].firstMatch.tap()
+        app.buttons["Check"].firstMatch.tap()
+        let next = app.buttons["Continue"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 8))
+        XCTAssertTrue(save.isSelected)
+        XCTAssertTrue(difficult.isSelected)
+        keepScreenshot("marks-feedback")
+        next.tap()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 8))
+        done.tap()
+        XCTAssertTrue(app.buttons["Collections"].firstMatch.waitForExistence(timeout: 8))
+        app.buttons["Collections"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Words"].firstMatch.waitForExistence(timeout: 8))
+        app.buttons["Words"].firstMatch.tap()
+        XCTAssertTrue(word.waitForExistence(timeout: 8))
+        XCTAssertTrue(difficult.isSelected)
+        XCTAssertTrue(save.isSelected)
+        keepScreenshot("marks-saved-words")
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["Edit Quick Practice"].firstMatch.waitForExistence(timeout: 20))
+        openWordCollections()
+        app.buttons["Difficult"].firstMatch.tap()
+        XCTAssertTrue(word.waitForExistence(timeout: 8))
+        XCTAssertTrue(difficult.isSelected)
+        XCTAssertTrue(save.isSelected)
+        keepScreenshot("marks-after-relaunch")
+        difficult.tap()
+        XCTAssertTrue(word.waitForNonExistence(timeout: 8))
+        app.buttons["Saved"].firstMatch.tap()
+        XCTAssertTrue(word.waitForExistence(timeout: 8))
+        XCTAssertTrue(save.isSelected)
+        XCTAssertFalse(difficult.isSelected)
+    }
+
+    private func openWordCollections() {
+        openPage("Cards")
+        let collections = app.buttons["Collections"].firstMatch
+        XCTAssertTrue(collections.waitForExistence(timeout: 10))
+        collections.tap()
+        let words = app.buttons["Words"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 8))
+        words.tap()
     }
 
     /// Back on the replacement list must leave the editor and its unsaved slots open.
@@ -24,7 +127,7 @@ final class StudyFlowUITests: XCTestCase {
         let replace = app.buttons["Replace Words"].firstMatch
         XCTAssertTrue(replace.waitForExistence(timeout: 8))
         replace.tap()
-        let alternative = app.buttons["Difficult Cards"].firstMatch
+        let alternative = app.buttons["Difficult Characters"].firstMatch
         XCTAssertTrue(alternative.waitForExistence(timeout: 5))
         let leadingEdge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.4))
         let trailingEdge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.4))
@@ -44,7 +147,7 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertTrue(replace.waitForExistence(timeout: 8))
         keepScreenshot("practice-editor")
         replace.tap()
-        let alternative = app.buttons["Difficult Cards"].firstMatch
+        let alternative = app.buttons["Difficult Characters"].firstMatch
         XCTAssertTrue(alternative.waitForExistence(timeout: 5))
         alternative.tap()
         app.buttons["Done"].firstMatch.tap()

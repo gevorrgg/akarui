@@ -25,6 +25,9 @@ public sealed partial class SessionView : AppView
     private readonly Gtk.ScrolledWindow stepArea = Gtk.ScrolledWindow.New();
     private readonly Adw.Clamp stepClamp = Adw.Clamp.New();
     private readonly Adw.Clamp feedbackArea = Adw.Clamp.New();
+    private readonly Gtk.Box markHost = Ui.Row(0);
+    private Gtk.Box targetHost = Ui.Column(0);
+    private string? currentMarkId;
     private QuestionView? questionView;
     private FeedbackPanel? feedbackPanel;
     private Gtk.Button? continueButton;
@@ -69,7 +72,7 @@ public sealed partial class SessionView : AppView
         progressLabel.SetSizeRequest(52, -1);
         progressLabel.SetXalign(1);
 
-        var bar = Ui.Row(14, closeButton, progressBar, progressLabel);
+        var bar = Ui.Row(10, closeButton, progressBar, progressLabel, markHost);
         bar.SetMarginTop(8);
         bar.SetMarginBottom(8);
         bar.SetMarginStart(16);
@@ -107,6 +110,7 @@ public sealed partial class SessionView : AppView
         giveUpButton = null;
         feedbackArea.SetChild(null);
         ShowProgress(step.Progress);
+        ShowMark(step.Mark);
 
         if (step.IsIntroduction)
         {
@@ -160,6 +164,8 @@ public sealed partial class SessionView : AppView
     private void ShowStepContent(string? label, string? title, Gtk.Widget body, Gtk.Widget? answerBar)
     {
         var column = Ui.Column(Theme.Gap);
+        targetHost = Ui.Column(0);
+        targetHost.SetVisible(false);
         column.SetMarginTop(12);
         column.SetMarginBottom(32);
         column.SetMarginStart(24);
@@ -176,6 +182,7 @@ public sealed partial class SessionView : AppView
         }
 
         column.Append(body);
+        column.Append(targetHost);
 
         // The buttons stay in view at the bottom, however long the card is.
         if (answerBar is not null)
@@ -278,6 +285,8 @@ public sealed partial class SessionView : AppView
         giveUpButton?.SetVisible(false);
         questionView?.ShowResult(feedback);
         ShowProgress(feedback.Progress);
+        ShowMark(feedback.Mark);
+        ShowCheckedTargets(feedback.MarkedTargets);
         SayIfAsked(feedback.SpeakNow);
         App.PlayEffect(feedback.SoundEffect);
 
@@ -370,6 +379,12 @@ public sealed partial class SessionView : AppView
             continueButton.Activate();
 
             return true;
+        }
+
+        // Space activates a focused mark, not a shortcut to reveal the flashcard.
+        if (key == Gdk.Constants.KEY_space && Navigator.Window.GetFocus() is Gtk.ToggleButton)
+        {
+            return false;
         }
 
         return questionView?.HandleKey(key) ?? false;

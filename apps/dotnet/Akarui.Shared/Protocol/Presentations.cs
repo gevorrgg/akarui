@@ -23,7 +23,8 @@ public sealed record WordPresentation(
     string Meaning,
     IReadOnlyList<FuriganaSegment> Segments,
     ExampleSentence? Example,
-    IReadOnlyList<WordCharacter>? Kanji = null);
+    IReadOnlyList<WordCharacter>? Kanji = null,
+    MarkState? Mark = null);
 
 public sealed record WordCharacter(string Symbol, string Meaning);
 
@@ -154,10 +155,11 @@ public sealed record CharacterDetail(
     IReadOnlyList<SkillPresentation> Skills,
     string Note,
     /// <summary>Nothing before the character was met.</summary>
-    Mastery? Mastery = null);
+    Mastery? Mastery = null,
+    MarkState? Mark = null);
 
 /// <summary>A card on the page of difficult cards. MissText says how often it was missed, or nothing.</summary>
-public sealed record DifficultCard(string Symbol, string Meaning, string MissText);
+public sealed record DifficultCard(string Symbol, string Meaning, string MissText, MarkState? Mark = null);
 
 /// <summary>The cards marked "Repeat more often", and those the learner often misses without a mark.</summary>
 public sealed record RepeatsState(

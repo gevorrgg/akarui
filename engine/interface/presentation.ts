@@ -2,6 +2,7 @@
  * Turns content and progress into what a screen shows. Every app draws the same card from the same
  * presentation, so a reading that is chosen, hidden or ordered by a setting is the same everywhere.
  */
+import { markState, type MarkState } from './markPresentation.ts';
 import { getDisplayedReadings, getLevelName, getMainPronunciation, type ContentLibrary } from '../content/ContentLibrary.ts';
 import { parseFurigana, type FuriganaSegment } from '../content/furiganaMarkup.ts';
 import type { Character, KanjiBreakdown, KanjiPicture, ReadingKind, Word } from '../content/types.ts';
@@ -36,6 +37,7 @@ export interface ReadingPresentation {
 }
 
 export interface WordPresentation {
+  mark?: MarkState;
   text: string;
   reading: string;
   meaning: string;
@@ -251,6 +253,7 @@ export interface SkillPresentation {
 }
 
 export interface CharacterDetailPresentation {
+  mark: MarkState;
   card: CardPresentation;
   strokes: StrokePresentation;
   onReadingChoices: ReadingChoice[];
@@ -317,11 +320,15 @@ export function presentCharacterDetail(
   const skills = library.getSkills(character).map(skill => presentSkill(learner, symbol, skill, now, scheduledSkills.includes(skill)));
 
   return {
+    mark: markState(learner, 'character', symbol),
     card: presentCardToStudy(library, learner, character),
     strokes: presentStrokes(library, symbol),
     onReadingChoices: isKanji ? listReadingChoices(learner, character, 'on') : [],
     kunReadingChoices: isKanji ? listReadingChoices(learner, character, 'kun') : [],
-    words: words.map(isKanji ? presentWord : presentKanaWord),
+    words: words.map(word => ({
+      ...(isKanji ? presentWord(word) : presentKanaWord(word)),
+      mark: markState(learner, 'word', word.text),
+    })),
     isIntroduced,
     mastery: isIntroduced ? getMastery(learner, library, character) : null,
     isListed: listChosenSymbols(learner).includes(symbol),

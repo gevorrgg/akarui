@@ -270,24 +270,25 @@ export class QuestionPicker {
       return others.length > 0 ? others : candidates;
     }
 
-    const unmarkedRepeats = candidates.filter(candidate => involvesLast(candidate) && !this.isMarked(candidate.symbols));
+    const unmarkedRepeats = candidates.filter(candidate => involvesLast(candidate) && !this.isMarked(candidate.symbols, candidate.wordText));
     const spaced = others.length > 0 ? others : unmarkedRepeats;
 
-    return this.haveMarkedHadTheirShare() ? spaced.filter(({ symbols }) => !this.isMarked(symbols)) : spaced;
+    return this.haveMarkedHadTheirShare() ? spaced.filter(({ symbols, wordText }) => !this.isMarked(symbols, wordText)) : spaced;
   }
 
-  private isMarked(symbols: string[]): boolean {
-    return symbols.some(symbol => this.options.learner.isRepeatedMoreOften(symbol));
+  private isMarked(symbols: string[], wordText?: string): boolean {
+    const { learner } = this.options;
+    return (wordText !== undefined && learner.isDifficultWord(wordText)) || symbols.some(symbol => learner.isRepeatedMoreOften(symbol));
   }
 
   private haveMarkedHadTheirShare(): boolean {
-    const markedCount = this.asked.filter(({ symbols }) => this.isMarked(symbols)).length;
+    const markedCount = this.asked.filter(({ symbols, wordText }) => this.isMarked(symbols, wordText)).length;
 
     if (markedCount < Math.floor(this.questionCount * MOST_MARKED_SHARE)) {
       return false;
     }
 
-    const isUnmarkedAndWaiting = (entry: StudyEntry) => entry.isWaiting && !this.isMarked(entry.symbols);
+    const isUnmarkedAndWaiting = (entry: StudyEntry) => entry.isWaiting && !this.isMarked(entry.symbols, entry.choices[0].wordText);
 
     return this.agenda.entries.some(isUnmarkedAndWaiting);
   }

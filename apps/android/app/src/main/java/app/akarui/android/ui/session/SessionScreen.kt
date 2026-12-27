@@ -41,10 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
+import app.akarui.android.protocol.MarkState
 import app.akarui.android.protocol.SessionStep
 import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.protocol.StepProgress
@@ -54,6 +56,8 @@ import app.akarui.android.ui.components.CharacterCard
 import app.akarui.android.ui.components.FoldSplit
 import app.akarui.android.ui.components.currentFold
 import app.akarui.android.ui.components.LinkButton
+import app.akarui.android.ui.components.MarkButtons
+import app.akarui.android.ui.components.JapaneseText
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.PrimaryButton
 import app.akarui.android.ui.components.QuietButton
@@ -100,12 +104,13 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
     val fold = currentFold()
     val step = session.step
     val progress = session.feedback?.progress ?: step?.progress
+    val target = session.feedback?.mark ?: step?.mark
 
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         val answerMaxHeight = maxHeight * 0.55f
         when {
             step == null -> Column(Modifier.fillMaxSize()) {
-                TopBar(null, onClose = { close() })
+                TopBar(state, null, null, onClose = { close() })
                 CenteredMessage(session.failure ?: "Getting ready…")
             }
 
@@ -116,7 +121,7 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
                 modifier = Modifier.fillMaxSize(),
                 first = {
                     Column(Modifier.fillMaxSize()) {
-                        TopBar(progress, onClose = { close() })
+                        TopBar(state, progress, target, onClose = { close() })
                         StepArea(state, navigator, session, step, Modifier.weight(1f))
                     }
                 },
@@ -130,7 +135,7 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
             )
 
             else -> Column(Modifier.fillMaxSize()) {
-                TopBar(progress, onClose = { close() })
+                TopBar(state, progress, target, onClose = { close() })
                 StepArea(state, navigator, session, step, Modifier.weight(1f))
 
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -172,21 +177,24 @@ private fun StepArea(state: AppState, navigator: Navigator, session: SessionCont
 }
 
 @Composable
-private fun TopBar(progress: StepProgress?, onClose: () -> Unit) {
+private fun TopBar(state: AppState, progress: StepProgress?, mark: MarkState?, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) {
             Icon(Icons.Outlined.Close, contentDescription = "End the session", tint = Akarui.colors.ink)
         }
 
-        LinearProgressIndicator(
-            progress = { (progress?.share ?: 0.0).toFloat() },
-            modifier = Modifier.weight(1f).height(3.dp),
-            color = Akarui.colors.accent,
-            trackColor = Akarui.colors.ghost,
-            drawStopIndicator = {},
-        )
-
-        MutedText(progress?.label.orEmpty(), Modifier.padding(horizontal = 12.dp), fontSize = 13.sp)
+        // Keep both touch targets intact even on a narrow fold or at large text sizes.
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            LinearProgressIndicator(
+                progress = { (progress?.share ?: 0.0).toFloat() },
+                modifier = Modifier.weight(1f).height(3.dp),
+                color = Akarui.colors.accent,
+                trackColor = Akarui.colors.ghost,
+                drawStopIndicator = {},
+            )
+            MutedText(progress?.label.orEmpty(), Modifier.testTag("Session count").padding(horizontal = 8.dp), fontSize = 13.sp)
+        }
+        if (mark != null) MarkButtons(state, mark)
     }
 }
 
@@ -224,11 +232,19 @@ private fun AnswerBar(state: AppState, navigator: Navigator, session: SessionCon
     val feedback = session.feedback
 
     when {
-        feedback != null -> FeedbackPanel(
-            feedback = feedback,
-            speak = if (state.speech.isAvailable) state::speak else null,
-            onContinue = { wasRight -> scope.launch { session.goOn(wasRight) } },
-        )
+        feedback != null -> {
+            for (target in feedback.markedTargets) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    JapaneseText(target.text, fontSize = 22.sp, modifier = Modifier.weight(1f))
+                    MarkButtons(state, target.mark, visibleName = target.text)
+                }
+            }
+            FeedbackPanel(
+                feedback = feedback,
+                speak = if (state.speech.isAvailable) state::speak else null,
+                onContinue = { wasRight -> scope.launch { session.goOn(wasRight) } },
+            )
+        }
 
         // Wraps instead of squeezing when the system font is large.
         step.isIntroduction || step.isWordIntroduction -> FlowRow(

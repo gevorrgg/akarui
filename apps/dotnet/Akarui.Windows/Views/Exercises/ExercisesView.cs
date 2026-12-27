@@ -68,6 +68,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
 
         if (isBackOnTheList)
         {
+            difficultCards = null;
             _ = RefreshHomeAsync();
         }
     }

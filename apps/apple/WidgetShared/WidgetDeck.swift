@@ -6,15 +6,18 @@ struct WidgetDeckSource: Codable, Equatable, Sendable {
     let id: String
     let name: String
     let symbols: [String]
+    /// Complete dictionary headwords, even when spelled like an individual character.
+    var words: Bool? = nil
 }
 
 struct WidgetDeckSnapshot: Codable, Equatable, Sendable {
     let version: Int
     let sources: [WidgetDeckSource]
+    var wordCards: [String: WidgetCatalogue.Answer]? = nil
 }
 
 struct WidgetCatalogue: Decodable, Sendable {
-    struct Answer: Decodable, Sendable {
+    struct Answer: Codable, Equatable, Sendable {
         let reading: String
         let meaning: String
     }
@@ -95,7 +98,8 @@ struct WidgetBookmark: Codable, Equatable, Sendable {
     /// A delayed OS refresh advances once, not by every missed interval. Manual
     /// navigation takes precedence and restarts the optional rotation period.
     mutating func display(source: WidgetDeckSource, catalogue: WidgetCatalogue, startsRevealed: Bool,
-                          interval: TimeInterval, now: Date, action: WidgetDeckAction) -> WidgetDeckDisplay {
+                          interval: TimeInterval, now: Date, action: WidgetDeckAction,
+                          wordCards: [String: WidgetCatalogue.Answer]? = nil) -> WidgetDeckDisplay {
         let symbols = source.symbols
         guard !symbols.isEmpty else {
             return .unavailable("No cards in this deck yet.", name: source.name)
@@ -135,7 +139,9 @@ struct WidgetBookmark: Codable, Equatable, Sendable {
 
         let selected = symbols[index]
         symbol = selected
-        guard let answer = catalogue.cards[selected] else {
+        // A missing dictionary answer must never expose a same-spelling character instead.
+        let answer = source.words == true ? wordCards?[selected] : catalogue.cards[selected]
+        guard let answer else {
             return .unavailable("Open Akarui to refresh this deck.", name: source.name)
         }
         return WidgetDeckDisplay(

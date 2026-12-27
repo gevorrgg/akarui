@@ -7,6 +7,8 @@ import app.akarui.android.data.ProgressChange
 import app.akarui.android.data.ProgressDao
 import app.akarui.android.data.ProgressDatabase
 import app.akarui.android.protocol.EngineJson
+import app.akarui.android.protocol.MarkLookup
+import app.akarui.android.protocol.SessionStep
 import app.akarui.android.protocol.arguments
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
@@ -80,6 +82,34 @@ class SharedVectorTest {
         progress.canRead = true
         val settings = engine.send("settings").jsonObject.getValue("values").jsonObject
         assertEquals(JsonPrimitive("blue"), settings.getValue("appearance").jsonObject.getValue("palette"))
+    }
+
+    @Test
+    fun failedMarkPreservesTheQuestionAndDoesNotChangeTheLearner() = runBlocking {
+        val saved = database.progress()
+        val progress = object : ProgressDao by saved {
+            var canWrite = true
+
+            override fun applyTogether(changes: List<ProgressChange>) {
+                check(canWrite) { "Cannot save mark" }
+                saved.applyTogether(changes)
+            }
+        }
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        engine = EngineConnection.start(assets, progress, hasAudio = false).first
+        val introduction = engine.send("session.start", arguments(), SessionStep.serializer())
+        val mark = checkNotNull(introduction.mark)
+        val before = saved.general()
+        progress.canWrite = false
+        val request = arguments("id" to mark.id, "field" to "difficult", "value" to true)
+        val failedSave = runCatching { engine.send("marks.set", request) }
+        assertEquals("Cannot save mark", failedSave.exceptionOrNull()?.message)
+        progress.canWrite = true
+        assertEquals(before, saved.general())
+        assertEquals(mark, engine.send("marks.get", arguments("id" to mark.id), MarkLookup.serializer()).mark)
+        val drawing = engine.send("session.continue", arguments(), SessionStep.serializer())
+        assertTrue(drawing.isQuestion)
+        assertEquals(mark, drawing.mark)
     }
 
     @Test

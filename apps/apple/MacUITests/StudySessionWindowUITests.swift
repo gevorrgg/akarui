@@ -40,6 +40,49 @@ final class StudySessionWindowUITests: XCTestCase {
         XCTAssertTrue(toolbar.staticTexts["Learn"].exists, "The page's title should come back.")
     }
 
+    /// A mark edit must leave both the SwiftUI pad and its engine-side stroke history alive.
+    func testMarksPreserveGuidedDrawing() throws {
+        let window = app.windows.firstMatch
+        let pen = try StudyPen()
+        clickButton("Start Learning")
+        clickButton("Save")
+        assertProgress(0)
+        clickButton("Got it")
+        let pad = window.descendants(matching: .any)["Writing pad"].firstMatch
+        XCTAssertTrue(pad.waitForExistence(timeout: 8))
+        let undo = window.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(undo.isEnabled)
+        let frame = pad.frame
+        try pen.write("あ", on: pad, maximumStrokes: 1)
+        XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+
+        let flag = window.buttons["Mark as difficult"].firstMatch
+        let bookmark = window.buttons["Save"].firstMatch
+        XCTAssertTrue(bookmark.isSelected)
+        XCTAssertFalse(flag.isSelected)
+        flag.click()
+        XCTAssertTrue(flag.isSelected)
+        XCTAssertTrue(bookmark.isSelected)
+        XCTAssertTrue(undo.isEnabled)
+        XCTAssertEqual(pad.frame, frame)
+        assertProgress(1)
+        keepScreenshot(of: window, named: "marks-guided")
+
+        bookmark.click()
+        XCTAssertFalse(bookmark.isSelected)
+        XCTAssertTrue(flag.isSelected)
+        XCTAssertTrue(undo.isEnabled)
+        clickButton("Undo")
+        XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+        XCTAssertTrue(flag.isSelected)
+        flag.click()
+        XCTAssertFalse(flag.isSelected)
+        XCTAssertFalse(bookmark.isSelected)
+        assertProgress(1)
+        keepScreenshot(of: window, named: "marks-guided-cleared")
+    }
+
     /// Switching from tracing to a clean attempt must not resize the sheet of paper.
     func testWritingPadKeepsItsSizeAcrossIntroductionSteps() {
         let window = app.windows.firstMatch
@@ -235,9 +278,14 @@ final class StudySessionWindowUITests: XCTestCase {
     }
 
     private func keepScreenshot(of element: XCUIElement, named name: String) {
-        let attachment = XCTAttachment(screenshot: element.screenshot())
+        let screenshot = element.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+        if let folder = ProcessInfo.processInfo.environment["AKARUI_SHOTS"] {
+            let file = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")
+            try? screenshot.pngRepresentation.write(to: file)
+        }
     }
 }

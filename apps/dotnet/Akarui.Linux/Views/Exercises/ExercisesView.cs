@@ -60,6 +60,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     {
         if (navigation.GetVisiblePage()?.GetTag() == HomePageTag)
         {
+            difficultCards = null;
             _ = RefreshHomeAsync();
         }
     }

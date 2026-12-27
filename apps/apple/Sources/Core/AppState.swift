@@ -39,6 +39,7 @@ final class AppState {
     /// Why the last automatic sync failed; shown with the sync settings rather than interrupting.
     private(set) var syncProblem: String?
 
+    let marks = CardMarkStore()
     let preferences = DevicePreferences()
     let speech = JapaneseSpeech()
     let tokens = DesignTokens.load()
@@ -251,7 +252,9 @@ final class AppState {
             return nil
         }
 
+        await marks.finishWriting()
         let result = try await FolderSync().sync(engine: engine, bookmark: bookmark, deviceId: preferences.deviceId) {
+            await self.marks.invalidate()
             try await self.reloadAfterProgressChange()
         }
         preferences.lastSyncedAt = Date()

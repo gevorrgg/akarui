@@ -181,7 +181,8 @@ public sealed record SessionSummary(
     int ReadableWordCount = 0,
     IReadOnlyList<string>? MissedWords = null,
     ExamResult? Exam = null,
-    bool IsQuick = false);
+    bool IsQuick = false,
+    string? EmptyText = null);
 
 /// <summary>What comes next in a session: a new character or word, a question, the summary, or nothing.</summary>
 public sealed record SessionStep(
@@ -198,7 +199,8 @@ public sealed record SessionStep(
     QuestionDrawing? Drawing,
     string? SpeakNow,
     SessionSummary? Summary,
-    bool IsExam = false)
+    bool IsExam = false,
+    MarkState? Mark = null)
 {
     public bool IsIntroduction => Kind == "introduction";
     public bool IsWordIntroduction => Kind == "word-introduction";
@@ -226,7 +228,9 @@ public sealed record Feedback(
     string? SpeakNow,
     string? SoundEffect,
     Evaluation Evaluation,
-    StepProgress Progress);
+    StepProgress Progress,
+    MarkState? Mark = null,
+    IReadOnlyList<MarkedTarget>? MarkedTargets = null);
 
 // Drawing
 

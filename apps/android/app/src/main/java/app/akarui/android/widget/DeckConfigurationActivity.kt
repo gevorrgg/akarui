@@ -152,7 +152,7 @@ private fun DeckEditor(
                 }
                 IntervalPicker(minutes) { minutes = it }
                 Text(
-                    "Swipe vertically or use the arrows. Tap the character to show or hide the answer.",
+                    "Swipe vertically or use the arrows. Tap the card to show or hide the answer.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 12.dp),

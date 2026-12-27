@@ -33,6 +33,7 @@ class SessionController(private val state: AppState) {
     private var questionShownAt = 0L
 
     suspend fun start(onlySymbols: List<String>?, focus: SessionFocus? = null) = show {
+        state.marks.awaitWrites()
         state.engine.send("session.start", (focus ?: SessionFocus()).request(onlySymbols), SessionStep.serializer())
     }
 

@@ -3,6 +3,31 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Akarui 3.4.0 — flags and bookmarks in practice (27 December 2026)
+
+The session header, character and word details, and matching Reading entries now have two
+independent actions. Saved is just a bookmark. Difficult preserves the old character flags and
+adds a separate word flag, with at least 95% target retention on that word's skills. Neither
+action records an answer. Boards expose one set of controls per target after grading; exam
+questions reveal no marks in advance. Older backups still open, and sync merges edits and
+removals independently for each mark.
+
+Cards → Collections and Exercises → Difficult Cards separate words from characters. Search and
+practise a collection, put any of the four collections in a Quick Practice slot or choose one
+in Card Deck. The widget exports readings and meanings only for the words it needs.
+
+[Native checks and screenshots](checks/marks/README.md) cover a word through app relaunch,
+typing, marks during guided drawing, exam matching, a narrow GTK window and two independent
+Android widgets. The checks caught a caret reset in Android search and a clipped word gloss
+at large text sizes; both were fixed and retested.
+
+Checked TypeScript and regenerated vectors (514 tests), .NET (88 tests), Linux (build and
+16 GTK interactions), Android (debug build, 38 unit and 12 device tests), macOS (41 unit tests
+and a drawing UI test), and iOS (device build without signing and an iPhone simulator UI test).
+WinUI C# compiled separately, but the full build requires the Windows XAML compiler, which
+cannot execute in the Linux build environment. Physical devices, live WidgetKit word decks
+and cross-device cloud delivery remain unverified.
+
 ## Akarui 3.3.0 — Learn, handwriting and speech (27 December 2026)
 
 The full calendar is now in Progress, not on Learn. The mobile streak button opens Study Days.

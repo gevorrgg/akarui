@@ -9,7 +9,9 @@ public sealed record Practice(string Id, string Name, bool Available)
         "words" => "vocabulary",
         "handwriting" => "writing",
         "listening" => "listening",
-        "difficult" => "recall",
+        "difficult" or "difficult-characters" or "difficult-words" => "recall",
+        "saved-characters" => "recognition",
+        "saved-words" => "vocabulary",
         _ => "structure",
     };
 }

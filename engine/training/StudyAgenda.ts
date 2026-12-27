@@ -323,7 +323,7 @@ export class StudyAgenda {
 
     const canRecall = choices.some(({ exerciseId }) => exerciseId !== 'reading-in-word');
 
-    return this.createEntry(`word ${word.text}`, character, progress.reading ?? undefined, choices, canRecall, symbols);
+    return this.createEntry(`word ${word.text}`, character, progress.reading ?? undefined, choices, canRecall, symbols, word.text);
   }
 
   /** Reading kana is no test, so the meaning is what is remembered: first chosen, then recalled. */
@@ -341,7 +341,7 @@ export class StudyAgenda {
 
     const exerciseId = hasBeenMet && canRecall ? 'everyday-word-recall' : 'everyday-word-meaning';
     const choice: StudyChoice = { exerciseId, skill: 'vocabulary', wordText: word.text };
-    const entry = this.createEntry(`word ${word.text}`, library.get(firstSymbol), meaning ?? undefined, [choice], canRecall, [word.text]);
+    const entry = this.createEntry(`word ${word.text}`, library.get(firstSymbol), meaning ?? undefined, [choice], canRecall, [word.text], word.text);
 
     return { ...entry, everydayWordText: word.text };
   }
@@ -400,9 +400,9 @@ export class StudyAgenda {
 
   /** @param needsProof The answer should be recalled without options once, soon after it was chosen right. */
   private createEntry(
-    id: string, character: Character, memory: Memory | undefined, choices: StudyChoice[], needsProof = false, symbols = [character.symbol],
+    id: string, character: Character, memory: Memory | undefined, choices: StudyChoice[], needsProof = false, symbols = [character.symbol], wordText?: string,
   ): StudyEntry {
-    const policy = this.options.learner.getReviewPolicy(symbols);
+    const policy = this.options.learner.getReviewPolicy(symbols, wordText);
     const now = this.options.getNow();
     const isReviewDue = memory !== undefined && isDue(memory, policy, now);
     const isStageNew = memory === undefined || (needsProof && !hasBeenRecalled(memory));

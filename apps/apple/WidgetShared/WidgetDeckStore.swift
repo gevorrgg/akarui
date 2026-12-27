@@ -94,7 +94,8 @@ struct WidgetDeckStore: Sendable {
             var bookmark = archive.bookmarks[instanceID] ?? WidgetBookmark(sourceID: sourceID)
             if bookmark.sourceID != sourceID { bookmark = WidgetBookmark(sourceID: sourceID) }
             let card = bookmark.display(source: source, catalogue: catalogue, startsRevealed: startsRevealed,
-                                        interval: interval, now: now, action: action)
+                                        interval: interval, now: now, action: action,
+                                        wordCards: archive.snapshot?.wordCards)
             archive.bookmarks[instanceID] = bookmark
             return card
         }

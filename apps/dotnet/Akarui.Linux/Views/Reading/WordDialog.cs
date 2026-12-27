@@ -118,6 +118,7 @@ public sealed class WordDialog
         if (piece.VocabularyId is int id && library is not null && await library.VocabularyAsync(id) is ReadingVocabulary word)
         {
             ShowWord(word);
+            await AddWordMarksAsync(word);
         }
 
         foreach (var symbol in piece.Kanji)
@@ -126,6 +127,24 @@ public sealed class WordDialog
         }
 
         ShowKanji();
+    }
+
+    /// <summary>Use the dictionary form and reading, not the inflected text under the pointer.</summary>
+    private async Task AddWordMarksAsync(ReadingVocabulary word)
+    {
+        try
+        {
+            var lookup = await app.Engine.SendAsync<MarkLookup>("marks.get",
+                new { kind = "word", text = word.Lemma, reading = word.Reading });
+            if (lookup.Mark is { } mark)
+            {
+                wordMeaning.Append(MarkButtons.Create(mark, app, navigator));
+            }
+        }
+        catch (Exception)
+        {
+            navigator.ShowToast("Could not load this word’s marks.");
+        }
     }
 
     private void ShowWord(ReadingVocabulary word)

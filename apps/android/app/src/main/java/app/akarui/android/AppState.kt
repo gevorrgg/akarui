@@ -53,6 +53,7 @@ class AppState(
     val preferences = DevicePreferences(appContext)
     val speech = JapaneseSpeech(appContext)
     val effects = EffectSounds()
+    internal val marks = MarkActions(this)
     /** Whether a page has the whole screen, without the navigation bar or rail (the reader). */
     var hidesNavigation by mutableStateOf(false)
 
@@ -227,6 +228,7 @@ class AppState(
     /** The engine can advance the study script as part of a progress change. */
     suspend fun reloadAfterProgressChange() {
         useSettings(readSettings(engine.send("settings")))
+        marks.invalidate()
         progressVersionFlow.value += 1
     }
 
@@ -252,6 +254,7 @@ class AppState(
             return null
         }
 
+        marks.awaitWrites()
         val result = folderSync.sync(engine, folder, preferences.deviceId, onProgressChanged = ::reloadAfterProgressChange)
         preferences.lastSyncedAt = System.currentTimeMillis()
 

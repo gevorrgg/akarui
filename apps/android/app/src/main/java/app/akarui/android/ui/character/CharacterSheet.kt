@@ -29,27 +29,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.CharacterDetail
 import app.akarui.android.protocol.DrawingState
 import app.akarui.android.protocol.ReadingChoice
 import app.akarui.android.protocol.StrokePresentation
+import app.akarui.android.protocol.WordPresentation
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.CharacterCard
 import app.akarui.android.ui.components.DrawingPad
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.LinkButton
+import app.akarui.android.ui.components.MarkButtons
 import app.akarui.android.ui.components.MasteryStarsWithDescription
 import app.akarui.android.ui.components.ModelStroke
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.PrimaryButton
 import app.akarui.android.ui.components.StrokeCanvas
 import app.akarui.android.ui.components.StrokeScene
-import app.akarui.android.ui.components.WordRow
+import app.akarui.android.ui.components.Furigana
+import app.akarui.android.ui.components.JapaneseText
+import app.akarui.android.ui.components.SpeakerButton
 import app.akarui.android.ui.components.rememberStrokeOrderAnimation
 import app.akarui.android.ui.components.rememberStrokePaths
-import app.akarui.android.ui.exercises.SwitchRow
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -60,7 +64,8 @@ import kotlinx.coroutines.launch
 fun CharacterSheet(state: AppState, navigator: Navigator, symbol: String, onDismiss: () -> Unit) {
     var detail by remember(symbol) { mutableStateOf<CharacterDetail?>(null) }
 
-    LaunchedEffect(symbol) {
+    val progress by state.progressVersion.collectAsStateWithLifecycle()
+    LaunchedEffect(symbol, progress) {
         detail = state.attempt("Opening $symbol") { state.engine.send("character", arguments("symbol" to symbol), CharacterDetail.serializer()) }
     }
 
@@ -91,7 +96,8 @@ private fun CharacterDetailContent(state: AppState, navigator: Navigator, detail
         modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(Akarui.appearance.gap),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            detail.mark?.let { MarkButtons(state, it) }
             PrimaryButton("Study it now", onClick = { navigator.startSession(listOf(detail.card.symbol)) })
         }
 
@@ -107,13 +113,9 @@ private fun CharacterDetailContent(state: AppState, navigator: Navigator, detail
         ReadingChoices(state, "On'yomi to show", "on", detail, detail.onReadingChoices, onChanged)
         ReadingChoices(state, "Kun'yomi to show", "kun", detail, detail.kunReadingChoices, onChanged)
 
-        if (detail.isIntroduced) {
-            RepeatSwitch(state, detail, onChanged)
-        }
-
         if (detail.words.isNotEmpty()) {
             Heading("Words")
-            detail.words.forEach { WordRow(it, speak) }
+            detail.words.forEach { WordWithMarks(state, it, speak) }
         }
 
         Heading("Practise writing")
@@ -133,26 +135,18 @@ private fun CharacterDetailContent(state: AppState, navigator: Navigator, detail
     }
 }
 
-/** "Repeat more often", for a character that has been met: only those are repeated at all. */
+/** A word in the kanji sheet is a target of its own, not an alias for the heading character. */
 @Composable
-private fun RepeatSwitch(state: AppState, detail: CharacterDetail, onChanged: (CharacterDetail) -> Unit) {
-    val scope = rememberCoroutineScope()
-
-    fun repeatMoreOften(isRepeated: Boolean) {
-        scope.launch {
-            state.attempt("Changing how often it is repeated") {
-                val changed = state.engine.send(
-                    "character.repeat-often",
-                    arguments("symbol" to detail.card.symbol, "isRepeated" to isRepeated),
-                    CharacterDetail.serializer(),
-                )
-                state.reloadAfterProgressChange()
-                changed
-            }?.let(onChanged)
+private fun WordWithMarks(state: AppState, word: WordPresentation, speak: ((String) -> Unit)?) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            if (word.segments.isEmpty()) JapaneseText(word.text, fontSize = 22.sp)
+            else Furigana(word.segments, fontSize = 22.sp, wraps = true)
+            MutedText(word.meaning)
         }
+        SpeakerButton(word.reading, speak)
+        word.mark?.let { MarkButtons(state, it, visibleName = word.text) }
     }
-
-    SwitchRow("Repeat more often", "For a difficult card: it comes back about twice as often", detail.isRepeatedOften, change = ::repeatMoreOften)
 }
 
 @Composable

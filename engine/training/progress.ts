@@ -122,7 +122,7 @@ function listDueEverydayWords(library: ContentLibrary, learner: Learner, now: nu
   return library.everydayWords.map(({ text }) => text).filter(text => {
     const progress = learner.getWordProgress(text);
 
-    return progress?.meaning ? isDue(progress.meaning, learner.getReviewPolicy([...text]), now) : false;
+    return progress?.meaning ? isDue(progress.meaning, learner.getReviewPolicy([...text], text), now) : false;
   });
 }
 

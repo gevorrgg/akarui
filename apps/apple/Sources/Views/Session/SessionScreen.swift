@@ -13,7 +13,11 @@ struct SessionScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SessionTopBar(progress: session?.feedback?.progress ?? session?.step?.progress, close: close)
+            SessionTopBar(
+                progress: session?.feedback?.progress ?? session?.step?.progress,
+                mark: session?.feedback?.mark ?? session?.step?.mark,
+                close: close
+            )
 
             if let session, let step = session.step {
                 FoldReader { fold in
@@ -114,10 +118,11 @@ struct SessionScreen: View {
 private struct SessionTopBar: View {
     @Environment(\.akarui) private var akarui
     let progress: StepProgress?
+    let mark: CardMark?
     let close: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Button(action: close) {
                 Image(systemName: "xmark")
                     .scaledFont(15, weight: .medium)
@@ -131,12 +136,17 @@ private struct SessionTopBar: View {
             .help("End the session (Esc)")
 
             if let progress {
-                ProgressLine(share: progress.share)
+                ProgressLine(share: progress.share).frame(minWidth: 24)
                 MutedText(progress.label, size: 13).monospacedDigit()
+                    .lineLimit(1)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .minimumScaleFactor(0.55)
+                    .layoutPriority(1)
                     .accessibilityIdentifier("Session progress")
             } else {
                 Spacer()
             }
+            if let mark { CardMarkButtons(mark: mark) }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -187,6 +197,9 @@ private struct StepContent: View {
             WordCard(word: word, speak: state.speakIfAvailable)
         } else if step.isQuestion {
             QuestionHost(step: step, session: session)
+            if let targets = session.feedback?.markedTargets, !targets.isEmpty {
+                ReviewedTargets(targets: targets)
+            }
         } else if step.isSummary, let summary = step.summary {
             SummaryView(summary: summary)
         } else {
@@ -247,7 +260,7 @@ private struct SummaryView: View {
                 Text(summary.accuracyText).font(.largeTitle.bold()).monospacedDigit()
                 Text(summary.title + " · " + summary.durationText).font(.headline)
             }
-            MutedText(summary.text).multilineTextAlignment(.center)
+            MutedText(summary.emptyText ?? summary.text).multilineTextAlignment(.center)
 
             SymbolGroup(title: "New", symbols: summary.newSymbols)
             WordGroup(title: "New words", words: summary.newWords)

@@ -69,16 +69,16 @@ public sealed class PracticeAndExamTests
 
             var library = await engine.SendAsync<PracticeLibrary>("quick.list");
             var draft = new PracticePins(library);
-            var difficult = draft.Available.First(choice => choice.Id == "difficult");
+            var difficult = draft.Available.First(choice => choice.Id == "difficult-characters");
             draft.Replace(3, difficult);
             draft.Replace(1, difficult);
             Assert.Equal("words", draft.Ids[1]);
-            draft.Move("difficult", 0);
-            Assert.Equal(new[] { "difficult", "characters", "words", "handwriting" }, draft.Ids);
+            draft.Move("difficult-characters", 0);
+            Assert.Equal(new[] { "difficult-characters", "characters", "words", "handwriting" }, draft.Ids);
             await engine.SendAsync("quick.save", new { ids = draft.Ids });
             draft.RestoreDefaults();
             Assert.Equal(library.Defaults, draft.Pinned);
-            Assert.Equal("difficult", (await engine.GetHomeAsync()).QuickPractice![0].Id);
+            Assert.Equal("difficult-characters", (await engine.GetHomeAsync()).QuickPractice![0].Id);
             var empty = await new StudySession(engine).StartAsync(focus: new SessionFocus(QuickId: "words"));
             Assert.True(empty.Summary?.IsEmpty);
 
@@ -99,7 +99,7 @@ public sealed class PracticeAndExamTests
 
         var (reopened, restored) = await EngineTestSetup.StartAsync(database, () => EngineTestSetup.ScenarioStart);
         using var connection = reopened;
-        Assert.Equal(new[] { "difficult", "characters", "words", "handwriting" }, restored.QuickPractice!.Select(pin => pin.Id));
+        Assert.Equal(new[] { "difficult-characters", "characters", "words", "handwriting" }, restored.QuickPractice!.Select(pin => pin.Id));
         var reset = await reopened.SendAsync<PracticeLibrary>("quick.save", new { reset = true });
         Assert.Equal(home.QuickPractice, reset.Pinned);
     }
@@ -177,6 +177,7 @@ public sealed class PracticeAndExamTests
         var request = new ExamRequest("hiragana", 5, "all", "", "matching", 1);
         var step = await session.StartAsync(focus: new SessionFocus(Exam: request));
         Assert.True(step.IsExam);
+        Assert.Null(step.Mark);
         var board = new PairingSelections(step.IsExam);
         var pairs = Assert.IsType<PairingQuestion>(step.Question).Pairs;
         Assert.True(board.TryPair(pairs[0].Id, pairs[1].Id, pairs[1].Right));
@@ -189,6 +190,12 @@ public sealed class PracticeAndExamTests
 
         var feedback = await session.AnswerAsync(board.Answer());
         Assert.False(feedback.IsPassed);
+        Assert.Null(feedback.Mark);
+        var targets = Assert.IsAssignableFrom<IReadOnlyList<MarkedTarget>>(feedback.MarkedTargets);
+        Assert.Equal(pairs.Select(pair => pair.Symbol).Order(), targets.Select(target => target.Text).Order());
+        await new MarkEditor(engine, targets[0].Mark).ToggleSavedAsync();
+        var saved = await engine.SendAsync<CardCollection>("collections", new { kind = "character", filter = "saved" });
+        Assert.Equal(targets[0].Text, Assert.Single(saved.Entries).Text);
         var result = (await session.ContinueAsync()).Summary!.Exam!;
         Assert.Equal(0, result.RightCount);
         Assert.Equal(2, result.Mistakes.Count);
@@ -228,7 +235,9 @@ public sealed class PracticeAndExamTests
                 Assert.True(step.IsExam);
                 Assert.False(step.IsRetry);
                 now += 2000;
-                await session.GiveUpAsync();
+                Assert.Null(step.Mark);
+                var checkedAnswer = await session.GiveUpAsync();
+                Assert.NotNull(checkedAnswer.Mark);
                 step = await session.ContinueAsync();
             }
 

@@ -24,6 +24,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -101,6 +103,20 @@ internal class CardFilters(initial: CardQuery = InitialQuery) {
  */
 @Composable
 internal fun CardsScreen(state: AppState, navigator: Navigator, cache: LibraryCache) {
+    var collections by rememberSaveable { mutableStateOf(false) }
+    val pages = rememberSaveableStateHolder()
+    pages.SaveableStateProvider(collections) {
+        if (collections) {
+            CollectionBrowser(state, navigator) { collections = false }
+        } else {
+            CharacterLibrary(state, navigator, cache) { collections = true }
+        }
+    }
+}
+
+/** Collection searches are independent of this shelf, including its exam scope and scroll. */
+@Composable
+private fun CharacterLibrary(state: AppState, navigator: Navigator, cache: LibraryCache, openCollections: () -> Unit) {
     val script = state.libraryScript
     var query by cache.cardFilters.query
     var typedSearch by cache.cardFilters.typedSearch
@@ -149,7 +165,7 @@ internal fun CardsScreen(state: AppState, navigator: Navigator, cache: LibraryCa
         val current = shown?.takeIf { page ->
             shelf == CardShelf(page.script, page.level, page.filter, page.search) && query.search == shelf.search
         }
-        CardsHeader(state, navigator, shelf, current?.tiles?.isNotEmpty() == true, typedSearch) { typedSearch = it }
+        CardsHeader(state, navigator, shelf, current?.tiles?.isNotEmpty() == true, typedSearch, openCollections) { typedSearch = it }
 
         val levels = shown?.levels.orEmpty()
         val chooseScript: (String) -> Unit = { chosen -> change(LibraryScripts, script, chosen) { state.libraryScript = chosen } }

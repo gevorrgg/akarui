@@ -325,6 +325,7 @@ data class SessionSummary(
     val missedWords: List<String> = emptyList(),
     val isQuick: Boolean = false,
     val exam: ExamRecord? = null,
+    val emptyText: String = "",
 )
 
 /** What comes next in a session: a new character or word, a question, the summary, or nothing. */
@@ -346,6 +347,7 @@ data class SessionStep(
     val drawing: QuestionDrawing? = null,
     val speakNow: String? = null,
     val summary: SessionSummary? = null,
+    val mark: MarkState? = null,
 ) {
     val isIntroduction: Boolean get() = kind == "introduction"
     val isWordIntroduction: Boolean get() = kind == "word-introduction"
@@ -378,6 +380,8 @@ data class Feedback(
     val soundEffect: String? = null,
     val evaluation: Evaluation,
     val progress: StepProgress,
+    val mark: MarkState? = null,
+    val markedTargets: List<MarkedTarget> = emptyList(),
 )
 
 // Drawing

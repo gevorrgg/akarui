@@ -12,7 +12,8 @@ struct PracticePin: Codable, Hashable, Sendable, Identifiable {
         case "words": "text.book.closed"
         case "handwriting": "pencil.and.scribble"
         case "listening": "headphones"
-        case "difficult": "rectangle.stack.badge.minus"
+        case "difficult", "difficult-characters", "difficult-words": "flag"
+        case "saved-characters", "saved-words": "bookmark"
         default: "rectangle.on.rectangle"
         }
     }

@@ -122,14 +122,14 @@ function mergeWords(local: WordProgress[], others: WordProgress[]): WordProgress
   return [...merged.values()].sort((first, second) => compareText(first.text, second.text));
 }
 
-/** The choice made last; two made at the same moment keep the mark, whichever device merges. */
+/** The choice made last; simultaneous edits prefer removal, whichever device merges. */
 function mergeRepeatMarks(local: Record<string, RepeatMark>, other: Record<string, RepeatMark>): Record<string, RepeatMark> {
   const merged = { ...local };
 
   for (const [symbol, mark] of Object.entries(other)) {
     const existing = merged[symbol];
     const isNewer = !existing || mark.changedAt > existing.changedAt;
-    const winsTie = existing?.changedAt === mark.changedAt && mark.isMarked;
+    const winsTie = existing?.changedAt === mark.changedAt && !mark.isMarked;
 
     if (isNewer || winsTie) {
       merged[symbol] = mark;
@@ -195,6 +195,10 @@ function mergeGeneral(local: GeneralData, other: GeneralData): GeneralData {
     preferredReadings: fillIn(local.preferredReadings, other.preferredReadings),
     ...mergeCollections(local, other),
     repeatMarks: mergeRepeatMarks(local.repeatMarks, other.repeatMarks),
+    ...(local.wordRepeatMarks || other.wordRepeatMarks
+      ? { wordRepeatMarks: mergeRepeatMarks(local.wordRepeatMarks ?? {}, other.wordRepeatMarks ?? {}) } : {}),
+    ...(local.savedMarks || other.savedMarks
+      ? { savedMarks: mergeRepeatMarks(local.savedMarks ?? {}, other.savedMarks ?? {}) } : {}),
   };
 }
 

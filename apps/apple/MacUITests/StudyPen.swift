@@ -17,13 +17,13 @@ struct StudyPen {
         models = try JSONDecoder().decode(KanaFile.self, from: Data(contentsOf: file))
     }
 
-    func write(_ symbol: String, on pad: XCUIElement) throws {
+    func write(_ symbol: String, on pad: XCUIElement, maximumStrokes: Int = .max) throws {
         func coordinate(_ point: CGPoint) -> XCUICoordinate {
             pad.coordinate(withNormalizedOffset: CGVector(dx: point.x / 109, dy: point.y / 109))
         }
 
         let strokes = try XCTUnwrap(models.strokes[symbol])
-        for stroke in strokes {
+        for stroke in strokes.prefix(maximumStrokes) {
             let path = SvgPath.parse(stroke)
             let start = path.trimmedPath(from: 0, to: 0.01).cgPath.currentPoint
             let end = path.cgPath.currentPoint

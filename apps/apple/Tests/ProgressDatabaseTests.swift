@@ -77,6 +77,30 @@ final class ProgressDatabaseTests: XCTestCase {
         XCTAssertEqual(file["reviews"]?.arrayValue.count, 2)
     }
 
+    /// Unlike a failed answer, a failed mark can be rolled back while the exact session
+    /// and drawing remain live in JavaScriptCore.
+    func testFailedMarkLeavesTheOpenQuestionUsable() async throws {
+        let database = try ProgressDatabase.open(at: fileUrl)
+        let engine = try await EngineConnection.start(progress: database, hasAudio: false)
+        let intro = try await engine.send("session.start", as: SessionStep.self)
+        let question = try await engine.send("session.continue", as: SessionStep.self)
+        let mark = try XCTUnwrap(question.mark)
+        XCTAssertEqual(intro.mark, mark)
+        XCTAssertTrue(question.isQuestion)
+        try executeSQL("CREATE TRIGGER deny_mark BEFORE INSERT ON general BEGIN SELECT RAISE(ABORT, 'Cannot write'); END;")
+        do {
+            _ = try await engine.send("marks.set", ["id": .string(mark.id), "field": "saved", "value": true])
+            XCTFail("The write should have failed.")
+        } catch is DatabaseError {}
+        try executeSQL("DROP TRIGGER deny_mark;")
+        let lookup = try await engine.send("marks.get", ["id": .string(mark.id)], as: MarkLookup.self)
+        XCTAssertEqual(lookup.mark, mark)
+        let feedback = try await engine.send("session.answer", [
+            "answer": .null, "hasGivenUp": true, "milliseconds": 800
+        ], as: Feedback.self)
+        XCTAssertEqual(feedback.mark, mark, "Recovery must not discard the active question.")
+    }
+
     func testAFailedSaveRequiresASuccessfulReloadBeforeAnotherRequest() async throws {
         let database = try ProgressDatabase.open(at: fileUrl)
         let engine = try await EngineConnection.start(progress: database, hasAudio: true)

@@ -37,7 +37,7 @@ struct ExercisesHome: View {
     private var startList: some View {
         Form {
             SessionTypesSection(profiles: loaded.profiles)
-            DifficultCardsSection(repeats: loaded.repeats)
+            DifficultCardsSection()
             FavoritesSection(favorites: likedExercises, sessionType: activeSessionType, prefer: prefer)
             LibrarySection(categories: categoriesWithExercises, exerciseCount: { exercises(in: $0).count })
         }
@@ -57,7 +57,7 @@ struct ExercisesHome: View {
                 prefer: prefer
             )
         case .difficultCards:
-            DifficultCardsPage(repeats: loaded.repeats)
+            DifficultCardsPage()
         case .settings:
             ExerciseSettingsPage(loaded: loaded, exercises: exercises)
         case .characters(let id):

@@ -48,6 +48,29 @@ final class WidgetDeckTests: XCTestCase {
         XCTAssertNil(try fixture.card(source: "difficult").symbol)
     }
 
+    func testWordDecksKeepWholeWordsAndNeverFallBackToSameSpellingCharacters() throws {
+        let fixture = try makeFixture()
+        let saved = WidgetDeckSource(id: "saved-words", name: "Saved Words", symbols: ["美しい", "水"], words: true)
+        let difficult = WidgetDeckSource(id: "difficult-words", name: "Difficult Words", symbols: ["水"], words: true)
+        let words: [String: WidgetCatalogue.Answer] = [
+            "美しい": .init(reading: "うつくしい", meaning: "beautiful"),
+            "水": .init(reading: "みず", meaning: "water")
+        ]
+        let snapshot = WidgetDeckSnapshot(version: 1, sources: [saved, difficult], wordCards: words)
+        XCTAssertTrue(try fixture.store.publish(snapshot))
+        let face = try fixture.card(source: saved.id)
+        XCTAssertEqual(face.symbol, "美しい")
+        XCTAssertTrue(face.meaning.isEmpty)
+        XCTAssertEqual(try fixture.card(.toggle, source: saved.id).reading, "うつくしい")
+        XCTAssertEqual(try fixture.card(.next, source: saved.id).symbol, "水")
+        XCTAssertFalse(try fixture.card(source: saved.id).revealed)
+        XCTAssertEqual(try fixture.card(instance: "second", source: difficult.id, revealed: true).reading, "みず")
+        XCTAssertEqual(try fixture.card(source: saved.id).index, 1)
+        let incomplete = WidgetDeckSnapshot(version: 1, sources: [saved])
+        XCTAssertTrue(try fixture.store.publish(incomplete))
+        XCTAssertNil(try fixture.card(source: saved.id, revealed: true).symbol)
+    }
+
     func testHiddenAnswersAreAbsentFromTheTimelineAndArchive() throws {
         let fixture = try makeFixture()
         try fixture.publish(["水", "木"])

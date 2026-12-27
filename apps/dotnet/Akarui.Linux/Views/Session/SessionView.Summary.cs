@@ -23,9 +23,10 @@ public sealed partial class SessionView
 
         var column = Ui.Column(summary.IsQuick ? 8 : Theme.Gap);
 
-        if (!string.IsNullOrEmpty(summary.Text))
+        var message = summary.EmptyText ?? summary.Text;
+        if (!string.IsNullOrEmpty(message))
         {
-            column.Append(Ui.Centered(Ui.Muted(summary.Text, "body-large")));
+            column.Append(Ui.Centered(Ui.Muted(message, "body-large")));
         }
 
         if (!summary.IsEmpty)

@@ -30,11 +30,23 @@ public sealed partial class CardsView
 
     public override void HandleKey(KeyRoutedEventArgs args)
     {
+        if (stack.HandleKey(args))
+        {
+            return;
+        }
+
         var control = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control);
 
         if (args.Key == VirtualKey.F && control.HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down))
         {
-            searchField.FocusText();
+            if (collection is not null)
+            {
+                collection.FocusSearch();
+            }
+            else
+            {
+                searchField.FocusText();
+            }
             args.Handled = true;
         }
     }

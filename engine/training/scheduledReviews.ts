@@ -64,7 +64,7 @@ export function getNextReviewOf(learner: Learner, library: ContentLibrary, symbo
     if (script !== 'kanji' && !library.isKanaCourseWord(word.text)) {
       return [];
     }
-    return word.reading ? [getNextReviewTime(word.reading, learner.getReviewPolicy([...word.text]))] : [];
+    return word.reading ? [getNextReviewTime(word.reading, learner.getReviewPolicy([...word.text], word.text))] : [];
   });
   const times = [...characterTimes, ...wordTimes];
 

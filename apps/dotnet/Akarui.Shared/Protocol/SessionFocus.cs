@@ -13,7 +13,8 @@ public sealed record SessionFocus(
     IReadOnlyList<string>? Compare = null,
     ExamRequest? Exam = null,
     bool Retake = false,
-    bool ExamMistakes = false)
+    bool ExamMistakes = false,
+    string? Search = null)
 {
     /// <summary>The fields of "session.start" that say so; only those given are sent.</summary>
     public void AddTo(IDictionary<string, object?> request)
@@ -41,6 +42,10 @@ public sealed record SessionFocus(
         if (QuickId is not null)
         {
             request["quickId"] = QuickId;
+            if (!string.IsNullOrEmpty(Search))
+            {
+                request["search"] = Search;
+            }
         }
 
         if (Words is not null)

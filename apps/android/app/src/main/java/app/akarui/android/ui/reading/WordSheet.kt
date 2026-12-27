@@ -41,13 +41,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.CharacterDetail
+import app.akarui.android.protocol.MarkLookup
+import app.akarui.android.protocol.MarkState
 import app.akarui.android.protocol.arguments
 import app.akarui.android.reading.ReaderProfile
 import app.akarui.android.reading.ReadingPiece
 import app.akarui.android.reading.ReadingState
 import app.akarui.android.reading.ReadingVocabulary
+import app.akarui.android.ui.components.LinkButton
+import app.akarui.android.ui.components.MarkButtons
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
@@ -66,8 +71,17 @@ internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPie
     val scope = rememberCoroutineScope()
 
     var available by remember(piece) { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(piece) {
+    var wordMark by remember(piece) { mutableStateOf<MarkState?>(null) }
+    val progress by state.progressVersion.collectAsStateWithLifecycle()
+    LaunchedEffect(piece, progress) {
         piece.vocabularyId?.let { id -> word = reading.library?.vocabulary(id) }
+        // A conjugated surface or one of its kanji is not the dictionary headword.
+        wordMark = word?.let { entry ->
+            state.attempt("Looking up the word's marks") {
+                val lookup = arguments("kind" to "word", "text" to entry.lemma, "reading" to entry.reading)
+                state.engine.send("marks.get", lookup, MarkLookup.serializer()).mark
+            }
+        }
         val forms = listOfNotNull(word?.lemma, piece.text).distinct()
         available = state.attempt("Looking up this word") { state.practiceWords(forms) }.orEmpty()
 
@@ -94,8 +108,13 @@ internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPie
             WordHeading(state, piece, word)
 
             word?.let { WordMeaning(it, writtenHere = piece.text) }
-            if (available.isNotEmpty()) {
-                app.akarui.android.ui.components.LinkButton("Practise this word", onClick = { practise(available.take(1)) })
+            if (available.isNotEmpty() || wordMark != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (available.isNotEmpty()) {
+                        LinkButton("Practise this word", onClick = { practise(available.take(1)) }, modifier = Modifier.weight(1f))
+                    }
+                    wordMark?.let { MarkButtons(state, it) }
+                }
             }
 
             for (symbol in piece.kanji) {
@@ -107,17 +126,10 @@ internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPie
                     toggleInMyList = { scope.launch { toggleInMyList(symbol) } },
                     open = { openCharacter(symbol) },
                 )
-                taughtKanji[symbol]?.takeIf { it.isIntroduced }?.let { card ->
-                    val label = if (card.isRepeatedOften) "Stop repeating $symbol more often" else "Repeat $symbol more often"
-                    app.akarui.android.ui.components.LinkButton(label, onClick = {
-                        scope.launch {
-                            state.attempt("Changing how often $symbol is repeated") {
-                                val request = arguments("symbol" to symbol, "isRepeated" to !card.isRepeatedOften)
-                                taughtKanji[symbol] = state.engine.send("character.repeat-often", request, CharacterDetail.serializer())
-                                state.reloadAfterProgressChange()
-                            }
-                        }
-                    })
+                taughtKanji[symbol]?.mark?.let { mark ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        MarkButtons(state, mark, visibleName = symbol)
+                    }
                 }
             }
 

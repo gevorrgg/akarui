@@ -99,4 +99,24 @@ class DeckCursorTest {
         assertEquals("ひ · day", WidgetAnswer("ひ", "day").text)
         assertEquals("", WidgetAnswer("", "").text)
     }
+
+    @Test fun wordsKeepTheirWholeSpellingAndNeverUseTheSameLookingCharacterAsAnAnswer() {
+        val characters = WidgetSource("saved-characters", "Characters", listOf("美", "日"))
+        val words = WidgetSource("saved-words", "Words", listOf("美しい", "日", "美"), words = true)
+        val decks = WidgetDecks(
+            1, listOf(words, characters),
+            cards = mapOf("日" to WidgetAnswer("ニチ", "sun"), "美" to WidgetAnswer("ビ", "beauty")),
+            wordCards = mapOf("日" to WidgetAnswer("ひ", "day"), "美しい" to WidgetAnswer("うつくしい", "beautiful")),
+        )
+        val saved = EngineJson.decodeFromString<WidgetDecks>(EngineJson.encodeToString(decks))
+        val wordCursor = DeckCursor(words.id).reconcile(words)
+        assertEquals("美しい", wordCursor.symbol)
+        assertEquals("ひ · day", saved.answersFor(words)["日"]?.text)
+        assertEquals("ニチ · sun", saved.answersFor(characters)["日"]?.text)
+        assertNull(saved.answersFor(words)["美"])
+        val last = wordCursor.act(words, DeckAction.BACK, wordCursor.symbol, 0)
+        assertEquals("美", last.symbol)
+        assertEquals("美しい", wordCursor.symbol)
+        assertEquals(0, DeckCursor(characters.id).reconcile(characters).position)
+    }
 }
