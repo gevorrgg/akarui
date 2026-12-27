@@ -2,7 +2,6 @@ package app.akarui.android.ui.session.questions
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import app.akarui.android.AppState
 import app.akarui.android.protocol.CardPresentation
@@ -56,14 +55,6 @@ fun QuestionHost(state: AppState, step: SessionStep, session: SessionController)
     val scope = rememberCoroutineScope()
     val question = step.question ?: return
     val context = QuestionContext(state, step, session.feedback) { answer -> scope.launch { session.answer(answer) } }
-
-    LaunchedEffect(step) {
-        val opensWithSpeech = question.opensWithSpeech == true
-
-        if (opensWithSpeech) {
-            question.speech?.let(state::speak)
-        }
-    }
 
     when (question) {
         is Question.Choice -> ChoiceQuestionView(context, question)

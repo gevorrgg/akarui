@@ -259,8 +259,8 @@ private fun DrawingTools(
         TextButton(onClick = onUndo, enabled = !isBusy && hasStrokes) { Text("Undo") }
         TextButton(onClick = onClear, enabled = !isBusy && hasStrokes) { Text("Clear") }
         if (drawing.allowsHints) TextButton(onClick = onHint, enabled = !isBusy) { Text("Hint") }
-        if (drawing.isFreehand) PrimaryButton("Check", onCheck, enabled = !isBusy && hasStrokes)
     }
+    if (drawing.isFreehand) PrimaryButton("Check", onCheck, enabled = !isBusy && hasStrokes)
 }
 
 /** Which strokes the pad shows: ghosts to trace, what was written, a hint, and the model once judged. */
@@ -296,10 +296,11 @@ private fun createScene(
     if (!isRevealed && drawing.allowsHints) hintIndex?.let { strokes.add(ModelStroke(it, colors.accent, Drawing.INK_WIDTH)) }
 
     val ink = written + listOf(liveStroke)
-    val showsDirection = drawing.allowsHints && drawing.showsDirection && !isRevealed && nextStrokeIndex != null
+    // Only tracing has a direction to follow. The cross on blank paper reveals no answer.
+    val showsDirection = drawing.isTraced && drawing.allowsHints && drawing.showsDirection && !isRevealed && nextStrokeIndex != null
 
     return StrokeScene(
-        showsGrid = drawing.allowsHints && drawing.showsGrid,
+        showsGrid = drawing.showsGrid,
         strokes = strokes,
         ink = ink,
         inkColor = inkColor,

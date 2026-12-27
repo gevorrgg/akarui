@@ -3,7 +3,7 @@ import AVFoundation
 /// Japanese pronunciation through the system's own voices (Kyoko, Otoya and the enhanced ones),
 /// which speak offline. Speed and repetitions follow the settings.
 ///
-/// The app also carries its own natural voices (RecordedSpeech), female and male: the chosen one says
+/// The Mac app also carries its own natural voices (RecordedSpeech), female and male: the chosen one says
 /// every phrase that it has recorded, and the device's voice says the rest. A device voice chosen in
 /// the settings says everything.
 @MainActor
@@ -12,7 +12,11 @@ final class JapaneseSpeech {
     private static let pauseBetweenRepetitions: TimeInterval = 0.45
 
     /// The natural voices in this build, by their value in the settings, sorted.
+    #if os(macOS)
     let recordedVoiceNames = RecordedSpeech.voicesInBundle()
+    #else
+    let recordedVoiceNames: [String] = []
+    #endif
 
     /// Each recorded voice is opened the first time it speaks, so that only the one in use is in memory.
     private var openedRecordedVoices: [String: RecordedSpeech] = [:]

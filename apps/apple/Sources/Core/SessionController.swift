@@ -80,13 +80,14 @@ final class SessionController {
             let judged = try await state.engine.send("session.answer", request, as: Feedback.self)
             feedback = judged
             state.playEffect(judged.soundEffect)
-            speakIfAutomatic(judged.speakNow)
+            if let speech = judged.speakNow { state.speak(speech) }
         } catch {
             failure = error.localizedDescription
         }
     }
 
     private func show(_ next: @escaping () async throws -> SessionStep) async {
+        guard !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
 
@@ -97,19 +98,11 @@ final class SessionController {
             failure = nil
             step = nextStep
             questionShownAt = Date()
-            speakIfAutomatic(nextStep.speakNow)
+            // Only the engine chooses what to pronounce. A listening prompt is required
+            // even with autoplay off; rebuilding a question view must never replay it.
+            if let speech = nextStep.speakNow { state.speak(speech) }
         } catch {
             failure = error.localizedDescription
         }
-    }
-
-    private func speakIfAutomatic(_ text: String?) {
-        let playsAutomatically = state.settings?.sound.playsAutomatically ?? false
-
-        guard let text, playsAutomatically else {
-            return
-        }
-
-        state.speak(text)
     }
 }

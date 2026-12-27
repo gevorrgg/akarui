@@ -1,6 +1,8 @@
 package app.akarui.android.ui.settings
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -222,7 +224,12 @@ private fun VoiceMenu(state: AppState, recordedVoices: List<Choice>, value: Json
 
     if (!state.speech.isAvailable) {
         QuietButton("Add a Japanese voice", onClick = {
-            context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            try {
+                context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: ActivityNotFoundException) {
+                // Some device vendors expose text-to-speech only inside their accessibility settings.
+                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
         })
         return
     }
@@ -234,7 +241,11 @@ private fun VoiceMenu(state: AppState, recordedVoices: List<Choice>, value: Json
     val defaultChoices = recordedVoicesInThisBuild.ifEmpty {
         recordedVoices.take(1).map { voice -> Choice(voice.value, "Best on this phone") }
     }
-    val chosenLabel = defaultChoices.firstOrNull { voice -> voice.value.jsonPrimitive.content == chosenName }?.label ?: chosenName
+    val installedVoices = state.speech.voiceNames
+    // A synced desktop voice or a removed device voice falls back locally. Leave the synced value alone.
+    val chosenLabel = defaultChoices.firstOrNull { voice -> voice.value.jsonPrimitive.content == chosenName }?.label
+        ?: chosenName.takeIf { it in installedVoices }
+        ?: "Best on this phone"
 
     Box {
         MenuButtonText(chosenLabel, open = { isOpen = true })
@@ -247,11 +258,11 @@ private fun VoiceMenu(state: AppState, recordedVoices: List<Choice>, value: Json
                 })
             }
 
-            if (defaultChoices.isNotEmpty() && state.speech.voiceNames.isNotEmpty()) {
+            if (defaultChoices.isNotEmpty() && installedVoices.isNotEmpty()) {
                 HorizontalDivider()
             }
 
-            for (name in state.speech.voiceNames) {
+            for (name in installedVoices) {
                 DropdownMenuItem(text = { Text(name) }, onClick = {
                     isOpen = false
                     change(JsonPrimitive(name))

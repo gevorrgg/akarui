@@ -1,11 +1,12 @@
 package app.akarui.android.ui.learn
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.ui.text.font.FontWeight
@@ -19,20 +20,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
+import app.akarui.android.protocol.ActivitySquares
 import app.akarui.android.protocol.HomeState
 import app.akarui.android.protocol.KanaToConfirm
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
-import app.akarui.android.ui.components.ActivitySquaresView
+import app.akarui.android.ui.components.Loaded
 import app.akarui.android.ui.components.JapaneseText
 import app.akarui.android.ui.components.LinkButton
 import app.akarui.android.ui.components.MutedText
-import app.akarui.android.ui.components.Page
+import app.akarui.android.ui.components.PageHeader
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.ShowLoaded
 import app.akarui.android.ui.components.Title
@@ -40,54 +46,107 @@ import app.akarui.android.ui.components.rememberLoaded
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
 
-/**
- * The home page has one main action: Start Learning. Around it, quietly: what is waiting today,
- * the next character, what was done today, and the last months of practice.
- */
+/** The header and course share one home request, including the current local-day streak. */
 @Composable
-fun LearnScreen(state: AppState, navigator: Navigator) {
+fun LearnScreen(
+    state: AppState,
+    navigator: Navigator,
+    openStudyDays: () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+) {
     val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
     val sessionTypesVersion by state.sessionTypesVersion.collectAsStateWithLifecycle()
     val settings by state.settings.collectAsStateWithLifecycle()
-    val home = rememberLoaded(progressVersion, sessionTypesVersion, settings) { state.home() }
+    val home by rememberLoaded(progressVersion, sessionTypesVersion, settings) { state.home() }
 
-    ShowLoaded(home.value) { shownHome ->
-        Home(state, navigator, shownHome)
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(
+            title = "Learn",
+            leading = { (home as? Loaded.Ready<HomeState>)?.value?.let { StreakButton(it.activity, openStudyDays) } },
+            actions = actions,
+        )
+        Box(Modifier.weight(1f)) {
+            ShowLoaded(home) { shownHome -> Home(state, navigator, shownHome) }
+        }
+    }
+}
+
+/** Keep the count legible on all palettes and describe its meaning to TalkBack. */
+@Composable
+private fun StreakButton(activity: ActivitySquares, openStudyDays: () -> Unit) {
+    val colors = Akarui.colors
+    val flame = when {
+        activity.streakDays == 0 -> colors.muted
+        colors.isDark -> Color(0xFFFFA447)
+        else -> Color(0xFFCF5700)
+    }
+    TextButton(
+        onClick = openStudyDays,
+        modifier = Modifier.testTag("Study streak").semantics { contentDescription = "Study Days, ${activity.streakText}" },
+        contentPadding = PaddingValues(horizontal = 8.dp),
+    ) {
+        Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, tint = flame)
+        Spacer(Modifier.width(4.dp))
+        Text(activity.streakDays.toString(), color = colors.ink, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Compact the course before resorting to scrolling. Large text and short windows can still scroll. */
+@Composable
+private fun Home(state: AppState, navigator: Navigator, home: HomeState) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val sideBySide = maxWidth >= 610.dp && maxHeight < 500.dp
+        val compact = maxHeight < 630.dp || Akarui.appearance.isCompact
+        val spacing = if (compact) 8.dp else 16.dp
+        val content = Modifier.widthIn(max = if (sideBySide) 900.dp else 554.dp)
+            .fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = spacing)
+        if (sideBySide) {
+            Row(content, horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Course(state, navigator, home, compact) }
+                Box(Modifier.weight(1f)) { Practice(state, navigator, home, compact) }
+            }
+        } else {
+            Column(content, verticalArrangement = Arrangement.spacedBy(spacing)) {
+                Course(state, navigator, home, compact)
+                Practice(state, navigator, home, compact)
+            }
+        }
     }
 }
 
 @Composable
-private fun Home(state: AppState, navigator: Navigator, home: HomeState) {
-    Page {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (home.nextSymbol.isNotEmpty()) JapaneseText(home.nextSymbol, fontSize = 76.sp)
-
-            Title(home.lessonName.ifEmpty { home.workText }, textAlign = TextAlign.Center)
-            if (home.lessonPreview.isNotEmpty()) JapaneseText(home.lessonPreview, fontSize = 23.sp)
-            if (home.lessonName.isNotEmpty()) ProgressLine(home.lessonProgress)
-            MutedText(home.sessionText.ifEmpty { home.workText }, textAlign = TextAlign.Center)
-            if (home.hasReachedLimit) MutedText(home.limitText, textAlign = TextAlign.Center)
-            Button(onClick = { navigator.startSession() }) {
-                Text(
-                    if (home.hasStarted) "Continue Learning" else "Start Learning",
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            home.kanaToConfirm?.let { kana -> KnownAlphabetButton(state, kana) }
+private fun Course(state: AppState, navigator: Navigator, home: HomeState, compact: Boolean) {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 8.dp),
+    ) {
+        if (home.nextSymbol.isNotEmpty()) JapaneseText(home.nextSymbol, fontSize = if (compact) 50.sp else 72.sp)
+        Title(home.lessonName.ifEmpty { home.workText }, textAlign = TextAlign.Center)
+        if (home.lessonPreview.isNotEmpty()) JapaneseText(home.lessonPreview, fontSize = if (compact) 19.sp else 23.sp)
+        if (home.lessonName.isNotEmpty()) ProgressLine(home.lessonProgress)
+        MutedText(home.sessionText.ifEmpty { home.workText }, textAlign = TextAlign.Center)
+        if (home.hasReachedLimit) MutedText(home.limitText, textAlign = TextAlign.Center)
+        Button(onClick = { navigator.startSession() }) {
+            Text(
+                if (home.hasStarted) "Continue Learning" else "Start Learning",
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
         }
+        home.kanaToConfirm?.let { kana -> KnownAlphabetButton(state, kana) }
+    }
+}
 
-        QuickPractice(state, home.quickPractice, navigator)
-
-        Heading(if (home.goalProgress >= 1.0) "Today’s goal reached" else "Today")
-        if (home.goalText.isNotEmpty()) {
+@Composable
+private fun Practice(state: AppState, navigator: Navigator, home: HomeState, compact: Boolean) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
+        QuickPractice(state, home.quickPractice, navigator, compact)
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Heading("Today", Modifier.weight(1f))
             MutedText(home.goalText)
-            ProgressLine(home.goalProgress)
         }
-        if (home.today.text.isNotEmpty()) MutedText(home.today.text.removePrefix("Today: "))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            ActivitySquaresView(home.activity.copy(streakText = home.streakText.ifEmpty { home.activity.streakText }))
-        }
+        ProgressLine(home.goalProgress)
     }
 }
 

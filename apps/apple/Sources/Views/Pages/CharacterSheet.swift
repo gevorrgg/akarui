@@ -18,6 +18,8 @@ struct CharacterSheet: View {
                 content
                     .softWindowTop()
                     .navigationTitle(symbol)
+                    // Replacing the native back button disables iOS edge-swipe navigation.
+                    #if os(macOS)
                     .navigationBarBackButtonHidden(true)
                     .toolbar {
                         ToolbarItem(placement: .navigation) {
@@ -30,6 +32,7 @@ struct CharacterSheet: View {
                             .help("Back (⌘[)")
                         }
                     }
+                    #endif
             } else {
                 NavigationStack {
                     content

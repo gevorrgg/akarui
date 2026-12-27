@@ -23,8 +23,10 @@ function writeBothWays(app: HarnessApp, symbol: string): void {
   const guided = app.call('session.continue');
   expect(guided).toMatchObject({
     introductionCheck: 'guided', question: { kind: 'drawing', symbol, guidance: 'trace' },
-    drawing: { mode: 'each-stroke', isTraced: true }, progress: { label: 'Guided writing', answeredCount: 0 },
+    drawing: { mode: 'each-stroke', isTraced: true }, speakNow: null,
   });
+  const { answeredCount, totalCount } = guided.progress;
+  expect(guided.progress.label).toBe(`${answeredCount} / ${totalCount}`);
   const before = structuredClone(app.saved);
   const model = app.call('drawing.start');
   expect(model).toMatchObject({ symbol, mode: 'each-stroke', isTraced: true });
@@ -37,44 +39,76 @@ function writeBothWays(app: HarnessApp, symbol: string): void {
     completed = verdict.finishedDrawing;
   }
 
-  expect(app.call('session.answer', { answer: completed, milliseconds: 12000 })).toMatchObject({ isPassed: true, progress: guided.progress });
+  expect(app.call('session.answer', { answer: completed, milliseconds: 12000 })).toMatchObject({
+    isPassed: true, speakNow: null, progress: { answeredCount: answeredCount + 1, totalCount },
+  });
   const independent = app.call('session.continue');
   expect(independent).toMatchObject({
     introductionCheck: 'independent', question: { kind: 'drawing', symbol, guidance: 'none' },
-    drawing: { mode: 'when-finished', isTraced: false }, progress: { label: 'Write from memory', answeredCount: 0 },
+    drawing: { mode: 'when-finished', isTraced: false }, speakNow: null,
+    progress: { answeredCount: answeredCount + 1, totalCount },
   });
   expect(app.call('drawing.start')).toMatchObject({
-    symbol, mode: 'when-finished', isTraced: false, showsGrid: false, showsDirection: false, allowsHints: false,
+    symbol, mode: 'when-finished', isTraced: false, showsGrid: true, showsDirection: false,
   });
-  expect(app.call('drawing.hint').hintStrokeIndex).toBeNull();
+  expect(app.call('drawing.hint', { freehandStrokeCount: 0 }).hintStrokeIndex).toBe(0);
+  app.call('drawing.restart');
   expect(app.send('drawing.stroke', { points: model.strokes.points[0] }).ok).toBe(false);
   const { drawing } = app.call('drawing.check', { strokes: model.strokes.points });
   const feedback = app.call('session.answer', { answer: drawing, milliseconds: 14000 });
-  expect(feedback).toMatchObject({ isPassed: true, progress: independent.progress });
+  expect(feedback).toMatchObject({
+    isPassed: true, speakNow: independent.question.speech, progress: { answeredCount: answeredCount + 2, totalCount },
+  });
   expect(structuredClone(app.saved)).toEqual(before);
 }
 
 describe('the ungraded introduction round', () => {
+  it('does not pronounce a failed independent drawing, even if the model is available', () => {
+    const app = openApp();
+    app.call('session.start', { symbols: ['四'] });
+    answerCorrectly(app, app.call('session.continue'));
+    const independent = app.call('session.continue');
+    expect(independent.introductionCheck).toBe('independent');
+    const miss = app.call('session.answer', { hasGivenUp: true });
+    expect(miss).toMatchObject({ isPassed: false, speakNow: null, progress: { answeredCount: 3 } });
+    expect(app.call('session.continue')).toMatchObject({ introductionCheck: 'single', speakNow: null });
+  });
+
+  it('respects hidden grid and muted pronunciation on a successful independent attempt', () => {
+    const app = openApp();
+    app.call('settings.change', { group: 'sound', key: 'playsAutomatically', value: false });
+    app.call('settings.change', { group: 'drawing', key: 'showsGrid', value: false });
+    expect(app.call('session.start', { symbols: ['あ'] }).speakNow).toBeNull();
+    answerCorrectly(app, app.call('session.continue'));
+    const independent = app.call('session.continue');
+    expect(app.call('drawing.start')).toMatchObject({ showsGrid: false, isTraced: false });
+    expect(answerCorrectly(app, independent).speakNow).toBeNull();
+  });
+
   it.each([
     { script: 'hiragana', symbols: [...'あいうえお'], exercise: 'kana-romaji' },
     { script: 'katakana', symbols: ['キャ', 'キュ', 'キョ'], exercise: 'kana-romaji' },
     { script: 'kanji', symbols: ['日', '月', '火'], exercise: 'kanji-meaning' },
-  ])('checks each $script card, mixes all of them once and starts ordinary practice at zero', ({ symbols, exercise }) => {
+  ])('checks each $script card, mixes all of them once and carries the counter into practice', ({ symbols, exercise }) => {
     const app = openApp();
     app.call('settings.change', { group: 'drawing', key: 'judging', value: 'each-stroke' });
     let step = app.call('session.start', { symbols, seed: 12 });
-    const initialProgress = step.progress;
-    const checkProgress = { ...initialProgress, label: 'Quick check' };
+    const { totalCount } = step.progress;
+    const progress = (answeredCount: number) => ({
+      answeredCount, totalCount, label: `${answeredCount} / ${totalCount}`, share: answeredCount / totalCount,
+    });
     const shown: string[] = [];
 
     for (const symbol of symbols) {
-      expect(step).toMatchObject({ kind: 'introduction', card: { symbol }, progress: initialProgress });
+      const completed = shown.length * 4;
+      expect(step).toMatchObject({ kind: 'introduction', card: { symbol }, progress: progress(completed) });
+      expect(step.speakNow).toBe(step.card.mainSound);
       expect(app.saved.characters.has(symbol)).toBe(false);
       shown.push(symbol);
       writeBothWays(app, symbol);
       const check = app.call('session.continue');
       expect(check).toMatchObject({
-        kind: 'question', introductionCheck: 'single', exercise: { id: exercise }, progress: checkProgress,
+        kind: 'question', introductionCheck: 'single', exercise: { id: exercise }, progress: progress(completed + 3), speakNow: null,
         question: { kind: 'choice', symbol, solution: symbol },
       });
       const labels = check.question.options.map((option: { symbol?: string }) => option.symbol);
@@ -82,16 +116,17 @@ describe('the ungraded introduction round', () => {
       expect(new Set(check.question.options.map((option: { label: string }) => option.label)).size).toBe(4);
       expect(labels.filter(Boolean).every((candidate: string) => shown.includes(candidate))).toBe(true);
       const before = structuredClone(app.saved);
-      expect(answerCorrectly(app, check).progress).toEqual(checkProgress);
+      expect(answerCorrectly(app, check)).toMatchObject({ speakNow: null, progress: progress(completed + 4) });
       step = app.call('session.continue');
       expect(structuredClone(app.saved)).toEqual(before);
     }
 
-    expect(step).toMatchObject({ kind: 'question', introductionCheck: 'mix', question: { kind: 'pairing' }, progress: checkProgress });
+    const beforeMix = shown.length * 4;
+    expect(step).toMatchObject({ kind: 'question', introductionCheck: 'mix', question: { kind: 'pairing' }, progress: progress(beforeMix) });
     expect(step.question.pairs.map((pair: { symbol: string }) => pair.symbol)).toEqual(shown);
-    expect(answerCorrectly(app, step).progress).toEqual(checkProgress);
+    expect(answerCorrectly(app, step)).toMatchObject({ speakNow: null, progress: progress(beforeMix + 1) });
     const ordinary = app.call('session.continue');
-    expect(ordinary).toMatchObject({ kind: 'question', progress: initialProgress });
+    expect(ordinary).toMatchObject({ kind: 'question', progress: progress(beforeMix + 1) });
     expect(ordinary.introductionCheck).toBeUndefined();
     expect(app.saved.reviews).toEqual([]);
     expect(app.call('home').today.answerCount).toBe(0);
@@ -100,7 +135,7 @@ describe('the ungraded introduction round', () => {
       expect(character.learnedAt).toBeNull();
     }
 
-    expect(answerCorrectly(app, ordinary).progress.answeredCount).toBe(1);
+    expect(answerCorrectly(app, ordinary).progress.answeredCount).toBe(beforeMix + 2);
     expect(app.call('session.close').kind).toBe('summary');
     expect(app.call('home').today.answerCount).toBe(1);
     expect(app.saved.reviews.length).toBeGreaterThan(0);
@@ -116,10 +151,10 @@ describe('the ungraded introduction round', () => {
     for (let miss = 0; miss < 2; miss++) {
       const wrong = check.question.options.find((option: { value: string }) => option.value !== check.question.solution);
       const feedback = app.call('session.answer', { answer: wrong.value, milliseconds: 2000 });
-      expect(feedback).toMatchObject({ isPassed: false, progress: { answeredCount: 0 } });
-      expect(app.call('session.continue')).toMatchObject({ kind: 'introduction', card: { symbol: 'あ' } });
+      expect(feedback).toMatchObject({ isPassed: false, speakNow: null, progress: { answeredCount: check.progress.answeredCount + 1 } });
+      expect(app.call('session.continue')).toMatchObject({ kind: 'introduction', card: { symbol: 'あ' }, speakNow: null });
       const retry = app.call('session.continue');
-      expect(retry).toMatchObject({ introductionCheck: 'single', isRetry: false, question: { symbol: 'あ' }, progress: check.progress });
+      expect(retry).toMatchObject({ introductionCheck: 'single', isRetry: false, question: { symbol: 'あ' }, progress: { answeredCount: check.progress.answeredCount + 2, totalCount: check.progress.totalCount + 2 } });
       check = retry;
       expect(structuredClone(app.saved)).toEqual(before);
     }

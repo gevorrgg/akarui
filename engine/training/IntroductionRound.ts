@@ -4,7 +4,7 @@ import { isPassed } from '../questions/evaluateAnswer.ts';
 import type { Evaluation } from '../questions/types.ts';
 import type { CardsToShow, CardStep } from './CardsToShow.ts';
 import { createIntroductionDrawing } from './introductionDrawing.ts';
-import { createIntroductionCheck, createIntroductionMix } from './introductionQuestions.ts';
+import { choosePairLabels, createIntroductionCheck, createIntroductionMix } from './introductionQuestions.ts';
 import type { ChosenQuestion } from './QuestionPicker.ts';
 import type { QuestionStep, SessionStep } from './Session.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
@@ -56,6 +56,24 @@ export class IntroductionRound {
 
   private get studying(): Character[] {
     return this.cards.introducedCharacters.filter(({ symbol }) => this.options.learner.getProgress(symbol)?.learnedAt === null);
+  }
+
+  /** Estimate only future checks, without generating distractors or advancing the random stream.
+   * Confirmed cards use the actual queue, so skipping a known card removes its remaining work. */
+  get pendingChecks(): number {
+    if (this.isFinished) return 0;
+
+    const participants = this.studying;
+    let count = this.pending.length;
+    for (const card of this.cards.unconfirmed) {
+      if (card.kind !== 'introduction') continue;
+      count += 1;
+      if (card.repeatsCheck) continue;
+      participants.push(card.character);
+      if (this.options.library.getStrokes(card.character.symbol).length) count += 2;
+    }
+
+    return count + (choosePairLabels(participants).size >= 2 ? 1 : 0);
   }
 
   /** Finish one character before touching the next card. A missed choice needs a reminder, not two more drawings. */

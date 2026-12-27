@@ -395,7 +395,7 @@ data class DrawingState(
     val showsDirection: Boolean,
     val canvasSize: String,
     val clearsAutomatically: Boolean,
-    /** The first independent attempt is made without a model or help. */
+    /** Exams have no hints; a blank independent attempt can request one explicitly. */
     val allowsHints: Boolean = true,
 ) {
     val isFreehand: Boolean get() = mode == "when-finished"

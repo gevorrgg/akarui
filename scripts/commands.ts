@@ -104,11 +104,13 @@ export function buildEngine(): void {
   runNpm('run', 'engine');
 }
 
-/**
- * Downloads the two natural voices and the reading library into content-packs/ (npm run packs), once:
- * files already there and intact are kept. Every app bundles them.
- */
-export function downloadContentPacks(): void {
+/** Only desktop builds need the recorded voices. Keep a mobile-only checkout lightweight. */
+export function downloadContentPacks(target: 'desktop' | 'mobile' = 'desktop'): void {
+  if (target === 'mobile') {
+    announce('Getting the reading library (only once: about 96 MB)');
+    runNpm('run', 'packs', '--', '--reading-only');
+    return;
+  }
   announce('Getting the voices and the reading library (only once: about 190 MB)');
   runNpm('run', 'packs');
 }

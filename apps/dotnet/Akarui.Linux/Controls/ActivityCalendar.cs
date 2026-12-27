@@ -95,7 +95,7 @@ public sealed class ActivityCalendar
             swatch.SetDrawFunc((_, context, _, _) =>
             {
                 theme.ActivityShade(shown).Use(context);
-                ActivitySquaresView.DrawRoundedSquare(context, 0, 0, 10, 2.5);
+                DrawRoundedSquare(context, 0, 0, 10, 2.5);
                 context.Fill();
             });
             key.Append(swatch);
@@ -208,14 +208,14 @@ public sealed class ActivityCalendar
                 var left = weekIndex * step;
                 var top = MonthRow + dayIndex * step;
                 theme.ActivityShade(day.Shade).Use(context);
-                ActivitySquaresView.DrawRoundedSquare(context, left, top, square, square * 0.25);
+                DrawRoundedSquare(context, left, top, square, square * 0.25);
                 context.Fill();
 
                 if (day.Key == chosenDay?.Key)
                 {
                     theme.Ink.WithAlpha(0.7).Use(context);
                     context.LineWidth = 1.5;
-                    ActivitySquaresView.DrawRoundedSquare(context, left, top, square, square * 0.25);
+                    DrawRoundedSquare(context, left, top, square, square * 0.25);
                     context.Stroke();
                 }
             }
@@ -259,5 +259,17 @@ public sealed class ActivityCalendar
         var period = periodName is null ? "" : $" in {periodName}";
 
         return $"{studiedDays} {dayWord} of study, {answers.ToString("N0", CultureInfo.InvariantCulture)} {answerWord}{period} · {activity.StreakText}";
+    }
+
+    private static void DrawRoundedSquare(Cairo.Context context, double left, double top, double size, double radius)
+    {
+        var right = left + size;
+        var bottom = top + size;
+        context.NewSubPath();
+        context.Arc(right - radius, top + radius, radius, -Math.PI / 2, 0);
+        context.Arc(right - radius, bottom - radius, radius, 0, Math.PI / 2);
+        context.Arc(left + radius, bottom - radius, radius, Math.PI / 2, Math.PI);
+        context.Arc(left + radius, top + radius, radius, Math.PI, 3 * Math.PI / 2);
+        context.ClosePath();
     }
 }

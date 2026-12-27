@@ -2,7 +2,9 @@ package app.akarui.android.audio
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertEquals
+import app.akarui.android.TestLearner
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,22 +14,38 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * The natural voices on Android: both are found in the APK, and each voice's clips decode to the length
- * the index gives, with sound in them. The decoded samples are also written to the app's files
- * (speech-check/<voice>), so that they can be compared with the recording the pack was made from.
+ * Shipping APKs rely on device speech. Keep decoder checks available for builds explicitly
+ * supplied with test recordings, without bundling the pack into ordinary APKs.
  */
 @RunWith(AndroidJUnit4::class)
 class RecordedSpeechTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun bothVoicesAreInTheApp() {
-        assertEquals(listOf("female", "male"), RecordedSpeech.voicesInApp(context))
+    fun noRecordedVoicesOrIndexesAreInTheApp() {
+        assertTrue(context.assets.list("speech").isNullOrEmpty())
+        assertTrue(RecordedSpeech.voicesInApp(context).isEmpty())
+    }
+
+    @Test
+    fun lateVoiceAvailabilityEnablesListeningWithoutTeachingAnything() {
+        TestLearner().use { learner ->
+            runBlocking {
+                for (available in listOf(false, true, false)) {
+                    learner.state.updateAudioAvailability(available)
+                    val home = learner.state.home()
+                    check(home.quickPractice.single { it.id == "listening" }.available == available)
+                    check(!home.hasStarted)
+                }
+            }
+        }
     }
 
     @Test
     fun clipsOfEachVoiceDecodeToTheirLengthWithSound() {
-        for (voice in RecordedSpeech.voicesInApp(context)) {
+        val voices = RecordedSpeech.voicesInApp(context)
+        assumeTrue("Optional recordings are not installed", voices.isNotEmpty())
+        for (voice in voices) {
             checkClips(voice)
         }
     }
@@ -38,6 +56,7 @@ class RecordedSpeechTest {
      */
     @Test
     fun aVoiceStillSpeaksAfterAGarbageCollection() {
+        assumeTrue("Optional recording is not installed", "female" in RecordedSpeech.voicesInApp(context))
         val speech = RecordedSpeech.open(context, "female")
         assertNotNull(speech)
 

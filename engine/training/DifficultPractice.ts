@@ -38,6 +38,7 @@ export class DifficultPractice {
 
   private get current() { return this.rounds.at(-1)!; }
   get script() { return this.current.script; }
+  get pendingIntroductions() { return this.current.pendingIntroductions; }
   get isKanaLessonBlockedByLimit() { return this.current.isKanaLessonBlockedByLimit; }
   get results() { return this.rounds.flatMap(round => round.results); }
   get introducedCharacters() { return this.rounds.flatMap(round => round.introducedCharacters); }

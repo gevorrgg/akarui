@@ -12,6 +12,9 @@ export class SessionScope {
   private readonly options: TrainingOptions;
   /** Kanji the learner put on their list. They are studied in ordinary sessions whatever their level, and come first. */
   private readonly chosenSymbols: Set<string>;
+  /** Keep these kanji in the vocabulary pool, but don't fill spare questions with them. */
+  private readonly knownBeforeStudy = new Set<string>();
+  private readonly skippedHere = new Set<string>();
   /** An explicit lesson uses its own script without changing what the learner normally studies. */
   readonly script: Script;
   /** The characters the learner has met and this session may ask about. */
@@ -27,6 +30,32 @@ export class SessionScope {
     const isOrdinaryKanji = this.script === 'kanji' && onlySymbols === undefined && onlyLevel === undefined && options.profile.source !== 'custom';
     this.chosenSymbols = new Set(isOrdinaryKanji ? listChosenSymbols(learner) : []);
     this.pool = new Set(this.listKnownCharacters());
+
+    const hasRequestedExercises = Object.values(options.profile.exactQuestionCounts).some(count => count > 0);
+    if (isOrdinaryKanji && options.profile.source === 'new-and-known' && !options.includesExtraExercises && !hasRequestedExercises) {
+      // Marking a card known seeds its memories without an exercise. This also recognises
+      // older saves, even if a word has since supplied evidence for some of the skills.
+      for (const { symbol } of this.pool) {
+        const memories = Object.values(learner.getProgress(symbol)?.memories ?? {});
+        if (memories.some(memory => memory.lastExerciseId === '')) this.knownBeforeStudy.add(symbol);
+      }
+    }
+  }
+
+  /** A mark on the current card takes effect even inside a manually chosen lesson. */
+  skipCharacter(symbol: string): void {
+    this.skippedHere.add(symbol);
+  }
+
+  /** Reserve standalone practice for due or missed skills, unless explicitly requested.
+   * Knowing the character says nothing about a word containing it. */
+  canReviewCharacter({ symbol }: Character, skill: Skill): boolean {
+    if (this.skippedHere.has(symbol)) return false;
+    if (!this.knownBeforeStudy.has(symbol)) return true;
+
+    const { learner, getNow = Date.now } = this.options;
+    return learner.isRepeatedMoreOften(symbol) || !learner.getMemory(symbol, skill)?.wasLastAnswerCorrect
+      || learner.isSkillDue(symbol, skill, getNow());
   }
 
   get levels(): KanjiLevel[] {

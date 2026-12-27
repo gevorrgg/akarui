@@ -33,8 +33,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
 import app.akarui.android.protocol.SessionStep
 import app.akarui.android.protocol.SessionFocus
+import app.akarui.android.protocol.StepProgress
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.CharacterCard
@@ -56,6 +61,7 @@ import app.akarui.android.ui.components.Title
 import app.akarui.android.ui.components.WordCard
 import app.akarui.android.ui.session.questions.QuestionHost
 import app.akarui.android.ui.theme.Akarui
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val ContentWidth = 680.dp
@@ -68,34 +74,38 @@ private val ContentWidth = 680.dp
 fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<String>?, focus: SessionFocus? = null) {
     val session = remember { SessionController(state) }
     val scope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { session.start(onlySymbols, focus) }
     DisposableEffect(Unit) { onDispose { session.stop() } }
 
-    fun close() {
+    fun close(returnToSource: Boolean = false) {
+        if (closing) return
+        closing = true
         scope.launch {
-            val summary = session.close()
-
-            if (summary == null) {
+            // Let any in-flight answer finish saving; a quick Back during loading must not be lost.
+            snapshotFlow { session.isBusy }.first { busy -> !busy }
+            if (session.step?.isSummary == true || session.close(showSummary = !returnToSource) == null) {
                 navigator.finishSession()
+            } else {
+                closing = false
             }
         }
     }
 
-    // Back ends the session the same way as the close button, so the engine can still sum it up;
-    // on a summary it goes back to the page the session came from.
-    BackHandler {
-        if (session.step?.isSummary == true) navigator.finishSession() else close()
-    }
+    // System Back returns to the launching page, but still lets the engine save the session.
+    // The explicit close button can show the usual early-finish summary instead.
+    BackHandler { close(returnToSource = true) }
 
     val fold = currentFold()
     val step = session.step
+    val progress = session.feedback?.progress ?: step?.progress
 
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         val answerMaxHeight = maxHeight * 0.55f
         when {
             step == null -> Column(Modifier.fillMaxSize()) {
-                TopBar(null, onClose = ::close)
+                TopBar(null, onClose = { close() })
                 CenteredMessage(session.failure ?: "Getting ready…")
             }
 
@@ -106,7 +116,7 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
                 modifier = Modifier.fillMaxSize(),
                 first = {
                     Column(Modifier.fillMaxSize()) {
-                        TopBar(step, onClose = { if (step.isSummary) navigator.finishSession() else close() })
+                        TopBar(progress, onClose = { close() })
                         StepArea(state, navigator, session, step, Modifier.weight(1f))
                     }
                 },
@@ -120,7 +130,7 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
             )
 
             else -> Column(Modifier.fillMaxSize()) {
-                TopBar(step, onClose = { if (step.isSummary) navigator.finishSession() else close() })
+                TopBar(progress, onClose = { close() })
                 StepArea(state, navigator, session, step, Modifier.weight(1f))
 
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -162,9 +172,7 @@ private fun StepArea(state: AppState, navigator: Navigator, session: SessionCont
 }
 
 @Composable
-private fun TopBar(step: SessionStep?, onClose: () -> Unit) {
-    val progress = step?.progress
-
+private fun TopBar(progress: StepProgress?, onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) {
             Icon(Icons.Outlined.Close, contentDescription = "End the session", tint = Akarui.colors.ink)

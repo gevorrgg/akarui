@@ -16,7 +16,7 @@ struct TypingQuestionView: View {
     var body: some View {
         PromptView(context: context, prompt: question.prompt)
 
-        VStack(spacing: 10) {
+        VStack(spacing: 16) {
             if !kanaPreview.isEmpty {
                 JapaneseText(kanaPreview, size: 28)
             }

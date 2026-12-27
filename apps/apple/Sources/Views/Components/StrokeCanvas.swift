@@ -71,6 +71,7 @@ struct StrokeCanvas: View {
         .background(shape.fill(akarui.colors.surface))
         .clipShape(shape)
         .overlay(shape.strokeBorder(akarui.colors.ghost, lineWidth: 1))
+        .contentShape(shape)
     }
 
     private func draw(in context: inout GraphicsContext) {
@@ -223,19 +224,33 @@ final class StrokeOrderAnimation {
 struct FittingCanvas<Content: View>: View {
     let preferredSize: CGFloat
     @ViewBuilder let content: (CGFloat) -> Content
-    @State private var availableWidth: CGFloat?
-
-    private static var smallestSize: CGFloat { 160 }
 
     var body: some View {
-        let fittedSize = max(Self.smallestSize, min(preferredSize, availableWidth ?? preferredSize))
-
-        content(fittedSize)
-            .frame(maxWidth: .infinity)
-            .onGeometryChange(for: CGFloat.self) { geometry in
-                geometry.size.width
-            } action: { width in
-                availableWidth = width
+        // Resolve the square before laying out the ink, so a large preferred size
+        // cannot overflow a narrow screen or shrink after the first frame.
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .frame(maxWidth: preferredSize)
+            .overlay {
+                GeometryReader { bounds in
+                    content(bounds.size.width)
+                }
             }
+            .frame(maxWidth: .infinity)
+    }
+}
+
+/// Reserve the same sheet of paper while the engine prepares a drawing or the next kanji of a word.
+struct WritingPaper: View {
+    @Environment(\.akarui) private var akarui
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        FittingCanvas(preferredSize: akarui.canvasSize) { side in
+            let scene = StrokeScene(showsGrid: state.settings?.drawing.showsGrid ?? true)
+            StrokeCanvas(paths: StrokePaths([]), scene: scene, size: side)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
     }
 }

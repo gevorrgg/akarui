@@ -96,7 +96,8 @@ the learned share of the family, the new material and scheduled reviews. Time is
 recent active time per graded question (bounded to 4–45 seconds; 9 before any answers today)
 plus 36 seconds per character introduction. There is no timer. Today's question setting
 doubles as a goal; it does not close practice. Activity counts local calendar days, not groups
-of 24 hours. An unfinished today does not break a run that included yesterday.
+of 24 hours. An unfinished today does not break a run that included yesterday. The full calendar
+lives in Progress. On phones and tablets, the flame and day count on Learn open that calendar.
 
 Learn starts the saved profile directly (Smart session by default). Choose a different permanent
 profile in Exercises → Settings. Quick Practice has four slots: Characters, Words, Handwriting and
@@ -114,6 +115,20 @@ readable spelling requires every sign in it to be learned, including kana ending
 one of them to have crossed that threshold during the session. This is **not** a vocabulary
 credit. The separate word counter uses spaced recall. Review missed signs and missed words
 independently; a wrong translation is not evidence against a particular character.
+
+## Known kanji and word selection
+
+“I already know” on a kanji skips its remaining standalone questions in that session, including a
+question already waiting behind a reminder card. In later automatic sessions, a previously marked
+kanji is not used to fill spare slots. Its due skills, mistakes, and explicit requests (including
+Repeat more often and targeted drills) remain eligible. The engine recognises the existing mark
+from memories seeded without an exercise; it does not change FSRS, migrate old saves, or grant
+credit for words.
+
+Learn and Quick Practice → Words favour compounds, repeated kanji such as 九九, and words with kana
+endings such as 美しい over a single isolated kanji. Standalone words remain available when the
+vocabulary is small, for explicit practice, and for corrections. Quick Practice still prioritises
+missed and due words and requires familiar spelling components.
 
 ## Quick Practice: Words
 
@@ -353,8 +368,9 @@ Before scheduled practice, finish **one character at a time**, for both kana and
 
 1. Read the card and confirm it.
 2. Trace the character in stroke order, with a model and stroke hints.
-3. Write it again from its sound or meaning. The pad is blank: no grid, preview, hints, direction
-   arrows or stroke-by-stroke feedback. Check the whole drawing at the end.
+3. Write it again from its sound or meaning. The pad shows the usual centre lines unless disabled,
+   but no model, arrows or automatic stroke feedback. Hint is available on request outside exams.
+   Check the whole drawing at the end.
 4. Choose the sound in romaji for kana or the meaning for kanji. Only then show the next card.
 
 Combined kana are one sound and one drawing. The model places a smaller ゃ, ゅ or ょ (or its
@@ -376,10 +392,18 @@ distinct answers shown on the cards and is omitted if fewer than two can be matc
 
 Neither the two drawings nor the checks measure durable recall: the model was just on screen.
 Neither a success nor a miss updates FSRS, changes due dates, opens a skill, schedules a normal retry
-or contributes to accuracy, daily questions or the summary. Instead of incrementing the counter the
-label reads “Guided writing”, “Write from memory” or “Quick check”, including during feedback.
-Ordinary practice (including scheduled writing) still starts at
-`0 / 20` for a twenty-question plan. The new-character allowance is charged when the card is confirmed.
+or contributes to accuracy, daily questions or the summary. The **session** counter and bar do
+count each card, drawing, choice and matching board. Five drawable characters with a board and
+20 scheduled questions start at `0 / 41`: the first trace reads `1 / 41`, freehand `2 / 41`, the
+choice `3 / 41`, and the first scheduled question `21 / 41`. Feedback advances the count once;
+Continue does not count it again. Skips, reminders and retries can change the total. The
+new-character allowance is charged when the card is confirmed.
+
+With autoplay on, pronounce the new card on its first appearance and after a successful
+independent drawing. Tracing, failed attempts, the immediate choice, reminder and mixed board
+are silent. Manual playback is separate. In graded reading tasks, accepted alternative readings
+are spoken as entered (for example, `yon` for 四 gives よん), not as the first dictionary reading.
+
 If the session ends here, the next session can still give the normal reminder before testing that character.
 
 ### Scheduled practice

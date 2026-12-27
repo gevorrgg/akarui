@@ -369,9 +369,18 @@ struct VoiceChoice<Label: View>: View {
         recordedVoices.filter { voice in state.speech.recordedVoiceNames.contains(voice.valueText) }
     }
 
+    /// A restored recording name or a voice removed by the OS may not be in this picker.
+    /// Show the same fallback as playback, without overwriting the saved choice.
+    private var selectedVoice: String {
+        if state.speech.recordedVoiceNames.contains(value.text) || state.speech.voiceNames.contains(value.text) {
+            return value.text
+        }
+        return state.speech.recordedVoiceNames.first ?? recordedVoices.first?.valueText ?? ""
+    }
+
     var body: some View {
         if state.speech.isAvailable {
-            Picker(selection: Binding(get: { value.text }, set: { change(.string($0)) })) {
+            Picker(selection: Binding(get: { selectedVoice }, set: { change(.string($0)) })) {
                 ForEach(recordedVoicesInThisBuild, id: \.valueText) { voice in
                     Text(voice.label).tag(voice.valueText)
                 }

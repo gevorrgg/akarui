@@ -39,7 +39,8 @@ describe('Quick Practice → Words', () => {
     const app = open(script, [...signs]);
     const characters = structuredClone(app.saved.characters);
     let step = app.call('session.start', { quickId: 'words', seed: 7 });
-    expect(step).toMatchObject({ kind: 'word-introduction', progress: { answeredCount: 0, totalCount: 20 } });
+    expect(step).toMatchObject({ kind: 'word-introduction', progress: { answeredCount: 0 } });
+    const plannedSteps = step.progress.totalCount;
     expect(app.saved.words.size).toBe(0);
     app.call('session.close');
     expect(app.saved.words.size).toBe(0);
@@ -54,7 +55,10 @@ describe('Quick Practice → Words', () => {
         expect(step.word).toMatchObject({ reading: step.word.text, meaning: expect.any(String) });
         expect(step.speakNow).toBe(step.word.reading);
         expect([...step.word.text].every(sign => signs.includes(sign))).toBe(true);
+        const previous = step.progress;
         step = app.call('session.continue');
+        expect(step.progress.answeredCount).toBe(previous.answeredCount + 1);
+        expect(step.progress.totalCount).toBe(previous.totalCount);
         continue;
       }
 
@@ -80,6 +84,7 @@ describe('Quick Practice → Words', () => {
     }
 
     expect(questionCount).toBe(20);
+    expect(plannedSteps).toBe(questionCount + app.saved.words.size);
     expect([...app.saved.words.keys()]).toEqual(expect.arrayContaining(expected));
     expect(types).toEqual(new Set(['choice', 'typing', 'tiles', 'pairing', 'word-drawing']));
     expect(skills).toEqual(new Set(['meaning', 'reading', 'writing', 'listening']));

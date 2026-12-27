@@ -69,7 +69,7 @@ private fun SettingsPage(state: AppState, page: SettingsState) {
     }
 }
 
-/** Which version this is, for a report of a problem, and whose voice the app speaks with, as its terms ask. */
+/** Device speech does not need a separate voice pack in the mobile app. */
 @Composable
 private fun AboutSection() {
     val version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
@@ -82,6 +82,6 @@ private fun AboutSection() {
             MutedText(version)
         }
 
-        MutedText("Natural voices: VOICEVOX:四国めたん and VOICEVOX:青山龍星, with pitch accents from Kanjium (CC BY-SA 4.0).", fontSize = 13.sp)
+        MutedText("Pronunciation uses the Japanese voice installed on this device.", fontSize = 13.sp)
     }
 }

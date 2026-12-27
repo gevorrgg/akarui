@@ -48,7 +48,7 @@ function startSession(context: EngineContext, original: EngineRequest): unknown 
 
   context.drawing = null;
   context.running = {
-    session, step: session.getNextStep(), judged: null, startedAt: context.now, learnedBefore, automatic,
+    session, step: session.getNextStep(), completedIntroductions: 0, judged: null, startedAt: context.now, learnedBefore, automatic,
     isQuick: Boolean(request.quickId || request.words || request.compare || request.examMistakes),
   };
   return presentStep(context, context.running);
@@ -226,6 +226,9 @@ function getQuestionCount(profile: TrainingProfile, remainingToday: number, symb
 }
 
 function moveToNextStep(context: EngineContext, running: RunningSession): unknown {
+  if (running.step.kind !== 'question' || running.step.introductionCheck) {
+    running.completedIntroductions += 1;
+  }
   context.drawing = null;
   running.judged = null;
   running.step = running.session.getNextStep();
@@ -300,7 +303,7 @@ function answerQuestion(context: EngineContext, request: EngineRequest): unknown
   if (step.isExam && step.question.kind === 'pairing' && evaluation.score < 1) evaluation.score = 0;
   running.judged = { answer, evaluation, milliseconds, hasGivenUp };
 
-  return presentFeedback(context, running.session, step, running.judged);
+  return presentFeedback(context, running, step, running.judged);
 }
 
 /** Ends the session early. An answered question still counts. */

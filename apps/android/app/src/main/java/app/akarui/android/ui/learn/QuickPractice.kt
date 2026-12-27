@@ -26,13 +26,13 @@ import app.akarui.android.ui.theme.Radius
 
 /** Launch immediately. Only Edit needs the full library of alternatives. */
 @Composable
-internal fun QuickPractice(state: AppState, pinned: List<Practice>, navigator: Navigator) {
+internal fun QuickPractice(state: AppState, pinned: List<Practice>, navigator: Navigator, compact: Boolean) {
     var editing by rememberSaveable { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Heading("Quick Practice", Modifier.weight(1f))
         LinkButton("Edit", onClick = { editing = true })
     }
-    PracticeGrid {
+    PracticeGrid(compact) {
         for (practice in pinned) {
             PracticeButton(practice) {
                 navigator.startSession(focus = SessionFocus(quickId = practice.id))
@@ -57,12 +57,13 @@ internal fun QuickPractice(state: AppState, pinned: List<Practice>, navigator: N
  * shortcut, not just its neighbour, the same height. No second layout pass or saved geometry.
  */
 @Composable
-private fun PracticeGrid(content: @Composable () -> Unit) {
+private fun PracticeGrid(compact: Boolean, content: @Composable () -> Unit) {
     val columns = if (LocalDensity.current.fontScale >= 1.8f) 1 else 2
     Layout(content = content, modifier = Modifier.fillMaxWidth()) { buttons, constraints ->
         val gap = 8.dp.roundToPx()
         val width = ((constraints.maxWidth - gap * (columns - 1)) / columns).coerceAtLeast(1)
-        val height = maxOf(64.dp.roundToPx(), buttons.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0)
+        val minimumHeight = if (compact) 48.dp else 64.dp
+        val height = maxOf(minimumHeight.roundToPx(), buttons.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0)
         val rows = (buttons.size + columns - 1) / columns
         val measured = buttons.map { it.measure(Constraints.fixed(width, height)) }
         layout(constraints.maxWidth, rows * height + (rows - 1).coerceAtLeast(0) * gap) {

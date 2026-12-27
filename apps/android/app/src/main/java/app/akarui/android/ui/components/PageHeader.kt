@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -137,6 +138,7 @@ private fun SearchButton(search: HeaderSearch, toggle: () -> Unit) {
 @Composable
 private fun SearchField(search: HeaderSearch, shortPrompt: Boolean, close: () -> Unit) {
     val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     var hadFocus by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = search.query,
@@ -155,7 +157,10 @@ private fun SearchField(search: HeaderSearch, shortPrompt: Boolean, close: () ->
         },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { close() }),
+        keyboardActions = KeyboardActions(onSearch = {
+            keyboard?.hide()
+            close()
+        }),
         shape = CircleShape,
     )
     LaunchedEffect(Unit) { focus.requestFocus() }

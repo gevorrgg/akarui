@@ -11,7 +11,8 @@ that the README's links to `releases/latest/download/<name>` always give the new
 | `Akarui-iOS-unsigned.ipa` | on a Mac | below |
 | `Akarui-android.apk` | on a Mac (or any computer with the Android SDK) | below; needs the signing key |
 
-Every app carries the two voices and the reading library. They are not in git: they live in their own
+Every app carries the reading library. Only desktop apps ship the two recorded voices. Check the
+APK and IPA for the library and the absence of speech packs. The packs live in their own
 releases, `voices-1` and `reading-1`, and `npm run packs` downloads them (the workflow does too). After
 rebuilding a pack, upload it as a new release (`voices-2`, `reading-2`) and update the file names and
 SHA-256 in `tools/downloadPacks.ts`.
@@ -82,12 +83,12 @@ are not in git. **Keep a copy somewhere safe**: if the key is lost, users have t
 1. Commit and push the tested change to main. Check the CI run, write the release notes
    and create a draft for the exact commit to be tagged:
 
-       gh release create v3.2.0 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.2.0" --notes-file notes.md \
+       gh release create v3.3.0 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.3.0" --notes-file notes.md \
          Akarui-macOS.dmg Akarui-iOS-unsigned.ipa Akarui-android.apk
 
-2. Tag and push: `git tag -a v3.2.0 -m "Akarui 3.2.0" && git push origin v3.2.0`. The Release workflow builds
+2. Tag and push: `git tag -a v3.3.0 -m "Akarui 3.3.0" && git push origin v3.3.0`. The Release workflow builds
    the Windows and Linux files and attaches them to the draft (about 15 minutes).
-3. When the release has all six files, publish it: `gh release edit v3.2.0 --draft=false --latest`.
+3. When the release has all six files, publish it: `gh release edit v3.3.0 --draft=false --latest`.
 
 The workflow can also be started by hand for a tag that exists (Actions › Release › Run workflow).
 

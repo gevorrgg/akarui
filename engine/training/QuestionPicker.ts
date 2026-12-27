@@ -184,7 +184,10 @@ export class QuestionPicker {
     const isWritingPaused = this.agenda.isNewWritingPaused && exercise.answerMode === 'recall';
     const characters = [...this.scope.pool].flatMap(character => {
       const isPaused = (skill: Skill) => isWritingPaused && skill === 'writing' && isOnlyTraced(this.options.learner.getMemory(character.symbol, skill));
-      const skills = this.scope.getPracticedSkills(character).filter(skill => exercise.targetSkills.includes(skill) && !isPaused(skill));
+      const skills = this.scope.getPracticedSkills(character).filter(skill => {
+        return exercise.targetSkills.includes(skill) && !isPaused(skill)
+          && (exercise.needsWords || this.scope.canReviewCharacter(character, skill));
+      });
       const needs = skills.map(skill => ({ character, skill, need: this.getNeed(character, skill) }));
       const [greatest] = needs.toSorted((first, second) => second.need - first.need);
 

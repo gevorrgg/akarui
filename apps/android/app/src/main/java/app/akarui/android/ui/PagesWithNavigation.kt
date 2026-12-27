@@ -1,6 +1,5 @@
 package app.akarui.android.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -66,7 +66,7 @@ private const val BAR_SCROLL_THRESHOLD = 12f
  * window is wide (tablets, unfolded foldables, landscape, desktop windows), as Material 3 asks.
  */
 @Composable
-internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: Screen.OnPage, choosePage: (Page) -> Unit) {
+internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: Screen.OnPage, navigate: (Screen.OnPage) -> Unit) {
     val page = screen.page
     val colors = Akarui.colors
     val window = currentWindowAdaptiveInfoV2()
@@ -81,9 +81,17 @@ internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: 
     val suiteState = rememberNavigationSuiteScaffoldState()
     val hidesBarOnScroll = rememberHidesBarOnScroll(suiteState, isPhoneWidth, rememberCoroutineScope())
     val library = rememberLibraryCache(state)
+    val tabStates = rememberSaveableStateHolder()
 
-    // Back from a page opened from Learn returns to Learn.
-    BackHandler(enabled = isPhoneWidth && page !in pagesInTheBar) { choosePage(Page.Learn) }
+    // A fresh tab selection opens its root. System Back instead restores the page we left,
+    // including lesson details, library filters, open search and scroll position.
+    fun openTab(destination: Screen.OnPage) {
+        if (destination.page != page) {
+            tabStates.removeState(destination.page.name)
+            if (destination.page == Page.Cards) library.cardFilters.reset()
+        }
+        navigate(destination)
+    }
 
     // A page changed, or the window widened: the bar is shown again.
     LaunchedEffect(page, isPhoneWidth) { suiteState.show() }
@@ -94,7 +102,7 @@ internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: 
             for (candidate in pagesInTheBar) {
                 item(
                     selected = candidate == chosenInTheBar,
-                    onClick = { choosePage(candidate) },
+                    onClick = { openTab(screen.visit(candidate)) },
                     icon = { PageIcon(candidate) },
                     label = { Text(candidate.title) },
                     colors = itemColors,
@@ -117,48 +125,48 @@ internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: 
             transitionSpec = { slideBetween(Screen.OnPage(initialState), Screen.OnPage(targetState), usesAnimations, pageOrder) },
             modifier = Modifier
                 .fillMaxSize()
-                .nestedScroll(hidesBarOnScroll)
+                .then(if (page == Page.Learn) Modifier else Modifier.nestedScroll(hidesBarOnScroll))
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
             label = "page",
         ) { shownPage ->
-            PageContent(state, navigator, shownPage, isPhoneWidth, library, screen.opensSettings, choosePage)
+            tabStates.SaveableStateProvider(shownPage.name) {
+                PageContent(state, navigator, shownPage, isPhoneWidth, library, screen, ::openTab)
+            }
         }
     }
 }
 
 /** One page itself. */
 @Composable
-private fun PageContent(state: AppState, navigator: Navigator, page: Page, isPhoneWidth: Boolean, library: LibraryCache, opensSettings: Boolean, choosePage: (Page) -> Unit) {
-    val backToLearn = { choosePage(Page.Learn) }
+private fun PageContent(
+    state: AppState,
+    navigator: Navigator,
+    page: Page,
+    isPhoneWidth: Boolean,
+    library: LibraryCache,
+    screen: Screen.OnPage,
+    navigate: (Screen.OnPage) -> Unit,
+) {
+    val backToLearn = { navigate(screen.visit(Page.Learn)) }
 
     when (page) {
-        Page.Learn -> LearnPageWithMorePages(state, navigator, isPhoneWidth, choosePage)
-        Page.Cards -> CardsScreen(state, navigator, library)
-        Page.Decks -> DecksScreen(state, navigator, library)
-        // On a phone these are opened from Learn, and their title line has the way back to it.
-        Page.Reading -> OpenedFromLearn(isPhoneWidth, backToLearn) { ReadingScreen(state, navigator) }
-        Page.Exercises -> OpenedFromLearn(isPhoneWidth, backToLearn) { ExercisesScreen(state, navigator, opensSettings) }
-        Page.Progress -> Titled("Progress") { ProgressScreen(state, navigator) }
-        Page.Settings -> Titled("Settings") { SettingsScreen(state) }
-    }
-}
-
-/** Learn; on a phone, with a top bar that opens the pages the navigation bar has no room for. */
-@Composable
-private fun LearnPageWithMorePages(state: AppState, navigator: Navigator, isPhoneWidth: Boolean, choosePage: (Page) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        PageHeader("Learn") {
+        Page.Learn -> LearnScreen(state, navigator, openStudyDays = { navigate(screen.visit(Page.Progress, opensStudyDays = true)) }) {
             if (isPhoneWidth) {
-                IconButton(onClick = { choosePage(Page.Reading) }) {
+                IconButton(onClick = { navigate(screen.visit(Page.Reading)) }) {
                     Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = "Reading", tint = Akarui.colors.accent)
                 }
-                IconButton(onClick = { choosePage(Page.Exercises) }) {
+                IconButton(onClick = { navigate(screen.visit(Page.Exercises)) }) {
                     Icon(Icons.Outlined.Checklist, contentDescription = "Exercises", tint = Akarui.colors.accent)
                 }
             }
         }
-
-        Box(Modifier.weight(1f)) { LearnScreen(state, navigator) }
+        Page.Cards -> CardsScreen(state, navigator, library)
+        Page.Decks -> DecksScreen(state, navigator, library)
+        // On a phone these are opened from Learn, and their title line has the way back to it.
+        Page.Reading -> OpenedFromLearn(isPhoneWidth, backToLearn) { ReadingScreen(state, navigator) }
+        Page.Exercises -> OpenedFromLearn(isPhoneWidth, backToLearn) { ExercisesScreen(state, navigator, screen.opensSettings) }
+        Page.Progress -> Titled("Progress") { ProgressScreen(state, navigator, screen.opensStudyDays) }
+        Page.Settings -> Titled("Settings") { SettingsScreen(state) }
     }
 }
 

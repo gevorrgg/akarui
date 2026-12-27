@@ -101,6 +101,8 @@ private struct KanjiPad: View {
                 DrawingPad(drawing: drawing) { judgedDrawing in
                     finished(judgedDrawing)
                 }
+            } else {
+                WritingPaper()
             }
         }
         .frame(maxWidth: .infinity)

@@ -55,7 +55,7 @@ export interface AgendaOptions {
   learner: Learner;
   pool: ReadonlySet<Character>;
   canUse(exerciseId: string): boolean;
-  isPractised(character: Character, skill: Skill): boolean;
+  isPractised(character: Character, skill: Skill, wordText?: string): boolean;
   includesEverydayWords: boolean;
   /** Prefer one due character to incidental repetitions of every other character in a compound. */
   prefersShortWriting?: boolean;
@@ -315,7 +315,7 @@ export class StudyAgenda {
 
     const kanjiToComplete = progress.reading === null && !wasEverRight(progress.meaning) ? this.findConfusableKanji(word) : undefined;
     const character = kanjiToComplete ?? askedCharacters[(progress.reading?.reviewCount ?? 0) % askedCharacters.length];
-    const choices = this.listWordChoices(word, progress, character).filter(choice => this.canAsk(character, choice.exerciseId, choice.skill));
+    const choices = this.listWordChoices(word, progress, character).filter(choice => this.canAsk(character, choice.exerciseId, choice.skill, word.text));
 
     if (choices.length === 0) {
       return null;
@@ -394,8 +394,8 @@ export class StudyAgenda {
     return this.options.learner.getMemory(character.symbol, skill);
   }
 
-  private canAsk(character: Character, exerciseId: string, skill: Skill): boolean {
-    return this.options.canUse(exerciseId) && this.options.isPractised(character, skill);
+  private canAsk(character: Character, exerciseId: string, skill: Skill, wordText?: string): boolean {
+    return this.options.canUse(exerciseId) && this.options.isPractised(character, skill, wordText);
   }
 
   /** @param needsProof The answer should be recalled without options once, soon after it was chosen right. */

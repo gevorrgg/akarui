@@ -5,6 +5,7 @@
 import type { DrawingSettings } from '../../core/settings.ts';
 import { chooseDrawingMode, DrawingJudge, getTolerance, type DrawingMode } from '../../questions/drawingJudge.ts';
 import type { DrawingQuestion, WordDrawingQuestion } from '../../questions/types.ts';
+import type { QuestionStep } from '../../training/Session.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { presentStrokes } from '../presentation.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
@@ -66,7 +67,7 @@ function startDrawing(context: EngineContext, request: EngineRequest): unknown {
     strokesToDraw,
     nextStrokeIndex: judge.nextStrokeIndex,
     ...(!allowsHints ? { allowsHints } : {}),
-    showsGrid: allowsHints && preferences.showsGrid,
+    showsGrid: preferences.showsGrid,
     showsDirection: plan.isTraced && preferences.showsDirection,
     canvasSize: preferences.canvasSize,
     clearsAutomatically: isPractice && preferences.clearsAutomatically,
@@ -99,17 +100,19 @@ function planQuestionDrawing(context: EngineContext, preferences: DrawingSetting
   return {
     symbol: question.symbol,
     strokesToDraw: question.strokesToDraw,
-    ...describeQuestionDrawing(preferences, question, step.introductionCheck === 'independent' || step.isExam === true),
+    ...describeQuestionDrawing(preferences, question, step),
   };
 }
 
-/** Freehand judgement waits until the end: even accepted model strokes would be a guide. */
-export function describeQuestionDrawing(preferences: DrawingSettings, question: DrawingQuestion, isIndependent: boolean) {
-  const mode: DrawingMode = isIndependent ? 'when-finished' : chooseDrawingMode(question, preferences.judging);
+/** A neutral centre grid is not a model. Freehand introductions wait for Check but
+ * allow a deliberate hint. Only exams forbid asking for a stroke. */
+export function describeQuestionDrawing(preferences: DrawingSettings, question: DrawingQuestion, step: QuestionStep) {
+  const freehand = step.introductionCheck === 'independent' || step.isExam;
+  const mode: DrawingMode = freehand ? 'when-finished' : chooseDrawingMode(question, preferences.judging);
 
   return {
     mode,
-    ...(isIndependent ? { allowsHints: false } : {}),
+    ...(step.isExam ? { allowsHints: false } : {}),
     tolerance: getTolerance(preferences.strictness, question.difficulty),
     isTraced: question.guidance === 'trace',
   };
@@ -132,9 +135,9 @@ function planWordDrawing(question: WordDrawingQuestion, preferences: DrawingSett
 }
 
 function judgeStroke(context: EngineContext, request: EngineRequest): unknown {
-  const { judge, allowsHints } = context.requireDrawing();
+  const { judge, mode, allowsHints } = context.requireDrawing();
 
-  if (!allowsHints) {
+  if (!allowsHints || mode === 'when-finished') {
     throw new EngineFailure('invalid-request', 'Finish writing before checking the drawing.');
   }
 

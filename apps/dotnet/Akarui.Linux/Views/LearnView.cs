@@ -6,7 +6,7 @@ namespace Akarui.Linux.Views;
 
 /// <summary>
 /// The home page. One thing matters here: the Start learning button. Around it, quietly, the next
-/// character, what today holds and the recent days of study.
+/// character, what today holds and the daily goal.
 /// </summary>
 public sealed partial class LearnView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
@@ -108,9 +108,8 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
         var goal = Gtk.ProgressBar.New();
         goal.SetFraction(home.GoalProgress);
         goal.AddCssClass("progress-track");
-        var today = Ui.Column(8, Ui.Muted(home.GoalText), goal,
-            Ui.Muted(home.StreakText), ActivitySquaresView.Create(home.Activity, Theme));
-        today.Append(Ui.Centered(Ui.Muted(home.Today.Text, "caption-text")));
+        var today = Ui.Column(8, Ui.Muted(home.GoalText), goal);
+        today.Append(Ui.Centered(Ui.Muted(home.Today.Text + " · " + home.Activity.StreakText, "caption-text")));
         today.SetMarginTop(8);
 
         return today;

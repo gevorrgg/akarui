@@ -1,8 +1,9 @@
 /** How the steps of a session, the feedback after an answer and the summary at the end are shown. */
 import { getDisplayedReadings } from '../../content/ContentLibrary.ts';
 import { ALL_CATEGORIES, CATEGORY_NAMES } from '../../core/categories.ts';
-import { withoutOkuriganaDot } from '../../core/kana.ts';
+import { normalizeReading, withoutOkuriganaDot } from '../../core/kana.ts';
 import type { Settings } from '../../core/settings.ts';
+import { getAllReadings } from '../../exercises/readings.ts';
 import { isPassed } from '../../questions/evaluateAnswer.ts';
 import type { Evaluation, Question } from '../../questions/types.ts';
 import type { QuestionStep, Session } from '../../training/Session.ts';
@@ -17,20 +18,22 @@ import { collectQuestionResources } from '../questionResources.ts';
 import { describeTrapAdvice, presentExercise } from '../wording.ts';
 import { describeQuestionDrawing } from './drawing.ts';
 
-const INTRODUCTION_LABELS = { guided: 'Guided writing', independent: 'Write from memory', single: 'Quick check', mix: 'Quick check' };
+/** Count visible steps, not just graded reviews. Feedback previews the just-completed
+ * step; Continue commits it once. An introduction never changes the daily goal. */
+function presentProgress({ session, step, judged, completedIntroductions }: RunningSession) {
+  const graded = session.progress;
+  const pending = session instanceof Exam ? 0 : session.pendingIntroductions;
+  const currentCheck = step.kind === 'question' && step.introductionCheck ? 1 : 0;
+  const totalCount = graded.totalCount + completedIntroductions + pending + currentCheck;
+  const answeredCount = graded.answeredCount + completedIntroductions + (judged ? 1 : 0);
+  const share = answeredCount / Math.max(1, totalCount);
 
-export function presentProgress(session: RunningSession['session'], step: RunningSession['step'], judged: JudgedAnswer | null): unknown {
-  const { answeredCount, totalCount } = session.progress;
-  const stage = step.kind === 'question' ? step.introductionCheck : undefined;
-  const shownCount = answeredCount + (judged && !stage ? 1 : 0);
-  const share = shownCount / Math.max(1, totalCount);
-
-  return { answeredCount: shownCount, totalCount, share, label: stage ? INTRODUCTION_LABELS[stage] : `${shownCount} / ${totalCount}` };
+  return { answeredCount, totalCount, share, label: `${answeredCount} / ${totalCount}` };
 }
 
 export function presentStep(context: EngineContext, running: RunningSession): unknown {
   const { session, step } = running;
-  const progress = presentProgress(session, step, running.judged);
+  const progress = presentProgress(running);
   const learner = context.requireLearner();
   const { playsAutomatically } = learner.settings.sound;
 
@@ -51,7 +54,7 @@ export function presentStep(context: EngineContext, running: RunningSession): un
       label: `New ${step.character.script}`,
       title: 'Take a good look',
       card,
-      speakNow: playsAutomatically ? card.mainSound : null,
+      speakNow: playsAutomatically && !step.repeatsCheck ? card.mainSound : null,
     };
   }
 
@@ -78,7 +81,7 @@ function presentQuestionStep(context: EngineContext, step: QuestionStep, progres
   const learner = context.requireLearner();
   const { exercise, question, isRetry } = step;
   const drawing = question.kind === 'drawing'
-    ? describeQuestionDrawing(learner.settings.drawing, question, step.introductionCheck === 'independent' || step.isExam === true)
+    ? describeQuestionDrawing(learner.settings.drawing, question, step)
     : null;
 
   const presented = context.running?.isQuick && 'timeLimitSeconds' in question
@@ -96,7 +99,7 @@ function presentQuestionStep(context: EngineContext, step: QuestionStep, progres
     introductionCheck: step.introductionCheck,
     resources: collectQuestionResources(context.library, learner, question),
     drawing,
-    speakNow: chooseOpeningSpeech(question, learner.settings),
+    speakNow: step.introductionCheck ? null : chooseOpeningSpeech(question, learner.settings),
   };
 }
 
@@ -122,12 +125,13 @@ export function canBeOverruled(question: Question, { evaluation, hasGivenUp }: J
   return question.kind === 'typing' && !isPassed(evaluation) && !hasGivenUp;
 }
 
-export function presentFeedback(context: EngineContext, session: RunningSession['session'], step: QuestionStep, judged: JudgedAnswer): unknown {
+export function presentFeedback(context: EngineContext, running: RunningSession, step: QuestionStep, judged: JudgedAnswer): unknown {
   const { question } = step;
   const { sound } = context.requireLearner().settings;
   const { evaluation } = judged;
   const hasPassed = isPassed(evaluation);
-  const correctAnswer = presentCorrectAnswer(context, question);
+  const correctAnswer = presentCorrectAnswer(context, question, judged);
+  const pronouncesAnswer = !step.introductionCheck || (step.introductionCheck === 'independent' && hasPassed);
 
   return {
     score: evaluation.score,
@@ -135,10 +139,10 @@ export function presentFeedback(context: EngineContext, session: RunningSession[
     correctAnswer,
     explanation: hasPassed ? '' : explainMiss(context, question, evaluation),
     canBeOverruled: !step.isExam && canBeOverruled(question, judged),
-    speakNow: sound.playsAutomatically ? correctAnswer.speech : null,
+    speakNow: sound.playsAutomatically && pronouncesAnswer ? correctAnswer.speech : null,
     soundEffect: chooseSoundEffect(sound.playsEffects, hasPassed),
     evaluation,
-    progress: presentProgress(session, step, judged),
+    progress: presentProgress(running),
   };
 }
 
@@ -155,19 +159,39 @@ export interface CorrectAnswerPresentation {
   speech: string;
 }
 
-function presentCorrectAnswer(context: EngineContext, question: Question): CorrectAnswerPresentation {
+/** Prefer the accepted pronunciation (e.g. よん for 四), never arbitrary typed text.
+ * For an equivalent spelling, keep the original dictionary speech and its phonetic hints. */
+function alternativeReading(context: EngineContext, question: Question, { answer, evaluation }: JudgedAnswer): string | undefined {
+  if (question.kind !== 'typing' || question.input !== 'kana' || typeof answer !== 'string' || !isPassed(evaluation)) {
+    return undefined;
+  }
+  const reading = normalizeReading(answer);
+  if (reading === normalizeReading(question.solution) || !/^[ぁ-ゖー]+$/u.test(reading)) return undefined;
+
+  if (question.alsoAccepted.some(option => normalizeReading(option) === reading)) return reading;
+
+  // Translation also accepts synonyms. Don't attach a different word's pronunciation
+  // to this spelling, even though the translation earned credit.
+  if (question.wordText === question.symbol && getAllReadings(context.library.get(question.symbol)).has(reading)) {
+    return reading;
+  }
+  return undefined;
+}
+
+function presentCorrectAnswer(context: EngineContext, question: Question, judged: JudgedAnswer): CorrectAnswerPresentation {
   const learner = context.requireLearner();
   const { library } = context;
   const word = question.wordText === undefined ? undefined : library.findWord(question.wordText);
+  const accepted = alternativeReading(context, question, judged);
 
   if (word) {
-    const reading = word.reading === word.text ? '' : word.reading;
+    const reading = accepted ?? (word.reading === word.text ? '' : word.reading);
 
-    return { text: word.text, reading, meaning: word.meanings.slice(0, 2).join(', '), speech: question.speech ?? word.reading };
+    return { text: word.text, reading, meaning: word.meanings.slice(0, 2).join(', '), speech: accepted ?? question.speech ?? word.reading };
   }
 
   const character = library.get(question.symbol);
-  const speech = question.speech ?? getMainSoundOf(library, learner, character);
+  const speech = accepted ?? question.speech ?? getMainSoundOf(library, learner, character);
 
   if (character.script !== 'kanji') {
     return { text: character.symbol, reading: '', meaning: character.romaji, speech };
@@ -179,7 +203,7 @@ function presentCorrectAnswer(context: EngineContext, question: Question): Corre
 
   const { on, kun } = getDisplayedReadings(character, learner.getPreferredReadings(character.symbol));
   const askedReading = { onyomi: on, kunyomi: kun }[question.skill as string] ?? null;
-  const reading = askedReading ? withoutOkuriganaDot(askedReading) : '';
+  const reading = accepted ?? (askedReading ? withoutOkuriganaDot(askedReading) : '');
 
   return { text: character.symbol, reading, meaning: character.meanings.slice(0, 2).join(', '), speech };
 }

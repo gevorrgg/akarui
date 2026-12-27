@@ -212,14 +212,25 @@ function chooseWords(options: NewMaterialOptions, newCharacters: Character[] = [
   const charactersInNeed = [...newCharacters, ...listCharactersReadyForWord(options)];
   const fewestWordsFirst = charactersInNeed.toSorted((first, second) => countShownWords(options, first) - countShownWords(options, second));
   const words = new Set<Word>();
+  const standaloneReadings: Word[] = [];
 
   for (const character of fewestWordsFirst) {
+    if (words.size >= count) break;
     const isAlreadyServed = [...words].some(word => word.text.includes(character.symbol));
-    const word = isAlreadyServed || words.size >= count ? undefined : findNextWord(options, character, newCharacters);
+    const word = isAlreadyServed ? undefined : findNextWord(options, character, newCharacters);
 
-    if (word) {
+    if (word && character.script === 'kanji' && word.text === character.symbol) {
+      standaloneReadings.push(word);
+    } else if (word) {
       words.add(word);
     }
+  }
+
+  // A word such as 九九 or 美しい teaches something the isolated sign cannot.
+  // Keep a single-sign word as a fallback when little vocabulary is available.
+  for (const reading of standaloneReadings) {
+    if (words.size >= count) break;
+    if (![...words].some(word => word.text.includes(reading.text))) words.add(reading);
   }
 
   return [...words];
@@ -288,10 +299,13 @@ function findNextKanjiWord(
 
   const unfamiliarWords = hasWaitedLongEnough || isAskedFor ? suitableWords.filter(word => !isFamiliar(word)) : [];
 
-  // Compounds of two kanji first: they are most of written vocabulary, and each one teaches two kanji at work.
-  return familiarWords.find(word => showsNewReading(word) && isSimpleCompound(word))
+  // Prefer known components, including repeated kanji and words with okurigana.
+  const inContext = familiarWords.filter(word => word.text !== symbol);
+  return inContext.find(word => showsNewReading(word) && isSimpleCompound(word))
+    ?? inContext.find(showsNewReading)
+    ?? inContext.find(isSimpleCompound)
+    ?? inContext[0]
     ?? familiarWords.find(showsNewReading)
-    ?? familiarWords.find(isSimpleCompound)
     ?? unfamiliarWords.find(isSimpleCompound)
     ?? familiarWords[0]
     ?? unfamiliarWords[0];

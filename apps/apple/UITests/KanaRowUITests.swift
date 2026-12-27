@@ -3,6 +3,38 @@ import XCTest
 /// A narrow screen must still fit the whole matching board after the per-character checks.
 @MainActor
 final class KanaRowUITests: XCTestCase {
+    /// The streak is an entry point to the actual calendar, not a second calendar on Learn.
+    func testStreakOpensTheStudyCalendar() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AkaruiFreshProgress"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start Learning"].firstMatch.waitForExistence(timeout: 30))
+        let streak = app.buttons["Study streak"].firstMatch
+        XCTAssertTrue(streak.waitForExistence(timeout: 5))
+        XCTAssertEqual(streak.label, "0 days in a row")
+        XCTAssertLessThan(streak.frame.midX, app.frame.midX)
+        XCTAssertTrue(app.staticTexts["Today"].firstMatch.isHittable)
+        XCTAssertFalse(app.staticTexts["Study Days"].exists)
+        capture(app, named: "learn-streak")
+        streak.tap()
+        let calendar = app.staticTexts["Study Days"].firstMatch
+        XCTAssertTrue(calendar.waitForExistence(timeout: 10))
+        XCTAssertTrue(calendar.isHittable)
+        capture(app, named: "progress-calendar")
+    }
+
+    private func capture(_ app: XCUIApplication, named name: String) {
+        let screenshot = app.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if let folder = ProcessInfo.processInfo.environment["AKARUI_SHOTS"] {
+            try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
+        }
+    }
+
     /// At accessibility sizes exercise names need a full line. Enlarging the
     /// controls must not move the lesson heading off the centre of the phone.
     func testLargeTextPracticeAndLessonHeader() throws {
@@ -88,13 +120,6 @@ final class KanaRowUITests: XCTestCase {
             choice.tap()
         }
 
-        func capture(_ name: String) {
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = name
-            screenshot.lifetime = .keepAlways
-            add(screenshot)
-        }
-
         XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 30))
         app.buttons["Cards"].firstMatch.tap()
         XCTAssertTrue(app.buttons["あ, not studied yet"].firstMatch.waitForExistence(timeout: 10))
@@ -108,13 +133,13 @@ final class KanaRowUITests: XCTestCase {
         XCTAssertEqual(first.minY, fifth.minY, accuracy: 1)
         XCTAssertLessThanOrEqual(fifth.maxX, app.frame.maxX)
         XCTAssertGreaterThan(nextRow.frame.minY, first.maxY)
-        capture("phone-cards")
+        capture(app, named: "phone-cards")
 
         app.buttons["Lessons"].firstMatch.tap()
         let labels = app.descendants(matching: .any)
         XCTAssertTrue(labels.matching(NSPredicate(format: "label CONTAINS %@", "あ い う え お")).firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["New Lesson"].firstMatch.isEnabled)
-        capture("phone-lessons")
+        capture(app, named: "phone-lessons")
         select("Katakana")
         XCTAssertTrue(labels.matching(NSPredicate(format: "label CONTAINS %@", "ア イ ウ エ オ")).firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["New Lesson"].firstMatch.isEnabled)
@@ -129,7 +154,7 @@ final class KanaRowUITests: XCTestCase {
         XCTAssertEqual(tiles[2].minY, tiles[3].minY, accuracy: 1)
         XCTAssertGreaterThan(tiles[2].minY, tiles[0].maxY)
         XCTAssertLessThanOrEqual(tiles[3].maxX, app.frame.maxX)
-        capture("phone-family")
+        capture(app, named: "phone-family")
     }
 
     func testHiraganaChecksAndMatchingRows() {
@@ -149,17 +174,39 @@ final class KanaRowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["I already know hiragana"].waitForExistence(timeout: 10))
         tap("Start Learning")
 
+        let counter = app.staticTexts["Session progress"].firstMatch
+        func assertProgress(_ completed: Int) {
+            XCTAssertTrue(counter.waitForExistence(timeout: 5))
+            XCTAssertTrue(counter.label.hasPrefix("\(completed) / "), counter.label)
+        }
+
         let sounds = ["a", "i", "u", "e", "o"]
-        for sound in sounds {
+        let pad = app.descendants(matching: .any)["Writing pad"].firstMatch
+        for (index, sound) in sounds.enumerated() {
+            let completed = index * 4
+            XCTAssertTrue(app.buttons["Got it"].waitForExistence(timeout: 10))
+            assertProgress(completed)
             tap("Got it")
             XCTAssertTrue(app.buttons["Hint"].waitForExistence(timeout: 10))
+            assertProgress(completed + 1)
+            let guidedSize = pad.frame.size
+            XCTAssertGreaterThan(guidedSize.width, 150)
+            XCTAssertEqual(guidedSize.width, guidedSize.height, accuracy: 1)
+            if index == 0 { capture(app, named: "guided-a") }
             tap("I don't know")
             tap("Continue")
             XCTAssertTrue(app.buttons["Check"].waitForExistence(timeout: 10))
-            XCTAssertFalse(app.buttons["Hint"].exists)
+            assertProgress(completed + 2)
+            XCTAssertTrue(app.buttons["Hint"].isEnabled)
+            XCTAssertFalse(app.buttons["Undo"].isEnabled)
+            XCTAssertFalse(app.buttons["Clear"].isEnabled)
+            XCTAssertEqual(pad.frame.width, guidedSize.width, accuracy: 1)
+            XCTAssertEqual(pad.frame.height, guidedSize.height, accuracy: 1)
+            if index == 0 { capture(app, named: "independent-a") }
             tap("I don't know")
             tap("Continue")
             XCTAssertTrue(app.staticTexts["Which sound is this?"].waitForExistence(timeout: 10))
+            assertProgress(completed + 3)
             let alternatives = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "[a-z]+"))
             XCTAssertEqual(alternatives.count, 4)
             tap(sound)
@@ -167,10 +214,8 @@ final class KanaRowUITests: XCTestCase {
         }
 
         XCTAssertTrue(app.staticTexts["Match each kana with its sound."].waitForExistence(timeout: 10))
-        let board = XCTAttachment(screenshot: app.screenshot())
-        board.name = "hiragana-board"
-        board.lifetime = .keepAlways
-        add(board)
+        assertProgress(sounds.count * 4)
+        capture(app, named: "hiragana-board")
 
         let left = ["あ", "い", "う", "え", "お"].map { app.buttons[$0].frame }.sorted { $0.minY < $1.minY }
         let right = sounds.map { app.buttons[$0].frame }.sorted { $0.minY < $1.minY }

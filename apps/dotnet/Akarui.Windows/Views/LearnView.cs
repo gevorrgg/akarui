@@ -13,7 +13,7 @@ namespace Akarui.Windows.Views;
 
 /// <summary>
 /// The home page. One thing matters here: the Start learning button. Around it, quietly, the next
-/// character, what today holds and the recent days of study.
+/// character, what today holds and the daily goal.
 /// </summary>
 public sealed partial class LearnView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
@@ -125,9 +125,8 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
     private StackPanel CreateToday(HomeState home)
     {
         var goal = new ProgressBar { Maximum = 1, Value = home.GoalProgress };
-        var today = Ui.Column(8, Ui.Muted(home.GoalText, Theme), goal,
-            Ui.Muted(home.StreakText, Theme), ActivitySquaresView.Create(home.Activity, Theme));
-        var todayLine = Ui.Muted(home.Today.Text, Theme, Ui.CaptionSize);
+        var today = Ui.Column(8, Ui.Muted(home.GoalText, Theme), goal);
+        var todayLine = Ui.Muted(home.Today.Text + " · " + home.Activity.StreakText, Theme, Ui.CaptionSize);
         todayLine.HorizontalAlignment = HorizontalAlignment.Center;
         today.Children.Add(todayLine);
         today.Margin = new Thickness(0, 8, 0, 0);

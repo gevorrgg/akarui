@@ -17,6 +17,23 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 20), "The Learn page should open.")
     }
 
+    /// Back on the replacement list must leave the editor and its unsaved slots open.
+    func testBackSwipeReturnsToTheQuickPracticeDraft() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        app.buttons["Edit Quick Practice"].firstMatch.tap()
+        let replace = app.buttons["Replace Words"].firstMatch
+        XCTAssertTrue(replace.waitForExistence(timeout: 8))
+        replace.tap()
+        let alternative = app.buttons["Difficult Cards"].firstMatch
+        XCTAssertTrue(alternative.waitForExistence(timeout: 5))
+        let leadingEdge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.4))
+        let trailingEdge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.4))
+        leadingEdge.press(forDuration: 0.1, thenDragTo: trailingEdge)
+        XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.isHittable)
+        XCTAssertFalse(alternative.exists)
+    }
+
     /// The scope comes from the visible shelf; a one-question exam must leave Learn untouched.
     func testCardsExamAndPersonalPractice() {
         let edit = app.buttons["Edit Quick Practice"].firstMatch
@@ -349,6 +366,27 @@ final class StudyFlowUITests: XCTestCase {
 
             _ = app.buttons.firstMatch.waitForExistence(timeout: 2)
         }
+    }
+
+    /// Mobile builds contain no speech pack, including when an imported voice name is a recording.
+    func testMobileOffersOnlyDeviceVoices() {
+        openPage("Settings")
+        XCTAssertTrue(app.staticTexts["Theme"].waitForExistence(timeout: 10))
+        let voice = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH 'Voice' OR label BEGINSWITH 'No Japanese voice yet'")
+        ).firstMatch
+        XCTAssertTrue(scrollTo(voice))
+        let picker = button(startingWith: "Voice")
+        if picker.exists {
+            picker.tap()
+            XCTAssertTrue(app.buttons["Best on this device"].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["Natural, female"].exists)
+            XCTAssertFalse(app.buttons["Natural, male"].exists)
+        } else {
+            let instructions = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No Japanese voice yet'"))
+            XCTAssertTrue(instructions.firstMatch.exists)
+        }
+        keepScreenshot("device-voices")
     }
 
     /// The app's settings hold how it looks and sounds and the learner's data; what shapes learning

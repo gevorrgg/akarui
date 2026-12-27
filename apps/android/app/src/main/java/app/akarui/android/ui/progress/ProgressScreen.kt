@@ -1,11 +1,18 @@
 package app.akarui.android.ui.progress
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.StatisticsState
@@ -16,6 +23,7 @@ import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.Page
 import app.akarui.android.ui.components.ShowLoaded
 import app.akarui.android.ui.components.rememberLoaded
+import app.akarui.android.ui.theme.Akarui
 
 /** How many weeks the study-day squares show when no calendar year is chosen: a whole year. */
 private const val PAST_YEAR_WEEKS = 53
@@ -50,7 +58,7 @@ private data class StatisticsChoices(
 
 /** Statistics that answer real questions: how much is known, how well it is remembered, what is hard. */
 @Composable
-fun ProgressScreen(state: AppState, navigator: Navigator) {
+fun ProgressScreen(state: AppState, navigator: Navigator, opensStudyDays: Boolean = false) {
     val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
     LaunchedEffect(state) { state.attempt("Loading reading history") { state.reading.reloadHistory() } }
     var metric by rememberSaveable { mutableStateOf("time") }
@@ -68,6 +76,7 @@ fun ProgressScreen(state: AppState, navigator: Navigator) {
             state = state,
             statistics = shown,
             navigator = navigator,
+            opensStudyDays = opensStudyDays,
             metric = metric,
             // While days are picked, no span is highlighted.
             range = if (chartDays == null) range else "",
@@ -91,6 +100,7 @@ private fun StatisticsContent(
     state: AppState,
     statistics: StatisticsState,
     navigator: Navigator,
+    opensStudyDays: Boolean,
     metric: String,
     range: String,
     chartDays: ChartDays?,
@@ -104,7 +114,23 @@ private fun StatisticsContent(
         TotalsSection(statistics.totals)
         statistics.coverage?.let { CoverageSection(it) }
         MutedText("${statistics.knownWordCount} words known · Texts: ${state.reading.historySnapshot.countText}")
-        StudyDaysSection(statistics, squaresYear, chooseSquaresYear)
+        // Learn's streak opens the whole calendar, not only its heading. Once visible it behaves
+        // like any other section: changing a range or returning from practice must not scroll again.
+        val calendar = remember { BringIntoViewRequester() }
+        var requested by rememberSaveable { mutableStateOf(opensStudyDays) }
+        var placed by remember { mutableStateOf(false) }
+        Column(
+            Modifier.bringIntoViewRequester(calendar).onPlaced { placed = true },
+            verticalArrangement = Arrangement.spacedBy(Akarui.appearance.gap),
+        ) {
+            StudyDaysSection(statistics, squaresYear, chooseSquaresYear)
+        }
+        LaunchedEffect(placed, requested) {
+            if (placed && requested) {
+                calendar.bringIntoView()
+                requested = false
+            }
+        }
         ActivitySection(statistics.chart, metric, range, chartDays, chooseMetric, chooseRange, chooseChartDays)
         LevelsSection(statistics.levels)
         TomorrowsReviewsLine(statistics)

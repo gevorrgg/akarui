@@ -173,6 +173,16 @@ final class Navigator {
         page = .learn
     }
 
+    #if os(iOS)
+    /// A direct visit from the streak should scroll only once, after statistics have loaded.
+    var pendingStudyDays = false
+
+    func showStudyDays() {
+        pendingStudyDays = true
+        page = .progress
+    }
+    #endif
+
     func startSession(onlySymbols: [String]? = nil, focus: SessionFocus? = nil) {
         openCharacter = nil
         // The session covers the whole screen; a page over Learn would stay above it.
@@ -197,6 +207,9 @@ final class Navigator {
     }
 
     private func remember(movingFrom previousPage: AppPage) {
+        #if os(iOS)
+        if page != .progress { pendingStudyDays = false }
+        #endif
         movedForward = (visiblePages.firstIndex(of: page) ?? 0) >= (visiblePages.firstIndex(of: previousPage) ?? 0)
         hasChangedPage = hasChangedPage || page != previousPage
     }

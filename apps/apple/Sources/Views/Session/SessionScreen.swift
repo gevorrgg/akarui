@@ -13,7 +13,7 @@ struct SessionScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SessionTopBar(progress: session?.step?.progress, close: close)
+            SessionTopBar(progress: session?.feedback?.progress ?? session?.step?.progress, close: close)
 
             if let session, let step = session.step {
                 FoldReader { fold in
@@ -133,6 +133,7 @@ private struct SessionTopBar: View {
             if let progress {
                 ProgressLine(share: progress.share)
                 MutedText(progress.label, size: 13).monospacedDigit()
+                    .accessibilityIdentifier("Session progress")
             } else {
                 Spacer()
             }

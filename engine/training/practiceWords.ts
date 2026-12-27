@@ -12,6 +12,7 @@ import { listSymbolsInWord } from './wordSymbols.ts';
 
 export type WordSkill = WordReview['tested'];
 export const WORD_SKILLS: WordSkill[] = ['meaning', 'reading', 'listening', 'writing'];
+const MISSED_WORD_PRIORITY = 3;
 
 export interface PracticeWord {
   word: Word;
@@ -119,7 +120,7 @@ export function reviewPriority({ word, symbols }: PracticeWord, skill: WordSkill
   }
 
   const due = isDue(memory, learner.getReviewPolicy(symbols), now);
-  return (due ? 4 : 0) + (memory.wasLastAnswerCorrect ? 0 : 3) + memory.lapseCount / memory.reviewCount;
+  return (due ? 4 : 0) + (memory.wasLastAnswerCorrect ? 0 : MISSED_WORD_PRIORITY) + memory.lapseCount / memory.reviewCount;
 }
 
 /** Due and missed words outweigh new material. Among new words prefer recently met signs and common words. */
@@ -137,7 +138,7 @@ export function choosePracticeWords(options: TrainingOptions, count: number, tex
   const recent = learner.introducedSymbols.filter(symbol => library.find(symbol)?.script === selectedScript)
     .sort((first, second) => learner.getProgress(second)!.introducedAt - learner.getProgress(first)!.introducedAt);
   const mostRecent = new Set(recent.slice(0, 10));
-  const candidates: { candidate: PracticeWord; score: number }[] = [];
+  const candidates: { candidate: PracticeWord; tier: number; score: number }[] = [];
 
   for (const [text, rank] of ranks) {
     const word = library.findWord(text);
@@ -150,11 +151,16 @@ export function choosePracticeWords(options: TrainingOptions, count: number, tex
     }
 
     const priority = Math.max(...WORD_SKILLS.map(skill => reviewPriority(candidate, skill, options, now)));
-    const recentShare = candidate.symbols.filter(symbol => mostRecent.has(symbol)).length / candidate.symbols.length;
-    const needsPractice = learner.isWordShown(text) ? 0 : 0.75;
-    candidates.push({ candidate, score: priority + needsPractice + recentShare + 1 / (rank + 1) });
+    const studySigns = selectedScript === 'kanji' ? candidate.symbols.filter(isKanji) : candidate.symbols;
+    const recentShare = studySigns.filter(symbol => mostRecent.has(symbol)).length / studySigns.length;
+    const isNew = !learner.isWordShown(text);
+    // Count spelling parts, not distinct signs: 九九 is a compound too.
+    const teachesKanjiInContext = isNew && selectedScript === 'kanji' && candidate.parts.length > 1;
+    const tier = priority >= MISSED_WORD_PRIORITY ? 2 : teachesKanjiInContext ? 1 : 0;
+    candidates.push({ candidate, tier, score: priority + (isNew ? 0.75 : 0) + recentShare + 1 / (rank + 1) });
   }
 
   const batchSize = Math.min(count, Math.max(4, Math.min(8, Math.ceil(count / 4))));
-  return candidates.sort((first, second) => second.score - first.score).slice(0, batchSize).map(({ candidate }) => candidate);
+  return candidates.sort((first, second) => second.tier - first.tier || second.score - first.score)
+    .slice(0, batchSize).map(({ candidate }) => candidate);
 }

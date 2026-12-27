@@ -130,7 +130,7 @@ own materials only where the platform provides them (Mica on Windows, Liquid Gla
 | --- | --- | --- | --- | --- |
 | Engine host | `Akarui.Shared/EngineConnection.cs` | same | `engine/EngineConnection.kt` | `Core/EngineConnection.swift` |
 | Progress | SQLite (`ProgressDatabase.cs`) | same | Room | SQLite |
-| Recorded voices | `Akarui.Shared/Speech/RecordedVoices.cs` | same | `audio/RecordedSpeech.kt` | `Core/RecordedSpeech.swift` |
+| Recorded voices | `Akarui.Shared/Speech/RecordedVoices.cs` | same | Not bundled | Mac only: `Core/RecordedSpeech.swift` |
 | Other speech | Windows voices | Open JTalk | Android text-to-speech | AVSpeechSynthesizer |
 | Session flow | `StudySession.cs` | same | `SessionController.kt` | `SessionController.swift` |
 

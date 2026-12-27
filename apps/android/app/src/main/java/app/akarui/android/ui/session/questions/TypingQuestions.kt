@@ -88,7 +88,11 @@ fun TypingQuestionView(context: QuestionContext, question: Question.Typing) {
 
     PromptView(context, question.prompt)
 
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         if (kanaPreview.isNotEmpty()) {
             JapaneseText(kanaPreview, fontSize = 28.sp)
         }

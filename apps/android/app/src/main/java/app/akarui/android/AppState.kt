@@ -103,6 +103,7 @@ class AppState(
     val syncProblem: StateFlow<String?> = syncProblemFlow.asStateFlow()
 
     private var deviceIsDark = false
+    private var engineHasAudio = false
 
     /** Runs something the learner asked for; if it fails, says so instead of failing silently or crashing. */
     suspend fun <Value> attempt(action: String, work: suspend () -> Value): Value? {
@@ -148,14 +149,25 @@ class AppState(
         this.deviceIsDark = deviceIsDark
 
         try {
+            engineHasAudio = speech.isAvailable
             val (connection, _) = EngineConnection.start(
-                appContext.assets, database.progress(), speech.isAvailable, onProgressSaved,
+                appContext.assets, database.progress(), engineHasAudio, onProgressSaved,
             )
             engine = connection
             useSettings(readSettings(engine.send("settings")))
             startupFlow.value = StartupState.Ready
         } catch (error: Exception) {
             startupFlow.value = StartupState.Failed(error.message ?: error.toString())
+        }
+    }
+
+    /** Android may finish connecting to TTS after engine startup. Refresh available exercises, not progress. */
+    suspend fun updateAudioAvailability(available: Boolean) {
+        if (available == engineHasAudio) return
+        attempt("Updating Japanese speech") {
+            engine.send("audio.set", arguments("hasAudio" to available))
+            engineHasAudio = available
+            progressVersionFlow.value += 1
         }
     }
 

@@ -53,6 +53,12 @@ export class WordPractice {
     return this.cards.introducedWords;
   }
 
+  /** Each unseen word gets one card, even if the plan will ask about it several times. */
+  get pendingIntroductions(): number {
+    const unseen = this.pool.filter(target => !this.options.learner.isWordShown(target.word.text));
+    return Math.min(unseen.length, this.count - this.results.length);
+  }
+
   get progress(): SessionProgress {
     return { answeredCount: this.results.length, totalCount: this.pool.length ? this.count : this.results.length };
   }

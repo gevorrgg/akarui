@@ -2,6 +2,7 @@ package app.akarui.android.ui
 
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -19,10 +20,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,7 +63,21 @@ enum class Page(val title: String) {
 
 /** What fills the window: one of the pages, or a study session over everything. */
 sealed interface Screen {
-    data class OnPage(val page: Page, val opensSettings: Boolean = false) : Screen
+    /** Tab visits are bounded to one entry per destination. Learn is the root, not an exit from another tab. */
+    data class OnPage(
+        val page: Page,
+        val opensSettings: Boolean = false,
+        val opensStudyDays: Boolean = false,
+        val previousPages: List<Page> = emptyList(),
+    ) : Screen {
+        fun visit(destination: Page, opensSettings: Boolean = false, opensStudyDays: Boolean = false): OnPage {
+            if (destination == Page.Learn) return OnPage(Page.Learn)
+            val history = (previousPages + page).filterNot { it == destination }
+            return OnPage(destination, opensSettings, opensStudyDays, history)
+        }
+
+        fun back(): OnPage? = previousPages.lastOrNull()?.let { OnPage(it, previousPages = previousPages.dropLast(1)) }
+    }
     data class Studying(
         val onlySymbols: List<String>?,
         val focus: SessionFocus?,
@@ -92,6 +108,9 @@ fun AkaruiApp(state: AppState) {
         return
     }
 
+    LaunchedEffect(state) {
+        snapshotFlow { state.speech.isAvailable }.collect { state.updateAudioAvailability(it) }
+    }
     AkaruiTheme(currentAppearance) {
         SystemBarsFollowTheApp(currentAppearance.colors.isDark)
         AppShell(state)
@@ -119,9 +138,14 @@ private fun OpeningScreen(startup: StartupState) {
 @Composable
 private fun AppShell(state: AppState) {
     val firstPage = Page.entries.firstOrNull { it.name == state.launchPage } ?: Page.Learn
-    var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.OnPage(firstPage)) }
+    var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.OnPage(Page.Learn).visit(firstPage)) }
     var openCharacter by rememberSaveable { mutableStateOf<String?>(null) }
     val savedPages = rememberSaveableStateHolder()
+
+    // Register before the children: open dialogs, search, lesson details and study sessions take priority.
+    BackHandler(enabled = (screen as? Screen.OnPage)?.previousPages?.isNotEmpty() == true) {
+        (screen as? Screen.OnPage)?.back()?.let { screen = it }
+    }
 
     val navigator = object : Navigator {
         override fun finishSession() {
@@ -129,13 +153,13 @@ private fun AppShell(state: AppState) {
         }
 
         override fun openSessionSettings() {
-            screen = Screen.OnPage(Page.Exercises, opensSettings = true)
+            screen = screen.sourcePage.visit(Page.Exercises, opensSettings = true)
         }
 
         override fun openReader(uid: String) {
             savedPages.removeState("pages")
             state.reading.pendingText = uid
-            screen = Screen.OnPage(Page.Reading)
+            screen = screen.sourcePage.visit(Page.Reading)
         }
 
         override fun startSession(onlySymbols: List<String>?, focus: SessionFocus?) {
@@ -169,9 +193,7 @@ private fun AppShell(state: AppState) {
                     }
 
                     is Screen.OnPage -> savedPages.SaveableStateProvider("pages") {
-                        PagesWithNavigation(state, navigator, shownScreen) { page ->
-                            screen = Screen.OnPage(page)
-                        }
+                        PagesWithNavigation(state, navigator, shownScreen) { destination -> screen = destination }
                     }
                 }
             }
@@ -223,8 +245,16 @@ internal fun slideBetween(from: Screen, to: Screen, usesAnimations: Boolean, pag
     return sideSlide(movesForward, usesAnimations, shareOfWidth = 5, slideMillis = 240, fadeInMillis = 240, fadeOutMillis = 180)
 }
 
-/** Keeps the shown page across rotation; a session restarts from the engine's own state. */
-private val ScreenSaver = Saver<Screen, String>(
-    save = { screen -> if (screen is Screen.OnPage) screen.page.name else (screen as Screen.Studying).source.page.name },
-    restore = { name -> Screen.OnPage(Page.valueOf(name)) },
+private val Screen.sourcePage: Screen.OnPage
+    get() = when (this) {
+        is Screen.OnPage -> this
+        is Screen.Studying -> source
+    }
+
+/** Keep the navigation trail across recreation without serializing or reopening a study session. */
+private val ScreenSaver = listSaver<Screen, String>(
+    save = { screen -> (screen.sourcePage.previousPages + screen.sourcePage.page).map { it.name } },
+    restore = { names ->
+        Screen.OnPage(Page.valueOf(names.last()), previousPages = names.dropLast(1).map { Page.valueOf(it) })
+    },
 )

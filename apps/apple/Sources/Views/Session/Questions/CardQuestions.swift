@@ -21,6 +21,8 @@ struct DrawingQuestionView: View {
                         context.answer(Answers.drawing(judgedDrawing))
                     }
                 }
+            } else if question.studyMilliseconds == nil {
+                WritingPaper()
             }
         }
         .frame(maxWidth: .infinity)

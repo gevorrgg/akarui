@@ -15,34 +15,49 @@ struct QuickPracticeEditor: View {
         NavigationStack {
             Group {
                 if let menu {
+                    #if os(iOS)
+                    // Use a real push so the system back swipe returns to the unsaved draft.
+                    slots(in: menu)
+                        .navigationDestination(item: $replacing) { pin in
+                            replacements(for: pin, from: menu)
+                                .navigationTitle("Replace Exercise")
+                                .navigationBarTitleDisplayMode(.inline)
+                        }
+                    #else
                     if let replacing {
                         replacements(for: replacing, from: menu)
                     } else {
                         slots(in: menu)
                     }
+                    #endif
                 } else {
                     ProgressView()
                 }
             }
             .disabled(saving)
-            .navigationTitle(replacing == nil ? "Quick Practice" : "Replace Exercise")
             #if os(iOS)
+            .navigationTitle("Quick Practice")
             .navigationBarTitleDisplayMode(.inline)
+            #else
+            .navigationTitle(replacing == nil ? "Quick Practice" : "Replace Exercise")
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if replacing != nil {
-                        Button("Back") { replacing = nil }
-                    } else {
+                if replacing == nil {
+                    ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { dismiss() }.disabled(saving)
                     }
-                }
-                if replacing == nil {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { Task { await save() } }
                             .disabled(menu == nil || saving)
                     }
                 }
+                #if os(macOS)
+                if replacing != nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Back") { replacing = nil }
+                    }
+                }
+                #endif
             }
         }
         #if os(macOS)

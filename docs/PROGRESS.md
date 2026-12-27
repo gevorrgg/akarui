@@ -3,6 +3,32 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Akarui 3.3.0 — Learn, handwriting and speech (27 December 2026)
+
+The full calendar is now in Progress, not on Learn. The mobile streak button opens Study Days.
+The first lesson and today's goal fit together on the tested phone screens. Large type and
+short windows can still scroll. Typing has a gap above Check. The freehand pad keeps its
+square shape and neutral grid without showing the answer; Hint is opt-in and absent in exams.
+
+The session counter advances from the first card, without recording introduction steps as
+reviews. With autoplay on, a new character speaks at first sight and after successful independent
+writing, not during tracing, choice or matching. Alternative readings such as よん for 四 are
+shown and spoken together. Known kanji are no longer filler for automatic drills. Compounds
+and words with kana endings take priority, with independent word memories.
+
+Mobile builds use Japanese system speech instead of recorded packs. Desktop builds retain
+the recordings. Android Back follows the navigation trail; iOS uses native back gestures
+for pushed cards and Quick Practice replacements.
+
+Checked with 504 engine tests, regenerated vectors, 85 shared .NET tests, the Linux build,
+37 Android unit tests and 37 Mac unit tests. A Mac UI test measured both writing pads and
+checked the counter on feedback and Continue. An isolated Android emulator passed the dashboard,
+writing, system Back with a saved search, typing gap, pack exclusion and delayed speech checks.
+Two optional decoder checks require recordings and were not exercised. On an iPhone 17e simulator, four UI
+tests covered all five vowels through matching, the calendar shortcut, swiping back to an
+unsaved practice draft and the device voice menu. The screenshots use isolated progress.
+Device speakers and the sound of individual installed voices were not verified by ear.
+
 ## System Card Deck widget (27 December 2026)
 
 The [Card Deck widget](WIDGETS.md) uses one card at a time. The shared engine exports
@@ -219,7 +245,7 @@ Windows app: the word card, recalling a word, a miss and the summary. Linux and 
 recorded voices (female and male, December 2026) have every kana, reading and word, these words among
 them: 12,276 phrases each.
 
-## Voices
+## Voices before 3.3.0
 
 Two recorded voices, female (VOICEVOX:四国めたん) and male (VOICEVOX:青山龍星), chosen in Settings ›
 Sound › Voice; the engine names them (`RECORDED_VOICES`) and each app lists those its build has, then

@@ -73,18 +73,19 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/checks/learning/mac-guided-a.png" alt="The first stroke of あ highlighted on a guided writing pad">
+      <img src="docs/screenshots/mac-guided.png" alt="The first stroke of あ highlighted on a guided writing pad">
       <h3>Trace, then write from memory</h3>
-      See one new character, follow the strokes, write on a blank pad and answer a
-      four-choice question before moving on. A short matching exercise brings the
-      new characters together.
+      Hear the new character, trace it, then write it on a grid without a model.
+      You hear it again after a successful drawing. Each step moves the counter,
+      including the silent four-choice check and final matching board.
     </td>
     <td width="50%" valign="top">
       <img src="docs/checks/learning/mac-word-card.png" alt="A first word card for あい, love or affection, with a playback button">
       <h3>Read words from your first lesson</h3>
       The five vowels already give you あい (love) and いえ (house). Hear each new
       word and see what it means before practising it. Knowing 日 and 本 does not
-      mean you can read 日本 yet. Akarui remembers those skills separately.
+      mean you can read 日本 yet. Mark a kanji as known to skip extra drills,
+      while still learning compounds like 九九 and words with endings like 美しい.
     </td>
   </tr>
   <tr>
@@ -124,8 +125,11 @@
 - **Offline and private.** No account or tracking. Your progress stays on your devices.
   Back up to a file or sync through a folder you already share with Syncthing, iCloud Drive,
   Dropbox or Nextcloud.
-- **Two recorded voices.** Choose a [voice in Sound settings](docs/screenshots/mac-settings-sound.png)
-  or use a Japanese voice on your device. Each recorded voice covers 12,276 clips.
+- **Japanese pronunciation.** Type **yon** for 四 and hear よん, not し. Phones and tablets use an
+  installed Japanese system voice. Desktop apps also offer [two recorded voices](docs/screenshots/mac-settings-sound.png)
+  with 12,276 clips each.
+- **Your study streak.** Tap the flame at the top left of Learn on a phone or tablet to open
+  the full calendar in Progress. Learn keeps just the daily goal below your shortcuts.
 - **Native controls.** Use a pen, finger, mouse or keyboard. Choose a light or [dark appearance](docs/screenshots/mac-progress-dark.png)
   and one of eight accent colours. On Mac, the [sidebar hides in narrow windows](docs/checks/sidebar/full-column-cards.png);
   [open it by hand](docs/checks/sidebar/manual-cards.png) and it stays open while you navigate.
@@ -153,7 +157,7 @@ Use **‹** and **›** without opening Akarui. Each widget keeps its own place.
 by hand or let the system advance them periodically. Browsing works offline and never
 counts as a review or changes your study schedule.
 
-**New in 3.2 for Android, iPhone, iPad and Mac.** The [Mac download](#download) offers
+**Available on Android, iPhone, iPad and Mac.** The [Mac download](#download) offers
 built-in decks only. On Apple devices, personal decks require the app and widget to be
 [signed with the same App Group](docs/BUILDING.md#apple). If you sideload the iPhone
 or iPad app, make sure your signing tool keeps and signs the widget extension.
@@ -164,14 +168,14 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/checks/polish/iphone-learn.png" alt="The first hiragana lesson and Quick Practice on iPhone"></td>
-    <td width="25%"><img src="docs/checks/polish/iphone-cards.png" alt="Hiragana rows on iPhone"></td>
-    <td width="25%"><img src="docs/checks/polish/android-editor.png" alt="Reordering the four Quick Practice shortcuts on Android"></td>
-    <td width="25%"><img src="docs/checks/learning/android-guided.png" alt="Drawing あ stroke by stroke on Android"></td>
+    <td width="25%"><img src="docs/screenshots/iphone-learn.png" alt="The first hiragana lesson and Quick Practice on iPhone"></td>
+    <td width="25%"><img src="docs/screenshots/iphone-writing.png" alt="Writing あ from memory on iPhone with a neutral grid and Hint"></td>
+    <td width="25%"><img src="docs/screenshots/android-learn.png" alt="Learn on Android with the streak shortcut, four exercises and today’s goal"></td>
+    <td width="25%"><img src="docs/screenshots/android-guided.png" alt="Drawing あ stroke by stroke on Android"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><sub>iPhone · Learn and Cards</sub></td>
-    <td colspan="2" align="center"><sub>Android · Quick Practice and handwriting</sub></td>
+    <td colspan="2" align="center"><sub>iPhone · Learn and writing from memory</sub></td>
+    <td colspan="2" align="center"><sub>Android · Learn and tracing</sub></td>
   </tr>
 </table>
 
@@ -199,13 +203,13 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
 | **Linux** x86-64 (GTK 4.14 and libadwaita 1.5 or newer) | [Akarui-linux-x86_64.AppImage](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-linux-x86_64.AppImage) | `chmod +x Akarui-linux-x86_64.AppImage` and run it. |
 | **iPhone and iPad** (iOS 18 or later) | [Akarui-iOS-unsigned.ipa](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-iOS-unsigned.ipa) | Not in the App Store yet. Install with a sideloading tool such as AltStore or Sideloadly, which signs the app with your Apple ID, or [build it with Xcode](docs/BUILDING.md#apple). |
 
-Every download has everything inside: all 5,000 kanji, the two natural voices and the reading library.
-Nothing else is downloaded later. All files are on the [releases page](https://github.com/gevorrgg/akarui/releases).
+Every download includes all 5,000 kanji and the reading library. For offline pronunciation and
+listening on iPhone, iPad or Android, install a Japanese voice in the device’s speech settings. All files are on the [releases page](https://github.com/gevorrgg/akarui/releases).
 
 ### Or build it and run it yourself
 
 One script builds any of the apps from this repository and starts it. It installs the packages,
-builds the learning engine, downloads the voices and the reading library once, and says exactly what
+builds the learning engine, downloads the library (and voices on desktop) once, and says exactly what
 to install when a tool is missing.
 
 | On | Command | Starts |

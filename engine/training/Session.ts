@@ -91,7 +91,8 @@ export class Session {
       learner,
       pool: this.scope.pool,
       canUse: exerciseId => this.selection.canPlan(exerciseId),
-      isPractised: (character, skill) => this.scope.getPracticedSkills(character).includes(skill),
+      isPractised: (character, skill, wordText) => this.scope.getPracticedSkills(character).includes(skill)
+        && (wordText !== undefined || this.scope.canReviewCharacter(character, skill)),
       includesEverydayWords: this.scope.includesEverydayWords,
       prefersShortWriting: profile.adaptsToWeakSkills && !options.includesExtraExercises && !this.selection.exactCounts.length,
       getNow: () => this.now,
@@ -118,6 +119,13 @@ export class Session {
       answeredCount: this.results.length,
       totalCount: this.plannedCount - this.skippedCount + this.additionalCount + this.pendingRetries.length,
     };
+  }
+
+  /** Cards and checks are visible work, but not part of the graded question budget. */
+  get pendingIntroductions(): number {
+    const futureBlocks = this.blocks.slice(this.blockIndex + 1);
+    const wordCards = sum(futureBlocks.map(block => block.newWords.length + block.newEverydayWords.length));
+    return this.cards.unconfirmed.length + this.introductions.pendingChecks + wordCards;
   }
 
   /** The kinds of exercise in this session, easiest first. */
@@ -402,6 +410,17 @@ export class Session {
   markAsKnown(character: Character): void {
     const { learner, library } = this.options;
     learner.markAsKnown(character.symbol, library.getSkills(character), this.now);
+    if (character.script === 'kanji') {
+      this.scope.skipCharacter(character.symbol);
+      // A reminder card may already have a question queued behind it. Discard that
+      // question, not a separate word check that happens to use the same kanji.
+      const waiting = this.waitingQuestion?.question;
+      if (waiting?.symbol === character.symbol && waiting.wordText === undefined) {
+        this.waitingQuestion = null;
+        this.skippedCount++;
+      }
+      this.pendingRetries = this.pendingRetries.filter(retry => retry.symbol !== character.symbol || retry.wordText !== undefined);
+    }
     this.agenda.refresh([character.symbol]);
   }
 

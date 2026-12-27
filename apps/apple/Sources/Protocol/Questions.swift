@@ -411,7 +411,7 @@ struct DrawingState: Decodable, Hashable, Sendable {
     let showsDirection: Bool
     let canvasSize: String
     let clearsAutomatically: Bool
-    /// The first independent attempt is made without a model or help.
+    /// Only offer a deliberate hint when the engine allows it (never in exams).
     @DefaultTrue var allowsHints: Bool
 
     var isFreehand: Bool { mode == "when-finished" }

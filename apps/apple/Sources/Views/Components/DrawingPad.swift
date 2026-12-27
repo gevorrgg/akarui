@@ -113,6 +113,7 @@ struct DrawingPad: View {
 
         if drawing.isFreehand {
             freehandStrokes.append(points)
+            hintIndex = nil
             return
         }
 
@@ -127,6 +128,7 @@ struct DrawingPad: View {
     // Asking the engine
 
     private func judgeStroke(_ points: [StrokePoint]) async {
+        guard !isDisabled else { return }
         isBusy = true
         defer { isBusy = false }
 
@@ -156,6 +158,7 @@ struct DrawingPad: View {
     }
 
     private func checkFreehand() async {
+        guard !isDisabled, !freehandStrokes.isEmpty else { return }
         isBusy = true
         defer { isBusy = false }
 
@@ -174,12 +177,16 @@ struct DrawingPad: View {
     }
 
     private func showHint() async {
+        guard !isDisabled, drawing.allowsHints else { return }
+        isBusy = true
+        defer { isBusy = false }
         let arguments: [String: JSONValue] = ["freehandStrokeCount": JSONValue(freehandStrokes.count)]
         let hint = await state.attempt("Showing a hint") { try await state.engine.send("drawing.hint", arguments, as: HintResult.self) }
         hintIndex = hint?.hintStrokeIndex
     }
 
     private func undoGuidedStroke() async {
+        guard !isDisabled, drawnCount > 0 else { return }
         isBusy = true
         defer { isBusy = false }
         guard let result = await state.attempt("Undoing stroke", {
@@ -193,13 +200,22 @@ struct DrawingPad: View {
     }
 
     private func startOver() async {
+        guard !isBusy, !isLocked else { return }
+        // Freehand ink lives here, not in the judge. Clearing it must not erase
+        // the cost of a hint the learner deliberately requested.
+        if drawing.isFreehand {
+            freehandStrokes = []
+            hintIndex = nil
+            return
+        }
+        isBusy = true
+        defer { isBusy = false }
         let restarted = await state.attempt("Starting over") { try await state.engine.send("drawing.restart", as: RestartResult.self) }
 
         guard let result = restarted else {
             return
         }
 
-        freehandStrokes = []
         accepted = []
         rejected = []
         drawnCount = 0
@@ -217,40 +233,43 @@ struct DrawingPad: View {
     // Tools
 
     private var tools: some View {
-        let isWritingFreely = drawing.isFreehand && !isFinished
-        let canStartOver = drawing.isPractice || (drawing.isFreehand && isFinished)
+        let hasInk = drawing.isFreehand ? !freehandStrokes.isEmpty : drawnCount > 0
+        let canClear = hasInk || hintIndex != nil || !rejected.isEmpty
 
-        return HStack(spacing: 8) {
-            if isWritingFreely {
-                Button("Undo") { _ = freehandStrokes.popLast() }
-                    .buttonStyle(.textAction)
-                    .keyboardShortcut("z", modifiers: .command)
-                Button("Clear") { freehandStrokes = [] }
-                    .buttonStyle(.textAction)
-            }
-
-            if !drawing.isFreehand && !isFinished {
-                Button("Undo") { Task { await undoGuidedStroke() } }.buttonStyle(.textAction)
-                    .disabled(drawnCount == 0)
-                    .keyboardShortcut("z", modifiers: .command)
-                Button("Clear") { Task { await startOver() } }.buttonStyle(.textAction)
-            }
-
-            if !isFinished, drawing.allowsHints {
-                Button("Hint") { Task { await showHint() } }
-                    .buttonStyle(.textAction)
-            }
-
-            if canStartOver {
+        return VStack(spacing: 8) {
+            if !isFinished {
+                WrappingRow(spacing: 8, lineSpacing: 4) {
+                    Button("Undo", action: undoStroke)
+                        .disabled(!hasInk)
+                        .opacity(hasInk ? 1 : 0.4)
+                        .keyboardShortcut("z", modifiers: .command)
+                    Button("Clear") { Task { await startOver() } }
+                        .disabled(!canClear)
+                        .opacity(canClear ? 1 : 0.4)
+                    if drawing.allowsHints {
+                        Button("Hint") { Task { await showHint() } }
+                    }
+                }
+                .buttonStyle(.textAction)
+            } else if drawing.isPractice {
                 Button("Again") { Task { await startOver() } }
                     .buttonStyle(.textAction)
             }
 
-            if isWritingFreely {
+            if drawing.isFreehand && !isFinished {
                 Button("Check") { Task { await checkFreehand() } }
                     .buttonStyle(.primary)
-                    .disabled(freehandStrokes.isEmpty || isBusy)
+                    .disabled(!hasInk || isBusy)
             }
+        }
+    }
+
+    private func undoStroke() {
+        if drawing.isFreehand {
+            _ = freehandStrokes.popLast()
+            hintIndex = nil
+        } else {
+            Task { await undoGuidedStroke() }
         }
     }
 

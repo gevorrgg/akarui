@@ -1,7 +1,12 @@
 package app.akarui.android
 
+import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.graphics.Rect
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
@@ -24,12 +29,18 @@ class LearningDashboardTest {
     @get:Rule val compose = createComposeRule()
     private lateinit var learner: TestLearner
     private val state get() = learner.state
+    @Volatile private var keyboardVisible = false
     private val exam = (hasText("Start Exam") or hasContentDescription("Start Exam")) and hasClickAction()
 
     @Before
+    @OptIn(ExperimentalLayoutApi::class)
     fun start() {
         learner = TestLearner()
-        compose.setContent { AkaruiApp(state) }
+        compose.setContent {
+            val hasKeyboard = WindowInsets.isImeVisible
+            SideEffect { keyboardVisible = hasKeyboard }
+            AkaruiApp(state)
+        }
         waitFor(hasText("Quick Practice"))
     }
 
@@ -40,6 +51,9 @@ class LearningDashboardTest {
     fun dashboardPinsAndCourseSettings() {
         assertFalse(exists(hasText("Hiragana") and hasClickAction()))
         assertFalse(exists(hasText("Kanji") and hasClickAction()))
+        compose.onNodeWithTag("Study streak").assertTextEquals("0").assertHasClickAction()
+        compose.onNodeWithText("Today").assertExists()
+        assertFalse(exists(hasText("Study Days")))
         screenshot("learn")
         val initial = listOf("Characters", "Words", "Handwriting", "Listening")
         for (name in initial) waitFor(hasText(name))
@@ -136,33 +150,76 @@ class LearningDashboardTest {
     fun guidedThenBlankWritingKeepsHelpOutOfTheBlankAttempt() {
         tap("Start Learning")
         waitFor(hasText("New hiragana"))
+        waitFor(hasText("0 / ", substring = true))
         screenshot("new-hiragana")
         tap("Got it")
         val pad = hasContentDescription("Writing pad")
         waitFor(pad)
-        waitFor(hasText("Guided writing"))
+        waitFor(hasText("1 / ", substring = true))
         waitFor(hasText("Hint"))
         screenshot("guided")
         tap("I don't know")
+        waitFor(hasText("2 / ", substring = true))
         tap("Continue")
-        waitFor(hasText("Write from memory"))
+        waitFor(hasText("2 / ", substring = true))
         waitFor(hasText("Check"))
-        assertFalse(exists(hasText("Hint")))
+        compose.onNodeWithText("Hint").assertIsEnabled()
+        val paper = compose.onNode(pad).getBoundsInRoot()
+        assertEquals((paper.right - paper.left).value, (paper.bottom - paper.top).value, 1f)
         screenshot("blank")
         compose.onNode(pad).performTouchInput { swipe(Offset(width * .2f, height * .5f), Offset(width * .8f, height * .5f), 250L) }
         compose.onNodeWithText("Undo").assertIsEnabled().performClick()
         compose.onNodeWithText("Check").assertIsNotEnabled()
         tap("I don't know")
         tap("Continue")
-        waitFor(hasText("Quick check"))
+        waitFor(hasText("3 / ", substring = true))
+        waitFor(hasText("Which sound is this?"))
         screenshot("choice")
         tap("I don't know")
         tap("Continue")
         waitFor(hasText("Got it"))
+        waitFor(hasText("4 / ", substring = true))
         tap(hasContentDescription("End the session"))
         // Introduction checks do not count as graded answers and need no completion summary.
         waitFor(hasText("Continue Learning"))
         screenshot("returning")
+    }
+
+    @Test
+    fun streakOpensCalendarAndSystemBackRetracesTabsAndPractice() {
+        fun back() {
+            compose.waitForIdle()
+            assertTrue(InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+        }
+
+        tap(hasTestTag("Study streak"))
+        waitFor(hasText("Study Days"))
+        compose.waitForIdle()
+        compose.onNodeWithText("Study Days").assertIsDisplayed()
+        back()
+        waitFor(hasText("Quick Practice"))
+        tap("Cards")
+        waitFor(hasText("Basic"))
+        tap(hasContentDescription("Search"))
+        waitFor(hasSetTextAction())
+        compose.onNode(hasSetTextAction()).performTextReplacement("日")
+        compose.onNode(hasSetTextAction()).performImeAction()
+        val filteredTile = hasContentDescription("日, ", substring = true)
+        waitFor(filteredTile)
+        // Android consumes Back for a closing IME before the Activity gets a chance to navigate.
+        compose.waitUntil(10_000) { !keyboardVisible && !exists(hasSetTextAction()) }
+        tap("Settings")
+        waitFor(hasText("Theme"))
+        back()
+        waitFor(hasTestTag("Cards header"))
+        compose.onNode(hasText("Cards") and hasClickAction()).assertIsSelected()
+        waitFor(filteredTile)
+        back()
+        waitFor(hasText("Quick Practice"))
+        tap("Start Learning")
+        waitFor(hasText("Got it"))
+        back()
+        waitFor(hasText("Quick Practice"))
     }
 
     @Test
@@ -275,7 +332,14 @@ class LearningDashboardTest {
         node.performClick()
     }
 
-    private fun waitFor(matcher: SemanticsMatcher) = compose.waitUntil(25_000) { exists(matcher) }
+    private fun waitFor(matcher: SemanticsMatcher) {
+        try {
+            compose.waitUntil(25_000) { exists(matcher) }
+        } catch (timeout: ComposeTimeoutException) {
+            val tree = runCatching { compose.onAllNodes(isRoot()).onLast().printToString() }.getOrNull()
+            throw AssertionError("Missing $matcher; keyboard=$keyboardVisible. UI:\n${tree?.take(5000)}", timeout)
+        }
+    }
 
     private fun exists(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 }

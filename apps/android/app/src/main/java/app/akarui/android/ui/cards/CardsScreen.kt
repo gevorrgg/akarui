@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -73,13 +72,28 @@ import kotlinx.coroutines.withContext
 
 /** The choices local to Cards. The script is shared with Lessons. */
 @Immutable
-private data class CardQuery(val level: Int = 5, val filter: String = "all", val search: String = "")
+internal data class CardQuery(val level: Int = 5, val filter: String = "all", val search: String = "")
 
 private val InitialQuery = CardQuery()
-private val QuerySaver = listSaver<CardQuery, Any>(
-    save = { listOf(it.level, it.filter, it.search) },
-    restore = { CardQuery(it[0] as Int, it[1] as String, it[2] as String) },
-)
+
+/** The navigation shell owns these values even when the outgoing Cards composition is disposed.
+ * Save the typed text, not a potentially stale result from the debounced search. */
+internal class CardFilters(initial: CardQuery = InitialQuery) {
+    val query = mutableStateOf(initial)
+    val typedSearch = mutableStateOf(initial.search)
+
+    fun reset() {
+        query.value = InitialQuery
+        typedSearch.value = ""
+    }
+
+    companion object {
+        val saver = listSaver<CardFilters, Any>(
+            save = { listOf(it.query.value.level, it.query.value.filter, it.typedSearch.value) },
+            restore = { CardFilters(CardQuery(it[0] as Int, it[1] as String, it[2] as String)) },
+        )
+    }
+}
 
 /**
  * All characters, by level, with a line under each that grows as it becomes familiar. Choosing a
@@ -88,8 +102,8 @@ private val QuerySaver = listSaver<CardQuery, Any>(
 @Composable
 internal fun CardsScreen(state: AppState, navigator: Navigator, cache: LibraryCache) {
     val script = state.libraryScript
-    var query by rememberSaveable(stateSaver = QuerySaver) { mutableStateOf(InitialQuery) }
-    var typedSearch by rememberSaveable { mutableStateOf("") }
+    var query by cache.cardFilters.query
+    var typedSearch by cache.cardFilters.typedSearch
     var lastPage by remember(cache) { mutableStateOf(cache.cards[script]) }
     val browse = if (query == InitialQuery) cache.cards[script] ?: lastPage else lastPage
     var slideDirection by remember { mutableStateOf(1) }

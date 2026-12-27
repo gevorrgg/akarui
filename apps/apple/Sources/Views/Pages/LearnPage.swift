@@ -9,6 +9,15 @@ struct LearnPage: View {
         LoadedView(loaded: home) { shownHome in
             HomeContent(home: shownHome, didSavePractice: updatePractice)
         }
+        #if os(iOS)
+        .toolbar {
+            if let activity = home.value?.activity {
+                ToolbarItem(placement: .topBarLeading) {
+                    StudyStreakButton(activity: activity)
+                }
+            }
+        }
+        #endif
         .task(id: reloadKey) {
             let updated = await Loaded.run { try await state.home() }
             if !Task.isCancelled { home = updated }
@@ -30,6 +39,34 @@ struct LearnPage: View {
     }
 }
 
+#if os(iOS)
+/// Keep the detailed history in Progress, with a direct way to reach it from Learn.
+private struct StudyStreakButton: View {
+    @Environment(Navigator.self) private var navigator
+    let activity: ActivitySquares
+
+    var body: some View {
+        Button(action: navigator.showStudyDays) {
+            HStack(spacing: 4) {
+                Image(systemName: "flame.fill")
+                    .foregroundStyle(activity.streakDays == 0 ? Color.secondary : Color.orange)
+                Text(activity.streakDays.formatted())
+                    .foregroundStyle(.primary)
+                    .monospacedDigit()
+            }
+            .font(.callout.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("Study streak")
+        .accessibilityLabel(activity.streakText)
+        .accessibilityHint("Show the study calendar in Progress")
+    }
+}
+#endif
+
 /// Keep the course and personal practice independent, even on opposite sides of a fold.
 private struct HomeContent: View {
     @Environment(\.akarui) private var akarui
@@ -43,18 +80,19 @@ private struct HomeContent: View {
                 FoldSplit(fold: fold) {
                     Page { course(compact: false) }
                 } secondary: {
-                    Page { practice }
+                    Page { practice(compact: false) }
                 }
             } else {
                 GeometryReader { geometry in
                     let sideBySide = geometry.size.width > 680 && geometry.size.height < 525
-                    // Leave room for the floating tab bar in landscape.
-                    let compact = geometry.size.height < 400
+                    // Keep the daily goal above the tab bar on short phones. Larger
+                    // Dynamic Type or long exercise names can still scroll naturally.
+                    let compact = geometry.size.height < (sideBySide ? 400 : 590)
                     ScrollView {
-                        let layout = sideBySide ? AnyLayout(HStackLayout(alignment: .top, spacing: 30)) : AnyLayout(VStackLayout(spacing: 22))
+                        let layout = sideBySide ? AnyLayout(HStackLayout(alignment: .top, spacing: 30)) : AnyLayout(VStackLayout(spacing: compact ? 14 : 22))
                         layout {
                             course(compact: compact)
-                            practice
+                            practice(compact: compact)
                         }
                         .padding(.horizontal, 20)
                         .padding(.vertical, compact ? 6 : 14)
@@ -96,8 +134,8 @@ private struct HomeContent: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var practice: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private func practice(compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 8 : 12) {
             HStack {
                 Text("Quick Practice").font(.headline)
                 Spacer()
@@ -106,16 +144,17 @@ private struct HomeContent: View {
             }
             QuickPracticeGrid(pins: home.quickPractice)
             VStack(alignment: .leading, spacing: 7) {
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     Text("Today").font(.headline)
                     Spacer()
-                    Text(home.goalText).monospacedDigit().foregroundStyle(.secondary)
+                    Text(home.goalText).monospacedDigit().foregroundStyle(.secondary).multilineTextAlignment(.trailing)
                 }
                 ProgressView(value: home.goalProgress).accessibilityLabel("Today's goal")
-                MutedText(home.today.text, size: 13)
-                MutedText(home.streakText, size: 13)
+                #if os(macOS)
+                MutedText(home.today.text + " · " + home.activity.streakText, size: 13)
+                #endif
             }
-            .padding(.top, 10)
+            .padding(.top, compact ? 2 : 8)
         }
     }
 }

@@ -49,11 +49,11 @@ class SessionController(private val state: AppState) {
     suspend fun giveUp() = judge(JsonNull, hasGivenUp = true)
 
     /**
-     * Ends the session early. When there is something to sum up the engine answers with a summary,
-     * which is shown; otherwise null, and the session screen closes. Closing always works, even if
-     * the engine cannot sum up.
+     * End and refresh exactly once. System Back saves the same work without briefly showing
+     * the early-finish summary during the slide back to the launching page.
      */
-    suspend fun close(): SessionStep? {
+    suspend fun close(showSummary: Boolean = true): SessionStep? {
+        isBusy = true
         state.speech.stop()
 
         val closingStep = try {
@@ -65,14 +65,14 @@ class SessionController(private val state: AppState) {
         }
 
         refreshCourse()
+        isBusy = false
 
-        if (closingStep == null || !closingStep.isSummary) {
+        if (!showSummary || closingStep == null || !closingStep.isSummary) {
             return null
         }
 
         step = closingStep
         feedback = null
-
         return closingStep
     }
 
@@ -95,7 +95,7 @@ class SessionController(private val state: AppState) {
             feedback = judged
             failure = null
             state.playEffect(judged.soundEffect)
-            judged.speakNow?.let(::speakIfAutomatic)
+            judged.speakNow?.let(state::speak)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -123,7 +123,8 @@ class SessionController(private val state: AppState) {
             failure = null
             step = nextStep
             questionShownAt = System.currentTimeMillis()
-            nextStep.speakNow?.let(::speakIfAutomatic)
+            // The engine already applies autoplay preferences, except when audio is the question.
+            nextStep.speakNow?.let(state::speak)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -136,13 +137,5 @@ class SessionController(private val state: AppState) {
     /** Closing may change a course or an exam record, even without a regular graded answer. */
     private suspend fun refreshCourse() {
         state.attempt("Refreshing progress") { state.reloadAfterProgressChange() }
-    }
-
-    private fun speakIfAutomatic(text: String) {
-        val playsAutomatically = state.settings.value?.sound?.playsAutomatically ?: false
-
-        if (playsAutomatically) {
-            state.speak(text)
-        }
     }
 }

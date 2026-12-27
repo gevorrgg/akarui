@@ -3,13 +3,15 @@ package app.akarui.android.audio
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.util.Locale
 
 /**
- * Japanese pronunciation. The app carries its own natural voices ([RecordedSpeech]), female and male:
- * the chosen one says every phrase it has recorded, and the phone's own speech engine (Google's, Samsung's…) says the
- * rest, offline once its Japanese voice is downloaded. A phone voice chosen in the settings says
- * everything. Speed and repetitions follow the settings.
+ * Mobile builds use installed, offline Japanese voices. A synced desktop voice name falls back
+ * to the best installed voice without rewriting that setting. Optional recordings are discovered
+ * only if present in a build.
  */
 class JapaneseSpeech(context: Context) {
     /** The natural voices in this build, by their value in the settings, sorted. */
@@ -31,39 +33,30 @@ class JapaneseSpeech(context: Context) {
             }, "akarui-speech-open").start()
         }
     }
-    private var isReady = false
+    @Volatile private var initialized = false
+    private var installedVoices by mutableStateOf<List<Voice>>(emptyList())
     private val engine: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
-        isReady = status == TextToSpeech.SUCCESS && useJapanese()
+        initialized = status == TextToSpeech.SUCCESS
+        refreshVoices()
     }
-
-    /** Whether the app's own voices are in it. */
-    val hasRecordedVoice: Boolean
-        get() = hasPack
 
     /** Whether a Japanese voice can be used; without one, speaker buttons are not offered. */
     val isAvailable: Boolean
-        get() = hasPack || isReady
+        get() = hasPack || installedVoices.isNotEmpty()
 
     /** The Japanese voices on this phone, by name, for the voice setting. */
     val voiceNames: List<String>
-        get() = japaneseVoices().map { it.name }.sorted()
+        get() = installedVoices.map { it.name }.sorted()
 
-    private fun useJapanese(): Boolean {
-        val result = engine.setLanguage(Locale.JAPAN)
-        val isMissing = result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED
-
-        return !isMissing
-    }
-
-    private fun japaneseVoices(): List<Voice> {
-        val voices = runCatching { engine.voices }.getOrNull() ?: return emptyList()
-
-        return voices.filter { voice ->
-            val isJapanese = voice.locale.language == Locale.JAPANESE.language
-            val worksOffline = !voice.isNetworkConnectionRequired
-
-            isJapanese && worksOffline
-        }
+    /** Refresh on initialization and on returning from system settings, not on each pronunciation. */
+    fun refreshVoices() {
+        if (!initialized) return
+        val voices = runCatching { engine.voices }.getOrNull() ?: return
+        installedVoices = voices.filter { voice ->
+            voice.locale.language == Locale.JAPANESE.language &&
+                !voice.isNetworkConnectionRequired &&
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in voice.features.orEmpty()
+        }.sortedByDescending { it.quality }
     }
 
     /** Says the text, a number of times with a short pause between, replacing whatever was playing. */
@@ -72,19 +65,16 @@ class JapaneseSpeech(context: Context) {
             return
         }
 
-        val isPhoneVoice = isReady && japaneseVoices().any { it.name == voiceName }
-        val recorded = if (isPhoneVoice) null else recordedVoice(voiceName)
+        val selected = installedVoices.firstOrNull { it.name == voiceName }
+        val recorded = if (selected != null) null else recordedVoice(voiceName)
         stopRecordedVoices()
         if (recorded?.say(text, speed, repetitions, PAUSE_BETWEEN_REPETITIONS_MS) == true) {
             engine.stop()
             return
         }
 
-        if (!isReady) {
-            return
-        }
-
-        chooseVoice(voiceName)
+        val voice = selected ?: installedVoices.firstOrNull() ?: return
+        if (engine.setVoice(voice) != TextToSpeech.SUCCESS) return
         engine.setSpeechRate(speed.toFloat())
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "akarui-0")
 
@@ -100,18 +90,6 @@ class JapaneseSpeech(context: Context) {
 
     private fun stopRecordedVoices() {
         recordedVoices.values.forEach { voice -> voice.stop() }
-    }
-
-    private fun chooseVoice(voiceName: String) {
-        if (voiceName.isEmpty()) {
-            return
-        }
-
-        val chosenVoice = japaneseVoices().firstOrNull { it.name == voiceName }
-
-        if (chosenVoice != null) {
-            engine.voice = chosenVoice
-        }
     }
 
     fun stop() {

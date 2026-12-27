@@ -19,10 +19,12 @@ import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.exercises.ConfusedCards
 import app.akarui.android.ui.session.questions.ChoiceQuestionView
 import app.akarui.android.ui.session.questions.QuestionContext
+import app.akarui.android.ui.session.questions.TypingQuestionView
 import app.akarui.android.ui.session.questions.WordSprintView
 import app.akarui.android.ui.theme.AkaruiTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +41,30 @@ class PracticeComponentsTest {
 
     @After
     fun close() = learner.close()
+
+    @Test
+    fun typedAnswerAndCheckHaveSeparateTouchTargets() {
+        val state = learner.state
+        val question = Question.Typing(prompt = Prompt.Text("山"), input = "reading", solution = "やま")
+        compose.setContent {
+            AkaruiTheme(checkNotNull(state.appearance.value)) {
+                Column {
+                    val context = QuestionContext(state, SessionStep("question", question = question), null) {}
+                    TypingQuestionView(context, question)
+                }
+            }
+        }
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextInput("yama")
+        try {
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("やま").fetchSemanticsNodes().isNotEmpty() }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("Missing kana preview. UI:\n${compose.onRoot().printToString().take(3000)}", timeout)
+        }
+        val button = compose.onNodeWithText("Check").assertIsEnabled()
+        val gap = button.getBoundsInRoot().top - field.getBoundsInRoot().bottom
+        assertTrue("Expected at least 10 dp between the field and Check, got $gap", gap.value >= 10f)
+    }
 
     @Test
     fun omittedOrZeroTimeLimitsNeverSubmitAnswers() {

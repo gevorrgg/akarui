@@ -45,7 +45,7 @@ public sealed class ReferenceStrokesTests
     }
 
     [Fact]
-    public async Task ACombinedSoundIsTracedThenWrittenOnABlankPad()
+    public async Task ACombinedSoundIsTracedThenWrittenOnAGridWithoutAModel()
     {
         using var scratch = new ScratchDirectory();
         using var database = ProgressDatabase.Open(scratch.PathOf("progress.sqlite"));
@@ -81,8 +81,8 @@ public sealed class ReferenceStrokesTests
 
         Assert.Equal(guided.Symbol, independent.Symbol);
         Assert.True(independent.IsFreehand);
-        Assert.False(independent.AllowsHints);
-        Assert.False(independent.ShowsGrid);
+        Assert.True(independent.AllowsHints);
+        Assert.True(independent.ShowsGrid);
         Assert.False(independent.ShowsDirection);
         Assert.Equal(guided.StrokesToDraw, independent.StrokesToDraw);
         Assert.All(independent.StrokesToDraw, index =>

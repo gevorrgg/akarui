@@ -92,6 +92,7 @@ struct CoverageSection: View {
 
 /// The squares of the days studied over a year, and the menu choosing which year.
 struct StudyDaysSection: View {
+    static let anchor = "study-days"
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -105,6 +106,7 @@ struct StudyDaysSection: View {
             StudyDaysYearMenu(years: statistics.activityYears, year: $year)
         }
         .padding(.top, 8)
+        .id(Self.anchor)
 
         calendar
             .padding(.bottom, 8)

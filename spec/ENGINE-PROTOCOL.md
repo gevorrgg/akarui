@@ -183,19 +183,21 @@ visible spellings: even hiragana particles may be pronounced using katakana.
 
 A `question` step may have `introductionCheck`. Use the existing views, answer, feedback and
 continue commands. Consecutive questions can be drawings of the **same** symbol: start a fresh pad
-for each. The stages and their `progress.label` (also during feedback) are:
+for each. The stages are `guided` (trace), `independent` (write from memory), `single` (a choice)
+and `mix` (matching). The first three repeat for each new card. A wrong choice returns to the card
+and its choice. The board follows the last card if there are at least two distinct pairs.
 
-| Stage | Question | Label |
-| --- | --- | --- |
-| `guided` | `drawing`, trace the new card in stroke order | Guided writing |
-| `independent` | `drawing`, write the same character from memory | Write from memory |
-| `single` | `choice`, meaning or sound of this character | Quick check |
-| `mix` | one `pairing` of the new characters with meanings or sounds | Quick check |
+Render `progress.label` and `progress.share` from both the step and feedback. The numerator
+`answeredCount` includes confirmed cards and completed ungraded checks. Feedback includes the
+current answer; Continue does not count it twice. The denominator `totalCount` includes planned
+introductions and can adjust for skips and retries. These UI counts are not graded statistics.
+A confirmation still saves the character as introduced. The checks do not change memories,
+review history or answer statistics.
 
-The first three repeat for each new card. A wrong choice returns to the card and its choice.
-The board follows the last card if there are at least two distinct pairs. These steps do not change
-memories, review history, answer statistics or the numeric progress fields. A confirmation still
-saves the character as introduced, even if the session closes during its checks.
+Use `speakNow` as the sole automatic pronunciation request. With autoplay enabled only the first
+card presentation and successful independent feedback speak during character introductions.
+For accepted alternative readings, feedback uses the matched kana in `correctAnswer.reading`,
+`correctAnswer.speech` and, if enabled, `speakNow`.
 
 Every `choice` has four distinct options and one solution. This includes the timed exercise with
 the legacy id `true-false`; render the supplied options, not fixed Yes/No buttons. Do not derive
@@ -225,10 +227,11 @@ for each drawn part in turn, and answer `{ drawings, hasSeenReading }`.
 | `drawing.restart` | | `{ nextStrokeIndex }` |
 
 Strokes are judged by order, direction and shape against KanjiVG stroke data, never by pixels.
-The optional `allowsHints` defaults to true. When false, use a blank pad in `when-finished` mode,
-without a grid, model, direction, per-stroke feedback or hint button. Keep the learner's own paths
-until `drawing.check`. The model is still supplied for feedback. `drawing.hint` returns a null
-`hintStrokeIndex` and `drawing.stroke` is rejected during this independent attempt.
+The optional `allowsHints` defaults to true. In `when-finished` mode keep the learner’s strokes
+until `drawing.check`; `drawing.stroke` is rejected. Do not show a model or directions on a freehand
+pad before checking. Respect `showsGrid` independently. A deliberate Hint may reveal a stroke
+during independent practice. Exams set `allowsHints: false`; hide Hint and expect a null
+`hintStrokeIndex` from `drawing.hint`.
 
 ### Characters, statistics, settings
 
@@ -242,7 +245,7 @@ until `drawing.check`. The model is still supplied for feedback. `drawing.hint` 
 | `character.prefer-reading` | `symbol`, `kind` (`on` or `kun`), `reading` | the character |
 | `browse` | `script`, `level`, `filter`, `search` | tiles of characters. A search finds a character by itself, a reading, or a whole word of its meaning in any form: "hesitation" finds "hesitate" (English stems, `engine/core/englishStem.ts`) |
 | `statistics` | `metric` (`time`, `answers`, `learned`), `range` (`week`, `month`, `year`) | `totals.reviewCount` counts graded questions answered, not individual skill records. Forecast buckets and review labels use local calendar days, including across daylight-saving changes. |
-| `settings` | | `{ values, sections }`: the values and how to show each setting. Each section has a `scope`: `application` (shown in the app's settings) or `learning` (shown with the exercises). The `voice` control's `choices` are the recorded voices (`female`, `male`); a value names the voice's files in the speech pack, `akarui-speech-<value>.caf` and `akarui-speech-<value>-index.json`, and the app lists the device's Japanese voices after them |
+| `settings` | | `{ values, sections }`: the values and how to show each setting. Each section has a `scope`: `application` (shown in the app's settings) or `learning` (shown with the exercises). The `voice` control's `choices` are the recorded voices (`female`, `male`); a value names the voice's files in the speech pack, `akarui-speech-<value>.caf` and `akarui-speech-<value>-index.json`, and the app lists installed Japanese voices. Omit recorded choices when the files are absent, including all mobile builds |
 | `settings.change` | `group`, `key`, `value` | `{ values }` |
 | `profiles` | | `{ activeProfileId, profiles }`: the session types; Start Learning uses the active one |
 | `profile.activate` | `id` | as `profiles` |

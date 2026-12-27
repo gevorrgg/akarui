@@ -24,7 +24,7 @@ interface Simulator {
 }
 
 export function runMacos(): void {
-  prepareXcodeProject();
+  prepareXcodeProject('desktop');
   announce('Building the Mac app');
   // Signed for this Mac only, so no developer team is needed.
   buildScheme('Akarui-macOS', 'platform=macOS', ['CODE_SIGN_IDENTITY=-']);
@@ -33,7 +33,7 @@ export function runMacos(): void {
 }
 
 export function runIos(): void {
-  prepareXcodeProject();
+  prepareXcodeProject('mobile');
   const simulator = chooseIphoneSimulator();
 
   announce(`Building the iPhone app for ${simulator.name}`);
@@ -47,11 +47,11 @@ export function runIos(): void {
   run('xcrun', ['simctl', 'launch', '--terminate-running-process', simulator.udid, BUNDLE_IDENTIFIER]);
 }
 
-function prepareXcodeProject(): void {
+function prepareXcodeProject(target: 'desktop' | 'mobile'): void {
   requireProgram('xcodebuild', ['-version'], 'Xcode is missing: install it from the App Store and open it once.');
   requireProgram('xcodegen', ['--version'], 'XcodeGen is missing: install it with: brew install xcodegen');
   buildEngine();
-  downloadContentPacks();
+  downloadContentPacks(target);
   announce('Generating the Xcode project');
   run('xcodegen', [], { directory: APPLE_DIRECTORY });
 }

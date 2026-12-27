@@ -40,7 +40,30 @@ final class StudySessionWindowUITests: XCTestCase {
         XCTAssertTrue(toolbar.staticTexts["Learn"].exists, "The page's title should come back.")
     }
 
-    /// Walk a new row in the real session window, including the transition back to counted practice.
+    /// Switching from tracing to a clean attempt must not resize the sheet of paper.
+    func testWritingPadKeepsItsSizeAcrossIntroductionSteps() {
+        let window = app.windows.firstMatch
+        clickButton("Start Learning")
+        assertProgress(0)
+        clickButton("Got it")
+        let pad = window.descendants(matching: .any)["Writing pad"].firstMatch
+        XCTAssertTrue(pad.waitForExistence(timeout: 5))
+        assertProgress(1)
+        let guidedSize = pad.frame.size
+        XCTAssertEqual(guidedSize.width, guidedSize.height, accuracy: 1)
+        keepScreenshot(of: window, named: "guided-a")
+        clickButton("I don't know")
+        assertProgress(2)
+        clickButton("Continue")
+        XCTAssertTrue(window.buttons["Check"].waitForExistence(timeout: 5))
+        assertProgress(2)
+        XCTAssertTrue(window.buttons["Hint"].isEnabled)
+        XCTAssertEqual(pad.frame.width, guidedSize.width, accuracy: 1)
+        XCTAssertEqual(pad.frame.height, guidedSize.height, accuracy: 1)
+        keepScreenshot(of: window, named: "independent-a")
+    }
+
+    /// The first card, both writing steps, and the check each advance a single counter.
     func testHiraganaRowFromFirstCardToSummary() throws {
         let window = app.windows.firstMatch
         let sounds = [("あ", "a"), ("い", "i"), ("う", "u"), ("え", "e"), ("お", "o")]
@@ -49,14 +72,17 @@ final class StudySessionWindowUITests: XCTestCase {
         XCTAssertTrue(window.buttons["I already know hiragana"].waitForExistence(timeout: 5))
         clickButton("Start Learning")
 
-        for (symbol, sound) in sounds {
+        for (index, pair) in sounds.enumerated() {
+            let (symbol, sound) = pair
+            let completed = index * 4
             XCTAssertTrue(window.buttons["Got it"].waitForExistence(timeout: 5))
             XCTAssertTrue(window.staticTexts[symbol].firstMatch.waitForExistence(timeout: 5))
+            assertProgress(completed)
             keepScreenshot(of: window, named: "card-\(sound)")
             clickButton("Got it")
-            try write(symbol, sound: sound, using: pen)
+            try write(symbol, sound: sound, using: pen, completed: completed)
             XCTAssertTrue(window.staticTexts["Which sound is this?"].waitForExistence(timeout: 5))
-            XCTAssertTrue(window.staticTexts["Quick check"].exists)
+            assertProgress(completed + 3)
             XCTAssertTrue(window.staticTexts[symbol].firstMatch.exists)
             let alternatives = window.buttons.matching(NSPredicate(format: "label MATCHES %@", "[a-z]+"))
             XCTAssertEqual(alternatives.count, 4)
@@ -66,6 +92,7 @@ final class StudySessionWindowUITests: XCTestCase {
         }
 
         XCTAssertTrue(window.staticTexts["Match each kana with its sound."].waitForExistence(timeout: 5))
+        assertProgress(sounds.count * 4)
         keepScreenshot(of: window, named: "match-row")
         assertEqualColumns(sounds, in: window)
         for (symbol, sound) in sounds {
@@ -74,7 +101,7 @@ final class StudySessionWindowUITests: XCTestCase {
         }
         clickButton("Continue")
         XCTAssertTrue(window.buttons["I don't know"].waitForExistence(timeout: 5))
-        XCTAssertFalse(window.staticTexts["Quick check"].exists)
+        assertProgress(sounds.count * 4 + 1)
         keepScreenshot(of: window, named: "regular-practice")
 
         // Any exercise can follow. Giving up here also exercises the normal retries.
@@ -99,12 +126,21 @@ final class StudySessionWindowUITests: XCTestCase {
         keepScreenshot(of: window, named: "word-question")
     }
 
-    private func write(_ symbol: String, sound: String, using pen: StudyPen) throws {
+    private func assertProgress(_ completed: Int) {
+        let counter = app.windows.firstMatch.staticTexts["Session progress"].firstMatch
+        XCTAssertTrue(counter.waitForExistence(timeout: 5))
+        let text = counter.value as? String ?? counter.label
+        XCTAssertTrue(text.hasPrefix("\(completed) / "), text)
+    }
+
+    private func write(_ symbol: String, sound: String, using pen: StudyPen, completed: Int) throws {
         let window = app.windows.firstMatch
         let pad = window.descendants(matching: .any)["Writing pad"].firstMatch
         XCTAssertTrue(window.buttons["Hint"].waitForExistence(timeout: 5))
-        XCTAssertTrue(window.staticTexts["Guided writing"].exists)
+        assertProgress(completed + 1)
         XCTAssertTrue(pad.waitForExistence(timeout: 5))
+        let guidedSize = pad.frame.size
+        XCTAssertEqual(guidedSize.width, guidedSize.height, accuracy: 1)
         keepScreenshot(of: window, named: "guided-\(sound)")
         try pen.write(symbol, on: pad)
         keepScreenshot(of: window, named: "traced-\(sound)")
@@ -114,8 +150,10 @@ final class StudySessionWindowUITests: XCTestCase {
         }
         clickButton("Continue")
         XCTAssertTrue(window.buttons["Check"].waitForExistence(timeout: 5))
-        XCTAssertTrue(window.staticTexts["Write from memory"].exists)
-        XCTAssertFalse(window.buttons["Hint"].exists)
+        assertProgress(completed + 2)
+        XCTAssertTrue(window.buttons["Hint"].isEnabled)
+        XCTAssertEqual(pad.frame.width, guidedSize.width, accuracy: 1)
+        XCTAssertEqual(pad.frame.height, guidedSize.height, accuracy: 1)
         keepScreenshot(of: window, named: "blank-\(sound)")
         try pen.write(symbol, on: pad)
         keepScreenshot(of: window, named: "written-\(sound)")
@@ -158,20 +196,24 @@ final class StudySessionWindowUITests: XCTestCase {
         keepScreenshot(of: window, named: "kya-lesson")
         clickButton("Start Lesson")
         let sounds = [("キャ", "kya"), ("キュ", "kyu"), ("キョ", "kyo")]
-        for (symbol, sound) in sounds {
+        for (index, pair) in sounds.enumerated() {
+            let (symbol, sound) = pair
+            let completed = index * 4
             XCTAssertTrue(window.staticTexts[symbol].firstMatch.waitForExistence(timeout: 5))
             XCTAssertFalse(window.staticTexts["きゃ"].firstMatch.exists)
+            assertProgress(completed)
             clickButton("Got it")
-            for stage in ["Guided writing", "Write from memory"] {
-                XCTAssertTrue(window.staticTexts[stage].waitForExistence(timeout: 5))
+            for writingStep in 1...2 {
                 XCTAssertTrue(window.descendants(matching: .any)["Writing pad"].firstMatch.waitForExistence(timeout: 5))
+                assertProgress(completed + writingStep)
                 if sound == "kya" {
-                    keepScreenshot(of: window, named: stage == "Guided writing" ? "kya-guided" : "kya-blank")
+                    keepScreenshot(of: window, named: writingStep == 1 ? "kya-guided" : "kya-blank")
                 }
                 clickButton("I don't know")
                 clickButton("Continue")
             }
             XCTAssertTrue(window.buttons[sound].waitForExistence(timeout: 5))
+            assertProgress(completed + 3)
             if sound == "kya" { keepScreenshot(of: window, named: "kya-check") }
             clickButton(sound)
             clickButton("Continue")

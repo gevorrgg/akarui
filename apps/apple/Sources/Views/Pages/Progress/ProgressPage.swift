@@ -70,8 +70,28 @@ struct StatisticsChoices: Equatable {
 private struct StatisticsContent: View {
     let statistics: StatisticsState
     @Binding var choices: StatisticsChoices
+    #if os(iOS)
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.isShownPage) private var isShown
+    #endif
 
     var body: some View {
+        #if os(iOS)
+        ScrollViewReader { scroller in
+            sections
+                .task(id: isShown && navigator.pendingStudyDays) {
+                    guard isShown, navigator.pendingStudyDays else { return }
+                    choices.studyDaysYear = nil
+                    scroller.scrollTo(StudyDaysSection.anchor, anchor: .top)
+                    navigator.pendingStudyDays = false
+                }
+        }
+        #else
+        sections
+        #endif
+    }
+
+    private var sections: some View {
         Page {
             TotalsSection(totals: statistics.totals)
             Text(statistics.streakText).font(.callout).foregroundStyle(.secondary)

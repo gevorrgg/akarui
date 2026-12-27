@@ -14,8 +14,10 @@ The two natural voices and the reading library are content packs, not kept in gi
 
     npm run packs
 
-Every app bundles them when they are there and still builds without them: it then speaks with the
-device's voice and has no reading library. To make them yourself instead, see `npm run speech`
+For Android, iPhone and iPad, `npm run packs -- --reading-only` is enough. Mobile builds never
+bundle the recordings, even if downloaded for a desktop build. They use an installed Japanese
+system voice. Desktop builds can also use system speech when recordings are absent. All apps
+build without the reading pack, but the library will be unavailable. To make them yourself instead, see `npm run speech`
 (needs VOICEVOX) and [READING.md](READING.md).
 
 ## Windows and Linux
@@ -99,8 +101,7 @@ file; the project is generated and not kept in the repository.
     xcodegen
     open Akarui.xcodeproj
 
-The apps bundle the reading library and the voices from `content-packs/` (`npm run packs`, see
-above).
+Both targets bundle the reading library from `content-packs/`. Only the Mac bundles the voices.
 
 One SwiftUI code base builds the iPhone and iPad app (`Akarui-iOS`) and the Mac app (`Akarui-macOS`).
 The engine runs in JavaScriptCore; progress is kept in SQLite. Choose your team under Signing before

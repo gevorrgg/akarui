@@ -43,7 +43,6 @@ struct QuestionHost: View {
     var body: some View {
         if let question = step.question {
             questionView(question)
-                .task(id: step) { speakIfItOpensWithSpeech(question) }
         }
     }
 
@@ -69,15 +68,5 @@ struct QuestionHost: View {
         case .tiles(let tiles): TilesView(context: context, question: tiles)
         case .passage(let passage): PassageView(context: context, question: passage)
         }
-    }
-
-    private func speakIfItOpensWithSpeech(_ question: Question) {
-        let opensWithSpeech = question.basics.opensWithSpeech ?? false
-
-        guard opensWithSpeech, let speech = question.basics.speech else {
-            return
-        }
-
-        state.speak(speech)
     }
 }

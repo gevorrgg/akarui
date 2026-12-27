@@ -3,6 +3,7 @@
  * everything in them without making the packs (which needs VOICEVOX, or the reading sources and time):
  *
  *   npm run packs
+ *   npm run packs -- --reading-only   (Android, iPhone and iPad use the system voice)
  *
  *   content-packs/speech    both natural voices, from the GitHub release voices-1 (made by npm run speech)
  *   content-packs/reading   the reading library, from the GitHub release reading-1 (made by npm run reading)
@@ -68,5 +69,6 @@ async function download({ release, folder, name, sha256: expectedHash }: PackFil
 }
 
 for (const packFile of PACK_FILES) {
+  if (process.argv.includes('--reading-only') && packFile.folder !== 'content-packs/reading') continue;
   await download(packFile);
 }

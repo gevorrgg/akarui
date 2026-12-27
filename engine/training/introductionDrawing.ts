@@ -27,5 +27,6 @@ export function createIntroductionDrawing(
   };
   const question = exercise.generate(context, character, { skill: 'writing', difficulty: 0 });
 
-  return question ? { exercise, question } : null;
+  // Ordinary trace prompts may speak on entry; the card has just pronounced this one.
+  return question ? { exercise, question: { ...question, opensWithSpeech: false } } : null;
 }

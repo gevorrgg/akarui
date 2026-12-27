@@ -9,6 +9,8 @@ import { listSymbolsInWord } from './wordSymbols.ts';
 export interface IntroductionStep {
   kind: 'introduction';
   character: Character;
+  /** The quick check brought this card back; it has already been pronounced. */
+  repeatsCheck?: boolean;
 }
 
 export interface WordIntroductionStep {
@@ -37,7 +39,12 @@ export class CardsToShow {
 
   /** Put a missed card before the rest of the row without counting another introduction. */
   repeatCharacter(character: Character): void {
-    this.waitingCards.unshift({ kind: 'introduction', character });
+    this.waitingCards.unshift({ kind: 'introduction', character, repeatsCheck: true });
+  }
+
+  /** A card remains part of the remaining work until the learner confirms it. */
+  get unconfirmed(): readonly CardStep[] {
+    return this.cardOnScreen ? [this.cardOnScreen, ...this.waitingCards] : this.waitingCards;
   }
 
   addNew(characters: Character[], words: Word[]): void {

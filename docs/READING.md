@@ -25,7 +25,7 @@ read-only. None of them downloads, generates or tokenizes texts at run time.
 ## Building it
 
 For a normal app build, run `npm run packs` before building the app. It downloads and verifies the
-finished reading pack and both voices. Without the pack, the rest of the app still works, but the
+finished reading pack and both desktop voices. Use `npm run packs -- --reading-only` for mobile. Without the pack, the rest of the app still works, but the
 library is unavailable. To rebuild the reading pack from its sources instead:
 
     npm run reading:acquire   once: the Aozora Bunko catalogue and ~3,900 text archives (about 100 MB)

@@ -18,11 +18,9 @@ import java.nio.channels.FileChannel
 import java.util.concurrent.Executors
 
 /**
- * One natural voice of the speech pack (npm run speech, or npm run packs): every kana, reading and word
- * the app says, recorded in advance and shipped with the app, so that it speaks well from the first launch with
- * nothing to download. The same pack as the Apple apps': one long Opus recording in a CAF file, and an
- * index of where each phrase's clip starts and how long it is. Phrases that are not in the pack
- * (sentences, reading texts) are left to the phone's voice.
+ * Optional decoder for a desktop voice pack supplied to a test build: one long Opus recording in a
+ * CAF file and an index of where each phrase starts and how long it is. Normal Android builds ship
+ * without these assets and use the phone's installed Japanese voice.
  *
  * Android has no reader for CAF, so the file is read here: its packet table gives where each Opus packet
  * starts, and the packets of one clip (and a few before it, for the decoder to settle) go to the phone's

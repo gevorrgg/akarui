@@ -27,11 +27,13 @@ export interface JudgedAnswer {
   hasGivenUp: boolean;
 }
 
-export type PracticeFlow = Pick<Session, 'script' | 'progress' | 'getNextStep' | 'recordAnswer' | 'markWordAsKnown'
+export type PracticeFlow = Pick<Session, 'script' | 'progress' | 'pendingIntroductions' | 'getNextStep' | 'recordAnswer' | 'markWordAsKnown'
   | 'markAsKnown' | 'results' | 'introducedCharacters' | 'introducedWords' | 'isKanaLessonBlockedByLimit'>;
 
 export interface RunningSession {
   session: PracticeFlow | Exam;
+  /** Confirmed cards and ungraded checks, local to this session's progress bar. */
+  completedIntroductions: number;
   startedAt: number;
   isQuick: boolean;
   automatic: boolean;
