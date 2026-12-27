@@ -11,14 +11,15 @@
 </p>
 
 <p align="center">
-  <img alt="Platforms" src="https://img.shields.io/badge/platform-iOS%20%C2%B7%20macOS%20%C2%B7%20Android%20%C2%B7%20Windows%20%C2%B7%20Linux-555?style=flat-square">
-  <a href="https://github.com/gevorrgg/akarui/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/gevorrgg/akarui/ci.yml?branch=main&style=flat-square&label=checks"></a>
-  <a href="https://github.com/gevorrgg/akarui/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/gevorrgg/akarui?style=flat-square&color=1360e0&label=download"></a>
-  <a href="LICENSE.md"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue?style=flat-square"></a>
+  <img alt="iOS, macOS, Android, Windows and Linux" src="docs/badges/platforms.svg">
+  <a href="https://github.com/gevorrgg/akarui/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gevorrgg/akarui/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/gevorrgg/akarui/releases/latest"><img alt="Download the latest release" src="docs/badges/download.svg"></a>
+  <a href="LICENSE.md"><img alt="License: PolyForm Noncommercial 1.0.0" src="docs/badges/license.svg"></a>
 </p>
 
 <p align="center">
   <a href="#features">Features</a> ·
+  <a href="#flags-and-bookmarks">Flags and bookmarks</a> ·
   <a href="#card-deck-widget">Card Deck widget</a> ·
   <a href="#download">Download</a> ·
   <a href="#or-build-it-and-run-it-yourself">Run it yourself</a> ·
@@ -27,20 +28,20 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/mac-reader.png" width="100%" alt="Akarui on a Mac: 蜘蛛の糸 by Akutagawa in the reader, with furigana over the kanji">
+  <img src="docs/screenshots/mac-word.png" width="100%" alt="Akarui on Mac: the dictionary entry for 美しい with pronunciation, an example sentence, a flag and a bookmark">
   <br>
-  <sub>蜘蛛の糸 by Akutagawa Ryūnosuke in the reader: read with furigana over unfamiliar kanji and practise words from the story.</sub>
+  <sub>Know 美 but forget 美しい? Flag the whole word for extra practice, or bookmark it without changing its review date.</sub>
 </p>
 
 <table>
   <tr>
     <td width="33%" align="center">
-      <img src="docs/screenshots/mac-learn.png" alt="Learn with a lesson preview, today's reviews and four Quick Practice shortcuts">
-      <br><sub>Continue your course</sub>
+      <img src="docs/screenshots/mac-learn.png" alt="Learn with Saved Words and Difficult Characters pinned to Quick Practice">
+      <br><sub>Pin your favourite collections</sub>
     </td>
     <td width="33%" align="center">
-      <img src="docs/screenshots/mac-character.png" alt="The card for 水 shows a picture, readings and stroke order">
-      <br><sub>See how 水 means “water”</sub>
+      <img src="docs/screenshots/mac-character.png" alt="The card for 水 with both the orange flag and blue bookmark selected">
+      <br><sub>Flag 水 for practice or save it for later</sub>
     </td>
     <td width="33%" align="center">
       <img src="docs/screenshots/mac-cards.png" alt="Cards filtered to JLPT N5 with Start Exam in the title bar">
@@ -73,14 +74,14 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-guided.png" alt="The first stroke of あ highlighted on a guided writing pad">
+      <img src="docs/screenshots/mac-guided.png" alt="A flagged and bookmarked あ with the first stroke drawn on the guided writing pad">
       <h3>Trace, then write from memory</h3>
       Hear the new character, trace it, then write it on a grid without a model.
       You hear it again after a successful drawing. Each step moves the counter,
       including the silent four-choice check and final matching board.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/checks/learning/mac-word-card.png" alt="A first word card for あい, love or affection, with a playback button">
+      <img src="docs/screenshots/mac-session.png" alt="Introducing 七五三 with its reading, audio, example sentence and translation">
       <h3>Read words from your first lesson</h3>
       The five vowels already give you あい (love) and いえ (house). Hear each new
       word and see what it means before practising it. Knowing 日 and 本 does not
@@ -97,11 +98,11 @@
       without a timer. Change your regular session in Exercises → Settings.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-session.png" alt="A review question in an Akarui study session">
-      <h3>Practise what gets mixed up</h3>
-      Difficult Cards separates your own marks from repeated misses and pairs
-      you often confuse. Compare two characters side by side, listen to them and
-      practise telling them apart.
+      <img src="docs/screenshots/mac-collections.png" alt="Saved Words in Cards with a flag and bookmark for each dictionary entry">
+      <h3>Practise a collection</h3>
+      Save a word as you study, then find it in Cards → Collections. Search by
+      spelling, reading, romaji or meaning. Practise the whole list or just the
+      words that match your search.
     </td>
   </tr>
   <tr>
@@ -113,9 +114,9 @@
       attempts or check the last score on Cards.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-reading.png" alt="Quick Reading and a selection of short kana texts for beginners">
+      <img src="docs/screenshots/mac-reader.png" alt="Akutagawa Ryūnosuke’s 蜘蛛の糸 with furigana over unfamiliar kanji">
       <h3>Read real Japanese</h3>
-      Choose from 3,201 texts, from kana dialogues to stories by Akutagawa and
+      Browse <a href="docs/screenshots/mac-reading.png">3,201 texts</a>, from kana dialogues to stories by Akutagawa and
       Miyazawa Kenji. Quick Reading suggests a text for your level. Pick up where
       you left off or practise words from the text.
     </td>
@@ -140,9 +141,32 @@ Tap the **flag** during practice to mark the current word or character as diffic
 **bookmark** to save it without changing review dates. You can use both. Flagging 美しい
 does not flag 美. In matching exercises, choose individual cards after checking your answer.
 
+<table>
+  <tr>
+    <td width="25%" align="center">
+      <img src="docs/screenshots/iphone-word.png" alt="The dictionary entry for 美しい on iPhone with the bookmark selected and flag off">
+      <br><sub>Save 美しい</sub>
+    </td>
+    <td width="25%" align="center">
+      <img src="docs/checks/marks/iphone-question.png" alt="Both marks are on while the first tile stays in place during a word exercise">
+      <br><sub>Flag it mid-answer</sub>
+    </td>
+    <td width="25%" align="center">
+      <img src="docs/checks/marks/android-saved.png" alt="Saved Words on Android with 美しい and 美術館 bookmarked but not flagged">
+      <br><sub>Keep a word after unflagging it</sub>
+    </td>
+    <td width="25%" align="center">
+      <img src="docs/checks/marks/android-matching.png" alt="A checked matching board on Android with a flag on め alone">
+      <br><sub>Mark just one match</sub>
+    </td>
+  </tr>
+</table>
+
 Open **Cards → Collections** to find and practise saved or difficult words and characters.
-Pin a collection in **Quick Practice → Edit**, or choose it in the Card Deck widget where personal decks are supported.
-[See the controls during a real session](docs/checks/marks/README.md).
+In **Exercises → Difficult Cards**, your flags are separate from repeated misses and
+pairs you often confuse. Pin a collection in **Quick Practice → Edit**, or choose it in
+the Card Deck widget where personal decks are supported.
+[More examples on iPhone, Android, Mac and Linux](docs/checks/marks/README.md).
 
 ### Card Deck widget
 
@@ -152,14 +176,15 @@ Tap きゅ to reveal *kyu*, or 水 to see *みず · water*. Tap again to hide t
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/checks/widget/ios-configured.png" alt="iPhone widget settings with Difficult Cards, answers shown and a 30-minute interval"></td>
-    <td width="25%"><img src="docs/checks/widget/ios-both-visible.png" alt="Two independent iPhone widgets showing 水 from Difficult Cards and きゃ from a personal lesson"></td>
+    <td width="25%"><img src="docs/checks/widget/ios-same-source.png" alt="Two iPhone widgets at different positions in the same hiragana lesson"></td>
     <td width="25%"><img src="docs/checks/widget/android-answer.png" alt="An Android widget showing the second card in a hiragana lesson, きゅ, with its reading kyu"></td>
-    <td width="25%"><img src="docs/checks/widget/android-dark.png" alt="Small and medium Android widgets in dark mode, each showing one card"></td>
+    <td width="25%"><img src="docs/checks/marks/android-widget-picker.png" alt="Android Card Deck settings with Saved Words selected and two cards available"></td>
+    <td width="25%"><img src="docs/checks/marks/android-widget-words.png" alt="Two Android widgets showing 美術館 in Saved Words and 美しい in Difficult Words"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><sub>iPhone · Choose a deck and when to show answers</sub></td>
-    <td colspan="2" align="center"><sub>Android · Swipe vertically or use the arrows</sub></td>
+    <td align="center"><sub>iPhone · Two places in one deck</sub></td>
+    <td align="center"><sub>Android · Swipe or use the arrows</sub></td>
+    <td colspan="2" align="center"><sub>Android · Choose Saved Words or Difficult Words</sub></td>
   </tr>
 </table>
 
@@ -179,13 +204,13 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
 <table>
   <tr>
     <td width="25%"><img src="docs/screenshots/iphone-learn.png" alt="The first hiragana lesson and Quick Practice on iPhone"></td>
-    <td width="25%"><img src="docs/screenshots/iphone-writing.png" alt="Writing あ from memory on iPhone with a neutral grid and Hint"></td>
-    <td width="25%"><img src="docs/screenshots/android-learn.png" alt="Learn on Android with the streak shortcut, four exercises and today’s goal"></td>
-    <td width="25%"><img src="docs/screenshots/android-guided.png" alt="Drawing あ stroke by stroke on Android"></td>
+    <td width="25%"><img src="docs/screenshots/iphone-writing.png" alt="Writing あ from memory on iPhone with the flag and bookmark next to the session counter"></td>
+    <td width="25%"><img src="docs/screenshots/android-learn.png" alt="Learn on Android with Difficult Words and Saved Words in Quick Practice"></td>
+    <td width="25%"><img src="docs/screenshots/android-guided.png" alt="Tracing あ on Android with both the flag and bookmark selected"></td>
   </tr>
   <tr>
     <td colspan="2" align="center"><sub>iPhone · Learn and writing from memory</sub></td>
-    <td colspan="2" align="center"><sub>Android · Learn and tracing</sub></td>
+    <td colspan="2" align="center"><sub>Android · Pinned word collections and guided writing</sub></td>
   </tr>
 </table>
 
@@ -194,7 +219,11 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
   <table>
     <tr>
       <td width="50%"><img src="docs/checks/polish/ipad-lessons.png" alt="Lessons on iPad"></td>
-      <td width="50%"><img src="docs/checks/polish/android-combined.png" alt="Combined kana on an Android tablet"></td>
+      <td width="50%"><img src="docs/screenshots/android-tablet.png" alt="Kana rows in Cards on an Android tablet"></td>
+    </tr>
+    <tr>
+      <td width="50%"><img src="docs/checks/marks/linux-saved.png" alt="Saved Words on Linux with 美しい flagged and bookmarked"></td>
+      <td width="50%"><img src="docs/checks/marks/linux-matching.png" alt="Matching results on Linux with separate controls for each character"></td>
     </tr>
   </table>
   <img src="docs/screenshots/linux-reading.png" alt="The reading library on Linux with GTK 4 and libadwaita" width="100%">

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="20" role="img" aria-label="Platforms: iOS, macOS, Android, Windows and Linux">
+  <title>Platforms: iOS, macOS, Android, Windows and Linux</title>
+  <rect width="256" height="20" rx="3" fill="#363e47"/>
+  <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle">
+    <text x="128" y="14">iOS · macOS · Android · Windows · Linux</text>
+  </g>
+</svg>
