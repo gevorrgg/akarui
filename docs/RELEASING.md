@@ -6,6 +6,7 @@ that the README's links to `releases/latest/download/<name>` always give the new
 | File | Built | How |
 | --- | --- | --- |
 | `Akarui-windows-x64-setup.exe`, `Akarui-windows-arm64-setup.exe` | GitHub Actions | [Windows Setup](#windows-setup) |
+| `Akarui-windows-x64.msi`, `Akarui-windows-arm64.msi` | GitHub Actions | [Windows Installer](#windows-installer-msi) |
 | `Akarui-linux-amd64.deb` | GitHub Actions | [Debian package](#debian-package) |
 | `Akarui-linux-x86_64.AppImage` | GitHub Actions | portable alternative for other distributions |
 | `Akarui-macOS.pkg` | on a Mac | [macOS Installer](#macos-installer) |
@@ -71,8 +72,36 @@ The [startup test](../packaging/windows/Test-Startup.ps1) uses Windows PowerShel
 Automation client to wait for the enabled Start Learning button on Learn, then closes
 and reopens the app with the same temporary profile. A window that immediately closes
 or only shows a startup error fails the check. CI runs this on the published x64 app;
-the release job also tests the installed x64 copy. Test installation on an Arm64 PC
-separately. Setup is not Authenticode-signed; disclose that in the notes.
+the release job also tests the installed x64 copy.
+
+### Windows Installer (MSI)
+
+Run the commands under Windows Setup first. Build the MSI from the same checked directory,
+not from the EXE. [Build-Msi.ps1](../packaging/windows/Build-Msi.ps1) installs WiX 5.0.2
+and its native dialogs in the build folder. No global WiX installation is needed.
+
+    ./packaging/windows/Build-Msi.ps1 -BuildFolder $build -Architecture $architecture -Version $version
+
+The package embeds its cabinet. Keep the [UpgradeCode](../packaging/windows/Installer.wxs)
+and the [component namespace](../packaging/windows/prepare-msi.mjs) stable across releases.
+Each file's component ID depends on the target CPU and relative path, not the version
+or the order of files. Each component has a current-user registry key path. The application
+profile is never an installer component.
+
+Both installers target the current account and the same Start shortcut. Update in place
+with the same format. To switch formats, remove the existing installation first; the
+installers block mixed ownership. Run silent installation in the target user's session,
+not as SYSTEM, for example:
+
+    msiexec.exe /i Akarui-windows-x64.msi /qn /norestart /L*v install.log
+
+Before attaching either installer, the release workflow runs the following check on
+matching x64 and Arm64 Windows hosts. Use only a disposable account. Supply
+`-PreviousSetup` with the path to an earlier EXE to test an in-place upgrade as well.
+
+    ./packaging/windows/Test-Msi.ps1 -Installer "$build/Akarui-windows-$architecture.msi" -Setup "$build/Akarui-windows-$architecture-setup.exe" -Version $version
+
+Neither installer is Authenticode-signed; disclose this in the notes.
 
 ### Debian package
 
@@ -160,13 +189,13 @@ are not in git. **Keep a copy somewhere safe**: if the key is lost, users have t
 1. Commit and push the tested change to main. Check the CI run, write the release notes
    and create a draft for the exact commit to be tagged:
 
-       gh release create v3.5.1 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.5.1" --notes-file notes.md \
+       gh release create v3.5.2 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.5.2" --notes-file notes.md \
          apps/apple/Akarui-macOS.pkg apps/apple/Akarui-iOS-unsigned.ipa apps/android/Akarui-android.apk
 
-2. Tag and push: `git tag -a v3.5.1 -m "Akarui 3.5.1" && git push origin v3.5.1`. The Release workflow builds
+2. Tag and push: `git tag -a v3.5.2 -m "Akarui 3.5.2" && git push origin v3.5.2`. The Release workflow builds
    the Windows and Linux files and attaches them to the draft (about 15 minutes).
-3. Check the seven files above and the installer links in the notes. When ready to publish,
-   run `gh release edit v3.5.1 --draft=false --latest`.
+3. Check the nine files above and the installer links in the notes. When ready to publish,
+   run `gh release edit v3.5.2 --draft=false --latest`.
 
 The workflow can also be started by hand for a tag that exists (Actions › Release › Run workflow).
 

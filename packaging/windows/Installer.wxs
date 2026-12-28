@@ -1,0 +1,52 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Akarui" Manufacturer="Akarui" Version="$(var.Version)" Scope="perUser"
+           UpgradeCode="5FECE23F-04A3-4657-A88B-167B6D7C3C43" InstallerVersion="500">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Akarui is already installed."
+                  Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="low" />
+    <Icon Id="Akarui.ico" SourceFile="Akarui\Assets\Akarui.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Akarui.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/gevorrgg/akarui" />
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+    <ui:WixUI Id="WixUI_Minimal" />
+
+    <!-- Never let two unrelated uninstallers own the same files. Allow removal
+         and repair of an existing MSI even if the machine configuration changes. -->
+    <Property Id="SETUP_VERSION" Secure="yes">
+      <RegistrySearch Id="ExistingSetup" Root="HKCU" Type="raw" Bitness="always64"
+                      Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Akarui" Name="DisplayVersion" />
+    </Property>
+    <Launch Condition="Installed OR NOT SETUP_VERSION"
+            Message="Akarui was installed with the EXE. Use Setup to update it, or uninstall it in Settings > Apps before switching to MSI. Your progress will stay on this computer." />
+    <Property Id="WINDOWS_BUILD" Secure="yes">
+      <RegistrySearch Id="WindowsBuild" Root="HKLM" Type="raw" Bitness="always64"
+                      Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" />
+    </Property>
+    <Launch Condition="Installed OR WINDOWS_BUILD &gt;= 19041" Message="Akarui needs Windows 10 build 19041 or later." />
+    <Property Id="NATIVE_CPU" Secure="yes">
+      <RegistrySearch Id="NativeCpu" Root="HKLM" Type="raw" Bitness="always64"
+                      Key="SYSTEM\CurrentControlSet\Control\Session Manager\Environment" Name="PROCESSOR_ARCHITECTURE" />
+    </Property>
+    <Launch Condition='Installed OR NATIVE_CPU ~= "$(var.Processor)"'
+            Message="This installer is for $(var.Processor) PCs. Download the other Windows installer." />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Akarui" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuEntry" Guid="7AA7F350-CF61-4D3D-B91A-1333A43C70F5">
+        <Shortcut Id="StartAkarui" Name="Akarui" Target="[INSTALLFOLDER]Akarui.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\Akarui\Installer" Name="MsiVersion"
+                       Type="string" Value="[ProductVersion]" KeyPath="yes" />
+        <RemoveFolder Id="RemoveProgram" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveEmptyPrograms" Directory="UserPrograms" On="uninstall" />
+      </Component>
+    </StandardDirectory>
+    <Feature Id="Application" Title="Akarui">
+      <ComponentRef Id="StartMenuEntry" />
+      <ComponentGroupRef Id="PublishedFiles" />
+    </Feature>
+  </Package>
+</Wix>

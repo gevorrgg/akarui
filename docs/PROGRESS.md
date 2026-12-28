@@ -3,6 +3,20 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Akarui 3.5.2 — Windows Installer packages (28 December 2026)
+
+Windows now offers a per-user MSI alongside the existing Setup EXE on x64 and
+Arm64. Both use the same WinUI application files, including the resource index
+required at startup. Only one installer can own the files at a time. Updating
+with the same format keeps the existing installation; switching formats requires
+removing the old one first. Neither uninstaller removes the learner profile.
+
+On Windows Server 2025 x64 and Windows 11 Arm64, the installer checks upgraded
+the 3.5.1 EXE, verified that conflicting installations were blocked, then installed
+the MSI, launched Learn twice, repaired a missing resource index and uninstalled.
+The test profile marker and an unrelated file survived. No changes to learning,
+preferences, backups or sync.
+
 ## Desktop installers
 
 The [release process](RELEASING.md#3-build-the-installers) packages the existing
@@ -15,7 +29,7 @@ For 3.4.0 and 3.5.1 the installer payloads were compared with the original relea
 An isolated Ubuntu 24.04 environment installed 3.4.0, upgraded to 3.5.1, opened the
 GTK window and removed the package without removing the test profile. On Mac,
 Installer's selection, destination and expanded app signatures were checked without
-installing over a local copy. Native Windows setup and removal still need a Windows host.
+installing over a local copy.
 
 ## Akarui 3.5.1 — recorded voices on phones and tablets (28 December 2026)
 

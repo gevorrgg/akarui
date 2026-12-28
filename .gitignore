@@ -34,6 +34,7 @@ xcuserdata/
 build-windows/
 build-appimage/
 Akarui-windows-*-setup.exe
+Akarui-windows-*.msi
 Akarui-macOS.pkg
 Akarui-linux-*.deb
 build-flatpak/

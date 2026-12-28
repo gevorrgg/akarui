@@ -306,15 +306,19 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
 | --- | --- | --- |
 | **Android** 8.0 or later | [Akarui-android.apk](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-android.apk) | Open the file on your phone and allow installing from this source when Android asks. |
 | **Mac** (macOS 15 or later, Apple silicon and Intel) | [Akarui-macOS.pkg](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-macOS.pkg) | Open the package and follow Installer. Launch Akarui from Applications. |
-| **Windows** 10 (build 19041+) or 11, Intel and AMD | [Akarui-windows-x64-setup.exe](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-windows-x64-setup.exe) | Run Setup, then open Akarui from Start. No administrator account required. |
-| **Windows** on Arm | [Akarui-windows-arm64-setup.exe](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-windows-arm64-setup.exe) | Run the Arm64 installer, then open Akarui from Start. |
+| **Windows** 10 (build 19041+) or 11, Intel and AMD | [Setup EXE](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-windows-x64-setup.exe) · [MSI](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-windows-x64.msi) | Choose one x64 installer, then open Akarui from Start. |
+| **Windows** on Arm | [Setup EXE](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-windows-arm64-setup.exe) · [MSI](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-windows-arm64.msi) | Choose one Arm64 installer, then open Akarui from Start. |
 | **Ubuntu 24.04+ and Debian 13+** (x86-64) | [Akarui-linux-amd64.deb](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-linux-amd64.deb) | Open in your software installer or run `sudo apt install ./Akarui-linux-amd64.deb`. |
 | **Other Linux** x86-64 (GTK 4.14+ and libadwaita 1.5+) | [Portable AppImage](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-linux-x86_64.AppImage) | Make the file executable and run it. |
 | **iPhone and iPad** (iOS 18 or later) | [Akarui-iOS-unsigned.ipa](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-iOS-unsigned.ipa) | Not in the App Store yet. Install with a sideloading tool such as AltStore or Sideloadly, which signs the app with your Apple ID, or [build it with Xcode](docs/BUILDING.md#apple). |
 
-Close Akarui before updating. The Windows installer uses the same profile as the portable app.
-You can remove it from **Settings → Apps** without deleting your progress. The Windows and Mac
-installers are unsigned, so the system may warn about the publisher. The Mac build is not notarized.
+**Windows:** Setup EXE is the simplest choice for most people. MSI supports Windows Installer
+repair and silent installation. Both install for your account and share the portable app's profile.
+Close Akarui and use the same installer format to update. To switch formats, uninstall Akarui
+in **Settings → Apps** first. This keeps your progress and settings.
+
+The Windows and Mac installers are unsigned, so the system may warn about the publisher.
+The Mac build is not notarized.
 
 Every download includes 5,000 kanji, both kana alphabets, the word catalogue and the reading library.
 Starting with 3.5.1, phones and tablets also include both recorded voices. Keep a Japanese system

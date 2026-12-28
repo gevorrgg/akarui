@@ -69,6 +69,13 @@ Function .onInit
     Abort
   ${EndIf}
   !insertmacro PrepareAccount
+  ; Only one uninstaller may own the application files and Start shortcut.
+  ReadRegStr $0 HKCU "Software\Akarui\Installer" "MsiVersion"
+  ${If} $0 != ""
+    MessageBox MB_OK|MB_ICONSTOP "Akarui was installed with Windows Installer. Use the MSI to update it, or uninstall it in Settings > Apps before switching to Setup. Your progress will stay on this computer." /SD IDOK
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
   ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "DisplayVersion"
   ${VersionCompare} "$0" "${VERSION}" $1
   ${If} $1 == 1

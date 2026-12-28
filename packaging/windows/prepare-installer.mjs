@@ -1,9 +1,10 @@
 /**
  * Check a self-contained Windows publish and enumerate exactly what Setup owns.
- * Run makensis on the resulting Installer.nsi in the parent of Akarui/.
+ * Run NSIS and WiX in the parent of Akarui/ after both manifests are ready.
  */
 import { copyFileSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { prepareMsi } from './prepare-msi.mjs';
 
 const [buildFolder, architecture, version] = process.argv.slice(2);
 if (!buildFolder || !['arm64', 'x64'].includes(architecture) || !/^\d+\.\d+\.\d+$/.test(version)) {
@@ -53,3 +54,4 @@ const commands = removalCommands(publish);
 writeFileSync(join(output, 'RemoveFiles.nsh'), '\uFEFF' + commands.join('\n') + '\n');
 writeFileSync(join(output, 'Release.nsh'), '!define ARCH ' + architecture + '\n!define VERSION ' + version + '\n');
 copyFileSync(new URL('Installer.nsi', import.meta.url), join(output, 'Installer.nsi'));
+prepareMsi(output, publish, architecture);

@@ -2,6 +2,8 @@
 #
 #   Akarui-windows-x64-setup.exe      Per-user install, Start menu shortcut and uninstaller
 #   Akarui-windows-arm64-setup.exe
+#   Akarui-windows-x64.msi            Per-user Windows Installer alternative
+#   Akarui-windows-arm64.msi
 #   Akarui-linux-amd64.deb            System install with desktop integration
 #   Akarui-linux-x86_64.AppImage      Portable alternative
 #
@@ -46,7 +48,7 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git restore --source="$GITHUB_SHA" -- apps/dotnet/Akarui.Windows/Directory.Build.targets \
-            packaging/windows/{Installer.nsi,prepare-installer.mjs,Test-Installer.ps1,Test-Startup.ps1}
+            packaging/windows/{Installer.nsi,Installer.wxs,prepare-installer.mjs,prepare-msi.mjs,Build-Msi.ps1,Test-Installer.ps1,Test-Startup.ps1}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -76,13 +78,47 @@ jobs:
           if ($architecture -eq 'x64') {
             ./packaging/windows/Test-Installer.ps1 -Installer $installer -Version $version
           }
+      - name: Build Windows Installer package
+        run: ./packaging/windows/Build-Msi.ps1 -BuildFolder build-windows -Architecture ${{ matrix.architecture }} -Version ($env:TAG -replace '^v', '')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-${{ matrix.architecture }}
+          path: |
+            build-windows/*.msi
+            build-windows/*.exe
+          compression-level: 0
+          retention-days: 2
+
+  windows-install:
+    name: Install and launch on Windows (${{ matrix.architecture }})
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            runner: windows-latest
+          - architecture: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-${{ matrix.architecture }}
+          path: build-windows
+      - name: Check installer ownership, startup, repair and removal
+        run: |
+          $base = 'build-windows/Akarui-windows-${{ matrix.architecture }}'
+          ./packaging/windows/Test-Msi.ps1 -Installer "$base.msi" -Setup "$base-setup.exe" -Version ($env:TAG -replace '^v', '')
       - name: Attach to the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "Akarui ${TAG#v}" --notes "Akarui ${TAG#v}" || true
-          gh release upload "$TAG" build-windows/Akarui-windows-${{ matrix.architecture }}-setup.exe --clobber
+          gh release upload "$TAG" build-windows/*.exe build-windows/*.msi --clobber
 
   linux:
     name: Linux (Debian package and AppImage)
