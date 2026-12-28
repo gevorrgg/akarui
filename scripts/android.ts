@@ -43,7 +43,7 @@ interface AndroidTools {
 export async function runAndroid(): Promise<void> {
   const tools = findAndroidTools();
   buildEngine();
-  downloadContentPacks('mobile');
+  downloadContentPacks();
 
   const hasDevice = findConnectedDevice(tools) !== null;
 

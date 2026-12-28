@@ -20,11 +20,10 @@ The two natural voices and the reading library are content packs, not kept in gi
 
     npm run packs
 
-For Android, iPhone and iPad, `npm run packs -- --reading-only` is enough. Mobile builds never
-bundle the recordings, even if downloaded for a desktop build. They use an installed Japanese
-system voice. Desktop builds can also use system speech when recordings are absent. All apps
-build without the reading pack, but the library will be unavailable. To make them yourself instead, see `npm run speech`
-(needs VOICEVOX) and [READING.md](READING.md).
+Run this before generating the Xcode project or building an APK. Each app offers the bundled voices
+in **Settings → Sound → Voice** and uses Japanese system speech for missing clips. A development
+build without the recordings can use an installed Japanese voice. The reading library needs its
+own pack. To produce the packs from source, see `npm run speech` (needs VOICEVOX) and [READING.md](READING.md).
 
 ## Windows and Linux
 
@@ -93,6 +92,14 @@ The device tests replay `spec/vectors/study-scenario.json` through QuickJS, stud
 open every page, and lay a session out on a simulated half-opened foldable (book and tabletop) with
 `androidx.window:window-testing`. **They erase the app's progress on the device they run on.**
 
+For a focused voice check, run `npm run packs` at the repository root before building. With
+only a disposable emulator connected, run from `apps/android`:
+
+    ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=app.akarui.android.audio
+
+The tests check menu selection, restart, non-silent samples and playback position for both voices.
+The system synthesis check needs an installed offline Japanese voice; a skip is not a playback pass.
+
 The APK includes the [Card Deck widget](WIDGETS.md). Use a disposable launcher profile for
 widget tests. Rebuild the shared answer catalogue with `npm run decks` after content changes.
 
@@ -107,7 +114,7 @@ file; the project is generated and not kept in the repository.
     xcodegen
     open Akarui.xcodeproj
 
-Both targets bundle the reading library from `content-packs/`. Only the Mac bundles the voices.
+Both app targets bundle the reading library and voices from `content-packs/`. Neither widget needs them.
 
 One SwiftUI code base builds the iPhone and iPad app (`Akarui-iOS`) and the Mac app (`Akarui-macOS`).
 The engine runs in JavaScriptCore; progress is kept in SQLite. Choose your team under Signing before
@@ -122,7 +129,16 @@ uses the team-prefixed group `<team ID>.<app ID>.cards`. A Mac build without a t
 sandbox entitlements instead: bundled decks only, no access to personal data. The iOS simulator
 can exercise sharing without a device certificate. See [widget checks and signing](WIDGETS.md).
 
-Tests:
+For release audio checks, run the following on both an isolated iPhone and an iPad simulator
+after installing the packs and running XcodeGen. The flag makes a missing pack a test failure.
+The hosted tests check the audio output callback and Japanese speech fallback. The UI test
+switches voices and relaunches the app with the same temporary learner.
+
+    TEST_RUNNER_AKARUI_EXPECT_VOICES=1 xcodebuild test -project Akarui.xcodeproj -scheme Akarui-iOS \
+      -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -parallel-testing-enabled NO \
+      -only-testing:AkaruiAudioTests -only-testing:AkaruiUITests/StudyFlowUITests/testMobileVoiceSelection
+
+Full tests:
 
     xcodebuild test -project Akarui.xcodeproj -scheme Akarui-macOS -destination platform=macOS
     xcodebuild test -project Akarui.xcodeproj -scheme Akarui-iOS -destination 'platform=iOS Simulator,name=iPhone 17e'

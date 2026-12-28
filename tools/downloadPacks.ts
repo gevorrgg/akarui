@@ -3,7 +3,7 @@
  * everything in them without making the packs (which needs VOICEVOX, or the reading sources and time):
  *
  *   npm run packs
- *   npm run packs -- --reading-only   (Android, iPhone and iPad use the system voice)
+ *   npm run packs -- --reading-only   (for work on the reading library alone)
  *
  *   content-packs/speech    both natural voices, from the GitHub release voices-1 (made by npm run speech)
  *   content-packs/reading   the reading library, from the GitHub release reading-1 (made by npm run reading)

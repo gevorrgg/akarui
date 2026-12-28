@@ -13,7 +13,8 @@ final class StudyFlowUITests: XCTestCase {
         app = XCUIApplication()
         // A scratch database does not reset the device's last browsed JLPT level.
         app.launchArguments = ["-AkaruiFreshProgress", "-decks.level", "5"]
-        if name.contains("testMarksDuringPracticeSurviveRelaunch") || name.contains("testCardsExamAndPersonalPractice") {
+        if name.contains("testMarksDuringPracticeSurviveRelaunch") || name.contains("testCardsExamAndPersonalPractice")
+            || name.contains("testMobileVoiceSelection") {
             app.launchArguments += ["-AkaruiTestProgress", UUID().uuidString]
         }
         app.launch()
@@ -669,7 +670,8 @@ final class StudyFlowUITests: XCTestCase {
             voice.tap()
             sleep(1)
             keepScreenshot("settings-voice")
-            app.buttons["Natural, male"].firstMatch.tap()
+            let male = app.buttons["Natural, male"].firstMatch
+            (male.exists ? male : app.buttons["Best on this device"].firstMatch).tap()
         }
 
         // Scrolled down, the tab bar is folded away; a new launch starts on Learn.
@@ -695,25 +697,48 @@ final class StudyFlowUITests: XCTestCase {
         }
     }
 
-    /// Mobile builds contain no speech pack, including when an imported voice name is a recording.
-    func testMobileOffersOnlyDeviceVoices() {
+    /// The real settings menu follows the installed pack. A named scratch profile
+    /// checks that selecting a recording survives a new process on iPhone and iPad.
+    func testMobileVoiceSelection() {
         openPage("Settings")
         XCTAssertTrue(app.staticTexts["Theme"].waitForExistence(timeout: 10))
-        let voice = app.descendants(matching: .any).matching(
-            NSPredicate(format: "label BEGINSWITH 'Voice' OR label BEGINSWITH 'No Japanese voice yet'")
-        ).firstMatch
+        let voice = app.descendants(matching: .any)["setting.sound.voiceName"].firstMatch
         XCTAssertTrue(scrollTo(voice))
-        let picker = button(startingWith: "Voice")
-        if picker.exists {
-            picker.tap()
-            XCTAssertTrue(app.buttons["Best on this device"].firstMatch.waitForExistence(timeout: 5))
-            XCTAssertFalse(app.buttons["Natural, female"].exists)
-            XCTAssertFalse(app.buttons["Natural, male"].exists)
-        } else {
-            let instructions = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No Japanese voice yet'"))
-            XCTAssertTrue(instructions.firstMatch.exists)
+        let expectsPack = ProcessInfo.processInfo.environment["AKARUI_EXPECT_VOICES"] == "1"
+        if !expectsPack && !button(startingWith: "Voice").exists {
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No Japanese voice yet'")).firstMatch.exists)
+            return
         }
-        keepScreenshot("device-voices")
+        voice.tap()
+        let female = app.buttons["Natural, female"].firstMatch
+        let male = app.buttons["Natural, male"].firstMatch
+        if !expectsPack && app.buttons["Best on this device"].firstMatch.exists {
+            XCTAssertFalse(female.exists)
+            XCTAssertFalse(male.exists)
+            keepScreenshot("device-voices")
+            return
+        }
+        XCTAssertTrue(female.waitForExistence(timeout: 5))
+        XCTAssertTrue(male.isHittable)
+        keepScreenshot("settings-voice")
+        male.tap()
+        assertVoiceSelection("Natural, male")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 20))
+        openPage("Settings")
+        XCTAssertTrue(scrollTo(voice))
+        assertVoiceSelection("Natural, male")
+        voice.tap()
+        female.tap()
+        assertVoiceSelection("Natural, female")
+    }
+
+    private func assertVoiceSelection(_ name: String) {
+        let choice = app.buttons.matching(NSPredicate(
+            format: "identifier == 'setting.sound.voiceName' AND (value CONTAINS %@ OR label CONTAINS %@)", name, name
+        )).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), "Expected selected voice: \(name)")
     }
 
     /// The app's settings hold how it looks and sounds and the learner's data; what shapes learning

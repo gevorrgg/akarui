@@ -104,13 +104,8 @@ export function buildEngine(): void {
   runNpm('run', 'engine');
 }
 
-/** Only desktop builds need the recorded voices. Keep a mobile-only checkout lightweight. */
-export function downloadContentPacks(target: 'desktop' | 'mobile' = 'desktop'): void {
-  if (target === 'mobile') {
-    announce('Getting the reading library (only once: about 96 MB)');
-    runNpm('run', 'packs', '--', '--reading-only');
-    return;
-  }
+/** All five apps use the same offline voices and reading library. */
+export function downloadContentPacks(): void {
   announce('Getting the voices and the reading library (only once: about 190 MB)');
   runNpm('run', 'packs');
 }

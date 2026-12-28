@@ -186,9 +186,11 @@ release to return to the same spot.
 - **Offline and private.** No account or tracking. Your progress stays on your devices.
   Back up to a file or sync through a folder you already share with Syncthing, iCloud Drive,
   Dropbox or Nextcloud.
-- **Japanese pronunciation.** Type **yon** for 四 and hear よん, not し. Phones and tablets use an
-  installed Japanese system voice. Desktop apps also offer [two recorded voices](docs/screenshots/mac-settings-sound.png)
-  with 12,276 clips each.
+- **Japanese pronunciation.** Type **yon** for 四 and hear よん, not し. In **Settings → Sound → Voice**,
+  choose one of [two offline voices](docs/screenshots/mac-settings-sound.png) with 12,276 clips each
+  or an installed Japanese voice. See the voice menu on [iPhone](docs/screenshots/iphone-voices.png),
+  [iPad](docs/screenshots/ipad-voices.png), [Android phones](docs/screenshots/android-voices.png)
+  and [Android tablets](docs/screenshots/android-tablet-voices.png).
 - **Your study streak.** Tap the flame at the top left of Learn on a phone or tablet to open
   the full calendar in Progress. Learn keeps just the daily goal below your shortcuts.
 - **Native controls.** Use a pen, finger, mouse or keyboard. Choose a light or [dark appearance](docs/screenshots/mac-progress-dark.png)
@@ -309,13 +311,14 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
 | **Linux** x86-64 (GTK 4.14 and libadwaita 1.5 or newer) | [Akarui-linux-x86_64.AppImage](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-linux-x86_64.AppImage) | `chmod +x Akarui-linux-x86_64.AppImage` and run it. |
 | **iPhone and iPad** (iOS 18 or later) | [Akarui-iOS-unsigned.ipa](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-iOS-unsigned.ipa) | Not in the App Store yet. Install with a sideloading tool such as AltStore or Sideloadly, which signs the app with your Apple ID, or [build it with Xcode](docs/BUILDING.md#apple). |
 
-Every download includes 5,000 kanji, both kana alphabets, the word catalogue and the reading library. For offline pronunciation and
-listening on iPhone, iPad or Android, install a Japanese voice in the device’s speech settings. All files are on the [releases page](https://github.com/gevorrgg/akarui/releases).
+Every download includes 5,000 kanji, both kana alphabets, the word catalogue and the reading library.
+Starting with 3.5.1, phones and tablets also include both recorded voices. Keep a Japanese system
+voice installed for missing readings and longer sentences. See [all releases](https://github.com/gevorrgg/akarui/releases).
 
 ### Or build it and run it yourself
 
 One script builds any of the apps from this repository and starts it. It installs the packages,
-builds the learning engine, downloads the library (and voices on desktop) once, and says exactly what
+builds the learning engine, downloads the library and both voices once, and says exactly what
 to install when a tool is missing.
 
 | On | Command | Starts |

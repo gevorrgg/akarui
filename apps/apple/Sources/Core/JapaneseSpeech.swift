@@ -3,12 +3,12 @@ import AVFoundation
 /// Japanese pronunciation through the system's own voices (Kyoko, Otoya and the enhanced ones),
 /// which speak offline. Speed and repetitions follow the settings.
 ///
-/// The Mac app also carries its own natural voices (RecordedSpeech), female and male: the chosen one says
+/// The app also carries its own natural voices (RecordedSpeech), female and male: the chosen one says
 /// every phrase that it has recorded, and the device's voice says the rest. A device voice chosen in
 /// the settings says everything.
 @MainActor
 final class JapaneseSpeech {
-    private let synthesizer = AVSpeechSynthesizer()
+    private let synthesizer: AVSpeechSynthesizer
     #if os(iOS)
     private var pendingPronunciation: Task<Void, Never>?
     private static let audioQueue = DispatchQueue(label: "app.akarui.speech.activation", qos: .userInitiated)
@@ -16,11 +16,7 @@ final class JapaneseSpeech {
     private static let pauseBetweenRepetitions: TimeInterval = 0.45
 
     /// The natural voices in this build, by their value in the settings, sorted.
-    #if os(macOS)
     let recordedVoiceNames = RecordedSpeech.voicesInBundle()
-    #else
-    let recordedVoiceNames: [String] = []
-    #endif
 
     /// Each recorded voice is opened the first time it speaks, so that only the one in use is in memory.
     private var openedRecordedVoices: [String: RecordedSpeech] = [:]
@@ -41,7 +37,8 @@ final class JapaneseSpeech {
     private var cachedVoices: [AVSpeechSynthesisVoice]?
     private var voicesObserver: NSObjectProtocol?
 
-    init() {
+    init(synthesizer: AVSpeechSynthesizer = AVSpeechSynthesizer()) {
+        self.synthesizer = synthesizer
         voicesObserver = NotificationCenter.default.addObserver(
             forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification,
             object: nil,
@@ -85,8 +82,7 @@ final class JapaneseSpeech {
     }
 
     private func play(_ text: String, speed: Double, repetitions: Int, voiceName: String) {
-        let isDeviceVoice = japaneseVoices().contains { voice in voice.name == voiceName }
-        if !isDeviceVoice, let recorded = recordedVoice(for: voiceName),
+        if let recorded = recordedVoice(for: voiceName),
            recorded.say(text, speed: speed, repetitions: repetitions, pause: Self.pauseBetweenRepetitions) {
             playingRecordedVoice = recorded
             return
@@ -113,7 +109,11 @@ final class JapaneseSpeech {
 
     /// The recorded voice of that name, or another one when this build does not have it.
     private func recordedVoice(for voiceName: String) -> RecordedSpeech? {
+        // Do not enumerate installed system voices on the first tap for a bundled voice.
         let hasChosenVoice = recordedVoiceNames.contains(voiceName)
+        if !hasChosenVoice, japaneseVoices().contains(where: { $0.name == voiceName }) {
+            return nil
+        }
         guard let name = hasChosenVoice ? voiceName : recordedVoiceNames.first else {
             return nil
         }

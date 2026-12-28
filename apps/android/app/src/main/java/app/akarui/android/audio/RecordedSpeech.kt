@@ -15,12 +15,10 @@ import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
-import java.util.concurrent.Executors
 
 /**
- * Optional decoder for a desktop voice pack supplied to a test build: one long Opus recording in a
- * CAF file and an index of where each phrase starts and how long it is. Normal Android builds ship
- * without these assets and use the phone's installed Japanese voice.
+ * One offline Akarui voice: a long Opus recording in a CAF file and an index of phrase boundaries.
+ * [JapaneseSpeech] owns the serial audio queue and handles missing or unplayable clips.
  *
  * Android has no reader for CAF, so the file is read here: its packet table gives where each Opus packet
  * starts, and the packets of one clip (and a few before it, for the decoder to settle) go to the phone's
@@ -31,10 +29,9 @@ class RecordedSpeech private constructor(
     /**
      * The recording's place in the APK, kept for as long as the voice: [channel] reads through its file
      * descriptor, which its finalizer closes once nothing refers to it. Without it every read failed
-     * with "Bad file descriptor" a few moments after launch, and the voices fell silent. Nothing reads
-     * this field, so proguard-rules.pro tells R8 to keep it in release builds.
+     * with "Bad file descriptor" a few moments after launch, and the voices fell silent.
      */
-    @Suppress("unused") private val recordingFile: AssetFileDescriptor,
+    private val recordingFile: AssetFileDescriptor,
     private val channel: FileChannel,
     private val dataStart: Long,
     private val packetOffsets: LongArray,
@@ -42,52 +39,46 @@ class RecordedSpeech private constructor(
     private val primingFrames: Int,
     private val sampleRate: Int,
     private val clips: Map<String, IntArray>,
-) {
-    private val worker = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "akarui-speech").apply { isDaemon = true } }
+) : AutoCloseable {
     private val decoded = object : LruCache<String, ShortArray>(4 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ShortArray) = value.size * 2
     }
-    @Volatile private var track: AudioTrack? = null
-    @Volatile private var decodedRate = sampleRate
-    @Volatile private var request = 0
+    private var track: AudioTrack? = null
+    private var decodedRate = sampleRate
+    internal val playedFrames: Int get() = track?.playbackHeadPosition ?: 0
 
     fun canSay(text: String): Boolean = clips.containsKey(text)
 
     /**
-     * Plays the phrase's clip a number of times with a pause between, replacing whatever was playing.
-     * False when the phrase is not in the pack, for the phone's voice to say it.
+     * Called on the audio queue. Only report success once AudioTrack accepts the clip.
+     * A cancellation during decoding must not start an obsolete pronunciation.
      */
-    fun say(text: String, speed: Double, repetitions: Int, pauseMillis: Long): Boolean {
+    internal fun say(text: String, speed: Double, repetitions: Int, pauseMillis: Long, stillRequested: () -> Boolean): Boolean {
         val clip = clips[text] ?: return false
-        val thisRequest = ++request
-        stopTrack()
-
-        worker.execute {
-            val samples = runCatching { decoded[text] ?: decode(clip[0], clip[1]).also { decoded.put(text, it) } }
-                .onFailure { error -> Log.w(LOG_TAG, "Could not read the recording of \"$text\"", error) }
-                .getOrNull()
-            // A newer phrase was asked for while this one was being read.
-            if (samples == null || samples.isEmpty() || thisRequest != request) return@execute
+        return try {
+            val samples = decoded[text] ?: decode(clip[0], clip[1]).also { decoded.put(text, it) }
+            if (samples.isEmpty() || !stillRequested()) return false
             play(samples, speed, repetitions.coerceAtLeast(1), pauseMillis)
+            true
+        } catch (error: Exception) {
+            stop()
+            Log.w(LOG_TAG, "Could not play the recorded pronunciation", error)
+            false
         }
-        return true
     }
 
     /** The clip's samples and their rate, for checks. */
     internal fun decodeForCheck(text: String): Pair<ShortArray, Int>? = clips[text]?.let { decode(it[0], it[1]) to decodedRate }
 
-    fun stop() {
-        request += 1
-        stopTrack()
+    override fun close() {
+        stop()
+        runCatching { channel.close() }
+        runCatching { recordingFile.close() }
     }
 
-    private fun stopTrack() {
+    fun stop() {
         track?.let { old ->
-            runCatching {
-                old.pause()
-                old.flush()
-                old.release()
-            }
+            runCatching { old.release() }
         }
         track = null
     }
@@ -108,10 +99,10 @@ class RecordedSpeech private constructor(
             .setTransferMode(AudioTrack.MODE_STATIC)
             .setBufferSizeInBytes(total.size * 2)
             .build()
-        newTrack.write(total, 0, total.size)
-        runCatching { newTrack.playbackParams = PlaybackParams().setSpeed(speed.toFloat().coerceIn(0.25f, 4f)).setPitch(1f) }
-        stopTrack()
+        stop()
         track = newTrack
+        check(newTrack.write(total, 0, total.size) == total.size)
+        runCatching { newTrack.playbackParams = PlaybackParams().setSpeed(speed.toFloat().coerceIn(0.25f, 4f)).setPitch(1f) }
         newTrack.play()
     }
 

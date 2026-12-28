@@ -454,19 +454,21 @@ class LearningDashboardTest {
     private fun exists(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 }
 
-internal fun SemanticsNodeInteraction.saveLearningScreenshot(name: String, isModal: Boolean = false) {
+internal fun SemanticsNodeInteraction.saveLearningScreenshot(name: String, isModal: Boolean = false, appBounds: Rect? = null) {
     val directory = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null) ?: return
     val bitmap = if (isModal) {
         assertExists()
-        captureActiveLearningSheet()
+        captureActiveLearningSheet(appBounds)
     } else {
         captureToImage().asAndroidBitmap()
     }
     File(directory, "learning-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
 }
 
-/** Compose captures the activity behind a bottom sheet. Capture only the active test app's bounds. */
-private fun captureActiveLearningSheet(): Bitmap {
+/** A dropdown takes focus in a small popup. Remember the full test window before opening it. */
+internal fun learningWindowBounds(): Rect = Rect().also { activeLearningWindow().getBoundsInScreen(it) }
+
+private fun activeLearningWindow(): android.view.accessibility.AccessibilityNodeInfo {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val automation = instrumentation.uiAutomation
     val app = instrumentation.targetContext.packageName
@@ -479,8 +481,14 @@ private fun captureActiveLearningSheet(): Bitmap {
     }
     val root = checkNotNull(active) { "No active test window" }
     check(root.packageName?.toString() == app) { "Akarui must be in the foreground" }
+    return root
+}
 
-    val bounds = Rect().also { root.getBoundsInScreen(it) }
+/** Compose captures the activity behind a bottom sheet. Capture only the active test app's bounds. */
+private fun captureActiveLearningSheet(appBounds: Rect?): Bitmap {
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    val root = activeLearningWindow()
+    val bounds = appBounds ?: Rect().also { root.getBoundsInScreen(it) }
     val image = checkNotNull(automation.takeScreenshot())
     check(automation.rootInActiveWindow?.windowId == root.windowId) { "The active window changed during capture" }
     check(bounds.intersect(0, 0, image.width, image.height)) { "The test window is not visible" }

@@ -235,17 +235,15 @@ private fun VoiceMenu(state: AppState, recordedVoices: List<Choice>, value: Json
     }
 
     var isOpen by remember { mutableStateOf(false) }
-    val chosenName = value.jsonPrimitive.content
+    val chosenName = state.speech.selectedVoice(value.jsonPrimitive.content)
     val recordedVoicesInThisBuild = recordedVoices.filter { voice -> voice.value.jsonPrimitive.content in state.speech.recordedVoiceNames }
     // Without the speech pack, the default value means the phone's best voice.
     val defaultChoices = recordedVoicesInThisBuild.ifEmpty {
         recordedVoices.take(1).map { voice -> Choice(voice.value, "Best on this phone") }
     }
     val installedVoices = state.speech.voiceNames
-    // A synced desktop voice or a removed device voice falls back locally. Leave the synced value alone.
     val chosenLabel = defaultChoices.firstOrNull { voice -> voice.value.jsonPrimitive.content == chosenName }?.label
-        ?: chosenName.takeIf { it in installedVoices }
-        ?: "Best on this phone"
+        ?: chosenName ?: "Best on this device"
 
     Box {
         MenuButtonText(chosenLabel, open = { isOpen = true })

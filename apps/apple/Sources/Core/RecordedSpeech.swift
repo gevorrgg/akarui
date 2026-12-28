@@ -24,7 +24,9 @@ final class RecordedSpeech {
         let indexFiles = bundle.urls(forResourcesWithExtension: "json", subdirectory: "speech") ?? []
         let voices = indexFiles.compactMap { url in voiceName(ofIndexFile: url.lastPathComponent) }
 
-        return voices.sorted()
+        return voices.filter { voice in
+            bundle.url(forResource: "akarui-speech-\(voice)", withExtension: "caf", subdirectory: "speech") != nil
+        }.sorted()
     }
 
     /// "akarui-speech-male-index.json" → "male"; nil for any other file.
@@ -72,7 +74,8 @@ final class RecordedSpeech {
 
     /// Plays the phrase's clip a number of times with a pause between, replacing whatever was playing.
     /// False when the phrase is not in the pack or cannot be played, for the device's voice to say it.
-    func say(_ text: String, speed: Double, repetitions: Int, pause: TimeInterval) -> Bool {
+    func say(_ text: String, speed: Double, repetitions: Int, pause: TimeInterval,
+             completion: (@Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void)? = nil) -> Bool {
         guard let clip = clips[text], let sound = readClip(clip) else {
             return false
         }
@@ -92,10 +95,12 @@ final class RecordedSpeech {
         let repetitionCount = max(1, repetitions)
         let silence = makeSilence(seconds: pause)
         for repetition in 0..<repetitionCount {
-            player.scheduleBuffer(sound)
             let isLast = repetition == repetitionCount - 1
-            if !isLast, let silence {
-                player.scheduleBuffer(silence)
+            if isLast, let completion {
+                player.scheduleBuffer(sound, completionCallbackType: .dataPlayedBack, completionHandler: completion)
+            } else {
+                player.scheduleBuffer(sound)
+                if !isLast, let silence { player.scheduleBuffer(silence) }
             }
         }
         player.play()

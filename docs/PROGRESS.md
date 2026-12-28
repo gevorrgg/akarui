@@ -3,6 +3,27 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Akarui 3.5.1 — recorded voices on phones and tablets (28 December 2026)
+
+iPhone, iPad and Android ship the same two offline voices as desktop. Choose **Natural, female**,
+**Natural, male** or an installed Japanese voice in **Settings → Sound → Voice**. Missing clips
+use Japanese system speech without replacing the saved choice. The existing `voices-1` recordings,
+voice identifiers, learning settings and progress format are unchanged.
+
+Both indexes contain 12,276 clips. The engine's pronunciation keys for all 208 kana cards and
+the primary readings of 11,026 of the 11,036 word entries have recordings. The other ten,
+including 日本 (にほん), need an installed Japanese system voice. These counts are coverage
+of the current catalogue, not a guarantee for every alternate reading or sentence.
+
+Checked on isolated [iPhone](screenshots/iphone-voices.png) and [iPad](screenshots/ipad-voices.png)
+simulators: playback completion for both voices, Japanese system synthesis for missing text and
+an explicit device voice, menu selection and relaunch. On an Android 17 emulator in
+[phone](screenshots/android-voices.png) and [tablet](screenshots/android-tablet-voices.png) layouts,
+both recordings advanced the playback head even without a Japanese system voice. After installing
+one, all eight checks passed in both layouts, including non-silent synthesized audio for an
+unrecorded sentence. The signed APK also updated 3.4.0 in place and opened Learn.
+Physical devices and listening quality were not evaluated.
+
 ## Akarui 3.5.0 — My Path and words alongside the three scripts (28 December 2026)
 
 Lessons opens on **My Path**, ahead of Kanji, Hiragana, Katakana and Words.

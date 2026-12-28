@@ -1,30 +1,101 @@
 package app.akarui.android.audio
 
+import android.speech.tts.UtteranceProgressListener
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.akarui.android.TestLearner
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import org.junit.Assume.assumeTrue
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Shipping APKs rely on device speech. Keep decoder checks available for builds explicitly
- * supplied with test recordings, without bundling the pack into ordinary APKs.
- */
+/** Release checks require the two published packs from npm run packs. */
 @RunWith(AndroidJUnit4::class)
 class RecordedSpeechTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun noRecordedVoicesOrIndexesAreInTheApp() {
-        assertTrue(context.assets.list("speech").isNullOrEmpty())
-        assertTrue(RecordedSpeech.voicesInApp(context).isEmpty())
+    fun bothPublishedVoicesAndIndexesAreInTheApp() {
+        assertEquals(listOf("female", "male"), RecordedSpeech.voicesInApp(context))
+        assertEquals(4, context.assets.list("speech")!!.size)
+    }
+
+    @Test
+    fun selectedVoicePlaysThroughAudioTrackAndSurvivesRestart() {
+        TestLearner().use { learner ->
+            runBlocking {
+                for (name in listOf("female", "male")) {
+                    learner.state.changeSetting("sound", "voiceName", JsonPrimitive(name))
+                    learner.state.speak("ねこ")
+                    withTimeout(10_000) {
+                        while (learner.state.speech.playedFrames(name) < 1024) delay(20)
+                    }
+                    val other = if (name == "female") "male" else "female"
+                    assertEquals(0, learner.state.speech.playedFrames(other))
+                }
+            }
+            learner.restart()
+            assertEquals("male", learner.state.settings.value!!.sound.voiceName)
+            assertFalse(runBlocking { learner.state.home() }.hasStarted)
+        }
+    }
+
+    @Test
+    fun anUnrecordedSentenceRequestsDeviceFallback() {
+        val sentence = "今日は学校の図書館で本を読みます。"
+        for (name in listOf("female", "male")) {
+            checkNotNull(RecordedSpeech.open(context, name)).use { voice ->
+                assertFalse(voice.say(sentence, 1.0, 1, 0L) { true })
+                assertEquals(0, voice.playedFrames)
+            }
+        }
+    }
+
+    /** A bare emulator may have no TTS engine, or may only have English installed. */
+    @Test
+    fun unrecordedSentenceProducesJapaneseSystemAudioWhenInstalled() {
+        val speech = JapaneseSpeech(context)
+        val completed = CompletableDeferred<Unit>()
+        val receivedAudio = AtomicBoolean()
+        val listener = object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String) = Unit
+            override fun onAudioAvailable(utteranceId: String, audio: ByteArray) {
+                if (audio.any { it != 0.toByte() }) receivedAudio.set(true)
+            }
+
+            override fun onDone(utteranceId: String) {
+                completed.complete(Unit)
+            }
+
+            @Deprecated("Required by UtteranceProgressListener")
+            override fun onError(utteranceId: String) {
+                completed.completeExceptionally(AssertionError("Japanese speech failed for $utteranceId"))
+            }
+        }
+        try {
+            runBlocking {
+                val hasVoice = withTimeout(10_000) { speech.observeDeviceSpeech(listener) }
+                assumeTrue("No offline Japanese system voice installed", hasVoice)
+                speech.speak("今日は学校の図書館で本を読みます。", 1.0, 1, "female")
+                withTimeout(20_000) { completed.await() }
+                assertTrue("The Japanese voice must produce non-silent audio", receivedAudio.get())
+                assertEquals(0, speech.playedFrames("female"))
+            }
+        } finally {
+            speech.close()
+        }
     }
 
     @Test
@@ -43,9 +114,7 @@ class RecordedSpeechTest {
 
     @Test
     fun clipsOfEachVoiceDecodeToTheirLengthWithSound() {
-        val voices = RecordedSpeech.voicesInApp(context)
-        assumeTrue("Optional recordings are not installed", voices.isNotEmpty())
-        for (voice in voices) {
+        for (voice in listOf("female", "male")) {
             checkClips(voice)
         }
     }
@@ -56,7 +125,6 @@ class RecordedSpeechTest {
      */
     @Test
     fun aVoiceStillSpeaksAfterAGarbageCollection() {
-        assumeTrue("Optional recording is not installed", "female" in RecordedSpeech.voicesInApp(context))
         val speech = RecordedSpeech.open(context, "female")
         assertNotNull(speech)
 
@@ -67,6 +135,7 @@ class RecordedSpeechTest {
 
         val (samples, _) = speech!!.decodeForCheck("ねこ")!!
         assertTrue("ねこ should still decode after a garbage collection", samples.isNotEmpty())
+        speech.close()
     }
 
     private fun checkClips(voice: String) {
@@ -86,5 +155,6 @@ class RecordedSpeechTest {
             File(folder, "$number.pcm").writeBytes(bytes.array())
             File(folder, "$number.txt").writeText("$phrase\n$rate\n")
         }
+        speech!!.close()
     }
 }

@@ -33,6 +33,11 @@ abstract class CopySharedAssets : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val reading: ConfigurableFileCollection
 
+    /** Only the two published recordings and their matching indexes, never local voice experiments. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val speech: ConfigurableFileCollection
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
@@ -50,6 +55,7 @@ abstract class CopySharedAssets : DefaultTask() {
             from(tokens) { into("tokens") }
             from(font) { into("fonts") }
             from(reading) { into("reading") }
+            from(speech) { into("speech") }
             into(outputDirectory)
         }
     }
@@ -61,6 +67,11 @@ val copySharedAssets = tasks.register<CopySharedAssets>("copySharedAssets") {
     tokens.from(repositoryRoot.resolve("spec/design-tokens.json"))
     font.from(repositoryRoot.resolve("apps/shared/fonts/klee-one.ttf"))
     reading.from(repositoryRoot.resolve("content-packs/reading/akarui-reading.sqlite"))
+    speech.from(fileTree(repositoryRoot.resolve("content-packs/speech")) {
+        for (voice in listOf("female", "male")) {
+            include("akarui-speech-$voice.caf", "akarui-speech-$voice-index.json")
+        }
+    })
 }
 
 androidComponents {
@@ -96,8 +107,8 @@ android {
         applicationId = "app.akarui.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 30500
-        versionName = "3.5.0"
+        versionCode = 30501
+        versionName = "3.5.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -132,9 +143,9 @@ android {
         buildConfig = true
     }
 
-    // The content files are already compact JSON; compressing them again only slows reading.
+    // The speech decoder seeks into the APK with AssetManager.openFd, which requires uncompressed CAF.
     androidResources {
-        noCompress += listOf("json", "sqlite")
+        noCompress += listOf("json", "sqlite", "caf")
     }
 }
 

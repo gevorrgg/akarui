@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Akarui is offline: no internet permission. Speech uses the phone's own Japanese voice. -->
+    <!-- Installed Japanese voices cover phrases outside the offline recordings. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />

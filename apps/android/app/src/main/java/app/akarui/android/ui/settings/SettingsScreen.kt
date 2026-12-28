@@ -56,13 +56,13 @@ private fun SettingsPage(state: AppState, page: SettingsState) {
         }
 
         YourDataSection(state)
-        AboutSection()
+        AboutSection(hasRecordings = state.speech.recordedVoiceNames.isNotEmpty())
     }
 }
 
-/** Device speech does not need a separate voice pack in the mobile app. */
+/** Credit the speakers and accent data in builds that include the natural voices. */
 @Composable
-private fun AboutSection() {
+private fun AboutSection(hasRecordings: Boolean) {
     val version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
 
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -73,6 +73,11 @@ private fun AboutSection() {
             MutedText(version)
         }
 
-        MutedText("Pronunciation uses the Japanese voice installed on this device.", fontSize = 13.sp)
+        if (hasRecordings) {
+            MutedText("Natural voices: VOICEVOX:四国めたん and VOICEVOX:青山龍星, with pitch accents from Kanjium (CC BY-SA 4.0).", fontSize = 13.sp)
+            MutedText("Other phrases use an installed Japanese voice.", fontSize = 13.sp)
+        } else {
+            MutedText("Pronunciation uses the Japanese voice installed on this device.", fontSize = 13.sp)
+        }
     }
 }

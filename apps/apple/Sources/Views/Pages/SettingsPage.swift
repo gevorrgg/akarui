@@ -75,16 +75,16 @@ private struct ApplicationSettings: View {
     }
 }
 
-#if os(macOS)
-/// Credit for the recordings distributed with the Mac app.
+/// Credit for the recordings distributed with the app.
 let naturalVoiceCredit = "Natural voices: VOICEVOX:四国めたん and VOICEVOX:青山龍星, with pitch accents from Kanjium (CC BY-SA 4.0)."
-#endif
 
 /// The version, as support and bug reports need it. On the Mac this is the About window instead, and
 /// the voice is credited in the Sound pane.
 private struct AboutSection: View {
+    @Environment(AppState.self) private var state
+
     var body: some View {
-        FormSection(title: "About", footer: "Pronunciation uses the Japanese voices on this device.") {
+        FormSection(title: "About", footer: state.speech.hasRecordedVoice ? naturalVoiceCredit : "Pronunciation uses the Japanese voices on this device.") {
             LabeledContent("Version", value: Self.version)
         }
     }
