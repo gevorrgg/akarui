@@ -82,7 +82,7 @@ The engine caches the index per context and the summaries per learner, course re
 audio availability and minute. A bookmark alone does not invalidate the course.
 Clients own disclosure and scroll state. Search covers closed sections without loading
 individual lessons. See the [protocol](../spec/ENGINE-PROTOCOL.md#my-path-and-the-four-lesson-libraries)
-and [measurements](checks/navigation/README.md).
+and the [path performance benchmark](../tools/simulation/pathPerformance.ts).
 
 In SwiftUI, a committed page selection owns the entrance keyframe, not the tab icon,
 a size change or the arrival of an asynchronous reply. System template icons (including
@@ -100,7 +100,7 @@ launch storyboard is used by the system and while the requested first snapshot
 is prepared. Android keeps the starting window until the destination commits its
 first usable Compose frame. A failure exposes the error instead. Neither system
 waits for a minimum display time, reloads the course on resume, or starts a second
-copy of the logo animation. See [launch checks](checks/navigation/README.md#latest-follow-ups).
+copy of the logo animation.
 
 `engine/interface/commands/customLessons.ts` parses
 symbols for creation and editing, including complete combined kana. Native clients send text

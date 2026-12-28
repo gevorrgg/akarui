@@ -178,7 +178,7 @@ that has already been written from memory. A tile such as キャ stays together 
 Each skill has its own FSRS date in the word's saved row. A board counts as one question, but a
 miss affects only the mistaken words. Listening or drawing a word never advances its count of
 days read unaided. Earlier backups without listening or writing start those skills untested.
-Sync merges each memory independently. The time budget in the [simulation](LEARNING-COMPARISON.md)
+Sync merges each memory independently. The time budget in the [course simulation](#90-day-course-simulation)
 covers ordinary study, not optional additional Words sessions.
 
 ## The first Start Learning
@@ -600,134 +600,61 @@ mistakes is a new, ordinary learning activity, never a retroactive change to the
 
 Marks every character of the script as known. What was already practised keeps its memory as it is.
 
-## Checked by simulation
+## 90-day course simulation
 
-The [current paired comparison](LEARNING-COMPARISON.md) reports all twelve profiles, the controlled
-experiments behind the changes, the trade-offs and the limits of the model. Older comparisons below
-describe previous versions of the plan.
+[Full per-profile metrics](reports/course.md) · [Baseline observations](reports/course-before.jsonl)
+· [Final observations](reports/course-after.jsonl) · [Harness](../tools/simulation/course.ts)
 
-    node tools/simulation/run.ts [folder of the engine] [new characters a day] [person or all] [kanji | hiragana | katakana]
+Nine profiles, seeds 1/2/3, 90 days, 25 minutes per day. The harness uses the same
+synthetic memory model, spelling prerequisites and dictionary at both endpoints.
+The learner starts on 5 January 2026, with audio and ten new items per day, using
+all kana groups and the same three initial kanji levels. A modelled first encounter
+costs eight seconds; answers use the exercise's estimated duration. The first word
+is flagged to check removal by later real practice. Retention excludes warm-ups.
+Queue estimates are means over the final five days. The two queues can overlap;
+they are not additive. The 500-known profile starts with many same-age memories;
+its backlog dominates the aggregate. “both” and “medium” intentionally have the
+same starting conditions. These are simulations, not human efficacy estimates.
 
-### Families and shorter practice for marked rows
+| Equal-weight mean of 27 runs | Baseline | Isolated topic | Unbounded refill | Final |
+| --- | ---: | ---: | ---: | ---: |
+| Newly remembered signs | 120.7 | 121.0 | 116.0 | 117.4 |
+| Introduced words | 304.4 | 211.0 | 318.4 | 317.2 |
+| Remembered words | 287.9 | 199.0 | 297.4 | 296.4 |
+| First-attempt retention | 74.2% | 72.6% | 74.2% | 74.7% |
+| Outstanding course rows | 69.8 | 71.4 | 70.0 | 68.8 |
+| Due word rows | 3.9 | 4.4 | 5.0 | 4.2 |
+| Questions / day | 152.5 | 147.7 | 153.1 | 152.8 |
+| Minutes / day | 24.9 | 24.9 | 24.9 | 24.9 |
 
-The earlier row-by-row version and the family version ran for 90 days with the same 25-minute
-budget, all groups, 10 new characters per day and seeds 1, 2, 3. The family version also makes
-all 33 combined sounds per script eligible for scheduled writing. All runs met all 104 sounds,
-with no unseen targets. “Known” is simulated sound recall of at least 80% on day 91, **not**
-the app's learned count. Answers/day includes ungraded checks and handwriting.
+[Isolating one topic](reports/course-isolated.jsonl) often spent a turn on one eligible
+word. [Filling every spare slot](reports/course-unbounded.jsonl) restored vocabulary
+throughput but added review pressure, particularly on resumed lessons. The final
+policy groups related words inside the existing ranked window, does not refill a
+resumed cohort and admits only readable material. The last run also includes the
+editorial corrections, so it is not a single-variable ablation of the refill policy.
 
-| Alphabet | Profile | Sounds known, separate → families | Answers/day, separate → families | Writable, families |
-| --- | --- | ---: | ---: | ---: |
-| Hiragana | weak | 34 → 32 | 101 → 116 | 101 |
-| Hiragana | medium | 53 → 58 | 66 → 71 | 104 |
-| Hiragana | strong | 83 → 76 | 53 → 56 | 104 |
-| Hiragana | poor-hand | 41 → 35 | 81 → 95 | 78 |
-| Katakana | weak | 29 → 14 | 118 → 125 | 103 |
-| Katakana | medium | 53 → 57 | 74 → 80 | 104 |
-| Katakana | strong | 73 → 66 | 57 → 61 | 104 |
-| Katakana | poor-hand | 33 → 31 | 88 → 100 | 87 |
+The novice still saw a word in session 2, first katakana on day 15.3 and first
+kanji on day 31 on average. There were zero unseen prompts or unmet prerequisites.
+There is a cost: the novice retained nine fewer new signs and 6.7 fewer readings
+while remembering 10.3 more words. The medium learner retained fewer signs **and**
+words even with higher retention. The poor-handwriting profile gained 49.3 words.
+Aggregate readable spellings fell from 2,155.4 to 2,135.1. Do not interpret the
+average retention improvement as a gain in every profile or an FSRS change.
 
-Shorter first practice for a marked row does not imply fewer questions over 90 days. More
-sounds now receive scheduled handwriting, and sound recall fell in six of eight comparisons.
-In a separate trial on weak katakana, going straight to scheduled dictation instead of another
-guided trace for marked forms gave 19 known and 125 answers/day, still below the previous 29.
-That alternative is not enabled: neither the introductory drawings nor error correction were
-removed. The simulation models writing and sound recall separately and cannot establish how
-much handwriting transfers to reading for a real learner.
+The [simulated learner](../tools/simulation/HumanMemory.ts) uses exponential forgetting
+rather than the scheduler's FSRS curve. “Remembered” means at least an 80% chance of
+recall on day 91, not a star or a recorded answer in Akarui. In particular, a higher
+answer count does not imply better recall. In earlier runs, the time spent on handwriting
+reduced the time available for other skills. The model cannot establish how well writing
+transfers to reading for real learners.
 
-### Rows, handwriting and four-way choices
+To rebuild the [comparison](reports/course.md) from the archived observations, run from
+the repository root:
 
-The same 90 days, 25 minutes a day, 10 new characters a day and seeds 1, 2, 3 were run before
-and after this change. Each script was studied separately (N5 to N3, or all three kana groups).
-For example: `node tools/simulation/run.ts . 10 all hiragana`. Known means at least an 80% chance
-of recalling the meaning or sound on day 91 in the simulated human memory, not an FSRS grade.
-Answers/day counts actual work, including both drawings, choices, retries and one answer per board;
-the app's graded counter deliberately excludes the introduction. No run asked about an unseen target.
+    node tools/simulation/courseReport.ts docs/reports/course-before.jsonl docs/reports/course-after.jsonl > docs/reports/course.md
 
-| Script | Person | Known before → after | Answers/day before → after |
-| --- | --- | ---: | ---: |
-| Kanji | weak | 77 → 58 | 148 → 141 |
-| Kanji | medium | 156 → 129 | 146 → 142 |
-| Kanji | strong | 227 → 219 | 146 → 146 |
-| Kanji | poor-hand | 70 → 111 | 120 → 138 |
-| Hiragana | weak | 39 → 34 | 98 → 101 |
-| Hiragana | medium | 56 → 53 | 62 → 66 |
-| Hiragana | strong | 84 → 83 | 49 → 53 |
-| Hiragana | poor-hand | 47 → 41 | 82 → 81 |
-| Katakana | weak | 30 → 29 | 119 → 118 |
-| Katakana | medium | 35 → 53 | 72 → 74 |
-| Katakana | strong | 69 → 73 | 54 → 57 |
-| Katakana | poor-hand | 38 → 33 | 90 → 88 |
-
-Two drawings at 14 seconds each, a 5-second choice and 3 seconds per pair add about 3 minutes
-to an introduction of five signs, before any misses. In this earlier comparison the normal block was not shortened. This
-can crowd out reviews or new material within a fixed daily budget. An alternative worth testing
-is omitting a redundant trace from that block, not giving FSRS credit for copying. These numbers
-compare the changes together; they neither isolate the effect of writing nor predict human outcomes.
-
-### Earlier comparison: the original learning plan
-
-Someone studies 90 days, at most 25 minutes a day, with N5 to N3 and 10 new characters a day. The table is the average of 3 seeds.
-"Known" means at least 80% likely to be remembered a day after the last session. "Before" is the engine without this plan
-(commit 352c677).
-
-| Person | | Characters met | known | can write | Words known | Answers a day | Due at the end of days 26-30, 56-60, 86-90 | Asked before shown |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Weak | before | 133 | 17 | 56 | 78 | 206 | 66, 65, 68 | 667 |
-| | original plan | 103 | 77 | 75 | 215 | 148 | 8, 10, 9 | 0 |
-| Medium | before | 256 | 75 | 153 | 256 | 208 | 52, 65, 79 | 1254 |
-| | original plan | 178 | 156 | 150 | 415 | 146 | 5, 6, 7 | 0 |
-| Strong | before | 332 | 153 | 262 | 421 | 206 | 57, 73, 76 | 1612 |
-| | original plan | 241 | 227 | 226 | 585 | 146 | 5, 7, 6 | 0 |
-| Medium, writing very hard | before | 190 | 60 | 11 | 197 | 194 | 63, 80, 80 | 990 |
-| | original plan | 110 | 70 | 24 | 263 | 120 | 8, 9, 11 | 0 |
-
-"Due" counts characters with something overdue, by what each version schedules: the old engine also scheduled readings and
-vocabulary for each character, so the two numbers are not quite the same thing. For the learner who finds writing very hard the
-backlog is the largest, and it grows slowly: 11 after 90 days and 58 after 240, with 212 characters met by then.
-That is about half a day of practice. (The 240 days were simulated before words were completed first.)
-
-That learner's runs also fall into two groups. After 120 days some have met about 155 characters and know 130 of them, others
-have met about 115 and know 60. It was so before the lessons too (4 of 6 seeds in the slower group, and 3 of 6 with the lessons).
-In the slow run looked at closely, nearly all writing in words went through `write-in-japanese`, which asks for every kanji of
-the word and took about two thirds of the time; in the fast one it went through `kakitori`. The two are meant to take turns, but
-the session planner tends to stay with one of them. This is a known weakness, not solved yet.
-
-What the simulation led to: the 35% limit and the pause for writing. Without them that learner's writing backlog kept growing.
-
-Asking the on'yomi and the kun'yomi separately and putting compounds first changed the balance. Against the plan before it, every
-simulated learner knew more words after 90 days (weak 209 instead of 161, medium 412 instead of 341, strong 581 instead of 508)
-and had met fewer characters (medium 181 instead of 229), because questions about readings take time and 2 words come with each
-kanji. With the separate readings but without the rule of 2 words for each kanji, the medium learner knew only 283 words.
-
-Completing new words costs little. Words known after 90 days, on average of 6 seeds:
-
-| Person | never completed | every new word completed | only words with a met look-alike (now) |
-| --- | --- | --- | --- |
-| Weak | 205 | 205 | 206 |
-| Medium | 430 | 422 | 421 |
-| Strong | 600 | 582 | 588 |
-| Medium, writing very hard | 283 | 274 | 268 |
-
-Limiting it saves almost nothing, because most kanji soon have a look-alike the learner has met. It is kept because a word
-without one has nothing to mix up. The simulation cannot see what the question is for: telling the right kanji from its look-alikes.
-For the learner who finds writing very hard the average depends on how many seeds fall into the slow group described above. In
-5 other seeds it was 3 of 5 both before and after.
-
-Putting the kanji in the order of the lessons changed little beside the spread between seeds.
-
-The next three comparisons were made before those changes.
-
-Everyday words share the same 25 minutes a day with the kanji. Against the plan without them the medium learner knows 70 more
-words after 90 days and has met 20 fewer characters.
-
-A fixed number of answers for each word (20 to 30, with a review at least every week until then) was tried and taken out: it
-took time from new words, and the strong learner knew 49 fewer after 90 days, while the others gained nothing.
-
-The short first waits (a day, two days, a week) were compared with FSRS dates alone: weak, medium and strong learners
-remember more characters for the same number of answers a day, and less is overdue. The strong learner meets 25 fewer
-characters and 34 fewer words are known in 90 days, because young material returns sooner.
-
-The simulated memory (`tools/simulation/HumanMemory.ts`) forgets by a half-life, not by the curve of FSRS, and its numbers were
-set before the first run. It still is a guess about people: it finds piled-up reviews and gaps in the plan, but it does not
-prove that people learn better.
+For a new experiment, run `node tools/simulation/course.ts .` and save its output
+separately. Pass the path to another checkout instead of `.` to compare an older
+engine. Use the same harness and dictionary for both runs. A new checkout may
+produce different results from the archived study.

@@ -67,7 +67,8 @@ function report({ unique, sections, excluded }: ReturnType<typeof generateCatalo
   }
   mkdirSync('tools/.cache', { recursive: true });
   writeFileSync('tools/.cache/word-topic-review.json', JSON.stringify(rejected, null, 2) + '\n');
-  writeFileSync('docs/WORD-TOPICS-REPORT.md', tally.join('\n') + '\n');
+  mkdirSync('docs/reports', { recursive: true });
+  writeFileSync('docs/reports/WORD-TOPICS-REPORT.md', tally.join('\n') + '\n');
   console.log(tally[4]);
 }
 

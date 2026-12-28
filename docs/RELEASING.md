@@ -131,8 +131,8 @@ To make the latter for other devices:
 - **Linux**: run the app in Xvfb (the Docker image of [BUILDING.md](BUILDING.md#linux)) and capture
   the window with `import`; `xdotool` clicks through the pages.
 
-Put dedicated captures in `docs/screenshots/`, at most 1,600 pixels wide. Link to existing
-UI-test images under `docs/checks/` directly when they are already suitable for the gallery.
+Put the final gallery images in `docs/screenshots/`, at most 1,600 pixels wide.
+Keep intermediate captures and test recordings outside the repository.
 
 Capture a Mac window by ID with `screencapture -x -o -l`, not a desktop rectangle.
 Keep the native alpha channel through resizing. If XCTest has flattened a window,

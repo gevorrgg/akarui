@@ -69,6 +69,8 @@ kanji as if it were a new use of the sign. You can still practise a one-kanji
 dictionary word such as 水 directly. Its first check asks for the reading. Reading
 and listening take priority without discarding existing reviews or mistakes.
 
+### Lesson order in My Path
+
 The [topic catalogue](WORD-TOPICS.md) is shared between My Path and Words. A complete
 lesson appears on the path only **after the last spelling prerequisite in course
 order**. Related lessons in a stage can stay together after the last prerequisite
@@ -76,11 +78,18 @@ of the group. A later stage starts its own group. For example, the two N5 number
 lessons are followed by their respective counters, while *Numbers and quantities · 数*
 appears in N2. These are locations in the character course, not JLPT grades for words.
 
+For example, the [first N5 lessons](../tests/unit/courseStages.test.ts) are
+*Count 1 to 5 → Counting things → Count 6 to 10 → Counting more things*.
+The next topic, Nature, starts with *Sun, Moon and Land* and *The Elements*.
+The map shows what is available, not a queue of mandatory study sessions.
+
 Learn uses what you actually know. If you know 学 and 生 but not 校, the current
 *In the classroom* row can offer just 学生. Its preview, detail and practice use that
 smaller set. You will not see another copy of the full lesson further down the path
 during this turn. Under **Lessons → Words**, the full lesson remains available,
 including 学校. Both views use the very same record for 学生.
+
+### Starting and resuming a session
 
 Opening Learn, My Path or a detail does not enrol you in a lesson. Starting a turn
 records the ordered group of words, its identity and its spelling anchor. A partly
@@ -120,7 +129,7 @@ queue is clear. Missed and due skills take priority. Meaning, reading, listening
 recall from a gloss and writing have separate FSRS records, shared across lessons and
 drills. Writing requires suitable stroke data and an established foundation. Strong
 word knowledge requires spaced unaided recall, not just four-way recognition.
-[Measurement method and limitations](checks/words/README.md).
+See the [90-day simulation](LEARNING.md#90-day-course-simulation) for the trade-offs.
 
 ## Flags, history and migration
 

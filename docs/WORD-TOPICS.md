@@ -1,6 +1,6 @@
 # Building the offline word lessons
 
-The [build report](WORD-TOPICS-REPORT.md) covers every published heading, a full sample
+The [build report](reports/WORD-TOPICS-REPORT.md) covers every published heading, a full sample
 lesson from each, and counts and examples for each exclusion. Inspect
 `tools/.cache/word-topic-review.json` after a build for the full list of unresolved
 spellings, readings, first dictionary meanings and exclusion reasons. They remain in

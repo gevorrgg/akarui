@@ -72,9 +72,9 @@ lesson without losing your place.
 Words appear in their usual spelling: ありがとう,
 テレビ, 日本 and 美しい. Recognising 美 alone never gives you credit for 美しい.
 
-If you know 学 and 生 but not 校, [your current classroom lesson](docs/checks/stages/mac-current.png)
-can introduce [学生](docs/checks/stages/mac-introduction.png) without asking for 学校.
-Open **Lessons → Words** to explore [all five words](docs/checks/stages/mac-library.png).
+If you know 学 and 生 but not 校, [your current classroom lesson](docs/screenshots/mac-classroom-current.png)
+can introduce [学生](docs/screenshots/mac-classroom-introduction.png) without asking for 学校.
+Open **Lessons → Words** to explore [all five words](docs/screenshots/mac-classroom-library.png).
 Both places use the same progress for each word.
 
 <table>
@@ -111,7 +111,7 @@ The thin line below the tabs shows the current stage or library, not JLPT exam r
 does not change the ring. Hold a lesson to [see its words and meanings](docs/screenshots/mac-lesson-peek.png);
 release to return to the same spot.
 
-[How the vocabulary course works](docs/WORDS.md) · [My Path before and after](docs/checks/stages/README.md) · [90-day comparison](docs/checks/navigation/course.md)
+[How the vocabulary course works](docs/WORDS.md) · [Lesson order in My Path](docs/WORDS.md#lesson-order-in-my-path) · [90-day comparison](docs/reports/course.md)
 
 ### Characters, practice and reading
 
@@ -154,7 +154,7 @@ release to return to the same spot.
       <img src="docs/screenshots/mac-quick-grid.png" alt="The four Quick Practice tiles in the editor on macOS">
       <h3>Keep four exercises close</h3>
       Characters, Words, Handwriting and Listening are on Learn by default.
-      Choose Edit, then <a href="docs/checks/navigation/mac-quick-chooser.png">pick a replacement from the tile’s menu</a> or drag a tile into place. On Mac, use Option and an arrow key to <a href="docs/checks/navigation/mac-quick-focus.png">move the focused tile</a>. Done saves the grid; Cancel discards your changes. Quick Practice starts immediately,
+      Choose Edit, then <a href="docs/screenshots/mac-quick-chooser.png">pick a replacement from the tile’s menu</a> or drag a tile into place. On Mac, use Option and an arrow key to <a href="docs/screenshots/mac-quick-focus.png">move the focused tile</a>. Done saves the grid; Cancel discards your changes. Quick Practice starts immediately,
       without a timer. Change your regular session in Exercises → Settings.
     </td>
     <td width="50%" valign="top">
@@ -194,8 +194,8 @@ release to return to the same spot.
 - **Your study streak.** Tap the flame at the top left of Learn on a phone or tablet to open
   the full calendar in Progress. Learn keeps just the daily goal below your shortcuts.
 - **Native controls.** Use a pen, finger, mouse or keyboard. Choose a light or [dark appearance](docs/screenshots/mac-progress-dark.png)
-  and one of eight accent colours. On Mac, the [sidebar hides in narrow windows](docs/checks/words/mac-narrow-saved-words.png);
-  [open it by hand](docs/checks/words/mac-narrow-sidebar-words.png) and it stays open while you navigate.
+  and one of eight accent colours. On Mac, the [sidebar hides in narrow windows](docs/screenshots/mac-narrow-saved-words.png);
+  [open it by hand](docs/screenshots/mac-narrow-sidebar-words.png) and it stays open while you navigate.
 
 ### Flags and bookmarks
 
@@ -229,7 +229,7 @@ A Difficult flag can clear after sustained success across several days. A bookma
 In **Exercises → Difficult Cards**, your flags are separate from repeated misses and
 pairs you often confuse. Pin a collection in **Quick Practice → Edit**, or choose it in
 the Card Deck widget where personal decks are supported.
-[More examples on iPhone, Android, Mac and Linux](docs/checks/marks/README.md).
+[How a Difficult flag clears after practice](docs/WORDS.md#flags-history-and-migration).
 
 ### Card Deck widget
 
@@ -261,7 +261,7 @@ built-in decks only. On Apple devices, personal decks require the app and widget
 [signed with the same App Group](docs/BUILDING.md#apple). If you sideload the iPhone
 or iPad app, make sure your signing tool keeps and signs the widget extension.
 
-[Add and configure a widget](docs/WIDGETS.md#add-a-deck) · [Small and medium widgets](docs/checks/navigation/Widget.md) · [Android widgets](docs/checks/navigation/Android.md)
+[Add and configure a widget](docs/WIDGETS.md#add-a-deck) · [Available decks](docs/WIDGETS.md#what-is-on-a-card) · [Gestures and timing](docs/WIDGETS.md#gestures-timing-and-storage)
 
 ### On phones, tablets and Linux
 
@@ -348,7 +348,7 @@ For a separate test, filter **Cards** by category, kanji level, progress, Saved 
 **Start Exam**. Pick a mode and a question count, or **All**. There are no hints or automatic
 retries. Review mistakes, practise just those words or characters, or retake the exam in a new order.
 
-See [the learning rules](docs/LEARNING.md), [90-day simulations and their limits](docs/checks/navigation/README.md#matched-90-day-study)
+See [the learning rules](docs/LEARNING.md), [90-day simulations and their limits](docs/LEARNING.md#90-day-course-simulation)
 and [how the reading library works](docs/READING.md).
 
 ## For developers
@@ -408,8 +408,8 @@ been verified and what is still open is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 The script builds the Mac app, restores simulated study history into scratch storage and
 captures only the sample process's windows. It selects the theme and Sound pane for the
-sample and sizes the images for `docs/screenshots/`. The gallery also uses UI test captures
-from `docs/checks/`. See [release screenshots](docs/RELEASING.md#screenshots).
+sample and sizes the images for [the gallery](docs/screenshots/).
+See [release screenshots](docs/RELEASING.md#screenshots) for capture and verification steps.
 
 ### Rebuild the content
 

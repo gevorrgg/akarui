@@ -1,6 +1,6 @@
 # Matched 90-day runs
 
-[Method, interpretation and limitations](README.md). Means of three seeds. Changes in shares are percentage points.
+[Method, interpretation and limitations](../LEARNING.md#90-day-course-simulation). Means of three seeds. Changes in shares are percentage points.
 
 ## new
 

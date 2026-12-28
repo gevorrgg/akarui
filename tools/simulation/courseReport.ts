@@ -24,7 +24,7 @@ const measures = {
 function mean(rows: Observation[], measure: string): number {
   return rows.reduce((sum, row) => sum + Number(row[measure]), 0) / rows.length;
 }
-console.log('# Matched 90-day runs\n\n[Method, interpretation and limitations](README.md). Means of three seeds. Changes in shares are percentage points.');
+console.log('# Matched 90-day runs\n\n[Method, interpretation and limitations](../LEARNING.md#90-day-course-simulation). Means of three seeds. Changes in shares are percentage points.');
 for (const profile of new Set(before.map(row => row.profile))) {
   const previous = before.filter(row => row.profile === profile);
   const current = after.filter(row => row.profile === profile);

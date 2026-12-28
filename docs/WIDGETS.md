@@ -10,7 +10,7 @@ mistakes. A word belongs to both lists if it meets both conditions. Removing a f
 removes a bookmark. A personal word lesson is also a deck: its ordered entries are whole
 dictionary words, not strings to split into characters. A confirmed flag change, including
 [automatic recovery](WORDS.md#flags-history-and-migration), updates the next snapshot.
-Flipping, revealing or refreshing a widget supplies no recovery evidence. See the [two lists in Pixel Launcher](checks/marks/README.md#pixel-launcher-and-large-text).
+Flipping, revealing or refreshing a widget supplies no recovery evidence.
 
 ## Add a deck
 
@@ -80,7 +80,7 @@ last refresh from the app. The system can delay drawing the new view.
 
 ## Packaging and verification
 
-See [system screenshots and test notes](checks/widget/README.md) for SpringBoard and Pixel Launcher.
+The [gallery](../README.md#card-deck-widget) shows the widget on iPhone and Android.
 
 See [Building](BUILDING.md#apple) for bundle IDs and signing. The app and extension must
 agree on their [App Group](https://developer.apple.com/documentation/xcode/configuring-app-groups).
