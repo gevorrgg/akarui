@@ -53,6 +53,8 @@ export interface ExampleSentence {
 export interface Word {
   text: string;
   reading: string;
+  /** Other current pronunciations of this spelling and sense, never unrelated homophones. */
+  otherReadings?: string[];
   meanings: string[];
   /** Furigana markup: "{食|た}べる". */
   markup: string;
@@ -95,9 +97,12 @@ export interface IndexFile {
   wordSpellings?: string[];
   /** Optional lazy lookup table generated with the lesson order. */
   characterSearchFile?: string;
+  wordSearchFile?: string;
   componentNames: Record<string, string>;
   /** Every kanji of each level in the order of the lessons, so that levels are known before their content is loaded. */
   symbolsByLevel: Record<KanjiLevel, string>;
+  /** Lengths in course order. Older packages can still resolve the same groups from decks.json. */
+  kanjiLessonSizes?: number[];
 }
 
 /** A simpler character or radical inside a kanji. */

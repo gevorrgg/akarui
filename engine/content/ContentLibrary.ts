@@ -84,7 +84,10 @@ export class ContentLibrary {
     }
 
     // Let the full dictionary override a starter spelling if it gains examples later.
-    FIRST_WORDS.forEach(word => this.words.set(word.text, word));
+    for (const word of FIRST_WORDS) {
+      this.words.set(word.text, word);
+      for (const symbol of new Set([...word.text].filter(isKanji))) addToGroup(this.wordsBySymbol, symbol, word);
+    }
     this.addContent(kana);
     kana.characters.forEach(character => character.wordTexts.forEach(text => this.kanaCourseWords.add(text)));
     this.everydayWords = everydayWords.words;
@@ -229,6 +232,10 @@ export class ContentLibrary {
     return this.index.characterSearchFile;
   }
 
+  get wordSearchFile(): string | undefined {
+    return this.index.wordSearchFile;
+  }
+
   get indexedSpellings(): readonly string[] | undefined {
     return this.index.wordSpellings;
   }
@@ -293,6 +300,19 @@ export class ContentLibrary {
   /** Known for every kanji, even before its level has been loaded. */
   getSymbolsOfLevel(level: KanjiLevel): string[] {
     return [...this.index.symbolsByLevel[level]];
+  }
+
+  /** Reuse the ordered sign index instead of loading the full kanji catalogue on a kana or word shelf. */
+  indexedKanjiLessons(): string[][] | undefined {
+    const sizes = this.index.kanjiLessonSizes;
+    if (!sizes) return;
+    const signs = ALL_LEVELS.flatMap(level => this.getSymbolsOfLevel(level));
+    let start = 0;
+    return sizes.map(size => {
+      const lesson = signs.slice(start, start + size);
+      start += size;
+      return lesson;
+    });
   }
 
   getLevel(symbol: string): KanjiLevel | undefined {

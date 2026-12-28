@@ -8,6 +8,14 @@ import { capitalize } from '../../engine/interface/wording.ts';
 
 const KANA_SCRIPTS = ['hiragana', 'katakana'] as const;
 
+/** Common dictionary order is authoritative. When there is no common reading of
+ * a kind, retain just one attested alternative. A dotted kun stem keeps its ending.
+ */
+export function widgetReadings(common: string[], rare: string[]): string[] {
+  const candidates = common.length ? common : rare.slice(0, 1);
+  return [...new Set(candidates.map(withoutOkuriganaDot).filter(Boolean))].slice(0, 3);
+}
+
 /** The speech helper falls back to the literal kanji; that isn't a reading to show on a card. */
 function answerFor(library: ContentLibrary, symbol: string) {
   const character = library.get(symbol);
@@ -21,7 +29,9 @@ function answerFor(library: ContentLibrary, symbol: string) {
     ? withoutOkuriganaDot(character.rareKunReadings[0] ?? character.rareOnReadings[0] ?? '')
     : pronunciation;
 
-  return { reading, meaning: character.meanings[0] ?? '' };
+  const on = widgetReadings(character.onReadings, character.rareOnReadings);
+  const kun = widgetReadings(character.kunReadings, character.rareKunReadings);
+  return { reading, meaning: character.meanings[0] ?? '', ...(on.length && { on }), ...(kun.length && { kun }) };
 }
 
 /** The full scripts and levels partition the catalog. Family lessons only reference those answers. */

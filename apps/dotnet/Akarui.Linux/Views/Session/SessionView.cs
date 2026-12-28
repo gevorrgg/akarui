@@ -27,7 +27,7 @@ public sealed partial class SessionView : AppView
     private readonly Adw.Clamp feedbackArea = Adw.Clamp.New();
     private readonly Gtk.Box markHost = Ui.Row(0);
     private Gtk.Box targetHost = Ui.Column(0);
-    private string? currentMarkId;
+    private MarkEditor? currentMark;
     private QuestionView? questionView;
     private FeedbackPanel? feedbackPanel;
     private Gtk.Button? continueButton;
@@ -64,6 +64,8 @@ public sealed partial class SessionView : AppView
     {
         var closeButton = Ui.IconButton(Ui.Icons.Close, "End the session (Esc)", async () => await CloseAsync());
         progressBar.AddCssClass("progress-track");
+        // A native progress bar normally reserves 150 px, crowding out the bookmark at minimum width.
+        progressBar.AddCssClass("lesson-progress");
         progressBar.SetHexpand(true);
         progressBar.SetValign(Gtk.Align.Center);
         progressBar.SetTooltipText("Session progress");
@@ -110,7 +112,7 @@ public sealed partial class SessionView : AppView
         giveUpButton = null;
         feedbackArea.SetChild(null);
         ShowProgress(step.Progress);
-        ShowMark(step.Mark);
+        ShowMark(step.Mark, startsStep: true);
 
         if (step.IsIntroduction)
         {

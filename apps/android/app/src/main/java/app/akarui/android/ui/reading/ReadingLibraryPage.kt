@@ -1,5 +1,6 @@
 package app.akarui.android.ui.reading
 
+import app.akarui.android.ui.AwaitFirstContent
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,10 +31,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.akarui.android.AppState
+import app.akarui.android.ui.LibraryCache
 import app.akarui.android.reading.QuickReading
 import app.akarui.android.reading.ReadingFilter
 import app.akarui.android.reading.ReadingLevel
 import app.akarui.android.reading.ReadingLibrary
+import app.akarui.android.reading.ReaderProfile
 import app.akarui.android.reading.ReadingScript
 import app.akarui.android.reading.ReadingState
 import app.akarui.android.reading.ReadingTextSummary
@@ -77,7 +80,10 @@ private class LibraryFilterPreferences(private val preferences: SharedPreference
  * can read. Pages come from the reading library on the device, not from the engine.
  */
 @Stable
-private class LibraryTextPages(private val state: AppState, private val reading: ReadingState) {
+internal class LibraryTextPages(private val state: AppState, private val reading: ReadingState) {
+    var loadedFilter: ReadingFilter? = null
+        private set
+    private var measuredProfile: ReaderProfile? = null
     var texts by mutableStateOf<List<ReadingTextSummary>>(emptyList())
         private set
     /** How many texts match the filter, loaded or not. */
@@ -96,31 +102,40 @@ private class LibraryTextPages(private val state: AppState, private val reading:
     /** Starts again from the first page, as after a change of filter. */
     suspend fun loadFirstPage(library: ReadingLibrary, filter: ReadingFilter) {
         isLoading = true
-        val page = state.attempt("Loading the reading library") { library.page(filter, 0, TEXTS_PER_PAGE) }
+        val page = try {
+            state.attempt("Loading the reading library") { library.page(filter, 0, TEXTS_PER_PAGE) }
+        } finally {
+            isLoading = false
+        }
+        loadedFilter = if (page == null) null else filter
         texts = page?.texts ?: emptyList()
         total = page?.total ?: 0
         knownKanjiShares.clear()
-        isLoading = false
         hasLoaded = true
     }
 
     /** Adds the next page, leaving out texts already in the list. */
     suspend fun loadNextPage(library: ReadingLibrary, filter: ReadingFilter) {
-        if (isLoading || !hasMore) {
+        if (isLoading || !hasMore || loadedFilter != filter) {
             return
         }
 
         isLoading = true
-        val page = state.attempt("Loading more texts") { library.page(filter, texts.size, TEXTS_PER_PAGE) }
+        val page = try {
+            state.attempt("Loading more texts") { library.page(filter, texts.size, TEXTS_PER_PAGE) }
+        } finally {
+            isLoading = false
+        }
+        if (loadedFilter != filter) return
         val loadedIds = texts.map { it.id }.toSet()
         val added = page?.texts.orEmpty().filter { it.id !in loadedIds }
         texts = texts + added
-        isLoading = false
         measureKnownKanji(added)
     }
 
     /** Measures every loaded text again, as after the learner's knowledge changed. */
     suspend fun measureAllAgain() {
+        if (measuredProfile == reading.profile && knownKanjiShares.size == texts.size) return
         knownKanjiShares.clear()
         measureKnownKanji(texts)
     }
@@ -133,8 +148,11 @@ private class LibraryTextPages(private val state: AppState, private val reading:
         }
 
         val profile = reading.profile
-
-        for ((id, textProfile) in library.profiles(shown.map { it.id }, withVocabulary = false)) {
+        val forFilter = loadedFilter
+        val profiles = library.profiles(shown.map { it.id }, withVocabulary = false)
+        if (forFilter != loadedFilter || profile != reading.profile) return
+        measuredProfile = profile
+        for ((id, textProfile) in profiles) {
             knownKanjiShares[id] = QuickReading.kanjiShare(textProfile, profile).first
         }
     }
@@ -145,7 +163,7 @@ private class LibraryTextPages(private val state: AppState, private val reading:
  * (hidden while searching), then the library with its filters, loading more texts as it scrolls.
  */
 @Composable
-internal fun ReadingLibraryPage(state: AppState, reading: ReadingState, open: (String) -> Unit) {
+internal fun ReadingLibraryPage(state: AppState, reading: ReadingState, cache: LibraryCache, open: (String) -> Unit) {
     val context = LocalContext.current
     val filterPreferences = remember { LibraryFilterPreferences(readingPreferences(context)) }
     var typedSearch by rememberSaveable { mutableStateOf("") }
@@ -153,9 +171,10 @@ internal fun ReadingLibraryPage(state: AppState, reading: ReadingState, open: (S
     var level by rememberSaveable { mutableStateOf(filterPreferences.level) }
     var category by rememberSaveable { mutableStateOf(filterPreferences.category) }
     var script by rememberSaveable { mutableStateOf(filterPreferences.script) }
-    val pages = remember { LibraryTextPages(state, reading) }
+    val pages = remember(cache) { cache.reading ?: LibraryTextPages(state, reading).also { cache.reading = it } }
     val listState = rememberLazyListState()
     val library = reading.library
+    if (!pages.hasLoaded && reading.problem == null) AwaitFirstContent()
 
     val filter = ReadingFilter(
         search = search,
@@ -169,10 +188,12 @@ internal fun ReadingLibraryPage(state: AppState, reading: ReadingState, open: (S
         search = typedSearch.trim()
     }
 
-    LaunchedEffect(filter, library) {
+    LaunchedEffect(filter, library, pages) {
         val opened = library ?: return@LaunchedEffect
+        if (pages.loadedFilter == filter) return@LaunchedEffect
+        val changed = pages.loadedFilter != null
         pages.loadFirstPage(opened, filter)
-        listState.scrollToItem(0)
+        if (changed) listState.scrollToItem(0)
         pages.measureKnownKanji(pages.texts)
     }
 

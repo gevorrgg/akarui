@@ -7,9 +7,44 @@ import kotlinx.serialization.Serializable
 internal data class WidgetSource(val id: String, val name: String, val symbols: List<String>, val words: Boolean = false)
 
 @Serializable
-internal data class WidgetAnswer(val reading: String, val meaning: String) {
+internal data class WidgetAnswer(
+    val reading: String = "",
+    val meaning: String = "",
+    val on: List<String> = emptyList(),
+    val kun: List<String> = emptyList(),
+) {
     val text: String get() = listOf(reading, meaning).filter(String::isNotBlank).joinToString(" · ")
+
+    /** For a word already spelled entirely in kana, the face supplies its reading. */
+    fun below(spelling: String): String = if (reading == spelling) meaning else text
+
+    /** The catalogue supplies order and spelling. Only the available room limits secondary readings.
+     * Old snapshots and vocabulary retain their whole-word reading, even for one kanji. */
+    fun presentation(spelling: String, word: Boolean, wide: Boolean, revealed: Boolean): WidgetPresentation {
+        if (!revealed) return WidgetPresentation()
+        if (word || (on.isEmpty() && kun.isEmpty())) {
+            return WidgetPresentation(meaning, reading.takeUnless { it == spelling }.orEmpty())
+        }
+        fun line(title: String, readings: List<String>): String? {
+            if (readings.isEmpty()) return null
+            val alternatives = readings.take(2).joinToString("、")
+            val label = if (wide && alternatives.length <= 7) alternatives else readings.first()
+            // A non-breaking space keeps the short label attached to the first syllable.
+            return title + "\u00a0" + label
+        }
+        val readings = listOfNotNull(line("On", on), line("Kun", kun))
+        val separator = if (!wide && readings.sumOf { it.length } > 12) "\n" else "   "
+        val spoken = listOfNotNull(meaning.ifBlank { null }, line("On’yomi", on), line("Kun’yomi", kun))
+        return WidgetPresentation(meaning, readings.joinToString(separator), spoken.joinToString(", "))
+    }
 }
+
+/** Hidden faces deliberately have no answer text, including accessibility descriptions. */
+internal data class WidgetPresentation(
+    val meaning: String = "",
+    val readings: String = "",
+    val spoken: String = listOf(meaning, readings).filter(String::isNotBlank).joinToString(", "),
+)
 
 /** The private snapshot supplies only the words needed by actual collections. A one-character
  * word must never fall back to the character's reading or definition in the bundled table. */

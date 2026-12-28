@@ -30,6 +30,9 @@ data class FuriganaSegment(val text: String, val reading: String? = null, val is
 data class ExampleSentence(val segments: List<FuriganaSegment>, val translation: String)
 
 @Serializable
+data class WordSkill(val name: String, val state: String)
+
+@Serializable
 data class WordPresentation(
     val text: String,
     val reading: String,
@@ -37,6 +40,9 @@ data class WordPresentation(
     val segments: List<FuriganaSegment> = emptyList(),
     val example: ExampleSentence? = null,
     val kanji: List<WordKanji> = emptyList(),
+    val skills: List<WordSkill> = emptyList(),
+    val strength: Double? = null,
+    val meanings: List<String> = emptyList(),
     val mark: MarkState? = null,
 )
 
@@ -144,6 +150,7 @@ data class HomeState(
     val script: String,
     val scripts: List<Choice>,
     val nextSymbol: String,
+    val nextWordId: String? = null,
     val dueCount: Int,
     val newCount: Int,
     val workText: String,
@@ -161,6 +168,7 @@ data class HomeState(
     val goalProgress: Double = 0.0,
     val streakText: String = "",
     val quickPractice: List<Practice> = emptyList(),
+    val quickPracticeLibrary: PracticeLibrary = PracticeLibrary(quickPractice, quickPractice),
     val automaticRoute: AutomaticRoute? = null,
     val kanaToConfirm: KanaToConfirm? = null,
 )
@@ -223,6 +231,10 @@ data class BrowseState(
     val filters: List<Choice>,
     val countText: String,
     val tiles: List<CharacterTile>,
+    val savedOnly: Boolean = false,
+    val entries: List<CollectionEntry> = emptyList(),
+    val matchedCount: Int = tiles.size,
+    val emptyText: String = "",
     /** "0 of 79 learned", as on the other platforms; absent from older engines. */
     val learnedCount: Int? = null,
     val totalCount: Int? = null,

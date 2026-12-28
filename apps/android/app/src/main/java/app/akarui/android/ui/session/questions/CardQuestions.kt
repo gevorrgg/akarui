@@ -66,7 +66,8 @@ fun DrawingQuestionView(context: QuestionContext, question: Question.Drawing) {
         if (isStudying) {
             BigCharacter(shown.symbol)
         } else {
-            DrawingPad(context.state, shown, isLocked = context.isAnswered, isRight = context.isRight) { judgedDrawing ->
+            DrawingPad(context.state, shown, isLocked = context.isAnswered, isRight = context.isRight,
+                revealOnFinish = !context.step.isExam) { judgedDrawing ->
                 context.answer(Answers.drawing(judgedDrawing))
             }
         }

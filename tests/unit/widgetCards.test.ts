@@ -7,7 +7,7 @@ import { DAY } from '../../engine/core/dates.ts';
 import { createGeneralData } from '../../engine/core/learnerData.ts';
 import { Engine } from '../../engine/interface/Engine.ts';
 import { HarnessApp } from '../../tools/engineHarness.ts';
-import { createWidgetCatalog } from '../../tools/data/widgetCards.ts';
+import { createWidgetCatalog, widgetReadings } from '../../tools/data/widgetCards.ts';
 import { loadLibrary, START } from './helpers.ts';
 
 const catalog = JSON.parse(readFileSync('public/content/widget-cards.json', 'utf8')) as WidgetCatalog;
@@ -36,7 +36,14 @@ describe('widget course catalog', () => {
     expect(new Set(Object.keys(catalog.cards))).toEqual(symbols);
     expect(catalog.cards['きゃ']).toEqual({ reading: 'kya', meaning: '' });
     expect(catalog.cards['キャ']).toEqual(catalog.cards['きゃ']);
-    expect(catalog.cards['食']).toEqual({ reading: 'たべる', meaning: 'eat' });
+    expect(catalog.cards['食']).toMatchObject({ reading: 'たべる', meaning: 'eat', kun: expect.arrayContaining(['たべる']) });
+    expect(catalog.cards['日']).toMatchObject({ on: ['ニチ', 'ジツ'], kun: ['ひ'] });
+    expect(catalog.cards['山']).toMatchObject({ on: expect.arrayContaining(['サン']), kun: expect.arrayContaining(['やま']) });
+    expect(widgetReadings([], [])).toEqual([]);
+    expect(widgetReadings([], ['-な.い', 'い'])).toEqual(['ない']);
+    expect(widgetReadings(['あ.う', 'あう'], ['あい'])).toEqual(['あう']);
+    expect(Object.values(catalog.cards).some(card => card.on && !card.kun)).toBe(true);
+    expect(Object.values(catalog.cards).some(card => !card.on && card.kun)).toBe(true);
     const levelsInCatalog = catalog.sources.filter(source => source.id.startsWith('jlpt:'));
     expect(levelsInCatalog.map(source => source.id)).toEqual(['jlpt:5', 'jlpt:4', 'jlpt:3', 'jlpt:2', 'jlpt:1', 'jlpt:0']);
     for (const source of levelsInCatalog) {

@@ -1,5 +1,6 @@
 package app.akarui.android.ui.decks
 
+import app.akarui.android.ui.AwaitFirstContent
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -53,7 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
+import app.akarui.android.protocol.CollectionEntry
 import app.akarui.android.protocol.DeckDetail
+import app.akarui.android.protocol.SessionFocus
+import app.akarui.android.ui.cards.WordListing
 import app.akarui.android.protocol.WordPresentation
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
@@ -77,7 +85,8 @@ internal fun DeckPage(state: AppState, navigator: Navigator, deckId: String, bac
     var isConfirmingDelete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(deckId, progressVersion) {
+    val libraryVersion by state.sessionTypesVersion.collectAsStateWithLifecycle()
+    LaunchedEffect(deckId, progressVersion, libraryVersion, state.marks.version) {
         state.attempt("Opening the lesson") { state.engine.send("deck", arguments("id" to deckId), DeckDetail.serializer()) }?.let { deck = it }
     }
 
@@ -109,6 +118,7 @@ internal fun DeckPage(state: AppState, navigator: Navigator, deckId: String, bac
         val shown = deck
 
         if (shown == null) {
+            AwaitFirstContent()
             CenteredMessage("Getting ready…")
         } else {
             DeckContent(state, navigator, shown, toggleStudy = { toggleStudy(shown) })
@@ -118,7 +128,7 @@ internal fun DeckPage(state: AppState, navigator: Navigator, deckId: String, bac
     val shown = deck
 
     if (isEditing && shown != null) {
-        DeckEditor(title = "Edit lesson", fields = DeckFields.from(shown), labels = shown.editor, dismiss = { isEditing = false }, save = ::saveFields)
+        DeckEditor(state, title = "Edit lesson", fields = DeckFields.from(shown), labels = shown.editor, dismiss = { isEditing = false }, save = ::saveFields)
     }
 
     if (isConfirmingDelete && shown != null) {
@@ -185,22 +195,36 @@ private fun EditOrDeleteMenu(edit: () -> Unit, delete: () -> Unit) {
     }
 }
 
-/** Everything below the top bar: the description and counts, the actions, and the kanji. */
+/** Render large personal word lessons lazily. Words have dictionary identities, not a list of signs. */
 @Composable
 private fun DeckContent(state: AppState, navigator: Navigator, deck: DeckDetail, toggleStudy: () -> Unit) {
+    if (deck.script == "words") {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                Modifier.widthIn(max = 760.dp).fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                item { LessonOverview(deck, navigator, toggleStudy) }
+                if (deck.words.isEmpty()) item { MutedText("Add words to this lesson with Edit lesson.") }
+                items(deck.words, key = { it.mark?.id ?: it.text }) { word ->
+                    val mark = word.mark
+                    if (mark == null) WordRow(word, if (state.speech.isAvailable) state::speak else null)
+                    else {
+                        val entry = CollectionEntry(word.text, word.reading, word.meaning, mark, strength = word.strength ?: 0.0)
+                        WordListing(state, entry, navigator::openWord)
+                    }
+                }
+            }
+        }
+        return
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        DeckDescription(deck)
-        DeckActions(deck, start = { navigator.startSession(deck.kanji.map { it.symbol }) }, toggleStudy = toggleStudy)
-        if (deck.difficultSymbols.isNotEmpty()) {
-            TextButton(onClick = { navigator.startSession(deck.difficultSymbols) }) {
-                Text("Practise difficult cards (${deck.difficultSymbols.size})")
-            }
-        }
+        LessonOverview(deck, navigator, toggleStudy)
 
-        if (deck.studyCount > 0 && !deck.isInStudy) {
+        if (deck.script == "kanji" && deck.studyCount > 0 && !deck.isInStudy) {
             MutedText("${deck.studyCount} of ${deck.count} already in My list", fontSize = 13.sp)
         }
 
@@ -209,24 +233,53 @@ private fun DeckContent(state: AppState, navigator: Navigator, deck: DeckDetail,
             MutedText("No $scriptName yet. Add $scriptName to this lesson with Edit lesson.")
         } else {
             DeckKanjiGrid(state, deck, open = { symbol -> navigator.openCharacter(symbol) })
-            KnowledgeLegend(deck.starsExplanation, showsOutlines = deck.hasStartedKanji)
+            KnowledgeLegend(deck.starsExplanation, showsOutlines = deck.hasStarted)
             LessonWords(state, deck.words)
         }
     }
 }
 
-/** What the deck is about, and how many of its kanji are learned, being learned and not started. */
+@Composable
+private fun LessonOverview(deck: DeckDetail, navigator: Navigator, toggleStudy: () -> Unit) {
+    fun practise(difficultOnly: Boolean) {
+        if (deck.script == "words") {
+            navigator.startSession(focus = SessionFocus(wordDeckId = deck.id, difficultOnly = difficultOnly))
+        } else {
+            navigator.startSession(if (difficultOnly) deck.difficultSymbols else deck.kanji.map { it.symbol })
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        DeckDescription(deck)
+        DeckActions(deck, start = { practise(false) }, toggleStudy = toggleStudy)
+        if (deck.difficultSymbols.isNotEmpty()) {
+            TextButton(onClick = { practise(true) }) {
+                Text("Practise difficult cards (${deck.difficultSymbols.size})")
+            }
+        }
+    }
+}
+
+/** What the deck is about and how many entries the learner has seen. */
 @Composable
 private fun DeckDescription(deck: DeckDetail) {
-    val notStartedCount = deck.count - deck.learnedCount - deck.learningCount
+    val summary = buildList {
+        add(deck.countText ?: kanjiCount(deck.count))
+        add(lessonState(deck.state, deck.dueCount, deck.isMarkedKnown))
+        // Untouched and completed lessons already have an unambiguous count and state.
+        if (deck.hasStarted && deck.learnedCount < deck.count) {
+            val notStarted = deck.count - deck.learnedCount - deck.learningCount
+            if (deck.learnedCount > 0) add("${deck.learnedCount} learned")
+            if (deck.learningCount > 0) add("${deck.learningCount} learning")
+            if (notStarted > 0) add("$notStarted not started")
+        }
+    }.joinToString(" · ")
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (deck.description.isNotEmpty()) {
             Text(deck.description, fontSize = 18.sp, color = Akarui.colors.ink)
         }
 
-        MutedText("${lessonState(deck.state, deck.dueCount)} · ${deck.learnedCount}/${deck.count} learned · ${deck.count - deck.learnedCount} remaining")
-        MutedText("${deck.countText ?: kanjiCount(deck.count)} · ${deck.learningCount} learning · $notStartedCount not started")
+        MutedText(summary)
         LessonProgress(deck.learnedCount, deck.count)
     }
 }
@@ -236,12 +289,12 @@ private fun DeckDescription(deck: DeckDetail) {
 @Composable
 private fun DeckActions(deck: DeckDetail, start: () -> Unit, toggleStudy: () -> Unit) {
     val colors = Akarui.colors
-    val hasCharacters = deck.kanji.isNotEmpty()
+    val hasCards = deck.count > 0
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = start,
-            enabled = hasCharacters,
+            enabled = hasCards,
             colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
         ) {
             Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -249,10 +302,10 @@ private fun DeckActions(deck: DeckDetail, start: () -> Unit, toggleStudy: () -> 
             Text(deck.actionLabel)
         }
 
-        if (!deck.isKana) {
+        if (deck.script == "kanji") {
             FilledTonalButton(
                 onClick = toggleStudy,
-                enabled = hasCharacters,
+                enabled = hasCards,
                 colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.accentSoft, contentColor = colors.accent),
             ) {
                 Icon(if (deck.isInStudy) Icons.Outlined.RemoveCircleOutline else Icons.Outlined.AddCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp))

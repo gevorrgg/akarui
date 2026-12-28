@@ -5,9 +5,9 @@
 <h1 align="center">Akarui</h1>
 
 <p align="center">
-  <b>Learn to read Japanese: kanji, hiragana and katakana.</b><br>
-  Start with five vowels, practise by hand and read your first words. Native apps for
-  iPhone, iPad, Mac, Android, Windows and Linux: offline, with no account.
+  <b>Learn Japanese through characters, words and stories.</b><br>
+  Start with あいうえお, read いいえ and build up to books in Japanese.<br>
+  Offline on iPhone, iPad, Mac, Android, Windows and Linux. No account required.
 </p>
 
 <p align="center">
@@ -18,42 +18,102 @@
 </p>
 
 <p align="center">
+  <a href="#download">Download</a> ·
+  <a href="#my-path">My Path</a> ·
   <a href="#features">Features</a> ·
   <a href="#flags-and-bookmarks">Flags and bookmarks</a> ·
   <a href="#card-deck-widget">Card Deck widget</a> ·
-  <a href="#download">Download</a> ·
   <a href="#or-build-it-and-run-it-yourself">Run it yourself</a> ·
   <a href="#how-it-teaches">How it teaches</a> ·
   <a href="#for-developers">For developers</a>
 </p>
 
+## My Path
+
+**New in 3.5:** Learn and Lessons now share one course. As soon as you know enough
+characters to read a word, you can meet it in a lesson. You don't have to finish
+an alphabet or a kanji level first.
+
 <p align="center">
-  <img src="docs/screenshots/mac-word.png" width="100%" alt="Akarui on Mac: the dictionary entry for 美しい with pronunciation, an example sentence, a flag and a bookmark">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mac-my-path-dark.png">
+    <img src="docs/screenshots/mac-my-path.png" width="100%" alt="Akarui on Mac: My Path opens at JLPT N5, with number lessons and their counters followed by Nature">
+  </picture>
   <br>
-  <sub>Know 美 but forget 美しい? Flag the whole word for extra practice, or bookmark it without changing its review date.</sub>
+  <sub>Learn 一 to 五, count things with 一つ to 五つ, then move on to 六 to 十.</sub>
 </p>
 
 <table>
   <tr>
     <td width="33%" align="center">
-      <img src="docs/screenshots/mac-learn.png" alt="Learn with Saved Words and Difficult Characters pinned to Quick Practice">
-      <br><sub>Pin your favourite collections</sub>
+      <img src="docs/screenshots/mac-learn-words.png" alt="Learn previews いいえ in the first vocabulary lesson">
+      <br><sub>Study words as soon as you know their characters</sub>
     </td>
     <td width="33%" align="center">
-      <img src="docs/screenshots/mac-character.png" alt="The card for 水 with both the orange flag and blue bookmark selected">
-      <br><sub>Flag 水 for practice or save it for later</sub>
+      <img src="docs/screenshots/mac-word-lessons.png" alt="First words is the current lesson after the five vowels in My Path">
+      <br><sub>See where the lesson fits in My Path</sub>
     </td>
     <td width="33%" align="center">
-      <img src="docs/screenshots/mac-cards.png" alt="Cards filtered to JLPT N5 with Start Exam in the title bar">
-      <br><sub>Test the cards you choose</sub>
+      <img src="docs/screenshots/mac-word.png" alt="The word card for 美しい with pronunciation, an example, a flag and a bookmark">
+      <br><sub>Flag 美しい for practice or save it for later</sub>
     </td>
   </tr>
 </table>
 
 ## Features
 
-**Learn** follows your course. **Quick Practice** starts a favourite exercise in one tap.
-**Cards → Start Exam** checks what you know without changing your review schedule.
+**Learn** starts your next session. **Lessons → My Path** opens at that lesson.
+Expand Hiragana, Katakana, JLPT N5 through N1 or Advanced to see the topics in
+each stage. Search finds lessons even in collapsed stages. You can open a future
+lesson without losing your place.
+
+### Learn words as you meet their characters
+
+Words appear in their usual spelling: ありがとう,
+テレビ, 日本 and 美しい. Recognising 美 alone never gives you credit for 美しい.
+
+If you know 学 and 生 but not 校, [your current classroom lesson](docs/checks/stages/mac-current.png)
+can introduce [学生](docs/checks/stages/mac-introduction.png) without asking for 学校.
+Open **Lessons → Words** to explore [all five words](docs/checks/stages/mac-library.png).
+Both places use the same progress for each word.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/mac-words.png" alt="The searchable Words catalogue in Cards, with four progress filters and the books toggle">
+      <h3>Find a word</h3>
+      Search 11,036 entries by spelling, reading, romaji or meaning. Try 美,
+      うつくしい, utsukushii or beautiful. Hold a word to peek, release to dismiss, or tap for pronunciation, examples, kanji and progress by skill.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/mac-word-topics.png" alt="Short word lessons grouped under Greetings and First conversations">
+      <h3>Choose a lesson</h3>
+      In Lessons → Words, choose from 1,156 lessons covering 6,847 words in 118 topics, or use +
+      to build your own. Learn a word in a topic and My Path will recognise it.
+      From My Path, + lets you choose kanji, hiragana, katakana or words. Hold a word lesson to preview the words with their translations.
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="75%" valign="middle"><img src="docs/screenshots/mac-word-peek.png" alt="Previewing a dictionary word without leaving the Mac catalogue"></td>
+    <td width="25%" valign="middle"><img src="docs/screenshots/android-word-peek.png" alt="Android word preview while the word is held"></td>
+  </tr>
+</table>
+
+Hold a word to preview its meaning without leaving the list. Tap the flag or bookmark
+beside it to change just that mark.
+
+In **Lessons**, the ring at the top left counts completed lessons across the
+whole built-in course. Select it for the [exact count out of 1,841 lessons](docs/screenshots/iphone-overall.png).
+The thin line below the tabs shows the current stage or library, not JLPT exam readiness. Switching tabs or searching
+does not change the ring. Hold a lesson to [see its words and meanings](docs/screenshots/mac-lesson-peek.png);
+release to return to the same spot.
+
+[How the vocabulary course works](docs/WORDS.md) · [My Path before and after](docs/checks/stages/README.md) · [90-day comparison](docs/checks/navigation/course.md)
+
+### Characters, practice and reading
 
 <table>
   <tr>
@@ -65,7 +125,7 @@
       Confirm it on Learn to move on.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-lessons.png" alt="The N5 lesson list shows progress and reviews due for each topic">
+      <img src="docs/screenshots/mac-lessons.png" alt="The Kanji shelf groups lessons and their progress under expandable levels">
       <h3>Choose a lesson yourself</h3>
       Explore 5,000 kanji from JLPT N5 to Advanced. Start with small themes like
       “Count 1 to 5”, review a difficult lesson or create your own in any script.
@@ -81,9 +141,9 @@
       including the silent four-choice check and final matching board.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-session.png" alt="Introducing 七五三 with its reading, audio, example sentence and translation">
+      <img src="docs/screenshots/mac-session.png" alt="Introducing 美しい with its reading, pronunciation control, meaning and the kanji 美">
       <h3>Read words from your first lesson</h3>
-      The five vowels already give you あい (love) and いえ (house). Hear each new
+      See the actual spelling, not a kana substitute for unfamiliar kanji. Hear each new
       word and see what it means before practising it. Knowing 日 and 本 does not
       mean you can read 日本 yet. Mark a kanji as known to skip extra drills,
       while still learning compounds like 九九 and words with endings like 美しい.
@@ -91,18 +151,18 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-exercises.png" alt="Exercises with Smart session, Handwriting, Reading, Listening and Weak spots">
+      <img src="docs/screenshots/mac-quick-grid.png" alt="The four Quick Practice tiles in the editor on macOS">
       <h3>Keep four exercises close</h3>
       Characters, Words, Handwriting and Listening are on Learn by default.
-      Choose Edit to replace or reorder them. Quick Practice starts immediately,
+      Choose Edit, then <a href="docs/checks/navigation/mac-quick-chooser.png">pick a replacement from the tile’s menu</a> or drag a tile into place. On Mac, use Option and an arrow key to <a href="docs/checks/navigation/mac-quick-focus.png">move the focused tile</a>. Done saves the grid; Cancel discards your changes. Quick Practice starts immediately,
       without a timer. Change your regular session in Exercises → Settings.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-collections.png" alt="Saved Words in Cards with a flag and bookmark for each dictionary entry">
-      <h3>Practise a collection</h3>
-      Save a word as you study, then find it in Cards → Collections. Search by
-      spelling, reading, romaji or meaning. Practise the whole list or just the
-      words that match your search.
+      <img src="docs/screenshots/mac-saved-words.png" alt="Saved Words in Cards with a flag and bookmark for each dictionary entry">
+      <h3>See only your bookmarks</h3>
+      The books button in Cards filters the current list without losing your search.
+      <a href="docs/screenshots/mac-cards.png">Start Exam</a> uses that same selection, even if it spans several pages. You can
+      practise mistakes afterwards without changing your regular course.
     </td>
   </tr>
   <tr>
@@ -132,8 +192,8 @@
 - **Your study streak.** Tap the flame at the top left of Learn on a phone or tablet to open
   the full calendar in Progress. Learn keeps just the daily goal below your shortcuts.
 - **Native controls.** Use a pen, finger, mouse or keyboard. Choose a light or [dark appearance](docs/screenshots/mac-progress-dark.png)
-  and one of eight accent colours. On Mac, the [sidebar hides in narrow windows](docs/checks/sidebar/full-column-cards.png);
-  [open it by hand](docs/checks/sidebar/manual-cards.png) and it stays open while you navigate.
+  and one of eight accent colours. On Mac, the [sidebar hides in narrow windows](docs/checks/words/mac-narrow-saved-words.png);
+  [open it by hand](docs/checks/words/mac-narrow-sidebar-words.png) and it stays open while you navigate.
 
 ### Flags and bookmarks
 
@@ -144,25 +204,26 @@ does not flag 美. In matching exercises, choose individual cards after checking
 <table>
   <tr>
     <td width="25%" align="center">
-      <img src="docs/screenshots/iphone-word.png" alt="The dictionary entry for 美しい on iPhone with the bookmark selected and flag off">
-      <br><sub>Save 美しい</sub>
+      <img src="docs/screenshots/iphone-word.png" alt="The dictionary entry for 美しい on iPhone with both marks and all five skills">
+      <br><sub>Save and practise 美しい</sub>
     </td>
     <td width="25%" align="center">
-      <img src="docs/checks/marks/iphone-question.png" alt="Both marks are on while the first tile stays in place during a word exercise">
+      <img src="docs/screenshots/iphone-marks-question.png" alt="A word exercise on iPhone with both Difficult and Saved selected">
       <br><sub>Flag it mid-answer</sub>
     </td>
     <td width="25%" align="center">
-      <img src="docs/checks/marks/android-saved.png" alt="Saved Words on Android with 美しい and 美術館 bookmarked but not flagged">
-      <br><sub>Keep a word after unflagging it</sub>
+      <img src="docs/screenshots/android-saved-words.png" alt="Five Saved words on Android with only 美しい flagged">
+      <br><sub>Filter Words to your bookmarks</sub>
     </td>
     <td width="25%" align="center">
-      <img src="docs/checks/marks/android-matching.png" alt="A checked matching board on Android with a flag on め alone">
+      <img src="docs/screenshots/android-matching.png" alt="A checked matching board on Android with a flag on め alone">
       <br><sub>Mark just one match</sub>
     </td>
   </tr>
 </table>
 
-Open **Cards → Collections** to find and practise saved or difficult words and characters.
+Choose **Cards → Words** or a writing system and press **Show Saved** to see your bookmarks.
+A Difficult flag can clear after sustained success across several days. A bookmark stays.
 In **Exercises → Difficult Cards**, your flags are separate from repeated misses and
 pairs you often confuse. Pin a collection in **Quick Practice → Edit**, or choose it in
 the Card Deck widget where personal decks are supported.
@@ -172,23 +233,24 @@ the Card Deck widget where personal decks are supported.
 
 Keep **one card at a time** on your Home Screen or Mac desktop. Choose a lesson from
 **My Lessons**, follow saved or difficult words and characters, or browse an alphabet or JLPT level.
-Tap きゅ to reveal *kyu*, or 水 to see *みず · water*. Tap again to hide the answer.
+Tap きゅ to reveal *kyu*, or 山 to see *mountain* with **On** サン and **Kun** やま.
+Tap again to hide the answer.
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/checks/widget/ios-same-source.png" alt="Two iPhone widgets at different positions in the same hiragana lesson"></td>
-    <td width="25%"><img src="docs/checks/widget/android-answer.png" alt="An Android widget showing the second card in a hiragana lesson, きゅ, with its reading kyu"></td>
-    <td width="25%"><img src="docs/checks/marks/android-widget-picker.png" alt="Android Card Deck settings with Saved Words selected and two cards available"></td>
-    <td width="25%"><img src="docs/checks/marks/android-widget-words.png" alt="Two Android widgets showing 美術館 in Saved Words and 美しい in Difficult Words"></td>
+    <td width="25%"><img src="docs/screenshots/iphone-widget.png" alt="The small iPhone widget showing 山 with its meaning and two readings"></td>
+    <td width="25%"><img src="docs/screenshots/android-widget.png" alt="A small kanji widget with separate On and Kun readings and a larger vocabulary card"></td>
+    <td width="25%"><img src="docs/screenshots/android-widget-config.png" alt="The Android Card Deck source picker with four saved and three difficult words"></td>
+    <td width="25%"><img src="docs/screenshots/android-widget-words.png" alt="Two Android widgets: ようこそ in Saved Words and 美しい in Difficult Words"></td>
   </tr>
   <tr>
-    <td align="center"><sub>iPhone · Two places in one deck</sub></td>
-    <td align="center"><sub>Android · Swipe or use the arrows</sub></td>
+    <td align="center"><sub>iPhone · On and Kun readings</sub></td>
+    <td align="center"><sub>Android · Swipe vertically or use the arrows</sub></td>
     <td colspan="2" align="center"><sub>Android · Choose Saved Words or Difficult Words</sub></td>
   </tr>
 </table>
 
-Use **‹** and **›** without opening Akarui. Each widget keeps its own place. Turn cards
+Tap **‹** and **›** at the sides without opening Akarui. Reveal a kanji to see its meaning and available **On** and **Kun** readings. Each widget keeps its own place. Turn cards
 by hand or let the system advance them periodically. Browsing works offline and never
 counts as a review or changes your study schedule.
 
@@ -197,20 +259,20 @@ built-in decks only. On Apple devices, personal decks require the app and widget
 [signed with the same App Group](docs/BUILDING.md#apple). If you sideload the iPhone
 or iPad app, make sure your signing tool keeps and signs the widget extension.
 
-[Add and configure a widget](docs/WIDGETS.md#add-a-deck) · [See all widget screenshots](docs/checks/widget/README.md)
+[Add and configure a widget](docs/WIDGETS.md#add-a-deck) · [Small and medium widgets](docs/checks/navigation/Widget.md) · [Android widgets](docs/checks/navigation/Android.md)
 
 ### On phones, tablets and Linux
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/screenshots/iphone-learn.png" alt="The first hiragana lesson and Quick Practice on iPhone"></td>
+    <td width="25%"><img src="docs/screenshots/iphone-my-path.png" alt="My Path on iPhone after both alphabets, with the first two number lessons and their counters"></td>
     <td width="25%"><img src="docs/screenshots/iphone-writing.png" alt="Writing あ from memory on iPhone with the flag and bookmark next to the session counter"></td>
-    <td width="25%"><img src="docs/screenshots/android-learn.png" alt="Learn on Android with Difficult Words and Saved Words in Quick Practice"></td>
-    <td width="25%"><img src="docs/screenshots/android-guided.png" alt="Tracing あ on Android with both the flag and bookmark selected"></td>
+    <td width="25%"><img src="docs/screenshots/android-learn-words.png" alt="Learn offers いいえ in the first automatic vocabulary lesson on Android"></td>
+    <td width="25%"><img src="docs/screenshots/android-classroom-peek.png" alt="Holding the current classroom lesson on Android shows 学生 and its meaning"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><sub>iPhone · Learn and writing from memory</sub></td>
-    <td colspan="2" align="center"><sub>Android · Pinned word collections and guided writing</sub></td>
+    <td colspan="2" align="center"><sub>iPhone · My Path and writing from memory</sub></td>
+    <td colspan="2" align="center"><sub>Android · Your first words and a lesson preview</sub></td>
   </tr>
 </table>
 
@@ -218,15 +280,20 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
   <summary>iPad, Android tablet and Linux screenshots</summary>
   <table>
     <tr>
-      <td width="50%"><img src="docs/checks/polish/ipad-lessons.png" alt="Lessons on iPad"></td>
-      <td width="50%"><img src="docs/screenshots/android-tablet.png" alt="Kana rows in Cards on an Android tablet"></td>
-    </tr>
-    <tr>
-      <td width="50%"><img src="docs/checks/marks/linux-saved.png" alt="Saved Words on Linux with 美しい flagged and bookmarked"></td>
-      <td width="50%"><img src="docs/checks/marks/linux-matching.png" alt="Matching results on Linux with separate controls for each character"></td>
+      <td width="46%" align="center"><img src="docs/screenshots/ipad-my-path.png" alt="My Path on iPad with both alphabets known and JLPT N5 expanded"><br><sub>iPad · The first kanji stage</sub></td>
+      <td width="54%" align="center">
+        <img src="docs/screenshots/android-topics-tablet.png" alt="The themed word library in a wide Android window">
+        <br><sub>Android tablet · Word lessons</sub><br><br>
+        <img src="docs/screenshots/linux-my-path.png" alt="My Path on Linux: counters follow the digits used to write them">
+        <br><sub>Linux · My Path</sub>
+      </td>
     </tr>
   </table>
   <img src="docs/screenshots/linux-reading.png" alt="The reading library on Linux with GTK 4 and libadwaita" width="100%">
+  <p><a href="docs/screenshots/iphone-topics.png">Word lessons on iPhone</a> ·
+  <a href="docs/screenshots/android-my-path.png">My Path on Android</a> ·
+  <a href="docs/screenshots/android-guided.png">Guided writing</a> ·
+  <a href="docs/screenshots/android-tablet.png">Saved words on Android tablet</a></p>
 </details>
 
 <sub>Screenshots use test profiles, including an 80-day simulation. The numbers illustrate the screens, not an expected learning pace.</sub>
@@ -242,7 +309,7 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
 | **Linux** x86-64 (GTK 4.14 and libadwaita 1.5 or newer) | [Akarui-linux-x86_64.AppImage](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-linux-x86_64.AppImage) | `chmod +x Akarui-linux-x86_64.AppImage` and run it. |
 | **iPhone and iPad** (iOS 18 or later) | [Akarui-iOS-unsigned.ipa](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-iOS-unsigned.ipa) | Not in the App Store yet. Install with a sideloading tool such as AltStore or Sideloadly, which signs the app with your Apple ID, or [build it with Xcode](docs/BUILDING.md#apple). |
 
-Every download includes all 5,000 kanji and the reading library. For offline pronunciation and
+Every download includes 5,000 kanji, both kana alphabets, the word catalogue and the reading library. For offline pronunciation and
 listening on iPhone, iPad or Android, install a Japanese voice in the device’s speech settings. All files are on the [releases page](https://github.com/gevorrgg/akarui/releases).
 
 ### Or build it and run it yourself
@@ -272,13 +339,13 @@ XcodeGen on a Mac, the Android SDK or Android Studio for Android. The steps are 
 3. **Recall it later.** FSRS-5 schedules reviews by skill. If you can recognise a character
    but struggle to write it, the two skills need not come back at the same time.
 4. **Put it to use.** Practise vocabulary and read with furigana over unfamiliar kanji.
-   The dictionary includes around 11,000 words, including 300 everyday words written in kana.
+   The catalogue includes 11,036 words, including 300 everyday words written in kana.
 
-For a separate test, filter **Cards** by script, JLPT level, progress or search, then choose
+For a separate test, filter **Cards** by category, kanji level, progress, Saved or search, then choose
 **Start Exam**. Pick a mode and a question count, or **All**. There are no hints or automatic
-retries. Review mistakes, practise just those characters or retake the exam in a new order.
+retries. Review mistakes, practise just those words or characters, or retake the exam in a new order.
 
-See [the learning rules](docs/LEARNING.md), [90-day simulations and their limits](docs/LEARNING-COMPARISON.md)
+See [the learning rules](docs/LEARNING.md), [90-day simulations and their limits](docs/checks/navigation/README.md#matched-90-day-study)
 and [how the reading library works](docs/READING.md).
 
 ## For developers
@@ -371,6 +438,7 @@ permission. The data and voices below keep their own licences and terms.
 | --- | --- | --- |
 | KanjiVG | Strokes and components | CC BY-SA 3.0 |
 | Akarui | Pictures of kanji and sentences about their parts (`tools/data/pictures.ts`, `kanjiStories.ts`) | Part of this project; the strokes on them are from KanjiVG |
+| NINJAL, Word List by Semantic Principles (2004), ver. 1.0 | [Adapted semantic classification](docs/WORD-TOPICS.md) | CC BY-NC-SA 3.0 |
 | KANJIDIC2, JMdict, KRADFILE (EDRDG) | Readings, meanings, words, parts | CC BY-SA 4.0 |
 | Tatoeba / Tanaka Corpus | Sentences | CC BY |
 | kanji-data (David Luz Gouveia) | Assignment of kanji to JLPT levels | Not yet confirmed: check the repository before distributing |

@@ -20,7 +20,10 @@ final class EngineConnection: @unchecked Sendable {
     private var lastException: String?
     private var hasAudio = false
     private var needsReload = false
-    private var libraryPages = LibraryPages()
+    let libraryPages = LibraryPages()
+    /// The four library categories come from the initial home presentation. They
+    /// are independent of the study route and do not require another home request.
+    private(set) var libraryCategories: [Choice] = []
     private var widgetPublisher: WidgetDeckPublisher?
 
     private init(progress: ProgressDatabase, bundle: Bundle) {
@@ -37,7 +40,10 @@ final class EngineConnection: @unchecked Sendable {
         try await connection.onEngineQueue {
             try connection.load()
             let savedProgress = try connection.readSavedProgress(hasAudio: hasAudio)
-            _ = try connection.handle("open", arguments: savedProgress)
+            let home = try connection.handle("open", arguments: savedProgress)
+            let initialHome = try EngineCoding.decode(HomeState.self, from: home)
+            connection.libraryCategories = initialHome.scripts
+            connection.libraryPages.setHome(initialHome)
         }
 
         return connection
@@ -87,13 +93,28 @@ final class EngineConnection: @unchecked Sendable {
         }
     }
 
-    /// Both library commands are pure reads. Decode the typed page directly instead of
-    /// constructing thousands of JSONValue nodes, serializing them and decoding again.
+    func home() async throws -> HomeState {
+        try await onEngineQueue {
+            try self.reloadIfNeeded()
+            if let prepared = self.libraryPages.preparedHome { return prepared }
+            let home: HomeState = try self.readPage("home", [:])
+            self.libraryPages.setHome(home)
+            return home
+        }
+    }
+
+    func statistics(_ request: LibraryPages.Request) async throws -> StatisticsState {
+        try await onEngineQueue {
+            try self.reloadIfNeeded()
+            return try self.libraryPages.readStatistics(request) { try self.readPage("statistics", request) }
+        }
+    }
+
+    /// Decode a typed page directly instead of constructing thousands of JSONValue nodes,
+    /// serializing them and decoding again. Browsing My Path never admits a lesson.
     private func readPage<Page: Decodable>(_ command: String, _ arguments: LibraryPages.Request) throws -> Page {
         let request = try requestText(command, arguments)
         let response = try EngineCoding.decoder.decode(PageResponse<Page>.self, from: invoke(request))
-        // Even a future protocol change that emits a write must go through the usual
-        // transaction. A write replaces the cache, so the previous page cannot be reused.
         try saveChanges(response.changes)
         guard response.ok, let page = response.result else {
             throw readError(response.error ?? .null)
@@ -119,7 +140,7 @@ final class EngineConnection: @unchecked Sendable {
     // Loading
 
     private func load() throws {
-        libraryPages = LibraryPages()
+        libraryPages.invalidateAll()
         guard let bundleUrl = bundle.url(forResource: "akarui-engine", withExtension: "js") else {
             throw EngineError(code: "internal", message: "The engine is missing from the app.")
         }
@@ -225,7 +246,8 @@ final class EngineConnection: @unchecked Sendable {
     private func handle(_ command: String, arguments: [String: JSONValue]) throws -> JSONValue {
         let response: JSONValue
         do {
-            response = try respond(to: requestText(command, arguments))
+            let isBookmark = command == "marks.set" && arguments["field"]?.text == "saved"
+            response = try respond(to: requestText(command, arguments), isBookmark: isBookmark)
         } catch {
             // A failed SQLite commit must not discard a live question or the learner's
             // strokes. The inverse is valid only for this command, on this serial queue,
@@ -240,6 +262,7 @@ final class EngineConnection: @unchecked Sendable {
         }
 
         if command == "open" || command == "audio.set" {
+            libraryPages.invalidateAll()
             hasAudio = arguments["hasAudio"]?.boolValue ?? false
         }
         if command == "open" || response["changes"]?.arrayValue.isEmpty == false {
@@ -285,10 +308,10 @@ final class EngineConnection: @unchecked Sendable {
     }
 
     /// Hands one request to the engine and saves the changes it reports, all or nothing.
-    private func respond(to requestText: String) throws -> JSONValue {
+    private func respond(to requestText: String, isBookmark: Bool = false) throws -> JSONValue {
         do {
             let response = try EngineCoding.decoder.decode(JSONValue.self, from: invoke(requestText))
-            try saveChanges(response["changes"]?.arrayValue ?? [])
+            try saveChanges(response["changes"]?.arrayValue ?? [], isBookmark: isBookmark)
             return response
         } catch {
             needsReload = true
@@ -296,7 +319,7 @@ final class EngineConnection: @unchecked Sendable {
         }
     }
 
-    private func saveChanges(_ changes: [JSONValue]) throws {
+    private func saveChanges(_ changes: [JSONValue], isBookmark: Bool = false) throws {
         if changes.isEmpty {
             return
         }
@@ -304,7 +327,8 @@ final class EngineConnection: @unchecked Sendable {
         do {
             let progressChanges = try changes.map(ProgressChange.read)
             try progress.applyTogether(progressChanges)
-            libraryPages = LibraryPages()
+            if isBookmark { libraryPages.invalidateCards() }
+            else { libraryPages.invalidateAll() }
         } catch {
             needsReload = true
             throw error

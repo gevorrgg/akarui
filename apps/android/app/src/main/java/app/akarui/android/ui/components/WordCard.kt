@@ -12,15 +12,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
 import app.akarui.android.protocol.ExampleSentence
 import app.akarui.android.protocol.WordPresentation
 import app.akarui.android.ui.theme.Akarui
+
+/** The engine separates dictionary entries with spaces. Move whole words to the next line. */
+@Composable
+internal fun WordPreview(preview: String, fontSize: TextUnit, alignment: Alignment.Horizontal = Alignment.Start) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, alignment)) {
+        for (word in preview.split(' ')) JapaneseText(word, fontSize)
+    }
+}
 
 /** The card of a new word: the word with its reading above it, its sound, its meaning and an example. */
 @Composable
 fun WordCard(word: WordPresentation, speak: ((String) -> Unit)?, modifier: Modifier = Modifier, openCharacter: ((String) -> Unit)? = null) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (word.segments.isEmpty()) {
+        if (word.segments.isEmpty() || word.reading == word.text) {
             JapaneseText(word.text, fontSize = 44.sp)
             if (word.reading != word.text) JapaneseText(word.reading, fontSize = 22.sp)
         } else {
@@ -29,6 +38,8 @@ fun WordCard(word: WordPresentation, speak: ((String) -> Unit)?, modifier: Modif
         SpeakerButton(word.reading, speak)
         Text(word.meaning, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink, textAlign = TextAlign.Center)
 
+        val extraMeanings = word.meanings.drop(2)
+        if (extraMeanings.isNotEmpty()) MutedText(extraMeanings.joinToString(" · "), textAlign = TextAlign.Center)
         if (word.kanji.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 for (character in word.kanji) {

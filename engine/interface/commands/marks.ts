@@ -2,7 +2,7 @@
 import { normalizeReading } from '../../core/kana.ts';
 import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { markState, type TargetKind } from '../markPresentation.ts';
-import { presentWord } from '../presentation.ts';
+import { wordDetail } from './wordBrowser.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readOptionalText, readString } from '../requests.ts';
 import { describeCollection } from './collections.ts';
@@ -23,8 +23,7 @@ export function createMarkCommands(context: EngineContext): CommandTable {
     'word.detail': request => {
       const target = resolveTarget(context, request);
       if (target?.kind !== 'word') throw new EngineFailure('invalid-request', 'Choose a dictionary word.');
-      const word = context.library.getWord(target.text);
-      return { ...presentWord(word), mark: markState(context.requireLearner(), 'word', word.text) };
+      return wordDetail(context, target.text);
     },
     collections: request => describeCollection(context, request),
   };
@@ -44,7 +43,9 @@ function resolveTarget(context: EngineContext, request: EngineRequest): { kind: 
     context.ensureSymbolsLoaded([...text]);
     const word = context.library.findWord(text);
     const reading = readOptionalText(request, 'reading');
-    if (!word || (reading && normalizeReading(word.reading) !== normalizeReading(reading))) return undefined;
+    if (!word) return undefined;
+    const readings = [word.reading, ...word.otherReadings ?? []];
+    if (reading && !readings.some(sound => normalizeReading(sound) === normalizeReading(reading))) return undefined;
   } else {
     context.ensureSymbolsLoaded([text]);
     if (!context.library.has(text)) return undefined;

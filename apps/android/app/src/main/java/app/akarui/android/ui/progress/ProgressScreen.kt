@@ -13,7 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.StatisticsState
 import app.akarui.android.protocol.SessionFocus
@@ -22,7 +21,8 @@ import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.Page
 import app.akarui.android.ui.components.ShowLoaded
-import app.akarui.android.ui.components.rememberLoaded
+import app.akarui.android.ui.PageProjection
+import app.akarui.android.ui.rememberProjection
 import app.akarui.android.ui.theme.Akarui
 
 /** How many weeks the study-day squares show when no calendar year is chosen: a whole year. */
@@ -58,20 +58,19 @@ private data class StatisticsChoices(
 
 /** Statistics that answer real questions: how much is known, how well it is remembered, what is hard. */
 @Composable
-fun ProgressScreen(state: AppState, navigator: Navigator, opensStudyDays: Boolean = false) {
-    val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
-    LaunchedEffect(state) { state.attempt("Loading reading history") { state.reading.reloadHistory() } }
+internal fun ProgressScreen(state: AppState, navigator: Navigator, projection: PageProjection<StatisticsState>, opensStudyDays: Boolean = false) {
+    LaunchedEffect(state) { if (state.reading.historyVersion == 0) state.attempt("Loading reading history") { state.reading.reloadHistory() } }
     var metric by rememberSaveable { mutableStateOf("time") }
     var range by rememberSaveable { mutableStateOf("week") }
     var chartDays by rememberSaveable(stateSaver = ChartDaysSaver) { mutableStateOf<ChartDays?>(null) }
     var squaresYear by rememberSaveable { mutableStateOf<Int?>(null) }
     val choices = StatisticsChoices(metric, range, chartDays, squaresYear)
 
-    val statistics = rememberLoaded(progressVersion, choices) {
+    val statistics = rememberProjection(projection, choices to state.marks.difficultyVersion) {
         state.engine.send("statistics", arguments(*choices.engineArguments()), StatisticsState.serializer())
     }
 
-    ShowLoaded(statistics.value) { shown ->
+    ShowLoaded(statistics) { shown ->
         StatisticsContent(
             state = state,
             statistics = shown,

@@ -98,6 +98,26 @@ class DeckCursorTest {
         assertEquals("kya", WidgetAnswer("kya", "").text)
         assertEquals("ひ · day", WidgetAnswer("ひ", "day").text)
         assertEquals("", WidgetAnswer("", "").text)
+        assertEquals("hello", WidgetAnswer("こんにちは", "hello").below("こんにちは"))
+        assertEquals("うつくしい · beautiful", WidgetAnswer("うつくしい", "beautiful").below("美しい"))
+    }
+
+    @Test fun revealedKanjiPrioritiseBothKindsOfReadingAndKeepTheOfflineOrder() {
+        val kanji = WidgetAnswer("ひ", "sun", on = listOf("ニチ", "ジツ"), kun = listOf("ひ", "か"))
+        val small = kanji.presentation("日", word = false, wide = false, revealed = true)
+        assertEquals("On ニチ   Kun ひ", small.readings.replace('\u00a0', ' '))
+        assertTrue(small.spoken.contains("On’yomi"))
+        assertTrue(small.spoken.contains("Kun’yomi"))
+        val medium = kanji.presentation("日", word = false, wide = true, revealed = true)
+        assertTrue(medium.readings.contains("ニチ、ジツ"))
+        assertTrue(medium.readings.contains("ひ、か"))
+        assertEquals(WidgetPresentation(), kanji.presentation("日", word = false, wide = true, revealed = false))
+        assertEquals("ひ", kanji.presentation("日", word = true, wide = true, revealed = true).readings)
+        assertFalse(kanji.copy(on = emptyList()).presentation("日", false, true, true).readings.contains("On"))
+        assertFalse(kanji.copy(kun = emptyList()).presentation("日", false, true, true).readings.contains("Kun"))
+        assertEquals("sun", WidgetAnswer(meaning = "sun").presentation("日", false, true, true).spoken)
+        val old = EngineJson.decodeFromString<WidgetAnswer>("""{"reading":"kya","meaning":""}""")
+        assertEquals("kya", old.presentation("きゃ", false, false, true).spoken)
     }
 
     @Test fun wordsKeepTheirWholeSpellingAndNeverUseTheSameLookingCharacterAsAnAnswer() {

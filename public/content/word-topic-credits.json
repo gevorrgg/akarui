@@ -1,0 +1,9 @@
+{
+  "title": "Word List by Semantic Principles (WLSP): adapted semantic categories",
+  "attribution": "国立国語研究所(2004)『分類語彙表増補改訂版データベース』(ver.1.0)",
+  "copyright": "National Institute for Japanese Language and Linguistics (NINJAL)",
+  "source": "https://github.com/masayu-a/WLSP/tree/e809cf8203f8ab2ab2adef60d2fd0b2f643ac524",
+  "changes": "Akarui matched spelling and reading, selected semantic fields, removed ambiguous matches, regrouped categories, and added English headings and editorial choices. NINJAL does not endorse these adaptations.",
+  "license": "CC BY-NC-SA 3.0 Unported for the adapted classification data",
+  "url": "https://creativecommons.org/licenses/by-nc-sa/3.0/"
+}

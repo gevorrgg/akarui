@@ -35,7 +35,7 @@ public sealed partial class SessionView : AppView
     private readonly Border feedbackArea = new() { Padding = new Thickness(16, 0, 16, 16) };
     private readonly StackPanel markHost = Ui.Row(0);
     private StackPanel targetHost = Ui.Column(0);
-    private string? currentMarkId;
+    private MarkEditor? currentMark;
     private QuestionView? questionView;
     private FeedbackPanel? feedbackPanel;
     private Button? continueButton;
@@ -119,7 +119,7 @@ public sealed partial class SessionView : AppView
         giveUpButton = null;
         feedbackArea.Child = null;
         ShowProgress(step.Progress);
-        ShowMark(step.Mark);
+        ShowMark(step.Mark, startsStep: true);
 
         if (step.IsIntroduction)
         {

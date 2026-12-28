@@ -15,7 +15,7 @@ public sealed class TilesView : QuestionView
 {
     private readonly TilesQuestion question;
     private readonly List<int> chosenIndexes = [];
-    private readonly StackPanel slots = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly WrapPanel slots = new() { Spacing = 8, CentersLines = true };
     private readonly WrapPanel supply = new() { Spacing = 8, CentersLines = true };
     private readonly Button checkButton;
     private readonly StackPanel column;

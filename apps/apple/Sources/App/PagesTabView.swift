@@ -3,6 +3,7 @@ import SwiftUI
 /// The app's pages as tabs: a sidebar on the Mac and iPad, a tab bar at the bottom on iPhone.
 /// On iPhone, Reading and Exercises are not tabs; they open over Learn from its bar.
 struct PagesTabView: View {
+    @State private var detailWidth: CGFloat?
     @Environment(Navigator.self) private var navigator
     @Environment(\.akarui) private var akarui
     #if os(iOS)
@@ -26,19 +27,24 @@ struct PagesTabView: View {
             ForEach(shownPages) { page in
                 Tab(value: page) {
                     PageContent(page: page)
+                        .modifier(PageEntrance(page: page))
                         .titledOnTheMac(page)
                         .environment(\.isShownPage, navigator.page == page)
-                        .slidesInWhenShown(page)
                         .background(akarui.colors.page)
                         .softWindowTop()
+                        #if os(macOS)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                            if navigator.page == page, width > 0 { detailWidth = width }
+                        }
+                        #endif
                 } label: {
-                    PageLabel(page: page, isShown: navigator.page == page)
+                    PageLabel(page: page)
                 }
             }
         }
         .minimizesTabBarOnScroll()
         .tabViewStyle(.sidebarAdaptable)
-        .characterPeekWindow()
+        .characterPeekWindow(columnWidth: detailWidth)
         #if os(macOS)
         .background(MacSidebarWidth(width: 200))
         .background(MacFullScreenToolbarFix())
@@ -51,6 +57,8 @@ struct PagesTabView: View {
                 .environment(\.isOverLearn, true)
                 .background(akarui.colors.page)
                 .softWindowTop()
+                // A compact Exercises sheet sits above the tab window's preview layer.
+                .characterPeekWindow()
         }
         #endif
     }
@@ -58,30 +66,34 @@ struct PagesTabView: View {
 
 /// What each page shows.
 private struct PageContent: View {
+    @Environment(AppState.self) private var state
     let page: AppPage
 
     var body: some View {
         switch page {
         case .learn:
             #if os(macOS)
-            LearnPage()
+            LearnPage(initial: state.engine.libraryPages.preparedHome)
             #else
-            LearnPageWithMorePages()
+            LearnPageWithMorePages(initial: state.engine.libraryPages.preparedHome)
             #endif
         case .cards:
-            CardsPage()
+            CardsPage(initialCards: state.engine.libraryPages.preparedCards(CardQuery().browseRequest(script: state.libraryScript)))
         case .decks:
-            DeckLibraryPage()
+            DeckLibraryPage(initialLibrary: state.engine.libraryPages.preparedLessons(["script": "path", "search": ""]))
         case .reading:
             ReadingPage()
         case .exercises:
             ExercisesPage()
         case .progress:
             #if os(macOS)
-            ProgressPage()
+            ProgressPage(initial: state.engine.libraryPages.preparedStatistics(StatisticsChoices().engineRequest))
             #else
             NavigationStack {
-                ProgressPage().navigationTitle("Progress").toolbarTitleDisplayMode(.inline)
+                ProgressPage(initial: state.engine.libraryPages.preparedStatistics(StatisticsChoices().engineRequest))
+                    .modifier(TabBodyMotion())
+                    .navigationTitle("Progress")
+                    .toolbarTitleDisplayMode(.inline)
             }
             #endif
         case .settings:
@@ -128,10 +140,12 @@ private extension View {
 private struct LearnPageWithMorePages: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.horizontalSizeClass) private var sizeClass
+    let initial: HomeState?
 
     var body: some View {
         NavigationStack {
-            LearnPage()
+            LearnPage(initial: initial)
+                .modifier(TabBodyMotion())
                 .navigationTitle("Learn")
                 .toolbarTitleDisplayMode(.inline)
                 .toolbar {

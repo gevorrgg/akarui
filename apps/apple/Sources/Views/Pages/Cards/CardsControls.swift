@@ -4,35 +4,29 @@ import SwiftUI
 /// and the last exam on their own centred line regardless of the action widths.
 struct CardsControls: View {
     let pageChoices: [PageChoice]
+    @Binding var savedOnly: Bool
     let cards: BrowseState?
     let isCurrent: Bool
     let slideTransition: AnyTransition
     let hasRoomForGlassChoices: Bool
-    @State private var showsCollections = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(spacing: hasRoomForGlassChoices ? 12 : 6) {
             CenteredFlowLayout(spacing: hasRoomForGlassChoices ? 16 : 8, lineSpacing: 8) {
                 ForEach(pageChoices) { choice in
-                    if hasRoomForGlassChoices {
-                        choice.asGlassChoice
-                    } else {
-                        choice.asMenu
+                    let expanded = hasRoomForGlassChoices && textSize <= .large
+                    HStack(spacing: 8) {
+                        if expanded {
+                            choice.asGlassChoice
+                        } else {
+                            choice.asMenu
+                        }
+                        if choice.id == "Show" {
+                            SavedFilter(active: $savedOnly, expanded: expanded)
+                        }
                     }
                 }
-                Button {
-                    showsCollections = true
-                } label: {
-                    Label("Collections", systemImage: "books.vertical")
-                        .labelStyle(.iconOnly)
-                        .frame(width: 44, height: 44)
-                        .glassBackground(in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Collections")
-                .accessibilityHint("Browse words, saved cards and difficult cards")
-                .help("Words, saved cards and difficult cards")
-                .sheet(isPresented: $showsCollections) { CollectionBrowser() }
             }
             ZStack {
                 if let cards {
@@ -43,6 +37,45 @@ struct CardsControls: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+/// A filter, not a navigation button. Match the adjoining control's actual material
+/// and visible height; the transparent tap target on touch screens is larger.
+private struct SavedFilter: View {
+    @Environment(\.akarui) private var akarui
+    @Binding var active: Bool
+    let expanded: Bool
+    @ScaledMetric(relativeTo: .subheadline) private var compactHeight = GlassChoiceSize.menu
+
+    private var height: CGFloat {
+        expanded ? GlassChoiceSize.capsule : max(compactHeight, GlassChoiceSize.menu)
+    }
+
+    var body: some View {
+        Button {
+            active.toggle()
+        } label: {
+            Image(systemName: "books.vertical")
+                .font(.callout.weight(.medium))
+                .foregroundStyle(active ? akarui.colors.accent : akarui.colors.ink.opacity(0.85))
+                .frame(width: height, height: height)
+                .background {
+                    if active { Circle().fill(akarui.colors.accentSoft).padding(GlassChoiceSize.inset) }
+                }
+                .glassBackground(in: Circle())
+                .hoverHighlight(radius: height / 2)
+                #if os(iOS)
+                .frame(minWidth: 44, minHeight: 44)
+                #endif
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Show Saved")
+        .accessibilityValue(active ? "On" : "Off")
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .help("Show Saved")
     }
 }
 
@@ -79,7 +112,7 @@ private struct CardsCountLine: View {
         if let learned = cards.learnedCount, let total = cards.totalCount, total > 0 {
             HStack(spacing: 6) {
                 LearnedCountLine(learned: learned, total: total)
-                if cards.tiles.count != total {
+                if cards.resultCount != total {
                     MutedText("· \(cards.countText) shown", size: 13)
                 }
             }

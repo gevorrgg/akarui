@@ -80,7 +80,12 @@ final class SessionController {
         do {
             // Capture response time first, but honour a flag tapped just before the answer.
             await state.marks.finishWriting()
+            let revision = state.marks.revision
             let judged = try await state.engine.send("session.answer", request, as: Feedback.self)
+            state.marks.acceptReview(judged.mark, since: revision)
+            for target in judged.markedTargets {
+                state.marks.acceptReview(target.mark, since: revision)
+            }
             feedback = judged
             state.playEffect(judged.soundEffect)
             if let speech = judged.speakNow { state.speak(speech) }

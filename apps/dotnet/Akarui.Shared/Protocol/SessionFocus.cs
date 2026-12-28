@@ -14,7 +14,10 @@ public sealed record SessionFocus(
     ExamRequest? Exam = null,
     bool Retake = false,
     bool ExamMistakes = false,
-    string? Search = null)
+    string? Search = null,
+    string? WordId = null,
+    string? WordDeckId = null,
+    bool DifficultOnly = false)
 {
     /// <summary>The fields of "session.start" that say so; only those given are sent.</summary>
     public void AddTo(IDictionary<string, object?> request)
@@ -45,6 +48,20 @@ public sealed record SessionFocus(
             if (!string.IsNullOrEmpty(Search))
             {
                 request["search"] = Search;
+            }
+        }
+
+        if (WordId is not null)
+        {
+            request["wordId"] = WordId;
+        }
+
+        if (WordDeckId is not null)
+        {
+            request["wordDeckId"] = WordDeckId;
+            if (DifficultOnly)
+            {
+                request["difficultOnly"] = true;
             }
         }
 

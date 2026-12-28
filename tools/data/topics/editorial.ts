@@ -1,0 +1,83 @@
+/**
+ * A concrete sense from the bundled dictionary overrides a broad or ambiguous field.
+ * Only reference existing spelling IDs: the catalogue remains the authority for readings and meanings.
+ */
+export const CURATED_FIELDS: Record<string, string> = {
+  orchard: 'りんご バナナ 桃 あんず 瓜',
+  citrus: '柑橘類 みかん オレンジ レモン ゆず 橘',
+  vegetable: 'トマト きゅうり キャベツ 白菜 ほうれん草 玉ねぎ かぼちゃ じゃがいも',
+  bean: '豆 大豆 小豆 枝豆 納豆 豆腐 あんこ',
+  kitchen: '厨房 包丁 炊飯器 流し 出刃 柳刃包丁',
+  restaurant: '料理屋 メニュー 注文 献立 コック 飯店 蕎麦屋 屋台',
+  flavour: '味 甘い 苦い 辛い 酸っぱい 塩辛い 濃厚 味わう',
+  texture: '硬い 柔らかい 滑らか 粘り気 ぬめり 汁気',
+  ticket: 'チケット 券 入場券 運賃 改札 引換券',
+  transfer: '列車 駅員 車掌 線路 乗る 下車 乗り換える 鈍行',
+  hotel: '宿 宿屋 予約 泊まる 宿泊 滞在 下宿',
+  airport: '旅券 便 ゲート 発着 到着 離陸 搭乗',
+  aircraft: '飛行 航空 航空機 乗組員 翼 尾翼 主翼',
+  // Resolve cross-field homophones against the bundled primary sense, not just the reading.
+  where: 'ところ 場所 こちら どちら 近く そば 向こう',
+  furniture: '家具 ソファ 棚 本棚 戸棚 台',
+  style: 'ファッション 流行 おしゃれ 地味 粋 凝った 瀟洒 きざ',
+  '3841': '洗濯物',
+  market: '市 売り場 商い 入荷 売買高 取り揃える',
+  merchandise: '商品 品物 売り物 名物 珍品 逸品 掘り出し物',
+  gifts: '贈り物 手土産 歳暮 香典返し 与え',
+  fertilizers: '肥料 肥やし 堆肥 肥 化学肥料 硫安',
+  exams: 'テスト 問題 模擬試験 入試 満点 カンニング',
+  handtools: '道具 金槌 釘 はさみ ナイフ',
+  oils: '油 石油 灯油 油脂 潤滑油',
+  valuables: '宝 宝物 宝石 貴重品 国宝 文化財 骨董 珠玉',
+  sculpture: '彫刻 銅像 胸像 彫像 仏像 石仏 肖像',
+  musicians: '音楽 歌 演奏 譜面 ミュージック ミュージカル 新譜',
+  sumo: '相撲 土俵 大相撲 横綱 大関 関脇 相撲取り',
+  artists: '歌手 ピアニスト 画家 漫画家 画伯 笛吹き',
+  writers: '作家 記者 詩人 歌人 俳人',
+  teaching: '教員 研究者 教師 教諭 助教授',
+  medical: '医師 歯科医 獣医 薬剤師 助産婦',
+  acting: '俳優 女優 歌姫 踊り子 舞姫',
+  clergy: '僧侶 お坊さん 牧師 神父 尼僧 禅僧',
+  toys: 'おもちゃ 風船 人形 水鉄砲 竹馬 碁盤',
+  quantities: 'いくつ 六つ 七つ 八つ 九つ',
+  years: '一昨年 去年 今年 来年 再来年',
+  days: '誕生日 お誕生日 祝日 年始 年末 年頭 元旦',
+  schoolterms: '生徒 高校生 学童 学徒 小学生',
+  animals: 'えび かに 貝 巻き貝 くも 蚊',
+  computer: 'パソコン スマホ コンピュータ 画面 電源',
+  spices: 'こしょう しょうが みょうが 唐辛子 香辛料',
+  compass: '北 南 東 西 北東 北西 南東 南西',
+  weekdays: '月曜 火曜 水曜 木曜 金曜 土曜 日曜',
+  thanks: 'どうも おかげさまで 感謝 お礼 お疲れ様 サンキュー',
+  question: 'なんで なぜ いくら どんなに どういう 何度',
+  connect: 'そして 及び したがって ゆえに すなわち つまり',
+  choice: 'でも しかし または それとも それでも',
+  digits: '一 二 三 四 五',
+  upperdigits: '六 七 八 九 十',
+  counted: '一匹 一枚 二枚 一杯 一軒 一滴',
+  nutrition: 'ビタミン 栄養 脂質 脂肪 たんぱく 糖 酵素',
+  microbes: '細菌 ばい菌 微生物 大腸菌 ウイルス 菌',
+  creatures: '人魚 河童 竜 怪獣 鳳凰 怪物',
+  spirits: 'おばけ 幽霊 妖怪 精霊 御霊 怪談',
+  chemicals: '火薬 洗剤 殺虫剤 漂白剤 消臭剤',
+  campus: '小学校 中学校 高校 校則 校舎 学園',
+  classroom: '学習 学び 課 教育 勉学 教訓 留学',
+  schooldays: '春休み 夏休み 冬休み 休日 休暇 週末',
+  network: '送る 受信 返信 通信網 通話 伝言',
+};
+
+/** Mismatched primary senses and broad thesaurus associations unsuitable for these particular lessons. */
+export const EXCLUDED_SENSES = new Set([
+  // Homonyms: はじき is a gun here, not a flicking motion; the ぶり entry describes manner, not a fish.
+  'さる', 'いる', 'ぶつ', 'よう', 'もぐ', 'せい', '風', '兼', 'よす', '札', 'はじき', 'わた', 'ぶり',
+  'ぎゅうぎゅう', 'ドリル', 'ハイ', '頂', '弱', '蘭', 'ピント', 'ロック', '手錠', 'むく', 'ちゃん',
+  // The local dictionary entry for 君が代 means “Imperial reign”, not the anthem.
+  '君が代', 'ゴム', 'こぐ', '登竜門', '狭き門', '国際的',
+  // Keep food, geography, transport and body vocabulary literal rather than figurative or tangential.
+  '服用', '喫煙', '哺乳', '餌', '賄い', '麻薬', '煮汁', '添加物', '軍需', '不作', '臨床', '一円', '待ち伏せ', '矛先', '対峙',
+  '街宣車', '担架', '懐', '関', 'ビュッフェ', '風洞', '墓前', '負け犬', '山肌', 'うろこ', '羽毛', '白羽',
+  '象牙', '貝殻', '発酵', '腐り', '死体', '死骸', '遺体', '血眼', '裸婦', '全裸', '裸体', '尾', '体制',
+  // Omit slang, slurs, coarse labels and unusually narrow associations from general beginner groupings.
+  'マゾ', '野郎', '痴漢', '弁慶', '巨人', '博徒', 'トトカルチョ', 'ギャンブル', '小僧', '不肖',
+  '蜜月', '巻き添え', '一人前', 'まぐれ', '頭打ち', 'ニヒル', '閑古鳥', '脅し',
+]);

@@ -1,14 +1,7 @@
 import SwiftUI
 
-/// The Cards page: every character, by script and level, each with a line under it that grows as
-/// it becomes familiar. Choosing another level slides the new cards in like the next slide; the
-/// controls stay where they are.
-///
-/// A chosen character opens:
-/// - on the Mac, as a page of its own, with Back to the cards (holding a card down peeks at it);
-/// - where there is room (iPad, the inner display of iPhone Duo), in an inspector beside the cards,
-///   so the learner can go through them one after another;
-/// - on narrow screens, as a sheet.
+/// The four library categories share navigation, search, filters and one exam scope.
+/// Word identities never double as character routes, even for single-kanji words.
 struct CardsPage: View {
     @Environment(AppState.self) private var state
     @Environment(\.akarui) private var akarui
@@ -27,48 +20,56 @@ struct CardsPage: View {
     /// they are while other cards load: only the chosen one moves.
     @State private var kanjiLevelChoices: [Choice] = []
     @State private var filterChoices: [Choice] = []
-    #if os(macOS)
-    @State private var openedCharacters: [String] = []
-    #else
+    @State private var path: [Route] = []
+    @State private var wordPosition = ScrollPosition(edge: .top)
+    @State private var characterPosition = ScrollPosition(edge: .top)
+    #if os(iOS)
     @State private var inspectedCharacter: String?
     #endif
 
+    /// Construct the controls and the first grid from the very same engine response.
+    init(initialCards: BrowseState? = nil) {
+        _cards = State(initialValue: initialCards)
+        _filterChoices = State(initialValue: initialCards?.filters ?? [])
+        if let initialCards, initialCards.script == "kanji" {
+            _kanjiLevelChoices = State(initialValue: initialCards.levels)
+        }
+    }
+
+    private enum Route: Hashable {
+        case word(String)
+        case character(String)
+    }
+
     var body: some View {
-        #if os(macOS)
-        PageNavigationStack(path: $openedCharacters) {
+        PageNavigationStack(path: $path) {
             cardsWithControls
-                .characterPeekHost()
-                .navigationDestination(for: String.self) { symbol in
-                    CharacterSheet(symbol: symbol, isPage: true)
+                #if os(iOS)
+                .navigationTitle("Cards")
+                .inspector(isPresented: isInspectorShown) {
+                    if let inspectedCharacter {
+                        CharacterSheet(symbol: inspectedCharacter, isInInspector: true)
+                            .inspectorColumnWidth(min: 320, ideal: 400, max: 560)
+                    }
+                }
+                #endif
+                .navigationDestination(for: Route.self) { route in
+                    switch route {
+                    case .word(let id):
+                        DictionaryWordPage(id: id) { symbol in path.append(.character(symbol)) }
+                    case .character(let symbol):
+                        CharacterSheet(symbol: symbol, isPage: true)
+                    }
                 }
         }
-        .pageLoading(cards == nil)
-        #else
-        NavigationStack {
-            Group {
-                if sizeClass == .compact {
-                    cardsWithControls
-                        .characterPeekHost()
-                        .navigationTitle("Cards")
-                        .sheet(isPresented: isInspectorShown) {
-                            if let inspectedCharacter {
-                                CharacterSheet(symbol: inspectedCharacter)
-                            }
-                        }
-                } else {
-                    cardsWithControls
-                        .characterPeekHost()
-                        .navigationTitle("Cards")
-                        .inspector(isPresented: isInspectorShown) {
-                            if let inspectedCharacter {
-                                CharacterSheet(symbol: inspectedCharacter, isInInspector: true)
-                                    .inspectorColumnWidth(min: 320, ideal: 400, max: 560)
-                            }
-                        }
-                }
-            }
+        .onChange(of: state.libraryScript) { previous, current in
+            slidesForward = PageChoice.isMovingForward(in: PageChoice.libraryScript(state).choices, from: previous, to: current)
+            resetPaging()
+            path = []
+            #if os(iOS)
+            inspectedCharacter = nil
+            #endif
         }
-        #endif
     }
 
     /// The cards scroll away under the page's header (title, search and controls) into a haze of
@@ -76,11 +77,15 @@ struct CardsPage: View {
     private var cardsWithControls: some View {
         cardGrid
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .balancedPageHeader(title: "Cards", search: $typedSearch, prompt: "Meaning, reading or kanji") {
+            .balancedPageHeader(title: "Cards", search: $typedSearch, prompt: state.libraryScript == "words" ? "Writing, reading or meaning" : "Meaning, reading or kanji") {
                 ExamLauncher(open: showExam).disabled(!canOpenExam)
             } controls: {
                 CardsControls(
                     pageChoices: pageChoices,
+                    savedOnly: Binding(get: { query.savedOnly }, set: {
+                        query.savedOnly = $0
+                        resetPaging()
+                    }),
                     cards: cards,
                     isCurrent: isCurrent,
                     slideTransition: slideTransition,
@@ -96,16 +101,6 @@ struct CardsPage: View {
             .softWindowTop()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(akarui.colors.page)
-            .onChange(of: state.libraryScript) { previous, current in
-                slidesForward = PageChoice.isMovingForward(in: PageChoice.libraryScript(state).choices, from: previous, to: current)
-                typedSearch = ""
-                query.search = ""
-                #if os(macOS)
-                openedCharacters = []
-                #else
-                inspectedCharacter = nil
-                #endif
-            }
             .task(id: reloadKey) {
                 await loadCards()
             }
@@ -116,12 +111,20 @@ struct CardsPage: View {
 
     @ViewBuilder
     private var cardGrid: some View {
-        if let cards {
-            CharacterTileGrid(tiles: cards.tiles, kanaRows: cards.kanaRows, groupKey: groupKey(of: cards), transition: slideTransition,
-                              chosenSymbol: chosenCharacter, open: openCharacter)
+        if let cards, cards.script == state.libraryScript {
+            if cards.script == "words" {
+                WordCatalogue(cards: cards, offset: $query.offset, position: $wordPosition) { id in
+                    path.append(.word(id))
+                }
+                .disabled(!isCurrent)
+            } else {
+                CharacterTileGrid(tiles: cards.tiles, kanaRows: cards.kanaRows, emptyText: cards.emptyText,
+                                  groupKey: groupKey(of: cards), transition: slideTransition,
+                                  chosenSymbol: chosenCharacter, open: openCharacter, scrollPosition: $characterPosition)
+                    .disabled(!isCurrent)
+            }
         } else {
-            // A view even before the first cards: the controls above, and the loading, hang on it.
-            Color.clear
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -146,7 +149,7 @@ struct CardsPage: View {
 
     /// A new level or filter slides in like the next slide; a search only replaces the tiles.
     private func groupKey(of cards: BrowseState) -> String {
-        "\(cards.script)|\(cards.level)|\(cards.filter)"
+        "\(cards.script)|\(cards.level)|\(cards.filter)|\(cards.savedOnly)"
     }
 
     private var slideTransition: AnyTransition {
@@ -172,6 +175,7 @@ struct CardsPage: View {
         PageChoice(label: label, choices: choices, chosenValue: chosenValue) { newValue in
             slidesForward = PageChoice.isMovingForward(in: choices, from: chosenValue, to: newValue)
             change(&query, newValue)
+            resetPaging()
         }
     }
 
@@ -183,8 +187,15 @@ struct CardsPage: View {
     }
 
     private var canOpenExam: Bool {
-        guard isCurrent, let cards, !cards.tiles.isEmpty else { return false }
-        return cards.search.isEmpty || searchOptions?.modes.isEmpty == false
+        guard isCurrent, let cards, cards.resultCount > 0 else { return false }
+        return !needsOptions(cards) || searchOptions?.modes.isEmpty == false
+    }
+
+    private func needsOptions(_ cards: BrowseState) -> Bool {
+        // A global character search can return matches outside this alphabet or JLPT
+        // level. Words are already scoped; building a full vocabulary exam here would
+        // unnecessarily load every level just to display the first dictionary page.
+        cards.script != "words" && !cards.search.isEmpty
     }
 
     private func showExam() {
@@ -203,11 +214,13 @@ struct CardsPage: View {
     }
 
     private func openCharacter(_ symbol: String) {
-        #if os(macOS)
-        openedCharacters.append(symbol)
-        #else
-        inspectedCharacter = symbol
+        #if os(iOS)
+        if sizeClass == .regular {
+            inspectedCharacter = symbol
+            return
+        }
         #endif
+        path.append(.character(symbol))
     }
 
     #if os(iOS)
@@ -219,16 +232,32 @@ struct CardsPage: View {
     // MARK: - Loading
 
     private var reloadKey: String {
-        "\(state.libraryScript)|\(query.level)|\(query.filter)|\(query.search)|\(state.progressVersion)"
+        let savedVersion = query.savedOnly ? state.marks.revision : state.marks.difficultyRevision
+        return "\(state.libraryScript)|\(query.level)|\(query.filter)|\(query.savedOnly)|\(savedVersion)|\(query.offset)|\(state.progressVersion)|\(query.search)"
+    }
+
+    private func resetPaging() {
+        query.offset = 0
+        wordPosition.scrollTo(edge: .top)
+        characterPosition.scrollTo(edge: .top)
     }
 
     private func loadCards() async {
         let requestedKey = reloadKey
-        let request = query.engineRequest(script: state.libraryScript)
+        guard !Task.isCancelled else { return }
+        let request = query.browseRequest(script: state.libraryScript)
+        let examScope = query.engineRequest(script: state.libraryScript)
         let loaded = await state.attempt("Loading the cards") {
             try await state.engine.cards(request)
         }
         guard let loaded, !Task.isCancelled, reloadKey == requestedKey else { return }
+
+        // Removing the last bookmark on a page can move the last match to a previous page.
+        if loaded.script == "words", query.offset > 0, loaded.entries.isEmpty {
+            query.offset = max(0, loaded.resultCount - 1) / CardQuery.pageSize * CardQuery.pageSize
+            wordPosition.scrollTo(edge: .top)
+            return
+        }
 
         rememberChoices(from: loaded)
         acceptEngineCorrections(from: loaded)
@@ -241,11 +270,10 @@ struct CardsPage: View {
             }
         }
 
-        // Search spans the whole dictionary, but an exam only uses the open category.
         // Render matches first; keep only the launcher disabled while checking eligibility.
-        guard !loaded.search.isEmpty, !loaded.tiles.isEmpty else { return }
+        guard needsOptions(loaded), loaded.resultCount > 0 else { return }
         let options = await state.attempt("Checking exam availability") {
-            try await state.engine.send("exam.options", request, as: ExamOptions.self)
+            try await state.engine.send("exam.options", examScope, as: ExamOptions.self)
         }
         guard !Task.isCancelled, reloadKey == requestedKey else { return }
         searchOptions = options
@@ -262,39 +290,18 @@ struct CardsPage: View {
 
     /// The engine has the last word on the level and the filter: one may no longer be offered.
     private func acceptEngineCorrections(from loaded: BrowseState) {
-        var shownQuery = query
-        let engineChangedSomething = shownQuery.level != loaded.level || shownQuery.filter != loaded.filter
-        if engineChangedSomething {
-            shownQuery.level = loaded.level
-            shownQuery.filter = loaded.filter
-            query = shownQuery
-        }
+        if loaded.script == "kanji", query.level != loaded.level { query.level = loaded.level }
+        if query.filter != loaded.filter { query.filter = loaded.filter }
     }
 
     /// Searches when typing pauses, not on every key.
     private func searchWhenTypingPauses() async {
-        try? await Task.sleep(for: .milliseconds(250))
+        guard typedSearch != query.search else { return }
+        if !typedSearch.isEmpty { try? await Task.sleep(for: .milliseconds(180)) }
         guard !Task.isCancelled else {
             return
         }
         query.search = typedSearch
-    }
-}
-
-/// Choices local to Cards. The script itself is shared with Lessons.
-private struct CardQuery: Equatable {
-    /// The JLPT level, 5 (N5) to 1; for kanji only.
-    var level = 5
-    var filter = "all"
-    var search = ""
-
-    /// The `browse` request for the engine.
-    func engineRequest(script: String) -> [String: JSONValue] {
-        [
-            "script": .string(script),
-            "level": JSONValue(level),
-            "filter": .string(filter),
-            "search": .string(search),
-        ]
+        resetPaging()
     }
 }

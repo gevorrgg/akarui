@@ -1,6 +1,7 @@
 /** Common words written in kana: when they come, how they are asked and what is accepted. */
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { ContentLibrary } from '../../engine/content/ContentLibrary.ts';
+import { DAY } from '../../engine/core/dates.ts';
 import { romajiToHiragana } from '../../engine/core/kana.ts';
 import type { Learner } from '../../engine/core/Learner.ts';
 import { completeWordProgress, type WordProgress } from '../../engine/core/learnerData.ts';
@@ -14,10 +15,26 @@ import { createLearner, loadLibrary, simulateLearner, START } from './helpers.ts
 let library: ContentLibrary;
 let learner: Learner;
 let steps: QuestionStep[];
+let originalKana: ReturnType<typeof kanaProgress>;
+
+/** A kanji session no longer silently grants the spelling prerequisites of kana-only words. */
+function learnerWhoKnowsKana(): Learner {
+  const student = createLearner({ script: 'kanji' });
+  for (const card of [...library.getKana('hiragana'), ...library.getKana('katakana')]) {
+    student.markMissingSkillsAsKnown(card.symbol, library.getSkills(card), START - DAY);
+  }
+
+  return student;
+}
+
+function kanaProgress(student: Learner) {
+  return [...library.getKana('hiragana'), ...library.getKana('katakana')].map(card => student.getProgress(card.symbol));
+}
 
 beforeAll(async () => {
   library = await loadLibrary([5]);
-  learner = createLearner();
+  learner = learnerWhoKnowsKana();
+  originalKana = structuredClone(kanaProgress(learner));
   steps = simulateLearner({ library, learner, dayCount: 25, sessionsPerDay: 2, getSuccessChance: () => 0.9 });
 });
 
@@ -37,7 +54,8 @@ describe('everyday words', () => {
     const shownCount = library.everydayWords.filter(({ text }) => learner.isWordShown(text)).length;
 
     expect(shownCount).toBeGreaterThan(10);
-    expect(shownCount).toBeLessThanOrEqual(learner.introducedSymbols.length * 0.5 + 5);
+    const kanji = learner.introducedSymbols.filter(symbol => library.get(symbol).script === 'kanji');
+    expect(shownCount).toBeLessThanOrEqual(kanji.length * 0.5 + 5);
     expect(new Set(listEverydaySteps(steps).map(({ exercise }) => exercise.id))).toEqual(new Set(['everyday-word-meaning', 'everyday-word-recall']));
   });
 
@@ -46,7 +64,7 @@ describe('everyday words', () => {
 
     expect(first.exercise.id).toBe('everyday-word-meaning');
     expect(second.question.wordText).toBe(first.question.wordText);
-    expect(learner.introducedSymbols.every(symbol => library.get(symbol).script === 'kanji')).toBe(true);
+    expect(kanaProgress(learner)).toEqual(originalKana);
   });
 
   test('accept loanwords as people type them', () => {
@@ -81,8 +99,12 @@ describe('everyday words', () => {
   });
 
   test('can be practised on their own, each shown before it is asked', () => {
-    const beginner = createLearner();
+    const beginner = learnerWhoKnowsKana();
     const shown = new ShownMaterial(library);
+    // Seed the observer with exactly the same previously learned kana as the learner.
+    for (const symbol of beginner.introducedSymbols) {
+      shown.check({ kind: 'introduction', character: library.get(symbol) });
+    }
     const onStep = (step: SessionStep) => shown.check(step);
     const profile = { exactQuestionCounts: { 'everyday-word-recall': 20 }, recallShare: 100 };
     const asked = simulateLearner({ library, learner: beginner, dayCount: 3, profile, includesExtraExercises: true, getSuccessChance: () => 0.8, onStep });
@@ -92,7 +114,16 @@ describe('everyday words', () => {
     expect(shown.violations).toEqual([]);
   });
 
-  test('stay out of kana study', () => {
+  test('require the actual kana spelling even when the learner jumps directly to kanji', () => {
+    const withoutKana = createLearner({ script: 'kanji' });
+    const profile = { exactQuestionCounts: { 'everyday-word-recall': 20 }, recallShare: 100 };
+    const asked = simulateLearner({ library, learner: withoutKana, profile, dayCount: 1, includesExtraExercises: true, getSuccessChance: () => 1 });
+
+    expect(asked).toEqual([]);
+    expect(withoutKana.shownWordTexts).toEqual([]);
+  });
+
+  test('stay out of standalone kana exercise blocks', () => {
     const kanaLearner = createLearner({ script: 'hiragana' });
     const kanaSteps = simulateLearner({ library, learner: kanaLearner, dayCount: 10, getSuccessChance: () => 0.9 });
 

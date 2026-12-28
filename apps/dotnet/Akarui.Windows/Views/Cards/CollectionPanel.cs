@@ -8,7 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Akarui.Windows.Views;
 
-/// <summary>The dictionary and personal collections in Cards, or the Difficult Cards view in Exercises.</summary>
+/// <summary>Difficult Cards within Exercises, including practice for each type of material.</summary>
 internal sealed class CollectionPanel
 {
     private readonly AppState app;
@@ -184,7 +184,7 @@ internal sealed class CollectionPanel
                     return;
                 }
 
-                await ShowWordAsync(word);
+                await new WordDetailDialog(app, navigator).ShowAsync(word);
             }
             else
             {
@@ -205,24 +205,5 @@ internal sealed class CollectionPanel
         {
             openingDetail = false;
         }
-    }
-
-    private async Task ShowWordAsync(WordPresentation word)
-    {
-        var card = WordCardView.Create(word, app);
-        if (word.Mark is { } mark)
-        {
-            card.Children.Insert(0, Ui.Centered(MarkButtons.Create(mark, app, navigator)));
-        }
-
-        var dialog = new ContentDialog
-        {
-            XamlRoot = navigator.XamlRoot,
-            RequestedTheme = Theme.ElementTheme,
-            Title = "Word",
-            Content = new ScrollViewer { Content = card, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
-            CloseButtonText = "Done",
-        }.ClosedByClickOutside().OpeningSmoothly(Theme.UsesAnimations);
-        await dialog.ShowAsync();
     }
 }

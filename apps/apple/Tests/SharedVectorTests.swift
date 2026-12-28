@@ -16,6 +16,7 @@ final class SharedVectorTests: XCTestCase {
         let database = try ProgressDatabase.open(at: TestFolder.make().appendingPathComponent("progress.sqlite"))
         let engine = try await EngineConnection.load(progress: database)
 
+        var checkedPersistedReviews = false
         for (index, exchange) in exchanges.enumerated() {
             let request = exchange["request"] ?? .null
             let requestText = String(decoding: try EngineCoding.encoder.encode(request), as: UTF8.self)
@@ -27,9 +28,18 @@ final class SharedVectorTests: XCTestCase {
             if difference != nil {
                 return
             }
-        }
 
-        XCTAssertGreaterThan(try database.allReviews().count, 50, "The scenario should have saved its reviews.")
+            // Introductory checks are intentionally not reviews. Compare the actual
+            // persisted count to each reference export rather than the question count.
+            if request["command"]?.text == "backup.export" {
+                let text = try XCTUnwrap(exchange["response"]?["result"]?["text"]?.text)
+                let backup = try XCTUnwrap(JSONComparison.parseDocument(text))
+                let reviews = try XCTUnwrap(backup["reviews"]?.arrayValue)
+                XCTAssertEqual(try database.allReviews().count, reviews.count)
+                checkedPersistedReviews = checkedPersistedReviews || !reviews.isEmpty
+            }
+        }
+        XCTAssertTrue(checkedPersistedReviews, "The scenario should exercise review persistence.")
     }
 }
 

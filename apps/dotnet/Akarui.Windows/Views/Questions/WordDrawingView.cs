@@ -10,8 +10,8 @@ using Microsoft.UI.Xaml.Media;
 namespace Akarui.Windows.Views.Questions;
 
 /// <summary>
-/// "Write it in Japanese": an English word and a sentence with a gap for it. The learner draws the
-/// word one kanji at a time; its kana already stands in place. The reading is shown on request.
+/// Write one part at a time. Practice can reveal the reading and each finished part.
+/// A word exam reveals neither until the whole answer has been submitted.
 /// </summary>
 public sealed class WordDrawingView : QuestionView
 {
@@ -19,21 +19,33 @@ public sealed class WordDrawingView : QuestionView
     private readonly StackPanel wordRow = Ui.Row(4);
     private readonly ContentControl readingArea = new() { HorizontalAlignment = HorizontalAlignment.Center };
     private readonly ContentControl padArea = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-    private readonly List<JsonElement> finishedDrawings = [];
+    private readonly WordDrawingSequence sequence;
     private bool hasSeenReading;
 
     public WordDrawingView(QuestionContext context) : base(context)
     {
         question = (WordDrawingQuestion)context.Question;
+        sequence = new WordDrawingSequence(context.Step);
         wordRow.HorizontalAlignment = HorizontalAlignment.Center;
-        readingArea.Content = Ui.TextButton("Show the reading", (_, _) => ShowReading());
+        if (sequence.OffersReading)
+        {
+            readingArea.Content = Ui.TextButton("Show the reading", (_, _) => ShowReading());
+        }
+        else
+        {
+            readingArea.Visibility = Visibility.Collapsed;
+        }
 
         Content = Ui.Column(Theme.Gap, CreateMeaning(), PromptView.Create(question.Prompt, context), wordRow, readingArea, padArea);
         ShowWord();
         Loaded += async (_, _) => await ShowNextPadAsync();
     }
 
-    private int DrawnPartCount => question.Parts.Count(part => part.IsDrawn);
+    public override void Stop()
+    {
+        sequence.Stop();
+        padArea.Visibility = Visibility.Collapsed;
+    }
 
     private TextBlock CreateMeaning()
     {
@@ -46,6 +58,11 @@ public sealed class WordDrawingView : QuestionView
 
     private void ShowReading()
     {
+        if (!sequence.OffersReading)
+        {
+            return;
+        }
+
         hasSeenReading = true;
         readingArea.Content = Ui.Japanese(question.Reading, Theme, Ui.TitleSize, Theme.Muted);
     }
@@ -62,8 +79,16 @@ public sealed class WordDrawingView : QuestionView
 
         foreach (var part in question.Parts)
         {
-            var isStillToWrite = part.IsDrawn && drawnPosition >= finishedDrawings.Count && !isWhole;
-            wordRow.Children.Add(isStillToWrite ? PromptView.BlankLetter(Theme, Ui.DisplaySize) : Ui.Japanese(part.Text, Theme, Ui.DisplaySize, color));
+            var isStillToWrite = part.IsDrawn && !isWhole && !sequence.MayRevealPart(drawnPosition);
+            FrameworkElement letter = isStillToWrite
+                ? PromptView.BlankLetter(Theme, Ui.DisplaySize)
+                : Ui.Japanese(part.Text, Theme, Ui.DisplaySize, color);
+            if (isStillToWrite && drawnPosition < sequence.Position)
+            {
+                // Dim submitted slots without giving away their correct letters.
+                letter.Opacity = 0.35;
+            }
+            wordRow.Children.Add(letter);
 
             if (part.IsDrawn)
             {
@@ -76,32 +101,30 @@ public sealed class WordDrawingView : QuestionView
 
     private async Task ShowNextPadAsync()
     {
-        var drawing = await App.Engine.SendAsync<DrawingState>("drawing.start", new { position = finishedDrawings.Count });
-
-        if (IsAnswered)
+        var position = sequence.Position;
+        var drawing = await sequence.StartPadAsync(App.Engine);
+        if (drawing is null || !sequence.IsCurrent(position))
         {
             return;
         }
 
-        var pad = new DrawingPad(App, drawing, isLocked: false, onFinished: FinishKanjiAsync);
+        var pad = new DrawingPad(App, drawing, isLocked: false, onFinished: result => FinishPartAsync(position, result),
+            deferFeedback: Context.Step.IsExam);
         // In a low window the pad would start below the edge, and drawing on it does not scroll the page.
         pad.Loaded += (_, _) => pad.StartBringIntoView();
         padArea.Content = pad;
     }
 
-    private async Task FinishKanjiAsync(JsonElement judgedDrawing)
+    private async Task FinishPartAsync(int position, JsonElement judgedDrawing)
     {
-        if (IsAnswered)
+        if (!sequence.TryFinishPart(position, judgedDrawing))
         {
             return;
         }
 
-        finishedDrawings.Add(judgedDrawing);
-        var isWordFinished = finishedDrawings.Count == DrawnPartCount;
-
-        if (isWordFinished)
+        if (sequence.IsComplete)
         {
-            await SubmitAsync(Answers.WordDrawing(finishedDrawings, hasSeenReading));
+            await SubmitAsync(Answers.WordDrawing(sequence.Parts, hasSeenReading));
 
             return;
         }

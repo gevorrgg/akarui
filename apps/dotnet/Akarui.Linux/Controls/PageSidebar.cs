@@ -9,8 +9,7 @@ public sealed class PageSidebar
     private readonly Gtk.ListBox list = Gtk.ListBox.New();
     private readonly List<(string Name, Gtk.ListBoxRow Row)> rows = [];
 
-    /// <summary>True while the window itself marks a row, so that this is not taken as a choice.</summary>
-    private bool isChoosingRowInCode;
+    private Gtk.ListBoxRow? shownRow;
 
     /// <summary>
     /// Builds the sidebar with one row for each page.
@@ -26,7 +25,17 @@ public sealed class PageSidebar
             AddRow(name, title, icon);
         }
 
-        list.OnRowSelected += (_, args) => OnRowChosen(args.Row);
+        // A folded or unfolded Adwaita sidebar moves keyboard focus through adjacent rows.
+        // Browse selection follows focus even without a click. Only an activation is navigation.
+        list.SetActivateOnSingleClick(true);
+        list.OnRowActivated += (_, args) => OnRowChosen(args.Row);
+        list.OnRowSelected += (_, args) =>
+        {
+            if (shownRow is not null && args.Row != shownRow)
+            {
+                list.SelectRow(shownRow);
+            }
+        };
         Widget = CreateSidebarWithHeader();
     }
 
@@ -45,9 +54,8 @@ public sealed class PageSidebar
             return;
         }
 
-        isChoosingRowInCode = true;
+        shownRow = row;
         list.SelectRow(row);
-        isChoosingRowInCode = false;
     }
 
     private void AddRow(string name, string title, string iconName)
@@ -71,7 +79,7 @@ public sealed class PageSidebar
 
     private void OnRowChosen(Gtk.ListBoxRow? row)
     {
-        if (isChoosingRowInCode || row is null)
+        if (row is null)
         {
             return;
         }

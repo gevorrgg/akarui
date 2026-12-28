@@ -53,6 +53,7 @@ public sealed class CharacterDialog
 
         var closed = new TaskCompletionSource();
         dialog.OnClosed += (_, _) => closed.TrySetResult();
+        dialog.CloseOnOutsideClick(navigator.Window);
         dialog.Present(navigator.Window);
         await closed.Task;
 

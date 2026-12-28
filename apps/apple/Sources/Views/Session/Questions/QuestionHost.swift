@@ -6,6 +6,7 @@ struct QuestionContext {
     let state: AppState
     let step: SessionStep
     let feedback: Feedback?
+    let session: SessionController
     let submit: (JSONValue) -> Void
 
     var isAnswered: Bool { feedback != nil }
@@ -19,6 +20,23 @@ struct QuestionContext {
     func answer(_ answer: JSONValue) {
         if !isAnswered {
             submit(answer)
+        }
+    }
+
+    /// A pad is scoped to the engine's current question, not the lifetime of its
+    /// animation. Avoid starting one for an outgoing step, or reporting an obsolete
+    /// load error after the learner has moved on to another question or a summary.
+    @MainActor
+    func openWritingPad(position: Int? = nil) async -> DrawingState? {
+        guard !Task.isCancelled, !isAnswered, session.step == step, session.feedback == nil else { return nil }
+        let request = position.map { ["position": JSONValue($0)] } ?? [:]
+        do {
+            return try await state.engine.send("drawing.start", request, as: DrawingState.self)
+        } catch {
+            if !Task.isCancelled, session.step == step, session.feedback == nil, !(error is CancellationError) {
+                state.report(error, while: "Opening the writing pad")
+            }
+            return nil
         }
     }
 
@@ -39,6 +57,7 @@ struct QuestionHost: View {
     @Environment(AppState.self) private var state
     let step: SessionStep
     let session: SessionController
+    let feedback: Feedback?
 
     var body: some View {
         if let question = step.question {
@@ -47,7 +66,7 @@ struct QuestionHost: View {
     }
 
     private var context: QuestionContext {
-        QuestionContext(state: state, step: step, feedback: session.feedback) { answer in
+        QuestionContext(state: state, step: step, feedback: feedback, session: session) { answer in
             Task { await session.answer(answer) }
         }
     }

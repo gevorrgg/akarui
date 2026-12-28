@@ -45,7 +45,9 @@ public sealed class WordDialog
         return new WordDialog(app, navigator, piece).PresentAsync();
     }
 
-    private Task PresentAsync()
+    private string? selectedWordId;
+
+    private async Task PresentAsync()
     {
         var closed = new TaskCompletionSource();
         dialog.SetContentWidth(440);
@@ -54,10 +56,15 @@ public sealed class WordDialog
         dialog.SetChild(CreateContent());
         dialog.OnClosed += (_, _) => closed.TrySetResult();
         ShowKanji();
+        dialog.CloseOnOutsideClick(navigator.Window);
         dialog.Present(navigator.Window);
         _ = LoadAsync();
 
-        return closed.Task;
+        await closed.Task;
+        if (selectedWordId is not null)
+        {
+            await new WordDetailDialog(app, navigator).OpenAsync(selectedWordId, piece.Text);
+        }
     }
 
     private Adw.ToolbarView CreateContent()
@@ -139,6 +146,11 @@ public sealed class WordDialog
             if (lookup.Mark is { } mark)
             {
                 wordMeaning.Append(MarkButtons.Create(mark, app, navigator));
+                wordMeaning.Append(Ui.TextButton("Open word card", () =>
+                {
+                    selectedWordId = mark.Id;
+                    dialog.Close();
+                }));
             }
         }
         catch (Exception)

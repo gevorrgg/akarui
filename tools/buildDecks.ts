@@ -10,15 +10,14 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { findEnglishStem } from '../engine/core/englishStem.ts';
-import { normalizeReading, withoutOkuriganaDot } from '../engine/core/kana.ts';
-import { ContentLibrary, getLevelFileName } from '../engine/content/ContentLibrary.ts';
+import { normalizeReading, toRomaji, withoutOkuriganaDot } from '../engine/core/kana.ts';
+import { ALL_LEVELS, ContentLibrary, getLevelFileName } from '../engine/content/ContentLibrary.ts';
 import { DECK_TOPICS } from '../engine/content/deckTopics.ts';
-import type { IndexFile, KanaFile, KanjiLevel, KanjiLevelFile, Lesson } from '../engine/content/types.ts';
+import type { EverydayWordsFile, IndexFile, KanaFile, KanjiLevel, KanjiLevelFile, Lesson } from '../engine/content/types.ts';
 import { createLessons } from './data/lessons.ts';
 import { createWidgetCatalog } from './data/widgetCards.ts';
 
 const CONTENT = 'public/content';
-const LEVELS: KanjiLevel[] = [5, 4, 3, 2, 1, 0];
 const LEVEL_NAMES: Record<KanjiLevel, string> = { 5: 'JLPT N5', 4: 'JLPT N4', 3: 'JLPT N3', 2: 'JLPT N2', 1: 'JLPT N1', 0: 'Advanced' };
 const LEVEL_DESCRIPTIONS: Record<KanjiLevel, string> = {
   5: 'The first kanji, for everyday basics',
@@ -36,7 +35,7 @@ function readContent(fileName: string): unknown {
 const index = readContent('index.json') as IndexFile;
 const course = new ContentLibrary(async fileName => readContent(fileName));
 // Neither pictures nor breakdowns are needed for pronunciation. They may not be built yet.
-course.addBasics(readContent('kana.json') as KanaFile, index, { words: [] }, { pictures: {} }, { breakdowns: {} });
+course.addBasics(readContent('kana.json') as KanaFile, index, readContent('kana-words.json') as EverydayWordsFile, { pictures: {} }, { breakdowns: {} });
 const meanings: Record<string, string> = {};
 const lessons: Lesson[] = [];
 const wordSpellings = new Set<string>();
@@ -49,7 +48,7 @@ function indexTerms(symbol: string, terms: string[]) {
   }
 }
 
-for (const level of LEVELS) {
+for (const level of ALL_LEVELS) {
   const levelFile = readContent(getLevelFileName(level)) as KanjiLevelFile;
   const { characters, words } = levelFile;
   words.forEach(word => wordSpellings.add(word.text));
@@ -70,7 +69,15 @@ for (const level of LEVELS) {
   }
 }
 
-index.wordSpellings = [...wordSpellings];
+// Keep examples, stroke models and level files out of the searchable vocabulary catalogue.
+const vocabulary = course.getAllWords().map(({ text, reading, otherReadings, meanings }) => {
+  const pronunciations = [reading, ...otherReadings ?? []].flatMap(sound => [normalizeReading(sound), toRomaji(sound)]);
+  return [text, reading, meanings[0], [text, ...pronunciations, ...meanings].join(' ').toLowerCase()];
+});
+index.wordSearchFile = 'word-index.json';
+writeFileSync(`${CONTENT}/${index.wordSearchFile}`, JSON.stringify(vocabulary));
+console.log('Indexed ' + vocabulary.length + ' dictionary words');
+index.wordSpellings = [...new Set([...wordSpellings, ...vocabulary.map(row => row[0])])];
 index.characterSearchFile = 'character-search.json';
 writeFileSync(`${CONTENT}/${index.characterSearchFile}`, JSON.stringify(Object.fromEntries(matchesByTerm)));
 
@@ -93,12 +100,14 @@ for (const [order, lesson] of lessons.entries()) {
 
 const library = {
   searchPrefixes: Object.fromEntries(searchPrefixes),
-  levels: LEVELS.map(level => ({ level, name: LEVEL_NAMES[level], description: LEVEL_DESCRIPTIONS[level] })),
+  levels: ALL_LEVELS.map(level => ({ level, name: LEVEL_NAMES[level], description: LEVEL_DESCRIPTIONS[level] })),
   topics: DECK_TOPICS.map(({ id, description, related }) => ({ id, description, related })),
   lessons,
   meanings,
 };
 
+// The Lessons header needs the boundaries, not the names, search terms and glosses.
+index.kanjiLessonSizes = lessons.map(lesson => [...lesson.symbols].length);
 writeFileSync(`${CONTENT}/decks.json`, JSON.stringify(library));
 writeFileSync(`${CONTENT}/widget-cards.json`, JSON.stringify(createWidgetCatalog(course, library.levels)));
 writeFileSync(`${CONTENT}/index.json`, JSON.stringify(index));

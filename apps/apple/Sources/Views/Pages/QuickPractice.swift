@@ -14,7 +14,7 @@ struct QuickPracticeGrid: View {
 
 /// Measure every label at its final width before laying out the buttons. Unlike a lazy
 /// grid, this also gives the second row the height needed by a long name in the first.
-private struct PracticeGridLayout: Layout {
+struct PracticeGridLayout: Layout {
     let columns: Int
     private let gap: CGFloat = 12
     private var columnGaps: CGFloat { CGFloat(columns - 1) * gap }
@@ -49,33 +49,14 @@ private struct PracticeGridLayout: Layout {
 
 private struct PracticeButton: View {
     @Environment(Navigator.self) private var navigator
-    @Environment(\.akarui) private var akarui
-    @State private var hovered = false
-    @ScaledMetric private var minimumHeight: CGFloat = 68
-    @ScaledMetric private var iconSize: CGFloat = 24
     let pin: PracticePin
 
     var body: some View {
         Button {
             navigator.startSession(focus: SessionFocus(quickId: pin.id))
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: pin.icon).font(.title3)
-                    .foregroundStyle(akarui.colors.accent)
-                    .frame(width: iconSize, height: iconSize)
-                    .accessibilityHidden(true)
-                Text(pin.name)
-                    .font(.body.weight(.medium))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: minimumHeight, maxHeight: .infinity, alignment: .leading)
-            .background(akarui.colors.surfaceTinted(by: hovered ? 0.08 : 0), in: RoundedRectangle(cornerRadius: Radius.card))
-            .contentShape(RoundedRectangle(cornerRadius: Radius.card))
+            PracticeTile(pin: pin)
         }
-        .onHover { hovered = $0 }
         .buttonStyle(PracticePress())
         .iPadPointerHighlight(radius: Radius.card)
         .disabled(!pin.available)
@@ -83,7 +64,60 @@ private struct PracticeButton: View {
     }
 }
 
-private struct PracticePress: ButtonStyle {
+/// Share the visual tile, not its activation: no session can start from the editor.
+struct PracticeTile: View {
+    @Environment(\.akarui) private var akarui
+    @State private var hovered = false
+    @ScaledMetric private var minimumHeight: CGFloat = 68
+    @ScaledMetric private var iconSize: CGFloat = 24
+    let pin: PracticePin
+    var editable = false
+    var highlighted = false
+    static let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var compact: Bool { sizeClass == .compact }
+    #else
+    private let compact = false
+    #endif
+
+    var body: some View {
+        HStack(spacing: compact ? 6 : 10) {
+            Image(systemName: pin.icon).font(.title3)
+                .foregroundStyle(akarui.colors.accent)
+                .frame(width: compact ? iconSize * 0.8 : iconSize, height: iconSize)
+                .accessibilityHidden(true)
+            Text(pin.name)
+                .font((compact ? Font.subheadline : Font.body).weight(.medium))
+                .minimumScaleFactor(0.88)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            if editable {
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, compact ? 10 : 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: minimumHeight, maxHeight: .infinity, alignment: .leading)
+        .background(akarui.colors.surfaceTinted(by: hovered ? 0.08 : 0), in: Self.shape)
+        .overlay {
+            if highlighted {
+                Self.shape.strokeBorder(akarui.colors.controlTint, lineWidth: 2)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .contentShape(Self.shape)
+        .onHover { hovered = $0 }
+    }
+}
+
+struct PracticePress: ButtonStyle {
     @Environment(\.akarui) private var akarui
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled

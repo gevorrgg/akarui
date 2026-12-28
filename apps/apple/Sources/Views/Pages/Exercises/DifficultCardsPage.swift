@@ -46,7 +46,9 @@ struct DifficultCardsPage: View {
         .akaruiForm()
         .toolbarHaze()
         .pageTitle("Difficult cards")
-        .sheet(item: $selected) { DictionaryWordSheet(id: $0.id) }
+        .navigationDestination(item: $selected) { entry in
+            DictionaryWordPage(id: entry.id) { symbol in navigator.open(character: symbol) }
+        }
         .task(id: "\(kind.rawValue)|\(state.progressVersion)|\(state.marks.revision)") {
             await state.attempt("Opening difficult cards") {
                 if kind == .character {

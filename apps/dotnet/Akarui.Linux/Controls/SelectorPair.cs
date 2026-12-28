@@ -8,6 +8,9 @@ public sealed class SelectorPair
     public Gtk.Box Row { get; } = Ui.Row(Gap);
     public Gtk.Box Widget { get; }
 
+    /// <summary>Allow either group to compact independently before deciding whether to wrap.</summary>
+    public Action<int>? FitGroups { get; set; }
+
     public SelectorPair()
     {
         Row.SetHalign(Gtk.Align.Center);
@@ -30,6 +33,7 @@ public sealed class SelectorPair
 
     public void Fit()
     {
+        FitGroups?.Invoke(width.GetWidth());
         var first = Row.GetFirstChild();
         var second = first?.GetNextSibling();
         var wraps = first is not null && second is not null && second.GetVisible() &&

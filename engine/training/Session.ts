@@ -9,6 +9,8 @@ import { createAnswerRecord } from './answerReviews.ts';
 import { CardsToShow, type CardStep } from './CardsToShow.ts';
 import { ExerciseSelection } from './ExerciseSelection.ts';
 import { createIntroductionCheck } from './introductionQuestions.ts';
+import { asPracticeWord } from './practiceWords.ts';
+import { WordIntroductionRound } from './WordIntroductionRound.ts';
 import { IntroductionRound, type IntroductionStage } from './IntroductionRound.ts';
 import { chooseNewMaterial, type NewMaterial } from './NewMaterial.ts';
 import { remainingIntroductions } from './progress.ts';
@@ -68,6 +70,7 @@ export class Session {
   private readonly retryLimit: number;
   private readonly cards: CardsToShow;
   private readonly introductions: IntroductionRound;
+  private wordRound?: WordIntroductionRound;
   /** A guide can be omitted later in this session. This is not a saved review or proof of recall. */
   private readonly writtenIndependently = new Set<string>();
   /** Chosen already, but waiting until the cards it needs have been shown. */
@@ -100,7 +103,7 @@ export class Session {
     this.picker = new QuestionPicker(options, this.scope, this.agenda, questionCount);
 
     const { scope, selection, agenda, picker } = this;
-    const newMaterial = chooseNewMaterial({ library, learner, scope, selection, agenda, questionCount, now: this.now });
+    const newMaterial = chooseNewMaterial({ library, learner, characterTurn: options.characterTurn, scope, selection, agenda, questionCount, now: this.now });
     this.newMaterial = newMaterial;
     const { favorsLiked } = learner.settings.exercises;
     this.blocks = planSession({ profile, scope, selection, agenda, picker, newMaterial, random, favorsLiked, questionCount });
@@ -124,8 +127,12 @@ export class Session {
   /** Cards and checks are visible work, but not part of the graded question budget. */
   get pendingIntroductions(): number {
     const futureBlocks = this.blocks.slice(this.blockIndex + 1);
-    const wordCards = sum(futureBlocks.map(block => block.newWords.length + block.newEverydayWords.length));
-    return this.cards.unconfirmed.length + this.introductions.pendingChecks + wordCards;
+    const wordCards = sum(futureBlocks.map(block => {
+      const count = block.newWords.length + block.newEverydayWords.length;
+      return count * 2 + (count > 1 ? 1 : 0);
+    }));
+    const unconfirmed = this.cards.unconfirmed.filter(card => !this.wordRound || card.kind !== 'word-introduction');
+    return unconfirmed.length + this.introductions.pendingChecks + wordCards + (this.wordRound?.pending ?? 0);
   }
 
   /** The kinds of exercise in this session, easiest first. */
@@ -162,9 +169,12 @@ export class Session {
       return introduction;
     }
 
+    const vocabulary = this.wordRound?.next(this.cards);
+    if (vocabulary) return vocabulary;
+    this.wordRound = undefined;
     const step = this.cards.showNext() ?? this.takeWaitingQuestion() ?? this.chooseNextStep();
 
-    return step.kind === 'question' ? this.showUnlearnedCardsFirst(step) : step;
+    return step.kind === 'question' && !step.introductionCheck ? this.showUnlearnedCardsFirst(step) : step;
   }
 
   private chooseNextStep(): SessionStep {
@@ -214,7 +224,7 @@ export class Session {
     while (this.remainingInBlock > 0 || this.blockIndex < this.blocks.length - 1) {
       if (this.remainingInBlock === 0) {
         this.startNextBlock();
-        const card = this.cards.showNext();
+        const card = this.wordRound?.next(this.cards) ?? this.cards.showNext();
 
         if (card) {
           return card;
@@ -239,7 +249,12 @@ export class Session {
     this.blockIndex += 1;
     const block = this.blocks[this.blockIndex];
     this.remainingInBlock += block.questionCount;
-    this.cards.addNew([], [...block.newWords, ...block.newEverydayWords]);
+    const vocabulary = [...block.newWords, ...block.newEverydayWords];
+    if (vocabulary.length) {
+      const { library, learner } = this.options;
+      const targets = vocabulary.flatMap(word => asPracticeWord(library, learner, word, true) ?? []);
+      this.wordRound = new WordIntroductionRound(this.options, targets);
+    }
   }
 
   /** The block has nothing more to ask, so the next one gets its questions. After the last one, extra practice does. */
@@ -382,6 +397,7 @@ export class Session {
 
   recordAnswer(step: QuestionStep, evaluation: Evaluation, rating: Rating, milliseconds: number, hasGivenUp = false): void {
     if (step.introductionCheck) {
+      if (this.wordRound) return this.wordRound.record(step, evaluation, hasGivenUp);
       if (step.introductionCheck === 'independent' && !hasGivenUp && rating !== 'again') {
         this.writtenIndependently.add(step.question.symbol);
       }
@@ -425,6 +441,7 @@ export class Session {
   }
 
   markWordAsKnown(word: Word): void {
+    this.wordRound?.skip();
     this.options.learner.markWordAsKnown(word.text, this.now);
     this.agenda.refresh([], word.text);
   }

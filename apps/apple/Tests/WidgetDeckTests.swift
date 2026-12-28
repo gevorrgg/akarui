@@ -48,6 +48,25 @@ final class WidgetDeckTests: XCTestCase {
         XCTAssertNil(try fixture.card(source: "difficult").symbol)
     }
 
+    func testOnlyExposedCharacterAnswersCarryAttestedReadingGroups() throws {
+        let fixture = try makeFixture()
+        try fixture.publish(["山", "日", "校"])
+        let hidden = try fixture.card()
+        XCTAssertTrue(hidden.on.isEmpty && hidden.kun.isEmpty)
+        let first = try fixture.card(.toggle)
+        XCTAssertEqual(first.on, ["サン"])
+        XCTAssertEqual(first.kun, ["やま"])
+        XCTAssertTrue(try fixture.card(.next).on.isEmpty)
+        XCTAssertEqual(try fixture.card(.toggle).on, ["ニチ", "ジツ"])
+        XCTAssertTrue(try fixture.card(.next).kun.isEmpty)
+        XCTAssertTrue(try fixture.card(.toggle).kun.isEmpty)
+        let old = try JSONDecoder().decode(WidgetCatalogue.Answer.self,
+            from: Data(#"{"reading":"やま","meaning":"mountain"}"#.utf8))
+        XCTAssertEqual(old.reading, "やま")
+        XCTAssertNil(old.on)
+        XCTAssertNil(old.kun)
+    }
+
     func testWordDecksKeepWholeWordsAndNeverFallBackToSameSpellingCharacters() throws {
         let fixture = try makeFixture()
         let saved = WidgetDeckSource(id: "saved-words", name: "Saved Words", symbols: ["美しい", "水"], words: true)
@@ -64,7 +83,9 @@ final class WidgetDeckTests: XCTestCase {
         XCTAssertEqual(try fixture.card(.toggle, source: saved.id).reading, "うつくしい")
         XCTAssertEqual(try fixture.card(.next, source: saved.id).symbol, "水")
         XCTAssertFalse(try fixture.card(source: saved.id).revealed)
-        XCTAssertEqual(try fixture.card(instance: "second", source: difficult.id, revealed: true).reading, "みず")
+        let singleKanjiWord = try fixture.card(instance: "second", source: difficult.id, revealed: true)
+        XCTAssertEqual(singleKanjiWord.reading, "みず")
+        XCTAssertTrue(singleKanjiWord.on.isEmpty && singleKanjiWord.kun.isEmpty)
         XCTAssertEqual(try fixture.card(source: saved.id).index, 1)
         let incomplete = WidgetDeckSnapshot(version: 1, sources: [saved])
         XCTAssertTrue(try fixture.store.publish(incomplete))
@@ -219,6 +240,31 @@ final class WidgetDeckTests: XCTestCase {
         XCTAssertEqual(try fixture.card().symbol, "水")
         publisher.update(recheckStorage: true) { snapshot }
         XCTAssertEqual(reloads, 2)
+    }
+
+    func testPersonalVocabularyAndBookmarksRefreshTheWidgetWithoutStudying() async throws {
+        let fixture = try makeFixture()
+        let database = try ProgressDatabase.open(at: fixture.folder.appendingPathComponent("progress.sqlite"))
+        let publisher = WidgetDeckPublisher(store: fixture.store, notify: {})
+        let engine = try await EngineConnection.start(progress: database, hasAudio: false, widgetPublisher: publisher)
+        let created = try await engine.send("deck.create", [
+            "script": "words", "name": "My words", "wordIds": ["word:美しい", "word:ありがとう"]
+        ], as: DeckDetail.self)
+        let source = "lesson:" + created.id
+        let word = try fixture.card(source: source)
+        XCTAssertEqual(word.symbol, "美しい")
+        XCTAssertEqual(try fixture.card(.toggle, source: source).reading, "うつくしい")
+        XCTAssertEqual(try fixture.card(.next, source: source).symbol, "ありがとう")
+        for field in ["difficult", "saved"] {
+            _ = try await engine.send("marks.set", ["id": "word:美しい", "field": .string(field), "value": true])
+            XCTAssertEqual(try fixture.card(instance: field, source: field + "-words").symbol, "美しい")
+        }
+        _ = try await engine.send("marks.set", ["id": "word:美しい", "field": "difficult", "value": false])
+        XCTAssertNil(try fixture.card(instance: "difficult", source: "difficult-words").symbol)
+        XCTAssertEqual(try fixture.card(instance: "saved", source: "saved-words").symbol, "美しい")
+        XCTAssertEqual(try fixture.card(source: source).symbol, "ありがとう")
+        XCTAssertTrue(try database.allWordTexts().isEmpty)
+        XCTAssertTrue(try database.allReviews().isEmpty)
     }
 
     func testCommittedEngineChangesReachTheWidgetButBrowsingNeverWritesBack() async throws {

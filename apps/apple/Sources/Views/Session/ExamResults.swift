@@ -3,6 +3,7 @@ import SwiftUI
 /// Assessment results are separate from study. Only the explicit practice action begins teaching.
 struct ExamResults: View {
     @Environment(Navigator.self) private var navigator
+    @State private var selectedWord: String?
     let exam: ExamRecord
     let duration: String
 
@@ -25,9 +26,14 @@ struct ExamResults: View {
                 LazyVStack(spacing: 8) {
                     ForEach(exam.mistakes.indices, id: \.self) { index in
                         let miss = exam.mistakes[index]
-                        Button { navigator.open(character: miss.symbol) } label: {
+                        Button {
+                            if let wordId = miss.wordId { selectedWord = wordId }
+                            else { navigator.open(character: miss.symbol) }
+                        } label: {
                             HStack(spacing: 14) {
                                 JapaneseText(miss.symbol, size: 32)
+                                    .frame(maxWidth: 120)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("Correct: " + miss.correct)
                                     Text("Your answer: " + miss.answer).foregroundStyle(.secondary)
@@ -40,6 +46,10 @@ struct ExamResults: View {
                     }
                 }
             }
-        }.frame(maxWidth: 410)
+        }
+        .frame(maxWidth: 410)
+        .sheet(item: $selectedWord.asIdentifiable) { word in
+            DictionaryWordSheet(id: word.value, allowsPractice: false)
+        }
     }
 }

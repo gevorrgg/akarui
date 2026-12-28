@@ -40,6 +40,13 @@ public sealed class MarkTests
         await buttons.ToggleSavedAsync();
         Assert.Equal(initial, buttons.Displayed);
         Assert.Same(answer, session.Feedback);
+
+        var sameTarget = initial with { Difficult = true, Saved = true };
+        buttons.ApplyReview(sameTarget);
+        buttons.ApplyReview(sameTarget with { Id = "word:美しい", Saved = false });
+        Assert.Equal(sameTarget, buttons.Displayed);
+        buttons.ApplyReview(sameTarget with { Difficult = false });
+        Assert.Equal(initial with { Saved = true }, buttons.Displayed);
     }
 
     [Fact]

@@ -9,6 +9,12 @@ Every native app loads the same engine bundle, `engine-dist/akarui-engine.js`, a
     npm ci
     npm run engine
 
+When changing lesson data, run `npm run decks` **before** bundling the engine. It
+also rebuilds the [offline topic catalogue](WORD-TOPICS.md), review report and
+the widget answer table. Run `npm run vectors` after protocol changes. Ship the
+word-topic attribution file with the app content; only the compact character
+answers need to be copied to a WidgetKit target.
+
 The two natural voices and the reading library are content packs, not kept in git. Download them once
 (about 190 MB; each file is checked against its SHA-256):
 

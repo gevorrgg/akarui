@@ -19,7 +19,7 @@ struct PracticePin: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-struct PracticeMenu: Decodable, Sendable {
+struct PracticeMenu: Codable, Hashable, Sendable {
     let choices: [PracticePin]
     let pinned: [PracticePin]
     let defaults: [PracticePin]
@@ -53,6 +53,7 @@ struct ExamRecord: Codable, Sendable, Hashable {
         let scoreText: String
     }
     struct Mistake: Codable, Sendable, Hashable {
+        var wordId: String? = nil
         let symbol: String
         let answer: String
         let correct: String

@@ -24,7 +24,23 @@ public sealed record WordPresentation(
     IReadOnlyList<FuriganaSegment> Segments,
     ExampleSentence? Example,
     IReadOnlyList<WordCharacter>? Kanji = null,
-    MarkState? Mark = null);
+    MarkState? Mark = null,
+    IReadOnlyList<WordSkill>? Skills = null,
+    IReadOnlyList<string>? Meanings = null,
+    double? Strength = null,
+    bool IsIntroduced = false)
+{
+    /// <summary>Keep unbroken kana words within a narrow native dialog, including the reading.</summary>
+    public double DisplaySize(double maximum)
+    {
+        var length = Math.Max(Text.EnumerateRunes().Count(), Reading.EnumerateRunes().Count() / 2);
+        return Math.Clamp(265d / Math.Max(1, length), 15, maximum);
+    }
+
+    public string AllMeanings => Meanings is { Count: > 0 } ? string.Join(", ", Meanings) : Meaning;
+}
+
+public sealed record WordSkill(string Name, string State);
 
 public sealed record WordCharacter(string Symbol, string Meaning);
 
@@ -127,9 +143,14 @@ public sealed record HomeState(
     string GoalText = "",
     double GoalProgress = 0,
     string StreakText = "",
-    IReadOnlyList<Practice>? QuickPractice = null)
+    IReadOnlyList<Practice>? QuickPractice = null,
+    string? NextWordId = null,
+    PracticeLibrary? QuickPracticeLibrary = null)
 {
     public string StartLabel => HasStarted ? "Continue Learning" : "Start Learning";
+
+    public double HeroSize(double maximum) =>
+        Math.Clamp(260d / Math.Max(1, NextSymbol.EnumerateRunes().Count()), 22, maximum);
 }
 
 // One character
@@ -190,14 +211,22 @@ public sealed record BrowseState(
     int? TotalCount = null,
     // Kanji and global search results keep the ordinary, free-flowing grid.
     IReadOnlyList<BrowseKanaRow>? KanaRows = null,
-    string LastExamText = "")
+    string LastExamText = "",
+    bool SavedOnly = false,
+    int? MatchedCount = null,
+    string EmptyText = "",
+    IReadOnlyList<CollectionEntry>? Entries = null)
 {
-    /// <summary>Cards and Lessons use the same script picker, independent of the study plan.</summary>
+    public bool IsWords => Script == "words";
+    public int ResultCount => MatchedCount ?? Tiles.Count;
+
+    /// <summary>Cards categories, also the supported material types for creating new lessons.</summary>
     public static IReadOnlyList<Choice> ScriptChoices { get; } =
     [
         new(AkaruiJson.ToElement("kanji"), "Kanji"),
         new(AkaruiJson.ToElement("hiragana"), "Hiragana"),
         new(AkaruiJson.ToElement("katakana"), "Katakana"),
+        new(AkaruiJson.ToElement("words"), "Words"),
     ];
 }
 

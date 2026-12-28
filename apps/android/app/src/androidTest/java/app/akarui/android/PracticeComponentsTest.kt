@@ -119,6 +119,7 @@ class PracticeComponentsTest {
             override fun finishSession() = error("Unexpected navigation")
             override fun openSessionSettings() = error("Unexpected navigation")
             override fun openReader(uid: String) = error("Unexpected navigation")
+            override fun openWord(id: String) = error("Unexpected navigation")
             override fun openCharacter(symbol: String) = error("Unexpected navigation")
             override fun startSession(onlySymbols: List<String>?, focus: SessionFocus?) { launched = focus }
         }

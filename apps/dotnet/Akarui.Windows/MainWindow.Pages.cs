@@ -15,6 +15,7 @@ public sealed partial class MainWindow
     private void OnNavigationChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         var page = args.IsSettingsSelected ? "settings" : (string)((NavigationViewItem)args.SelectedItem).Tag;
+        if (page == currentPage && currentView is not null and not SessionView) return;
         ShowPage(page);
     }
 
@@ -69,6 +70,8 @@ public sealed partial class MainWindow
         }
         catch (Exception error)
         {
+            // A superseded page must not present a dialog over the new destination.
+            if (requestNumber != viewRequestNumber) return;
             await ShowErrorAsync("Something went wrong", error);
 
             return;

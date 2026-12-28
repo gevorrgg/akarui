@@ -1,0 +1,370 @@
+# Stable section number / My Path topic / heading.
+# Each following line names a narrower semantic family: NINJAL field(s), then a lesson title.
+# Named instead of numeric fields are explicit dictionary choices in editorial.ts.
+
+126 food Fruits
+orchard Familiar fruits
+citrus Citrus fruits
+
+127 food Vegetables
+vegetable Fresh produce
+bean Beans and pulses
+
+128 food Cooking
+3842 Cooking methods
+kitchen In the kitchen
+4520 Tableware
+4330 Seasoning and spreads
+spices Herbs and spices
+
+129 food Eating out
+restaurant Restaurant vocabulary
+3331 Mealtimes
+4310 Prepared dishes
+4320,4321,4322 Rice and staples
+4323 Meat and seafood
+4300 Food and provisions
+4340 Sweets
+4350 Drinks
+
+130 food Taste and texture
+flavour Flavours
+texture Textures
+5040 Smell and fragrance
+
+131 transportation Directions
+compass Compass directions
+1740 Left, right and orientation
+1741 Up and down
+1742 Centres and edges
+1780 Nearby and alongside
+
+132 transportation Tickets and transport
+ticket Buying tickets
+3830 Transport services
+4650 Vehicles on land
+transfer Changing trains
+
+133 transportation Hotels and visits
+hotel Somewhere to stay
+3371 Trips and outings
+1527 Coming and going
+3520 Visitors and receptions
+
+134 transportation Airports
+airport Taking a flight
+aircraft Aircraft and crew
+
+135 transportation Journeys
+1520 Routes and progress
+1521 Arrivals and departures
+1526 Moving ahead and turning back
+1523 Going around
+1524 Crossing and passing
+4660 Boats and ships
+
+136 places Finding your way
+where Locating things
+1700 Places and positions
+1720 Ranges and areas
+1721 Boundaries
+1750 Sides and surfaces
+1770,1771 Inside and outside
+1830 Openings
+
+137 places Cities and regions
+2540,2520 Towns and countryside
+2550 Territories
+2590 Place names
+4710 Streets and bridges
+4720 Public works
+4700 Land use
+
+138 places Places in town
+2630 Temples and schools
+2640 Offices and public places
+2650 Shops and public buildings
+2660 Public facilities
+
+139 places Housing
+4400 Homes
+4410 Buildings
+4420 Gates and fences
+4430 Rooms and corridors
+4440 Parts of a building
+
+140 places Furnishing a home
+furniture Furnishings and storage
+4460 Doors and floor coverings
+4470 Furniture
+4270 Bedding
+4541 Household goods
+3333 Where we live
+
+141 culture Clothes and fabrics
+style Fashion and style
+4200 Fibres and textiles
+4201 Fabrics
+4210 Clothes
+4220,4230,4240 Layers and details
+4250,4251,4280 Accessories
+4260,4261 Footwear and rainwear
+3332 Wearing clothes
+3840 Sewing
+3841 Laundry and dyeing
+
+142 people Family life
+2100,2510 Family and household
+2110 Partners and spouses
+3350 Marriage
+2120 Parents and ancestors
+2130 Children and descendants
+2140 Siblings
+2150 Relatives
+
+143 people Friends and neighbours
+2200 Companions and rivals
+2210 Friends and acquaintances
+2220 Hosts and guests
+3500 Social contact
+3522 Introductions
+
+144 people Talking about people
+2010,2020 Personal pronouns
+2040 People and identities
+2050 Young and old
+1622 Stages of life
+2340 People in different roles
+
+145 people Identity and belonging
+2300,2301 Citizens and residents
+2530 Nations and states
+2600 Society and community
+3401 Rights and authority
+3410 Personal status
+
+146 people Roles and relationships
+2440 Rank and relationships
+2450 People and roles
+3400 Responsibilities
+3422 Conduct and manners
+
+147 work Occupations
+2400 Members and staff
+artists Artists and musicians
+writers Writers and journalists
+teaching Teachers and researchers
+medical Healthcare professionals
+acting Acting and dance
+clergy Religious professions
+2411 Officials and office staff
+2412,2413,2415,2416 Trades and livelihoods
+2417,2418 Public and personal services
+2430 People in charge
+
+148 work Careers
+3311 Starting and leaving a job
+3320 Work and time off
+3630 Personnel and appointments
+3620 Management
+3800 Office work
+
+149 work Meetings and plans
+3510,3511 Meetings and attendance
+3133 Discussions
+3084 Plans and proposals
+3530 Commitments
+3531 Negotiation
+3532 Agreement and disagreement
+3540 Working together
+
+150 business Shops and markets
+market At the market
+merchandise Goods for sale
+gifts Gifts and souvenirs
+3761 Buying and selling
+3760 Trade
+3711,3801 Supply and production
+4040 Money and securities
+
+151 business Money and prices
+3721 Funds and assets
+3720 Taxes
+3730 Prices and costs
+3740 Pay and fees
+3750 Gains and losses
+3790 Poverty and wealth
+
+152 business Finance
+3710 Markets and accounts
+3780 Lending and borrowing
+3700 Acquiring things
+3701 Ownership
+3770 Giving and receiving
+
+153 work Farming and industry
+fertilizers Fertilizers and compost
+3810 Farming and forestry
+3811 Livestock, fishing and mining
+3820 Manufacturing
+3822 Construction
+3823 Architecture
+
+154 education School life
+exams Taking exams
+schoolterms Pupils and students
+3321 Studies and qualifications
+3640 Teaching and training
+3050 Learning and remembering
+3074 Academic subjects
+
+155 education Research and discovery
+3065 Research and investigation
+3064 Measuring and calculating
+3060 Knowledge
+3068 Accuracy and detail
+3075 Theories and schools of thought
+
+156 education Ideas and evidence
+3061 Thoughts and opinions
+3062 Attention and awareness
+3063 Comparing and choosing
+3066 Judgement and evaluation
+3067 Making decisions
+3070 Meaning and questions
+3071 Reasoning and mistakes
+
+157 education Language
+3101,3105 Languages and translation
+3110,3112 Grammar and pronunciation
+3113 Writing systems
+3102 Names and labels
+3103 Ways of expressing ideas
+3104 Describing things
+
+158 education Reading and writing
+3150,3151 Reading and writing
+3154 Pieces of writing
+3155 Documents
+3160 Books and publications
+3161 Lists and programmes
+4530 Stationery
+4590 Cards and notebooks
+3821 Printing
+
+159 education Signs and information
+3114,3115 Symbols and charts
+3121 Signals
+4580 Signs and emblems
+3091 Looking and noticing
+3092 Showing and displaying
+
+160 technology Computers and communication
+computer Digital devices
+network Sending messages
+3122 Correspondence
+3123 Delivering news
+
+161 technology Equipment
+4600 Lights and lamps
+4610 Lenses and cameras
+4620 Electrical appliances
+4630,4640 Machines and instruments
+3850 Equipment and repairs
+3852 Operating equipment
+
+162 technology Tools and materials
+handtools Hand tools
+4540 Tools for outdoor work
+4550 Blades and cutting tools
+4110 Paper
+4120 Wood, metal and stone
+4130 Solid fuels
+oils Oils and lubricants
+4150,4151,4152,4153 Hardware and fittings
+4160,4161 Cords and nets
+3860 Making and processing
+
+163 places Packing and storage
+4510,4511 Containers and lids
+4512,4513 Tins and boxes
+4514,4515,4030 Bags and packages
+
+164 culture Conversation
+3100 Speaking
+3131 Conversations
+3132 Questions and answers
+3135 Criticism and excuses
+3136,3141 Reports and explanations
+3140 Announcements
+3142 Reputation
+
+165 culture Art and literature
+3200 Creating and composing
+3210 Literature and poetry
+3220 Visual arts
+sculpture Portraits and sculpture
+valuables Treasures and antiques
+
+166 culture Music and performance
+musicians Making music
+3230 Music
+4560 Musical instruments
+3240 Theatre and film
+3832 Publishing and broadcasting
+3833 Performances
+
+167 culture Customs and celebrations
+3300 Culture and history
+3360 Ceremonies and festivals
+3082,3080 Rules and traditions
+
+168 legend Beliefs and traditions
+2030 Gods and spirits
+3047 Faith and worship
+3046 Ethics and values
+
+169 culture Leisure and sport
+sumo Sumo
+toys Toys and games
+3370 Recreation and hobbies
+3374 Games and sports
+3542,3570 Competition and results
+
+170 body Everyday wellbeing
+3330 Everyday life
+3003 Hunger, fatigue and sleep
+3334 Looking after yourself
+3650 Help and rescue
+3541 Service to others
+
+171 body The human body
+5600 Body and build
+5601 Head and face
+5602 Chest and back
+5603 Arms and legs
+5604 Muscles, nerves and organs
+5605 Skin and hair
+5606 Bones and teeth
+5607 Body fluids
+
+172 body Medicine
+3831 Medical care
+4360 Medicines
+5710 Bodily functions
+5720 Injuries
+5721 Illness and symptoms
+
+173 body Life and ageing
+5700,5701 Birth and growth
+5702 Death and loss
+3310 Life and fortune
+
+174 body Movement and gestures
+3391 Posture
+3392 Hand and foot movements
+1522 Walking, running and flying
+1525 Leading, following and escaping
+1510 Motion and vibration
+1511 Swaying and shaking
+1513 Stability and balance

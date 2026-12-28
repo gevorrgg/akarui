@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The window's content, from start to finish:
-/// - a calm opening message until the engine is ready;
+/// - the system launch artwork on mobile, or a status message on Mac, until the first page is ready;
 /// - then the pages under the system's tab bar or sidebar (Liquid Glass where the system has it;
 ///   the pages themselves stay flat);
 /// - and a study session sliding over everything while one runs.
@@ -10,6 +10,10 @@ import SwiftUI
 /// app goes to the background.
 struct RootView: View {
     @Environment(AppState.self) private var state
+    #if os(iOS)
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #endif
     /// Not the environment's colour scheme: that follows the theme the app chose, so after Light or
     /// Dark, Like my device kept the app in it until something else changed.
     @State private var device = DeviceColorScheme()
@@ -17,19 +21,39 @@ struct RootView: View {
 
     var body: some View {
         Group {
+            #if os(iOS)
+            ZStack {
+                if case .failed = state.startup {
+                    OpeningMessage(startup: state.startup)
+                } else if state.startup == .ready, let appearance = state.appearance {
+                    application(appearance)
+                        .transition(.identity)
+                }
+                if state.startup == .opening {
+                    MobileLaunchScreen()
+                        .ignoresSafeArea()
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                        .zIndex(1)
+                }
+            }
+            .animation(reduceMotion ? nil : state.appearance?.animation(.easeOut(duration: 0.16)), value: state.startup)
+            #else
             if let appearance = state.appearance {
-                AppShell()
-                    .environment(\.akarui, appearance)
-                    .preferredColorScheme(appearance.colorScheme)
-                    .tint(appearance.colors.controlTint)
-                    .animation(appearance.animation(.easeInOut(duration: 0.32)), value: appearance)
+                application(appearance)
             } else {
                 OpeningMessage(startup: state.startup)
             }
+            #endif
         }
         .task {
             device.startFollowing()
+            #if os(iOS)
+            await state.start(deviceColorScheme: device.colorScheme, initialPage: navigator.page)
+            guard state.startup == .ready else { return }
+            #else
             await state.start(deviceColorScheme: device.colorScheme)
+            #endif
             await state.syncInBackground()
         }
         .onChange(of: device.colorScheme) { _, colorScheme in
@@ -39,6 +63,14 @@ struct RootView: View {
             if phase == .active && state.startup == .ready { state.engine.refreshWidgetDecks() }
             syncWhenGoingToBackground(phase)
         }
+    }
+
+    private func application(_ appearance: AkaruiAppearance) -> some View {
+        AppShell()
+            .environment(\.akarui, appearance)
+            .preferredColorScheme(appearance.colorScheme)
+            .tint(appearance.colors.controlTint)
+            .animation(appearance.animation(.easeInOut(duration: 0.32)), value: appearance)
     }
 
     /// Progress is written to the sync folder when the app goes to the background.
@@ -79,6 +111,9 @@ private struct AppShell: View {
         .onChange(of: isStudying) { _, isStudying in
             if !isStudying {
                 Task {
+                    // A successful review can retire a difficult flag without a manual tap.
+                    await state.marks.finishWriting()
+                    state.marks.invalidate()
                     await state.attempt("Refreshing the study plan") { try await state.reloadAfterProgressChange() }
                 }
             }

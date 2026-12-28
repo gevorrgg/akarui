@@ -8,22 +8,23 @@ import { listReadingsOfLoneKanji } from '../exercises/readings.ts';
 import { meaningsOverlap } from '../questions/meanings.ts';
 import type { AnswerOption, Prompt, Question } from '../questions/types.ts';
 import { isHeldInMemory } from './learningPlan.ts';
-import type { PracticeWord, WordSkill } from './practiceWords.ts';
+import { isStandaloneKanji, type PracticeWord, type WordSkill } from './practiceWords.ts';
 import type { QuestionStep } from './Session.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
 
-export type WordMode = 'meaning' | 'word' | 'reading' | 'type' | 'hear-meaning' | 'hear-word' | 'dictation' | 'pair' | 'restore' | 'write';
+export type WordMode = 'meaning' | 'word' | 'reading' | 'type' | 'hear-meaning' | 'hear-word' | 'dictation' | 'pair' | 'restore' | 'write' | 'recall' | 'type-meaning';
 
 const EXERCISE_IDS: Record<WordMode, string> = {
   meaning: 'word-meaning', word: 'everyday-word-meaning', reading: 'compound-reading', type: 'type-word',
   'hear-meaning': 'listen-meaning', 'hear-word': 'listen-kana-word', dictation: 'listen-type',
-  pair: 'match-pairs', restore: 'build-word', write: 'write-in-japanese',
+  'type-meaning': 'type-meaning', recall: 'type-word', pair: 'match-pairs', restore: 'build-word', write: 'write-in-japanese',
 };
 
 export const MODES: Record<WordSkill, WordMode[]> = {
-  meaning: ['meaning', 'word', 'pair', 'restore'],
+  meaning: ['meaning', 'word', 'pair', 'restore', 'type-meaning'],
   reading: ['reading', 'type'],
   listening: ['hear-meaning', 'hear-word', 'dictation'],
+  recall: ['recall'],
   writing: ['write'],
 };
 
@@ -43,21 +44,22 @@ interface WordTask {
   pool: PracticeWord[];
   skill: WordSkill;
   isRetry: boolean;
+  exam?: boolean;
 }
 
 function alternatives(options: TrainingOptions, { target, pool }: WordTask): PracticeWord[] {
   const { library, random } = options;
   const { word, symbols } = target;
-  const readings = new Set([word.reading, ...listReadingsOfLoneKanji(library.get(symbols[0]), word)].map(toRomaji));
+  const readings = new Set([word.reading, ...word.otherReadings ?? [], ...listReadingsOfLoneKanji(library.get(symbols.find(isKanji) ?? symbols[0]), word)].map(toRomaji));
   const choices = [target];
 
   for (const candidate of random.shuffle(pool)) {
-    const reading = toRomaji(candidate.word.reading);
-    if (readings.has(reading) || choices.some(other => meaningsOverlap(other.word.meanings, candidate.word.meanings))) {
+    const sounds = [candidate.word.reading, ...candidate.word.otherReadings ?? []].map(toRomaji);
+    if (sounds.some(sound => readings.has(sound)) || choices.some(other => meaningsOverlap(other.word.meanings, candidate.word.meanings))) {
       continue;
     }
     choices.push(candidate);
-    readings.add(reading);
+    sounds.forEach(sound => readings.add(sound));
     if (choices.length === WRONG_OPTION_COUNT + 1) {
       break;
     }
@@ -104,15 +106,27 @@ function createQuestion(options: TrainingOptions, task: WordTask, mode: WordMode
   const audio: Prompt = { kind: 'audio', speech: reading };
   const base = {
     symbol, wordText: text, speech: reading, wordSkill: skill,
-    skill: skill === 'reading' || skill === 'meaning' ? 'vocabulary' as const : skill,
+    skill: skill === 'reading' || skill === 'meaning' || skill === 'recall' ? 'vocabulary' as const : skill,
   };
+
+  if (mode === 'type-meaning') {
+    return { ...base, kind: 'typing', input: 'meaning', instruction: 'Type a meaning of this word.',
+      prompt: wordPrompt(word), solution: word.meanings[0], alsoAccepted: word.meanings.slice(1) };
+  }
+
+  if (mode === 'recall') {
+    if (task.pool.some(other => other !== target && meaningsOverlap(other.word.meanings, word.meanings))) return null;
+    return { ...base, kind: 'typing', input: script === 'kanji' ? 'kana' : 'romaji',
+      instruction: 'Recall the word. Type its reading.', prompt: { kind: 'text', text: meaning },
+      solution: reading, alsoAccepted: [readingLabel(target), ...word.otherReadings ?? []] };
+  }
 
   if (mode === 'type' || mode === 'dictation') {
     const isDictation = mode === 'dictation';
     // Accept the spelling taught in multiple choice, e.g. koohii for コーヒー.
     // A lone kanji has other valid readings, but only one was spoken in dictation.
     const otherReadings = script !== 'kanji' ? [readingLabel(target)]
-      : isDictation ? [] : listReadingsOfLoneKanji(library.get(symbol), word);
+      : isDictation ? [] : [...word.otherReadings ?? [], ...listReadingsOfLoneKanji(library.get(symbol), word)];
     return {
       ...base, kind: 'typing', input: script === 'kanji' ? 'kana' : 'romaji',
       instruction: isDictation ? 'Type what you hear.' : 'Type the reading of this word.',
@@ -121,7 +135,8 @@ function createQuestion(options: TrainingOptions, task: WordTask, mode: WordMode
   }
 
   if (mode === 'pair') {
-    const shown = task.pool.filter(candidate => learner.isWordShown(candidate.word.text));
+    const shown = task.exam ? task.pool : task.pool.filter(candidate =>
+      !isStandaloneKanji(candidate) && learner.isWordShown(candidate.word.text));
     const choices = alternatives(options, { ...task, pool: shown });
     if (choices.length < 2) {
       return null;
@@ -150,7 +165,7 @@ function createQuestion(options: TrainingOptions, task: WordTask, mode: WordMode
   }
 
   if (mode === 'write') {
-    if (!canWriteWord(options, target)) {
+    if (!task.exam && !canWriteWord(options, target)) {
       return null;
     }
     const writingHint = script === 'kanji' ? 'Fill in the kanji.' : `Use ${script}.`;

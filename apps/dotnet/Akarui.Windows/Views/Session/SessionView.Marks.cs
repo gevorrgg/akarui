@@ -1,4 +1,5 @@
 using Akarui.Windows.Controls;
+using Akarui.Shared;
 using Akarui.Shared.Protocol;
 using Microsoft.UI.Xaml;
 
@@ -8,19 +9,23 @@ public sealed partial class SessionView
 {
     /// <summary>Keep the same controls during a single-target question and its feedback.
     /// A pending save may have been submitted after the feedback request.</summary>
-    private void ShowMark(MarkState? mark)
+    private void ShowMark(MarkState? mark, bool startsStep = false)
     {
-        if (mark is not null && currentMarkId == mark.Id)
+        if (mark is not null && currentMark is not null && currentMark.Displayed.Id == mark.Id)
         {
+            if (startsStep)
+            {
+                currentMark.ApplyReview(mark);
+            }
             return;
         }
 
-        currentMarkId = mark?.Id;
+        currentMark = mark is null ? null : new MarkEditor(App.Engine, mark);
         markHost.Children.Clear();
         markHost.Visibility = mark is null ? Visibility.Collapsed : Visibility.Visible;
-        if (mark is not null)
+        if (currentMark is not null)
         {
-            markHost.Children.Add(MarkButtons.Create(mark, App, Navigator));
+            markHost.Children.Add(MarkButtons.Create(currentMark, App, Navigator));
         }
     }
 

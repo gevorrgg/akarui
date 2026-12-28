@@ -60,6 +60,7 @@ struct FormSection<Content: View>: View {
 struct RowLabel: View {
     let title: String
     var detail = ""
+    var detailLineLimit: Int? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -67,6 +68,7 @@ struct RowLabel: View {
 
             if !detail.isEmpty {
                 Text(detail)
+                    .lineLimit(detailLineLimit)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

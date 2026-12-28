@@ -21,9 +21,44 @@ final class CardMarkStoreTests: XCTestCase {
         XCTAssertTrue(store.current(original).difficult)
         await store.finishWriting()
         XCTAssertEqual(writes, [true, true, false, true, false])
+        XCTAssertEqual(store.difficultyRevision, 3)
         XCTAssertEqual(store.current(original), saved)
         XCTAssertTrue(saved.difficult)
         XCTAssertFalse(saved.saved)
+    }
+
+    func testMasteryRetiresAFlagWithoutUndoingANewerTap() async {
+        let store = CardMarkStore()
+        let flagged = CardMark(id: "word:美しい", difficult: true, saved: true)
+        let mastered = CardMark(id: flagged.id, difficult: false, saved: true)
+        let originalRevision = store.revision
+        store.acceptReview(mastered, since: originalRevision)
+        XCTAssertEqual(store.current(flagged), mastered)
+        store.toggle(.difficult, on: flagged) { edit in
+            XCTAssertTrue(edit.value)
+            return flagged
+        } report: { XCTFail($0.localizedDescription) }
+        store.acceptReview(mastered, since: originalRevision)
+        XCTAssertEqual(store.current(mastered), flagged)
+        await store.finishWriting()
+        store.acceptReview(mastered, since: originalRevision)
+        XCTAssertEqual(store.current(mastered), flagged)
+    }
+
+    func testNewerTapOnOneMatchTargetDoesNotKeepAnotherTargetsRetiredFlag() async {
+        let store = CardMarkStore()
+        let reviewed = CardMark(id: "word:美しい", difficult: true, saved: true)
+        let retired = CardMark(id: reviewed.id, difficult: false, saved: true)
+        let other = CardMark(id: "word:美術", difficult: false, saved: false)
+        let reviewRevision = store.revision
+        store.toggle(.saved, on: other) { _ in
+            CardMark(id: other.id, difficult: false, saved: true)
+        } report: { XCTFail($0.localizedDescription) }
+        await store.finishWriting()
+        store.acceptReview(retired, since: reviewRevision)
+        store.acceptReview(other, since: reviewRevision)
+        XCTAssertEqual(store.current(reviewed), retired)
+        XCTAssertTrue(store.current(other).saved)
     }
 
     func testFailedFlagDoesNotUndoOrContaminateAQueuedBookmark() async {

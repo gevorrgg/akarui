@@ -1,58 +1,238 @@
-#if os(macOS)
 import SwiftUI
 
-/// A read-only shelf does not need a native form and its editable table. Lay out only
-/// visible rows while switching scripts, keeping the grouped appearance of the other pages.
-struct LessonList: View {
-    let custom: [DeckSummary]
-    let level: DeckLevel
-    let open: (String) -> Void
+/// Scroll positions live outside the replaceable list so switches and search
+/// results cannot overwrite a shelf's position. Never reload the engine on scroll.
+@MainActor
+final class LessonPositions {
+    struct Anchor {
+        let id: String
+        let top: CGFloat
+        let height: CGFloat
+    }
+    var anchors: [String: Anchor] = [:]
+    var focus: [String: String] = [:]
+    var browsing: Set<String> = []
+    var scrolled: Set<String> = []
+    private var offsets: [String: CGFloat] = [:]
+    var topInsets: [String: CGFloat] = [:]
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                if !custom.isEmpty {
-                    LessonGroup(title: "My Lessons", lessons: custom, open: open)
-                }
-                LessonGroup(title: level.name, lessons: level.decks, open: open)
-                if !level.description.isEmpty {
-                    Text(level.description)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 10)
-                }
-            }
-            .frame(maxWidth: 700)
-            .padding(20)
-            .frame(maxWidth: .infinity)
-        }
+    func offset(for shelf: String) -> CGFloat? {
+        offsets[shelf]
+    }
+
+    func remember(_ offset: CGFloat, for shelf: String) {
+        offsets[shelf] = offset
     }
 }
 
-private struct LessonGroup: View {
-    @Environment(\.akarui) private var akarui
-    let title: String
-    let lessons: [DeckSummary]
+/// The path, topic library and individual shelves share the same lazy native
+/// rows, hover and Peek behaviour. Disclosure keys are scoped to the category.
+struct LessonList: View {
+    let library: DeckLibrary
+    let disclosures: PathDisclosures
+    let positions: LessonPositions
+    let shelf: String
     let open: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.headline)
-                .padding(.leading, 10)
-                .accessibilityAddTraits(.isHeader)
-            LazyVStack(spacing: 0) {
-                ForEach(lessons) { lesson in
-                    DeckRow(deck: lesson, insets: EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 12), open: open)
-                        .overlay(alignment: .bottom) {
-                            if lesson.id != lessons.last?.id {
-                                Divider().padding(.horizontal, 12)
+        let outline = LessonOutline(library: library, disclosures: disclosures)
+        LessonViewport(outline: outline, shelf: shelf, positions: positions, toggle: { level in
+            positions.browsing.insert(shelf)
+            disclosures.toggle(level, shelf: library.script)
+        }, open: open)
+    }
+}
+
+/// Keep scroll observations local: moving down the list does not rebuild its outline.
+private struct LessonViewport: View {
+    @Environment(\.akarui) private var akarui
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let outline: LessonOutline
+    let shelf: String
+    let positions: LessonPositions
+    let toggle: (DeckLevel) -> Void
+    let open: (String) -> Void
+    @State private var position = ScrollPosition(idType: String.self)
+    @State private var placed = false
+    @ScaledMetric(relativeTo: .body) private var typicalRowHeight: CGFloat = 52
+
+    var body: some View {
+        ScrollViewReader { reader in
+            listing
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    if height > 0 && !placed { placeBeforeDisplay(reader, height: height) }
+                }
+                .onChange(of: outline.currentLesson) { previous, current in
+                    guard previous != current, let current, !outline.searching else { return }
+                    if !positions.browsing.contains(shelf) {
+                        reader.scrollTo(outline.initialTarget ?? current, anchor: Self.focusPoint)
+                    }
+                    positions.focus[shelf] = current
+                }
+        }
+    }
+
+    // ScrollViewReader uses the whole viewport, including the translucent header.
+    // Keep the target within the unobscured upper third, not behind the controls.
+    private static let focusPoint = UnitPoint(x: 0.5, y: 0.42)
+
+    /// Preserve a stable row and its displacement, even when a disclosure above it has
+    /// changed height. An explicit user scroll takes priority over a newly scheduled row.
+    private func placeBeforeDisplay(_ reader: ScrollViewProxy, height: CGFloat) {
+        var instant = Transaction(animation: nil)
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            let followsCourse = !positions.browsing.contains(shelf) &&
+                (!positions.scrolled.contains(shelf) || positions.focus[shelf] != outline.currentLesson)
+            if followsCourse, let target = outline.initialTarget {
+                // Do not push the first alphabet halfway under the glass just
+                // because a static topic caption was added above the first N5 row.
+                // Short windows and larger type still need to reveal the lesson.
+                let visibleLead = max(2, Int(height * Self.focusPoint.y / typicalRowHeight))
+                if let index = outline.rows.firstIndex(where: { $0.id == target }), index > visibleLead {
+                    reader.scrollTo(target, anchor: Self.focusPoint)
+                }
+            } else if positions.scrolled.contains(shelf), let offset = positions.offset(for: shelf), offset > 0 {
+                // SwiftUI interprets scrollTo(y: 0) as a content coordinate, not
+                // as the natural top with the bar inset. Replaying it would scroll
+                // a stationary shelf further under its header on every return.
+                if let anchor = positions.anchors[shelf], outline.rows.contains(where: { $0.id == anchor.id }) {
+                    // The row frame is relative to the readable area. The reader uses
+                    // the whole scroll surface, including the top bar, as its origin.
+                    let top = anchor.top + (positions.topInsets[shelf] ?? 0)
+                    reader.scrollTo(anchor.id, anchor: UnitPoint(x: 0.5, y: top / max(1, height - anchor.height)))
+                } else {
+                    position.scrollTo(y: offset - (positions.topInsets[shelf] ?? 0))
+                }
+            }
+            positions.focus[shelf] = outline.currentLesson
+            placed = true
+        }
+    }
+
+    private struct ScrollSample: Equatable {
+        let offset, topInset: CGFloat
+    }
+
+    private var listing: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(outline.rows) { row in
+                    rowView(row)
+                        .id(row.id)
+                        .onGeometryChange(for: CGRect?.self) { proxy in
+                            let frame = proxy.frame(in: .scrollView)
+                            return frame.minY <= 0 && frame.maxY > 0 ? frame : nil
+                        } action: { frame in
+                            if placed, !outline.searching, positions.scrolled.contains(shelf), let frame {
+                                positions.anchors[shelf] = .init(id: row.id, top: frame.minY, height: frame.height)
                             }
                         }
                 }
             }
-            .background(akarui.colors.surface, in: RoundedRectangle(cornerRadius: 12))
+            .frame(maxWidth: 700)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollPosition($position)
+        .onScrollPhaseChange { _, phase in
+            if (phase == .interacting || phase == .decelerating) && !outline.searching {
+                positions.browsing.insert(shelf)
+                positions.scrolled.insert(shelf)
+            }
+        }
+        .onScrollGeometryChange(for: ScrollSample.self) { geometry in
+            ScrollSample(offset: geometry.contentOffset.y, topInset: geometry.contentInsets.top)
+        } action: { _, sample in
+            if placed && !outline.searching {
+                positions.topInsets[shelf] = sample.topInset
+                positions.remember(max(0, sample.offset + sample.topInset), for: shelf)
+            }
+        }
+        .scrollDismissesKeyboard(.immediately)
+    }
+
+    @ViewBuilder
+    private func rowView(_ row: LessonOutline.Row) -> some View {
+        switch row {
+        case .stage(let level, let expanded):
+            PathHeading(level: level, expanded: expanded) {
+                withAnimation(reduceMotion ? nil : akarui.animation(.easeOut(duration: 0.16))) {
+                    toggle(level)
+                }
+            }
+        case .heading(_, let title):
+            Text(title)
+                .font(.headline)
+                .padding(.leading, 10)
+                .padding(.top, 20)
+                .padding(.bottom, 10)
+                .accessibilityAddTraits(.isHeader)
+        case .topic(let firstLesson, let title, let firstInStage):
+            Text(verbatim: title)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 34)
+                .padding(.trailing, 12)
+                .padding(.top, firstInStage ? 8 : 22)
+                .padding(.bottom, 5)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("path.topic." + firstLesson)
+        case .note(_, let text):
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .padding(.top, 10)
+        case .lesson(let deck, let first, let last):
+            let shape = UnevenRoundedRectangle(topLeadingRadius: first ? 12 : 0, bottomLeadingRadius: last ? 12 : 0,
+                                             bottomTrailingRadius: last ? 12 : 0, topTrailingRadius: first ? 12 : 0)
+            DeckRow(deck: deck, showsLevel: outline.searching,
+                    insets: EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 12), open: open)
+                .clipShape(shape)
+                .overlay(alignment: .bottom) {
+                    if !last { Divider().padding(.horizontal, 12) }
+                }
         }
     }
 }
-#endif
+
+private struct PathHeading: View {
+    let level: DeckLevel
+    let expanded: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: 10) {
+                Image(systemName: "chevron.forward")
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 14)
+                Text(level.name)
+                    .font(.headline)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if let learned = level.learnedCount, let total = level.totalCount {
+                    Text(verbatim: level.progressText ?? "\(learned)/\(total)")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                        .accessibilityLabel(level.progressText ?? "\(learned) of \(total) learned")
+                }
+            }
+            .frame(minHeight: 44)
+            .padding(.horizontal, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 8)
+        .accessibilityIdentifier("path.stage.\(level.id)")
+        .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+        .accessibilityAddTraits(.isHeader)
+        .help(expanded ? "Collapse \(level.name)" : "Expand \(level.name)")
+    }
+}

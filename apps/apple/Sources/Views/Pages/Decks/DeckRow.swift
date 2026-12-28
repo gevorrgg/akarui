@@ -12,42 +12,56 @@ struct DeckRow: View {
     var insets = EdgeInsets()
     let open: (String) -> Void
 
+    private var captionLines: Int? {
+        guard deck.script == "words", !textSize.isAccessibilitySize else { return nil }
+        #if os(macOS)
+        return 1
+        #else
+        return 2
+        #endif
+    }
+
     private var isStarted: Bool { deck.learnedCount > 0 || deck.learningCount > 0 }
 
     var body: some View {
         Button {
-            if peek?.shouldOpen(.deck(deck.id)) ?? true {
-                open(deck.id)
+            if peek?.shouldOpen(.deck(deck.detailId)) ?? true {
+                open(deck.detailId)
             }
         } label: {
             rowContent
                 .padding(insets)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(PeekButtonStyle(deck: deck.id))
+        .buttonStyle(PeekButtonStyle(deck: deck.detailId))
         .accessibilityAddTraits(.isLink)
-        .accessibilityValue(deck.state == "review" ? "\(deck.dueCount) due" : deck.state)
+        .accessibilityValue(deck.isCurrent ? "Current lesson" : deck.state == "review" ? "\(deck.dueCount) due" : deck.state)
+        .accessibilityIdentifier("lesson." + deck.id)
     }
 
-    /// Enlarged text needs the whole row for the lesson name and description,
-    /// rather than a narrow strip between the preview and the progress count.
+    /// The preview column is common to mixed chapters. Large type and unusually long
+    /// dictionary spellings get the whole first line rather than splitting a word.
     @ViewBuilder
     private var rowContent: some View {
-        if textSize.isAccessibilitySize {
+        if textSize.isAccessibilitySize || (deck.script == "words" && deck.preview.count > 6) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
                     status
-                    preview.frame(maxWidth: .infinity, alignment: .leading)
+                    preview
+                    Spacer(minLength: 0)
                     progress
                 }
-                RowLabel(title: deck.name, detail: detail)
+                RowLabel(title: deck.name, detail: detail, detailLineLimit: captionLines)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            .multilineTextAlignment(.leading)
         } else {
             HStack(spacing: 12) {
                 status
                 preview.frame(width: 72, alignment: .leading)
-                RowLabel(title: deck.name, detail: detail)
+                RowLabel(title: deck.name, detail: detail, detailLineLimit: captionLines)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 progress
             }
@@ -56,33 +70,40 @@ struct DeckRow: View {
 
     private var status: some View {
         Image(systemName: statusIcon)
-            .foregroundStyle(deck.state == "new" ? Color.secondary : Color.accentColor)
+            .foregroundStyle(deck.state == "new" && !deck.isCurrent ? Color.secondary : Color.accentColor)
+            .frame(width: 16)
             .accessibilityHidden(true)
     }
 
     private var preview: some View {
-        JapaneseText(deck.isKana ? deck.preview : String(deck.preview.prefix(3)), size: 20)
+        JapaneseText(deck.script == "kanji" ? String(deck.preview.prefix(3)) : deck.preview, size: 20)
             .lineLimit(1)
-            .minimumScaleFactor(0.65)
-            .accessibilityHidden(true)
+            .minimumScaleFactor(deck.script == "words" ? 0.5 : 0.65)
+            .accessibilityHidden(deck.script != "words")
     }
 
     @ViewBuilder
     private var progress: some View {
-        if deck.isInStudy {
+        if deck.script == "kanji" && deck.isInStudy {
             InStudyListMark()
         }
         VStack(alignment: .trailing, spacing: 4) {
             learnedFraction
             if isStarted && deck.count > 0 {
-                ProgressView(value: Double(deck.learnedCount) / Double(deck.count)).frame(width: 52)
+                // The fraction already announces this value. A second accessible
+                // indicator would change the entire row's role from link to progress.
+                ProgressView(value: Double(deck.learnedCount) / Double(deck.count))
+                    .frame(width: 52)
+                    .accessibilityHidden(true)
             }
         }
         DisclosureChevron()
     }
 
     private var statusIcon: String {
-        switch deck.state {
+        if deck.isCurrent { return "play.circle.fill" }
+        if deck.isMarkedKnown && deck.dueCount == 0 { return "checkmark.circle" }
+        return switch deck.state {
         case "review": "clock.arrow.circlepath"
         case "complete": "checkmark.circle.fill"
         case "next": "arrow.right.circle.fill"
@@ -95,6 +116,7 @@ struct DeckRow: View {
     private var learnedFraction: some View {
         Text("\(deck.learnedCount)/\(deck.count)")
             .monospacedDigit()
+            .fixedSize()
             .foregroundStyle(.secondary)
             .help("\(deck.learnedCount) of \(deck.count) learned")
             .accessibilityLabel("\(deck.learnedCount) of \(deck.count) learned")
@@ -103,14 +125,20 @@ struct DeckRow: View {
     /// Whether it comes next, the level (in search results), the size, and why the deck was found or what it is about.
     private var detail: String {
         var parts = [deck.countText ?? "\(deck.count) kanji"]
+        if deck.isMarkedKnown { parts.insert("Marked as known", at: 0) }
+        else if deck.state == "complete" { parts.insert("Completed", at: 0) }
         if showsLevel {
             parts.insert(deck.levelName, at: 0)
         }
-        if deck.isNext {
+        if deck.isCurrent {
+            parts.insert("Current", at: 0)
+        } else if deck.isNext {
             parts.insert("Up next", at: 0)
         }
         if deck.dueCount > 0 { parts.insert("\(deck.dueCount) due", at: 0) }
-        if !deck.matches.isEmpty {
+        if deck.script == "words", !deck.description.isEmpty {
+            parts.append(deck.description)
+        } else if !deck.matches.isEmpty {
             parts.append(deck.matches)
         } else if !deck.description.isEmpty {
             parts.append(deck.description)

@@ -7,11 +7,13 @@ struct CardMarkButtons: View {
     @Environment(\.akarui) private var akarui
     @Environment(\.colorScheme) private var scheme
     let mark: CardMark
+    /// Lists leave a visible gap between round targets. The session bar retains its compact width.
+    var spacing: CGFloat = 0
     @State private var observedRevision: Int?
 
     var body: some View {
         let current = state.marks.current(mark)
-        HStack(spacing: 0) {
+        HStack(spacing: spacing) {
             action(.difficult, active: current.difficult, icon: "flag",
                    color: scheme == .dark ? .orange : Color(red: 0.77, green: 0.33, blue: 0.02),
                    label: "Mark as difficult", removal: "Remove difficult mark")

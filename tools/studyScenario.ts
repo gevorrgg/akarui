@@ -125,6 +125,9 @@ export function runStandardScenario(app: HarnessApp): void {
   // Changing shelves in the library must work before changing the daily study script.
   app.call('browse', { script: 'hiragana', filter: 'all' });
   app.call('decks', { script: 'hiragana' });
+  // Exercise both read-only lesson projections without embedding the entire route in the fixture.
+  app.call('decks', { script: 'path', search: 'Count 1 to 5' });
+  app.call('decks', { script: 'words', search: 'utsukushii' });
   app.call('decks', { script: 'katakana', search: 'kya' });
   app.call('character', { symbol: '日' });
   app.call('settings.change', { group: 'card', key: 'readingOrder', value: 'kun-first' });
@@ -149,6 +152,28 @@ export function runStandardScenario(app: HarnessApp): void {
   app.send('backup.import', { text: JSON.stringify({ ...earlierBackup, reviews: [null] }) });
   studyKanaRow(app);
   markOneWord(app);
+  studyVocabulary(app);
+}
+
+/** Replay the same saved search as an exam, then reuse the entry in a personal word lesson. */
+function studyVocabulary(app: HarnessApp): void {
+  app.call('session.close');
+  const scope = { script: 'words', search: 'utsukushii', savedOnly: true };
+  const wordId = 'word:美しい';
+  app.call('marks.set', { id: wordId, field: 'saved', value: true });
+  app.call('browse', scope);
+  app.call('exam.options', scope);
+  const exam = { ...scope, mode: 'reading', questionCount: 0 };
+  const step = app.call('session.start', { exam, seed: 37 });
+  app.call('session.answer', { answer: createAnswer(app, step.question), milliseconds: 3000 });
+  app.call('session.continue');
+  app.call('browse', scope);
+  const { id } = app.call('deck.create', { script: 'words', name: 'Vocabulary', wordIds: [wordId] });
+  app.call('deck.add-word', { id, wordId: 'word:日本' });
+  app.call('session.start', { wordDeckId: id, seed: 38 });
+  app.call('session.continue');
+  app.call('session.close');
+  app.call('deck.delete', { id });
 }
 
 /** Replay a word and its independent bookmark in JavaScriptCore, QuickJS and Jint.

@@ -24,7 +24,6 @@ struct LoadedView<Value, Content: View>: View {
                 content(value)
             }
         }
-        .pageLoading(loaded.isLoading)
     }
 }
 
@@ -39,19 +38,27 @@ extension Loaded {
         }
     }
 
-    var isLoading: Bool {
-        if case .loading = self {
-            return true
-        }
-
-        return false
-    }
-
     var value: Value? {
         if case .ready(let value) = self {
             return value
         }
 
         return nil
+    }
+}
+
+/// SwiftUI restarts a tab's task on every appearance, including an unchanged selection.
+/// Accept only successful, current loads and periodically re-evaluate time-based counts.
+struct PageFreshness {
+    private var confirmedKey: String?
+    private var expires = ContinuousClock.now
+
+    func contains(_ key: String, now: ContinuousClock.Instant = .now) -> Bool {
+        confirmedKey == key && now < expires
+    }
+
+    mutating func confirm(_ key: String, now: ContinuousClock.Instant = .now) {
+        confirmedKey = key
+        expires = now.advanced(by: .seconds(60))
     }
 }

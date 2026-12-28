@@ -15,18 +15,20 @@ extension View {
     ///   - title: The page's name, for the title line.
     ///   - search: The text typed into the search.
     ///   - prompt: What the empty search field suggests looking for.
+    ///   - leading: A compact status or action at the leading edge of the content.
     ///   - trailing: Something that belongs beside the search, such as a New button.
     ///   - controls: The page's own controls, under the title line.
-    func pageHeader<Trailing: View, Controls: View>(
+    func pageHeader<Leading: View, Trailing: View, Controls: View>(
         title: String,
         search: Binding<String>,
         prompt: String,
+        @ViewBuilder leading: () -> Leading = { EmptyView() },
         @ViewBuilder trailing: () -> Trailing,
         @ViewBuilder controls: () -> Controls
     ) -> some View {
         modifier(PageHeader(
             title: title, search: search, prompt: prompt,
-            leading: EmptyView(), trailing: trailing(), controls: controls()
+            leading: leading(), trailing: trailing(), controls: controls()
         ))
     }
 
@@ -102,6 +104,7 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
             }
         #else
         content
+            .modifier(TabBodyMotion())
             .simultaneousGesture(TapGesture().onEnded { tapsElsewhere += 1 })
             .scrollDismissesKeyboard(.immediately)
             .toolbarVisibility(.hidden, for: .navigationBar)

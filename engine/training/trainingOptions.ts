@@ -20,5 +20,7 @@ export interface TrainingOptions {
   onlyLevel?: KanjiLevel;
   /** The learner started one kind of exercise on its own, so its extra exercises take part too. */
   includesExtraExercises?: boolean;
+  /** Smart Learn handles new vocabulary as its own short turn. */
+  characterTurn?: boolean;
   getNow?: () => number;
 }

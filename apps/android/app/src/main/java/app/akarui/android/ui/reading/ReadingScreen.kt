@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.SessionFocus
+import app.akarui.android.ui.LibraryCache
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.sideSlide
 import app.akarui.android.ui.theme.Akarui
@@ -24,7 +25,7 @@ import app.akarui.android.ui.theme.Akarui
  * text opens in the reader, and Back returns here as it was.
  */
 @Composable
-fun ReadingScreen(state: AppState, navigator: Navigator) {
+internal fun ReadingScreen(state: AppState, navigator: Navigator, cache: LibraryCache) {
     val reading = state.reading
     val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
     // A text asked for from elsewhere (a notification, or a debug launch) opens at once, only once.
@@ -32,7 +33,7 @@ fun ReadingScreen(state: AppState, navigator: Navigator) {
     val usesAnimations = Akarui.appearance.usesAnimations
 
     LaunchedEffect(Unit) { reading.open() }
-    LaunchedEffect(progressVersion) { reading.reloadProfile(state.engine) }
+    LaunchedEffect(progressVersion) { reading.reloadProfile(state.engine, progressVersion) }
 
     BackHandler(enabled = openedTextUid != null) { openedTextUid = null }
 
@@ -42,9 +43,9 @@ fun ReadingScreen(state: AppState, navigator: Navigator) {
         label = "reading",
     ) { uid ->
         if (uid == null) {
-            ReadingLibraryPage(state, reading, open = { openedTextUid = it })
+            ReadingLibraryPage(state, reading, cache, open = { openedTextUid = it })
         } else {
-            Reader(state, reading, uid, back = { openedTextUid = null }, openCharacter = navigator::openCharacter) { words ->
+            Reader(state, reading, uid, back = { openedTextUid = null }, openCharacter = navigator::openCharacter, openWord = navigator::openWord) { words ->
                 navigator.startSession(focus = SessionFocus(words = words))
             }
         }

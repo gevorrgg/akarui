@@ -64,6 +64,8 @@ public sealed partial class MainWindow
         }
         catch (Exception error)
         {
+            // A superseded page must not present a dialog over the new destination.
+            if (requestNumber != viewRequestNumber) return;
             await ShowErrorAsync("Something went wrong", error);
 
             return;
@@ -127,7 +129,11 @@ public sealed partial class MainWindow
             var isStillOnSamePage = currentView == viewBefore;
             var isOnBrowsingPage = currentView is CardsView or LearnView or ProgressView;
 
-            if (isStillOnSamePage && isOnBrowsingPage)
+            if (isStillOnSamePage && currentView is CardsView cards)
+            {
+                await cards.RefreshAsync();
+            }
+            else if (isStillOnSamePage && isOnBrowsingPage)
             {
                 ShowPage(currentPage);
             }

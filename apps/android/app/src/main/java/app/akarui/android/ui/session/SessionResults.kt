@@ -132,10 +132,13 @@ private fun ExamResults(exam: ExamRecord, duration: String, navigator: Navigator
         val pageSize = 12
         Heading("Mistakes · ${exam.mistakes.size}")
         for (mistake in exam.mistakes.drop(page * pageSize).take(pageSize)) {
-            SurfaceBox(Modifier.fillMaxWidth().clickable { navigator.openCharacter(mistake.symbol) }) {
+            SurfaceBox(Modifier.fillMaxWidth().clickable {
+                if (mistake.wordId != null) navigator.openWord(mistake.wordId) else navigator.openCharacter(mistake.symbol)
+            }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    JapaneseText(mistake.symbol, fontSize = 32.sp)
+                    if (mistake.wordId == null) JapaneseText(mistake.symbol, fontSize = 32.sp)
                     Column(Modifier.weight(1f)) {
+                        if (mistake.wordId != null) JapaneseText(mistake.symbol, fontSize = 24.sp)
                         Text("Your answer: ${mistake.answer}", color = Akarui.colors.missed)
                         Text("Correct: ${mistake.correct}", color = Akarui.colors.good)
                     }

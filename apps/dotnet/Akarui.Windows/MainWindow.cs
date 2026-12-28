@@ -50,7 +50,7 @@ public sealed partial class MainWindow : Window, INavigator
     private int currentPagePosition;
 
     /// <summary>The order of the pages in the menu; a later page slides in from the right.</summary>
-    private static readonly string[] PageOrder = ["learn", "decks", "cards", "exercises", "reading", "progress", "settings"];
+    private static readonly string[] PageOrder = DesktopPages.Ordered.Select(page => page.Name).ToArray();
     private const int SessionPosition = -1;
 
     public MainWindow()
@@ -105,12 +105,13 @@ public sealed partial class MainWindow : Window, INavigator
         navigation.OpenPaneLength = 220;
         navigation.CompactModeThresholdWidth = 640;
         _ = new PaneOpensAfterResizing(navigation, widthForOpenPane: 1100);
-        navigation.MenuItems.Add(CreateNavigationItem("Learn", Glyphs.Learn, "learn"));
-        navigation.MenuItems.Add(CreateNavigationItem("Lessons", Glyphs.Decks, "decks"));
-        navigation.MenuItems.Add(CreateCharacterNavigationItem("Cards", "字", "cards"));
-        navigation.MenuItems.Add(CreateNavigationItem("Exercises", Glyphs.Exercises, "exercises"));
-        navigation.MenuItems.Add(CreateNavigationItem("Reading", Glyphs.Reading, "reading"));
-        navigation.MenuItems.Add(CreateNavigationItem("Progress", Glyphs.Progress, "progress"));
+        foreach (var (name, title) in DesktopPages.Ordered)
+        {
+            if (name != "settings") // NavigationView already provides its native Settings row.
+            {
+                navigation.MenuItems.Add(CreateNavigationItem(title, name));
+            }
+        }
         navigation.SelectionChanged += OnNavigationChanged;
         navigation.Content = contentArea;
         navigation.IsEnabled = false;
@@ -127,16 +128,18 @@ public sealed partial class MainWindow : Window, INavigator
         return layers;
     }
 
-    private static NavigationViewItem CreateNavigationItem(string label, string glyph, string page)
+    private static NavigationViewItem CreateNavigationItem(string label, string page)
     {
-        return new NavigationViewItem { Content = label, Icon = new FontIcon { Glyph = glyph }, Tag = page };
-    }
-
-    /// <summary>An item whose icon is a Japanese character instead of a symbol.</summary>
-    private static NavigationViewItem CreateCharacterNavigationItem(string label, string character, string page)
-    {
-        var icon = new FontIcon { Glyph = character, FontFamily = Theme.GothicFont, FontSize = 17 };
-
+        var icon = page switch
+        {
+            "learn" => new FontIcon { Glyph = Glyphs.Learn },
+            "decks" => new FontIcon { Glyph = Glyphs.Decks },
+            "cards" => new FontIcon { Glyph = "字", FontFamily = Theme.GothicFont, FontSize = 17 },
+            "exercises" => new FontIcon { Glyph = Glyphs.Exercises },
+            "reading" => new FontIcon { Glyph = Glyphs.Reading },
+            "progress" => new FontIcon { Glyph = Glyphs.Progress },
+            _ => throw new ArgumentOutOfRangeException(nameof(page)),
+        };
         return new NavigationViewItem { Content = label, Icon = icon, Tag = page };
     }
 

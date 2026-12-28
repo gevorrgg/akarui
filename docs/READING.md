@@ -255,9 +255,10 @@ starts ordinary word practice, with word reviews separate from character reviews
 reading history or pack database is sent to the engine.
 
 On Apple and Android an eligible single word can also be practised from its details. On Windows and
-Linux the action is for the text as a whole. **My List** saves taught kanji, not a separate list
-of bookmarked words. **Repeat more often** is available for introduced signs on the character
-page; Android also exposes it in the word details.
+Linux the action is for the text as a whole. **My List** saves kanji, not word bookmarks.
+An unambiguous dictionary lemma shares its bookmark, flag and skill memories with
+[Cards → Words](WORDS.md). Unknown or ambiguous text is not silently attached to
+a similar spelling. Spelling coverage remains separate from recall statistics.
 
 Reading history is separate. Each device keeps its own SQLite database: `reading-history.sqlite` on
 Apple, Windows and Linux, and `reading-history.db` on Android. A row keyed by the text's stable uid

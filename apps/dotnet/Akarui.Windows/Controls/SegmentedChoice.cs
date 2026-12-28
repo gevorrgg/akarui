@@ -12,6 +12,8 @@ public sealed class SegmentedChoice : UserControl
 {
     private readonly List<Button> buttons = [];
     private readonly Theme theme;
+    private readonly Border frame;
+    private ComboBox? collapsed;
 
     public SegmentedChoice(string name, IEnumerable<Choice> choices, string chosenValue, Theme theme, bool compact = false)
     {
@@ -27,7 +29,7 @@ public sealed class SegmentedChoice : UserControl
             row.Children.Add(button);
         }
 
-        var frame = new Border
+        frame = new Border
         {
             Child = row,
             Background = new SolidColorBrush(theme.AccentSoft),
@@ -64,6 +66,41 @@ public sealed class SegmentedChoice : UserControl
         return button;
     }
 
+    /// <summary>Keep a full row of buttons when it fits, otherwise use an equivalent native menu.</summary>
+    public void Fit(double availableWidth)
+    {
+        if (availableWidth <= 0)
+        {
+            return;
+        }
+
+        frame.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var narrow = frame.DesiredSize.Width > availableWidth;
+        if (narrow && collapsed is null)
+        {
+            var menu = new ComboBox { ItemsSource = buttons.Select(button => button.Content).ToArray() };
+            AutomationProperties.SetName(menu, AutomationProperties.GetName(this));
+            menu.SelectionChanged += (_, _) =>
+            {
+                if (menu.SelectedIndex >= 0 && buttons[menu.SelectedIndex].Tag is string selected && selected != Value)
+                {
+                    Choose(selected);
+                }
+            };
+            collapsed = menu;
+        }
+
+        if (narrow)
+        {
+            collapsed!.SelectedIndex = buttons.FindIndex(button => (string)button.Tag == Value);
+            Content = collapsed;
+        }
+        else
+        {
+            Content = frame;
+        }
+    }
+
     private void Choose(string value)
     {
         var hasChanged = value != Value;
@@ -79,6 +116,10 @@ public sealed class SegmentedChoice : UserControl
     public void Show(string value)
     {
         Value = value;
+        if (collapsed is not null)
+        {
+            collapsed.SelectedIndex = buttons.FindIndex(button => (string)button.Tag == value);
+        }
         ShowChosen();
     }
 

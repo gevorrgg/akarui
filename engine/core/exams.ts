@@ -20,6 +20,7 @@ export interface ExamEntry {
   questionCount: number;
   rightCount: number;
   missedSymbols: string[];
+  missedWords?: string[];
 }
 
 export function mergeExamHistory(local: ExamEntry[] = [], other: ExamEntry[] = []): ExamEntry[] {

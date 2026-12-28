@@ -27,6 +27,12 @@ public sealed class PracticePins(PracticeLibrary library)
     public IReadOnlyList<Practice> Pinned => pinned;
     public IEnumerable<Practice> Available => library.Choices.Where(choice =>
         choice.Available && !pinned.Any(pin => pin.Id == choice.Id));
+    public bool IsDefault => pinned.Select(pin => pin.Id).SequenceEqual(library.Defaults.Select(pin => pin.Id));
+
+    /// <summary>The current shortcut remains checked even if speech is temporarily unavailable.</summary>
+    public IEnumerable<Practice> ChoicesFor(int index) => library.Choices.Where(choice =>
+        choice.Id == pinned[index].Id || (choice.Available && !pinned.Any(pin => pin.Id == choice.Id)));
+
     public string[] Ids => pinned.Select(pin => pin.Id).ToArray();
 
     /// <summary>Only replace the selected slot, using a choice not already on the draft.</summary>

@@ -8,6 +8,24 @@ public static class PeekText
 {
     /// <summary>A long deck shows its first kanji and how many more there are.</summary>
     public const int ShownKanji = 24;
+    public const int ShownWords = 6;
+
+    /// <summary>Keep the spelling, its own reading and dictionary meaning in one preview row.</summary>
+    public sealed record WordLine(string Spelling, string Translation)
+    {
+        public double Size => Math.Min(18, Math.Floor(100d / Math.Max(1, Spelling.EnumerateRunes().Count())));
+    }
+
+    public static IEnumerable<WordLine> WordLines(DeckDetail detail)
+    {
+        foreach (var word in (detail.Words ?? []).Take(ShownWords))
+        {
+            var hasReading = word.Reading.Length > 0 && word.Reading != word.Text;
+            var translation = hasReading && word.Meaning.Length > 0
+                ? $"{word.Reading} · {word.Meaning}" : hasReading ? word.Reading : word.Meaning;
+            yield return new WordLine(word.Text, translation);
+        }
+    }
 
     public sealed record ReadingLine(string Label, string Text);
 
@@ -62,9 +80,10 @@ public static class PeekText
     {
         var count = detail.CountText ?? DeckWording.KanjiCount(detail.Count);
 
-        if (detail.Count > ShownKanji)
+        var shown = detail.IsWords ? ShownWords : ShownKanji;
+        if (detail.Count > shown)
         {
-            count += $" ({detail.Count - ShownKanji} more)";
+            count += $" ({detail.Count - shown} more)";
         }
 
         var parts = new List<string> { count, $"{detail.LearnedCount} learned" };

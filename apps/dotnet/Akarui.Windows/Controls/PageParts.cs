@@ -246,7 +246,9 @@ public static class ListRow
         IEnumerable<UIElement> suffixes,
         Action open,
         Func<Button, bool>? shouldOpen = null,
-        bool showsChevron = true)
+        bool showsChevron = true,
+        bool wrapText = false,
+        int subtitleLines = 0)
     {
         var grid = new Grid { ColumnSpacing = 14, MinHeight = 56 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -260,15 +262,21 @@ public static class ListRow
         }
 
         var titleBlock = Ui.Text(title, theme, Ui.BodySize);
-        titleBlock.TextWrapping = TextWrapping.NoWrap;
-        titleBlock.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (!wrapText)
+        {
+            titleBlock.TextWrapping = TextWrapping.NoWrap;
+            titleBlock.TextTrimming = TextTrimming.CharacterEllipsis;
+        }
         var text = Ui.Column(2, titleBlock);
 
         if (subtitle.Length > 0)
         {
             var subtitleBlock = Ui.Muted(subtitle, theme, Ui.CaptionSize);
-            subtitleBlock.MaxLines = 2;
-            subtitleBlock.TextTrimming = TextTrimming.CharacterEllipsis;
+            if (!wrapText || subtitleLines > 0)
+            {
+                subtitleBlock.MaxLines = subtitleLines > 0 ? subtitleLines : 2;
+                subtitleBlock.TextTrimming = TextTrimming.CharacterEllipsis;
+            }
             text.Children.Add(subtitleBlock);
         }
 

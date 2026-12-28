@@ -62,11 +62,19 @@ final class LearnControlsUITests: XCTestCase {
         openEditor()
         capture("quick-practice-editor")
         sheet.buttons["Replace Words"].firstMatch.click()
-        let replacement = sheet.buttons["Difficult Characters"].firstMatch
+        let replacement = app.menuItems["Difficult Characters"].firstMatch
         XCTAssertTrue(replacement.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["Search exercises"].exists)
+        XCTAssertFalse(app.staticTexts["Move to position"].exists)
         capture("quick-practice-choices")
-        for name in ["Words", "Characters", "Handwriting", "Listening"] {
-            XCTAssertFalse(sheet.buttons[name].exists)
+        XCTAssertTrue(app.menuItems["Words"].firstMatch.exists)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(replacement.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(sheet.buttons["Replace Words"].firstMatch.isHittable)
+        sheet.buttons["Replace Words"].firstMatch.click()
+        XCTAssertTrue(replacement.waitForExistence(timeout: 5))
+        for name in ["Characters", "Handwriting", "Listening"] {
+            XCTAssertFalse(app.menuItems[name].exists)
         }
         replacement.click()
         XCTAssertTrue(sheet.buttons["Replace Difficult Characters"].firstMatch.waitForExistence(timeout: 5))
@@ -77,18 +85,36 @@ final class LearnControlsUITests: XCTestCase {
         assertUniformGrid()
     }
 
+    func testReplacedTileKeepsKeyboardFocusAndMovesWithOptionDown() {
+        openEditor()
+        let words = sheet.buttons["Replace Words"].firstMatch
+        let bottomRight = sheet.buttons["Replace Listening"].firstMatch.frame
+        let original = words.frame
+        words.click()
+        let replacement = app.menuItems["Saved Characters"].firstMatch
+        XCTAssertTrue(replacement.waitForExistence(timeout: 5))
+        replacement.click()
+        let saved = sheet.buttons["Replace Saved Characters"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        XCTAssertEqual(saved.frame.midY, original.midY, accuracy: 1)
+        app.typeKey(.downArrow, modifierFlags: .option)
+        waitForTile(saved, at: bottomRight)
+        capture("quick-practice-keyboard-focus")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(window.buttons["Words"].exists)
+    }
+
     func testDragReorderPersistsAndRestoreDefaultsIsOnlyADraft() {
         openEditor()
         let words = sheet.buttons["Replace Words"].firstMatch
         let characters = sheet.buttons["Replace Characters"].firstMatch
-        XCTAssertGreaterThan(words.frame.midY, characters.frame.midY)
-        // The native Mac reorder grip sits immediately before the replacement button.
-        let grip = words.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
-            .withOffset(CGVector(dx: -19, dy: 0))
-        let first = characters.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.1))
-            .withOffset(CGVector(dx: -19, dy: 0))
-        grip.click(forDuration: 0.2, thenDragTo: first)
-        XCTAssertLessThan(words.frame.midY, characters.frame.midY)
+        let firstSlot = characters.frame
+        let secondSlot = words.frame
+        XCTAssertEqual(words.frame.midY, characters.frame.midY, accuracy: 1)
+        XCTAssertGreaterThan(words.frame.midX, characters.frame.midX)
+        words.click(forDuration: 0.35, thenDragTo: characters)
+        waitForTile(words, at: firstSlot)
         sheet.buttons["Done"].firstMatch.click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 8))
 
@@ -97,11 +123,52 @@ final class LearnControlsUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 30))
         assertWordsFirst()
         openEditor()
+        let restoredTarget = characters.frame
+        XCTAssertEqual(secondSlot.width, restoredTarget.width, accuracy: 1)
         sheet.buttons["Restore Defaults"].firstMatch.click()
-        XCTAssertGreaterThan(words.frame.midY, characters.frame.midY)
+        waitForTile(words, at: restoredTarget)
+        XCTAssertGreaterThan(words.frame.midX, characters.frame.midX)
         sheet.buttons["Cancel"].firstMatch.click()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 8))
         assertWordsFirst()
+    }
+
+    func testEveryTileAnchorsItsMenuAndAcceptsDiagonalDrops() {
+        openEditor()
+        let names = ["Characters", "Words", "Handwriting", "Listening"]
+        var tiles = names.map { sheet.buttons["Replace " + $0].firstMatch }
+        let slots = tiles.map { $0.frame }
+        for (index, tile) in tiles.enumerated() {
+            tile.click()
+            let checked = app.menuItems[names[index]].firstMatch
+            XCTAssertTrue(checked.waitForExistence(timeout: 5))
+            for other in names where other != names[index] {
+                XCTAssertFalse(app.menuItems[other].exists)
+            }
+            app.typeKey(.escape, modifierFlags: [])
+            XCTAssertTrue(checked.waitForNonExistence(timeout: 5))
+        }
+        for (source, target) in [(0, 3), (3, 0), (1, 2), (2, 1)] {
+            let tile = tiles[source]
+            tile.click(forDuration: 0.35, thenDragTo: tiles[target])
+            waitForTile(tile, at: slots[target])
+            tiles.remove(at: source)
+            tiles.insert(tile, at: target)
+            XCTAssertFalse(app.menuItems["Saved Characters"].exists)
+        }
+        sheet.buttons["Cancel"].firstMatch.click()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 8))
+        assertUniformGrid()
+    }
+
+    /// The accessibility frame tracks the actual tile during a reorder, including intermediate frames.
+    private func waitForTile(_ tile: XCUIElement, at destination: CGRect) {
+        let arrived = NSPredicate { element, _ in
+            guard let button = element as? XCUIElement else { return false }
+            let bounds = button.frame
+            return abs(bounds.midX - destination.midX) <= 1 && abs(bounds.midY - destination.midY) <= 1
+        }
+        wait(for: [expectation(for: arrived, evaluatedWith: tile)], timeout: 5)
     }
 
     private func openEditor() {

@@ -47,13 +47,20 @@ class DevicePreferences(context: Context) {
     val hasSyncFolder: Boolean
         get() = !syncFolder.isNullOrEmpty()
 
-    /** The JLPT level Decks shows (5 for N5 … 1 for N1, 0 for Advanced). */
-    var decksLevel: Int
-        get() = preferences.getInt(KEY_DECKS_LEVEL, 5)
-        set(value) = preferences.edit().putInt(KEY_DECKS_LEVEL, value).apply()
+    /** A missing choice follows the current section; manual folds belong to this device, not a backup. */
+    fun pathSectionChoice(section: Int): Boolean? {
+        val key = "path.expanded.$section"
+        return if (preferences.contains(key)) preferences.getBoolean(key, false) else null
+    }
+
+    fun setPathSectionChoice(section: Int, expanded: Boolean?) {
+        val key = "path.expanded.$section"
+        val editor = preferences.edit()
+        if (expanded == null) editor.remove(key) else editor.putBoolean(key, expanded)
+        editor.apply()
+    }
 
     private companion object {
-        const val KEY_DECKS_LEVEL = "decksLevel"
         const val KEY_DEVICE_ID = "deviceId"
         const val KEY_SYNC_FOLDER = "syncFolder"
         const val KEY_LAST_SYNCED = "lastSyncedAt"

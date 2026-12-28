@@ -51,10 +51,12 @@ class QuestionContext(
 
 /** Shows the question in the view for its kind. */
 @Composable
-fun QuestionHost(state: AppState, step: SessionStep, session: SessionController) {
+fun QuestionHost(state: AppState, step: SessionStep, feedback: Feedback?, session: SessionController) {
     val scope = rememberCoroutineScope()
     val question = step.question ?: return
-    val context = QuestionContext(state, step, session.feedback) { answer -> scope.launch { session.answer(answer) } }
+    val context = QuestionContext(state, step, feedback) { answer ->
+        if (step === session.step) scope.launch { session.answer(answer) }
+    }
 
     when (question) {
         is Question.Choice -> ChoiceQuestionView(context, question)

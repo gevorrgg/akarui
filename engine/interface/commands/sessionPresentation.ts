@@ -73,7 +73,7 @@ export function presentStep(context: EngineContext, running: RunningSession): un
       label: 'New word',
       title: 'Take a good look',
       word: kanji.length ? { ...word, kanji } : word,
-      speakNow: playsAutomatically ? step.word.reading : null,
+      speakNow: playsAutomatically && !step.repeatsCheck ? step.word.reading : null,
     };
   }
 
@@ -143,7 +143,7 @@ export function presentFeedback(context: EngineContext, running: RunningSession,
     isPassed: hasPassed,
     correctAnswer,
     explanation: hasPassed ? '' : explainMiss(context, question, evaluation),
-    canBeOverruled: !step.isExam && canBeOverruled(question, judged),
+    canBeOverruled: !step.isExam && !step.introductionCheck && canBeOverruled(question, judged),
     speakNow: sound.playsAutomatically && pronouncesAnswer ? correctAnswer.speech : null,
     soundEffect: chooseSoundEffect(sound.playsEffects, hasPassed),
     evaluation,

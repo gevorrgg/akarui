@@ -33,6 +33,7 @@ public sealed class WordDialog
 
     /// <summary>Only one dialog can be open at a time: a kanji opens once this dialog has closed.</summary>
     private string? symbolToOpen;
+    private string? selectedWordId;
 
     private WordDialog(AppState app, INavigator navigator, ReadingPiece piece)
     {
@@ -69,7 +70,11 @@ public sealed class WordDialog
         _ = LoadAsync();
         await dialog.ShowAsync();
 
-        if (symbolToOpen is string chosen)
+        if (selectedWordId is not null)
+        {
+            await new WordDetailDialog(app, navigator).OpenAsync(selectedWordId, piece.Text);
+        }
+        else if (symbolToOpen is string chosen)
         {
             await navigator.OpenCharacterAsync(chosen);
         }
@@ -129,6 +134,11 @@ public sealed class WordDialog
             if (lookup.Mark is { } mark)
             {
                 wordMeaning.Children.Add(MarkButtons.Create(mark, app, navigator));
+                wordMeaning.Children.Add(Ui.TextButton("Open word card", (_, _) =>
+                {
+                    selectedWordId = mark.Id;
+                    dialog.Hide();
+                }));
             }
         }
         catch (Exception)

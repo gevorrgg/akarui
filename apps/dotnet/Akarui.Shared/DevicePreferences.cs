@@ -15,8 +15,11 @@ public sealed record DevicePreferences
     public int WindowWidth { get; init; }
     public int WindowHeight { get; init; }
 
-    /// <summary>The JLPT level shown in Decks (0 for Advanced).</summary>
+    /// <summary>The previously selected kanji level; initially expand it in the Kanji library.</summary>
     public int DecksLevel { get; init; } = 5;
+
+    /// <summary>Lesson section choices, scoped to the category. Existing My Path keys stay unchanged.</summary>
+    public Dictionary<int, bool> PathExpansion { get; init; } = [];
 
     /// <summary>The Reading page's choices and the reader's, kept between launches.</summary>
     public ReadingPreferences Reading { get; init; } = new();

@@ -100,7 +100,29 @@ public sealed partial class DrawingPad
 
     private async Task CheckFreehandDrawingAsync()
     {
-        var result = await app.Engine.SendAsync<FreehandResult>("drawing.check", new { strokes = freehandStrokes });
+        if (isBusy || IsDisabled)
+        {
+            return;
+        }
+
+        isBusy = true;
+        FreehandResult result;
+        try
+        {
+            result = await app.Engine.SendAsync<FreehandResult>("drawing.check", new { strokes = freehandStrokes });
+        }
+        finally
+        {
+            isBusy = false;
+        }
+
+        // A multi-part exam is still unanswered. Never flash the model or colour individual strokes.
+        if (deferFeedback && onFinished is not null)
+        {
+            isFinished = true;
+            await onFinished(result.Drawing);
+            return;
+        }
 
         for (var index = 0; index < freehandInk.Count; index++)
         {

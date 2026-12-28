@@ -179,6 +179,7 @@ describe('studying through the engine', () => {
 describe('progress', () => {
   it('counts answers across days, including questions that log no skills or several skills', () => {
     const app = createOpenedApp();
+    app.call('kana.mark-known', { script: 'hiragana' });
     skipCards(app, app.call('session.start', { exerciseId: 'everyday-word-recall', seed: 4 }));
     app.call('session.answer', { hasGivenUp: true });
     app.call('session.close');

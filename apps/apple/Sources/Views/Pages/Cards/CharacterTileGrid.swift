@@ -5,12 +5,13 @@ import SwiftUI
 struct CharacterTileGrid: View {
     let tiles: [CharacterTile]
     let kanaRows: [KanaCardRow]?
+    let emptyText: String
     /// The level and filter the cards belong to; a new one slides in and starts from the top.
     let groupKey: String
     let transition: AnyTransition
     let chosenSymbol: String?
     let open: (String) -> Void
-    @State private var scrollPosition = ScrollPosition(edge: .top)
+    @Binding var scrollPosition: ScrollPosition
     private let sideMargin: CGFloat = 16
 
     var body: some View {
@@ -18,7 +19,7 @@ struct CharacterTileGrid: View {
             ScrollView {
                 Group {
                     if tiles.isEmpty {
-                        CenteredMessage(text: "No matching cards.")
+                        CenteredMessage(text: emptyText.isEmpty ? "No matching cards." : emptyText)
                     } else if let kanaRows {
                         KanaCardChart(rows: kanaRows, tiles: tiles, width: space.size.width - 2 * sideMargin,
                                       chosenSymbol: chosenSymbol, open: open)

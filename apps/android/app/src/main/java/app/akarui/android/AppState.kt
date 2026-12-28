@@ -11,9 +11,11 @@ import app.akarui.android.audio.JapaneseSpeech
 import app.akarui.android.data.DevicePreferences
 import app.akarui.android.data.ProgressDatabase
 import app.akarui.android.engine.EngineConnection
+import app.akarui.android.protocol.Choice
 import app.akarui.android.protocol.EngineJson
 import app.akarui.android.protocol.HomeState
 import app.akarui.android.protocol.Settings
+import app.akarui.android.protocol.SettingsState
 import app.akarui.android.protocol.SettingsValues
 import app.akarui.android.protocol.SyncResult
 import app.akarui.android.protocol.arguments
@@ -21,6 +23,8 @@ import app.akarui.android.sync.FolderSync
 import app.akarui.android.ui.theme.DesignTokens
 import app.akarui.android.ui.theme.AkaruiAppearance
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,8 +81,20 @@ class AppState(
     private val settingsFlow = MutableStateFlow<Settings?>(null)
     val settings: StateFlow<Settings?> = settingsFlow.asStateFlow()
 
-    /** Cards and Lessons browse the same script without changing what Start Learning practises. */
+    /** A ready-to-use schema from startup. Controls update its values without re-reading every section. */
+    internal var settingsPage by mutableStateOf<SettingsState?>(null)
+        private set
+    private var openedAt = 0L
+    @Volatile private var openingHome: HomeState? = null
+    internal val firstDashboard: HomeState?
+        get() = openingHome?.takeIf { System.currentTimeMillis() / 60_000L == openedAt }
+
+    /** Cards follows the study script initially. Lessons has its own browsing state, including My Path. */
     var libraryScript by mutableStateOf("kanji")
+
+    /** Reuse the startup response rather than asking for a new study plan on every tab change. */
+    var libraryScripts: List<Choice> = emptyList()
+        private set
 
     private val appearanceFlow = MutableStateFlow<AkaruiAppearance?>(null)
     val appearance: StateFlow<AkaruiAppearance?> = appearanceFlow.asStateFlow()
@@ -92,6 +108,7 @@ class AppState(
     val sessionTypesVersion: StateFlow<Int> = sessionTypesVersionFlow.asStateFlow()
 
     fun sessionTypesChanged() {
+        openingHome = null
         sessionTypesVersionFlow.value += 1
     }
 
@@ -151,11 +168,18 @@ class AppState(
 
         try {
             engineHasAudio = speech.isAvailable
-            val (connection, _) = EngineConnection.start(
-                appContext.assets, database.progress(), engineHasAudio, onProgressSaved,
-            )
+            val (connection, home) = EngineConnection.start(appContext.assets, database.progress(), engineHasAudio) { saved ->
+                // A restore, background sync or quick edit can commit before Learn first appears.
+                // Never seed the page from an older open response after any such transaction.
+                openingHome = null
+                onProgressSaved?.invoke(saved)
+            }
             engine = connection
-            useSettings(readSettings(engine.send("settings")))
+            val dashboard = withContext(Dispatchers.Default) { EngineJson.decodeFromJsonElement(HomeState.serializer(), home) }
+            libraryScripts = dashboard.scripts
+            openedAt = System.currentTimeMillis() / 60_000L
+            openingHome = dashboard
+            refreshSettings()
             startupFlow.value = StartupState.Ready
         } catch (error: Exception) {
             startupFlow.value = StartupState.Failed(error.message ?: error.toString())
@@ -168,14 +192,21 @@ class AppState(
         attempt("Updating Japanese speech") {
             engine.send("audio.set", arguments("hasAudio" to available))
             engineHasAudio = available
+            openingHome = null
             progressVersionFlow.value += 1
         }
     }
 
-    private fun readSettings(settingsState: JsonElement): Settings {
-        val values = (settingsState as JsonObject).getValue("values")
+    private suspend fun refreshSettings() {
+        val page = withContext(Dispatchers.Default) { engine.send("settings", arguments(), SettingsState.serializer()) }
+        settingsPage = page
+        useSettings(EngineJson.decodeFromJsonElement(Settings.serializer(), page.values))
+    }
 
-        return EngineJson.decodeFromJsonElement(Settings.serializer(), values)
+    internal fun applySettingsValues(values: JsonObject) {
+        settingsPage = settingsPage?.copy(values = values)
+        openingHome = null
+        useSettings(EngineJson.decodeFromJsonElement(Settings.serializer(), values))
     }
 
     private fun useSettings(settings: Settings) {
@@ -220,14 +251,15 @@ class AppState(
     /** Changes one setting; the engine checks it and returns all values as they now are. */
     suspend fun changeSetting(group: String, key: String, value: JsonElement): JsonObject {
         val result = engine.send("settings.change", arguments("group" to group, "key" to key, "value" to value), SettingsValues.serializer())
-        useSettings(EngineJson.decodeFromJsonElement(Settings.serializer(), result.values))
+        applySettingsValues(result.values)
 
         return result.values
     }
 
     /** The engine can advance the study script as part of a progress change. */
     suspend fun reloadAfterProgressChange() {
-        useSettings(readSettings(engine.send("settings")))
+        refreshSettings()
+        openingHome = null
         marks.invalidate()
         progressVersionFlow.value += 1
     }

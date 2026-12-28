@@ -23,13 +23,16 @@ struct AppProblem: Identifiable, Equatable {
 final class AppState {
     private(set) var startup: StartupState = .opening
     private(set) var settings: Settings?
+    private(set) var settingsPage: SettingsState?
     private(set) var appearance: AkaruiAppearance?
 
-    /// Cards and Lessons browse one library. Choosing a shelf does not change the study plan.
+    /// Cards starts on the study script. Lessons owns an independent browsing location.
     var libraryScript = "kanji"
 
     /// Goes up whenever progress has changed (a session, an import, sync, an erase), so pages reload.
     private(set) var progressVersion = 0
+    /// Word details can add to a lesson without going through the library view.
+    var wordLessonsVersion = 0
     /// Counts changes of session types, so that Learn and Exercises show the one in use.
     private(set) var sessionTypesVersion = 0
 
@@ -58,7 +61,7 @@ final class AppState {
         return engineConnection
     }
 
-    func start(deviceColorScheme: ColorScheme) async {
+    func start(deviceColorScheme: ColorScheme, initialPage: AppPage = .learn) async {
         if startup == .ready {
             return
         }
@@ -75,15 +78,22 @@ final class AppState {
             try await SampleProgressForScreenshots.restoreIfAsked(into: connection)
             #endif
 
-            let settingsState = try await connection.send("settings", as: SettingsValues.self)
-            useSettings(try EngineCoding.decode(Settings.self, from: settingsState.values))
+            let presentation = try await connection.send("settings", as: SettingsState.self)
+            try applySettings(presentation)
+            #if os(iOS)
+            try await prepareFirstPage(initialPage)
+            #endif
             startup = .ready
         } catch {
             startup = .failed(error.localizedDescription)
         }
     }
 
-    private func useSettings(_ newSettings: Settings) {
+    /// Keep the schema that arrived at launch. Values are replaced atomically on a
+    /// confirmed write, import, sync or course update, without reloading on a tab visit.
+    private func applySettings(_ presentation: SettingsState) throws {
+        let newSettings = try EngineCoding.decode(Settings.self, from: presentation.values)
+        settingsPage = presentation
         if settings?.study.script != newSettings.study.script {
             libraryScript = newSettings.study.script
         }
@@ -155,7 +165,7 @@ final class AppState {
     func changeSetting(group: String, key: String, value: JSONValue) async throws -> JSONValue {
         let arguments: [String: JSONValue] = ["group": .string(group), "key": .string(key), "value": value]
         let result = try await engine.send("settings.change", arguments, as: SettingsValues.self)
-        useSettings(try EngineCoding.decode(Settings.self, from: result.values))
+        if let settingsPage { try applySettings(SettingsState(values: result.values, sections: settingsPage.sections)) }
 
         return result.values
     }
@@ -167,8 +177,8 @@ final class AppState {
 
     /// Sessions, marks and sync can finish an alphabet. Read the new plan before refreshing pages.
     func reloadAfterProgressChange() async throws {
-        let settingsState = try await engine.send("settings", as: SettingsValues.self)
-        useSettings(try EngineCoding.decode(Settings.self, from: settingsState.values))
+        let presentation = try await engine.send("settings", as: SettingsState.self)
+        try applySettings(presentation)
         progressVersion += 1
     }
 
@@ -192,7 +202,7 @@ final class AppState {
     }
 
     func home() async throws -> HomeState {
-        try await engine.send("home", as: HomeState.self)
+        try await engine.home()
     }
 
     func speak(_ text: String) {

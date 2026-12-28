@@ -8,10 +8,10 @@ import type { Learner } from '../core/Learner.ts';
 import type { WordReview } from '../core/LearnedWords.ts';
 import { isDue } from '../core/memory.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
-import { listSymbolsInWord } from './wordSymbols.ts';
+import { listSpellingSymbols } from './wordSymbols.ts';
 
 export type WordSkill = WordReview['tested'];
-export const WORD_SKILLS: WordSkill[] = ['meaning', 'reading', 'listening', 'writing'];
+export const WORD_SKILLS: WordSkill[] = ['meaning', 'reading', 'listening', 'recall', 'writing'];
 const MISSED_WORD_PRIORITY = 3;
 
 export interface PracticeWord {
@@ -21,6 +21,13 @@ export interface PracticeWord {
   parts: string[];
   /** The distinct characters that must be familiar before the word can be shown. */
   symbols: string[];
+}
+
+/** The dictionary sense still has its own reading and memory. Seeing the
+ * bare sign again, however, is not an introduction to using it in context.
+ */
+export function isStandaloneKanji(target: PracticeWord): boolean {
+  return target.script === 'kanji' && target.parts.length === 1;
 }
 
 function splitSpelling(text: string): string[] {
@@ -39,7 +46,7 @@ function splitSpelling(text: string): string[] {
 }
 
 /** Do not silently drop an unknown kanji, an unfamiliar ending, or the second half of a glide. */
-function asPracticeWord(library: ContentLibrary, learner: Learner, word: Word, explicit = false): PracticeWord | undefined {
+export function asPracticeWord(library: ContentLibrary, learner: Learner, word: Word, explicit = false): PracticeWord | undefined {
   const { text, reading, meanings } = word;
   if (!text || !reading || !meanings[0]) {
     return undefined;
@@ -52,7 +59,7 @@ function asPracticeWord(library: ContentLibrary, learner: Learner, word: Word, e
     return undefined;
   }
 
-  const symbols = script === 'kanji' ? [...new Set(parts)] : listSymbolsInWord(library, word);
+  const symbols = listSpellingSymbols(library, text);
   const familiar = symbols.every(symbol => {
     const character = library.find(symbol);
     return character && learner.isIntroduced(symbol) && (character.script === script || (script === 'kanji' && character.script === 'hiragana'));
@@ -95,7 +102,7 @@ export function introductoryWord({ word, script }: PracticeWord, learner: Learne
 }
 
 /** Per-character word lists and the everyday list are already ordered by dictionary frequency. */
-function vocabulary(library: ContentLibrary, learner: Learner, script: Script, options: TrainingOptions): Map<string, number> {
+export function vocabulary(library: ContentLibrary, learner: Learner, script: Script, options: TrainingOptions): Map<string, number> {
   const ranks = new Map<string, number>();
   const add = (text: string, rank: number) => ranks.set(text, Math.min(rank, ranks.get(text) ?? Infinity));
   const levels = options.onlyLevel === undefined ? learner.settings.study.levels : [options.onlyLevel];
@@ -106,7 +113,7 @@ function vocabulary(library: ContentLibrary, learner: Learner, script: Script, o
 
   for (const symbol of learner.introducedSymbols) {
     const character = library.find(symbol);
-    if (!character || character.script !== script || (script === 'kanji' && !levels.includes(character.level))) {
+    if (!character || character.script !== script || (options.onlyLevel !== undefined && !levels.includes(character.level))) {
       continue;
     }
     library.getWordsFor(symbol).forEach((word, order) => add(word.text, 5 + order));
@@ -180,8 +187,13 @@ export function choosePracticeWords(options: TrainingOptions, count: number, tex
     candidates.push({ candidate, tier, score: priority + (isNew ? 0.75 : 0) + recentShare + 1 / (rank + 1) });
   }
 
+  // A deliberate one-word request was handled above. In a general rotation
+  // use a lone sign only as a reading fallback or a real outstanding review.
+  const hasContext = candidates.some(({ candidate }) => !isStandaloneKanji(candidate));
+  const eligible = candidates.filter(({ candidate }) => !hasContext || !isStandaloneKanji(candidate)
+    || learner.isWordShown(candidate.word.text));
   const batchSize = Math.min(count, Math.max(4, Math.min(8, Math.ceil(count / 4))));
-  const ranked = candidates.sort((first, second) => second.tier - first.tier || second.score - first.score);
+  const ranked = eligible.sort((first, second) => second.tier - first.tier || second.score - first.score);
   // The earlier due date is the only boost. With alternatives, reserve at least half
   // the rotation for ordinary words and space marked words around the cycle.
   const selected: PracticeWord[] = [];

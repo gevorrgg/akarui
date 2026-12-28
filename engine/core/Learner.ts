@@ -1,5 +1,7 @@
 /** One learner's progress and preferences. Changes are kept in memory and handed to storage as they happen. */
 import type { ExamEntry, ExamPreferences } from './exams.ts';
+import { afterPractice } from './flagRecovery.ts';
+import type { WordLesson } from './wordCourse.ts';
 import { clamp, sum } from './numbers.ts';
 import { DAY, toDayKey } from './dates.ts';
 import {
@@ -38,6 +40,7 @@ export interface SkillReview {
 }
 
 export interface AnswerRecord {
+  usedHint?: boolean;
   exerciseId: string;
   reviews: SkillReview[];
   /** Set when the question asked for the reading of a word. */
@@ -84,6 +87,7 @@ export class Learner {
   private general: GeneralData;
   private readonly listeners = new Set<() => void>();
   private changeCount = 0;
+  private courseRevision = 0;
 
   constructor(storage: LearnerStorage, data: LearnerData) {
     this.storage = storage;
@@ -102,7 +106,11 @@ export class Learner {
 
   readonly getChangeCount = (): number => this.changeCount;
 
-  private announceChange(): void {
+  /** A bookmark changes Cards but cannot affect the current lesson, progress or review queue. */
+  get courseVersion(): number { return this.courseRevision; }
+
+  private announceChange(affectsCourse = true): void {
+    if (affectsCourse) this.courseRevision++;
     this.changeCount += 1;
     this.listeners.forEach(listener => listener());
   }
@@ -110,7 +118,7 @@ export class Learner {
   private updateGeneralData(changes: Partial<GeneralData>): void {
     this.general = { ...this.general, ...changes };
     this.storage.saveGeneralData(this.general);
-    this.announceChange();
+    this.announceChange(!changes.savedMarks);
   }
 
   // Preferences
@@ -176,7 +184,7 @@ export class Learner {
 
     return () => {
       this.general = previous;
-      this.announceChange();
+      this.announceChange(collection !== 'savedMarks');
     };
   }
 
@@ -226,6 +234,16 @@ export class Learner {
       ...this.profileEdit(profile.id, profile.customSymbols, now),
       profiles: exists ? updatedProfiles : [...this.profiles, profile],
     });
+  }
+
+  get wordCourse(): readonly WordLesson[] {
+    return this.general.wordCourse ?? [];
+  }
+
+  /** Freeze only the next cohort, never enqueue every word unlocked by a bulk import. */
+  addWordLesson(lesson: WordLesson): void {
+    if (this.wordCourse.some(existing => existing.id === lesson.id)) return;
+    this.updateGeneralData({ wordCourse: [...this.wordCourse, lesson] });
   }
 
   get decks(): CustomDeck[] {
@@ -365,7 +383,7 @@ export class Learner {
     }
 
     const introducedAt = existing?.introducedAt ?? now;
-    const progress: CharacterProgress = { symbol, introducedAt, learnedAt: existing?.learnedAt ?? now, memories };
+    const progress: CharacterProgress = { symbol, introducedAt, markedKnown: true, learnedAt: existing?.learnedAt ?? now, memories };
     this.characters.set(symbol, progress);
     this.storage.saveCharacter(progress);
 
@@ -398,6 +416,7 @@ export class Learner {
       symbol,
       introducedAt: existing?.introducedAt ?? now,
       learnedAt: existing?.learnedAt ?? now,
+      ...((existing?.learnedAt == null || existing.markedKnown) && { markedKnown: true }),
       memories: { ...existing?.memories, ...missingMemories },
     };
 
@@ -509,6 +528,7 @@ export class Learner {
       this.words.review(strengthenMiss(review), exerciseId, answeredAt);
     }
 
+    this.noteFlagRecovery(record);
     this.storage.addReviews(log);
     this.updateExerciseStatistics(record);
     this.countMistakes(record);
@@ -517,6 +537,27 @@ export class Learner {
       correctCount: day.correctCount + (isCorrect ? 1 : 0),
     }));
     this.announceChange();
+  }
+
+  /** Only direct, graded answers can retire a flag; no hints, tracing or incidental evidence. */
+  private noteFlagRecovery(record: AnswerRecord): void {
+    if (record.exerciseId === 'trace' || record.usedHint) return;
+    const now = record.answeredAt;
+    for (const { symbol, skill, rating, isSupporting } of record.reviews) {
+      const marks = this.general.repeatMarks;
+      const progress = this.characters.get(symbol);
+      if (!progress || isSupporting || !marks[symbol]?.isMarked) continue;
+      const next = afterPractice(marks[symbol], skill, progress.memories, now, rating !== 'again');
+      this.updateGeneralData({ repeatMarks: { ...marks, [symbol]: next } });
+    }
+    for (const { text, tested, rating } of record.wordReviews ?? (record.wordReview ? [record.wordReview] : [])) {
+      const marks = this.general.wordRepeatMarks;
+      const progress = this.words.find(text);
+      if (!progress || !marks?.[text]?.isMarked) continue;
+      const { meaning, reading, listening, writing, recall } = progress;
+      const next = afterPractice(marks[text], tested, { meaning, reading, listening, writing, recall }, now, rating !== 'again');
+      this.updateGeneralData({ wordRepeatMarks: { ...marks, [text]: next } });
+    }
   }
 
   private markLearnedWhenReady(progress: CharacterProgress, applicableSkillCount: number, now: number): void {

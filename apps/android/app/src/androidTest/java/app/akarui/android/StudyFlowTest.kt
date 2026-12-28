@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import app.akarui.android.ui.AkaruiApp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -106,8 +108,8 @@ class StudyFlowTest {
         val sidebar = cards.top >= learn.bottom
         val titles = when {
             sidebar -> listOf("Learn", "Lessons", "Cards", "Exercises", "Reading", "Progress", "Settings")
-            exists(destination("Reading")) -> listOf("Learn", "Cards", "Lessons", "Reading", "Exercises", "Progress", "Settings")
-            else -> listOf("Learn", "Cards", "Lessons", "Progress", "Settings")
+            exists(destination("Reading")) -> listOf("Learn", "Lessons", "Cards", "Exercises", "Reading", "Progress", "Settings")
+            else -> listOf("Learn", "Lessons", "Cards", "Progress", "Settings")
         }
         val positions = titles.map { title ->
             val bounds = compose.onNode(destination(title)).getBoundsInRoot()
@@ -158,9 +160,9 @@ class StudyFlowTest {
         waitFor(hasText("JLPT N5"), STEP_TIMEOUT)
     }
 
-    /** Browsing a different script is shared by the two libraries, never by Start Learning. */
+    /** Browsing a different shelf leaves both Cards and Start Learning on their own selections. */
     @Test
-    fun cardsKeepKanaInRowsAndLessonsFollowTheBrowsedScript() {
+    fun cardsKeepKanaInRowsAndLessonsHaveAnIndependentShelf() {
         val studyScript = state.settings.value!!.study.script
         val originalScript = state.libraryScript
 
@@ -197,30 +199,28 @@ class StudyFlowTest {
             assertEquals(centre, (kya.left + kyo.right).value / 2, 1f)
             assertEquals(kya.top.value, kyo.top.value, 1f)
             compose.onRoot().saveLearningScreenshot("combined")
+            // Scrolling down hides the phone navigation bar. A programmatic jump does not
+            // represent the upward gesture which brings it back for the next tab selection.
+            chart.performTouchInput { swipeDown() }
             chart.performScrollToIndex(0)
+            compose.onNode(hasText("Lessons") and hasClickAction()).assertIsDisplayed()
 
             openPage("Lessons")
             waitFor(hasText("あいう"), STEP_TIMEOUT)
+            compose.onNodeWithTag("Lesson level").assertDoesNotExist()
+            chooseLibraryScript("Hiragana")
+            waitFor(hasText("Basic"), STEP_TIMEOUT)
             waitFor(hasContentDescription("New lesson"), STEP_TIMEOUT)
             compose.onRoot().saveLearningScreenshot("hiragana-lessons")
             fun assertCentredPickers() {
                 val line = compose.onNodeWithTag("Lesson pickers").getBoundsInRoot()
                 val scripts = compose.onNodeWithTag("Lesson script").getBoundsInRoot()
-                val levels = compose.onNodeWithTag("Lesson level").getBoundsInRoot()
-                val count = compose.onAllNodes(hasText(" learned", substring = true)).onFirst().getBoundsInRoot()
+                compose.onNodeWithTag("Lesson level").assertDoesNotExist()
+                val count = compose.onNodeWithTag("Lesson progress").getBoundsInRoot()
                 val centre = (line.left + line.right).value / 2
-                val required = (scripts.right - scripts.left) + 12.dp + (levels.right - levels.left)
-                if (required <= line.right - line.left) {
-                    assertEquals(scripts.top.value, levels.top.value, 1f)
-                    assertEquals(centre, (scripts.left + levels.right).value / 2, 1f)
-                    assertEquals(12f, (levels.left - scripts.right).value, 1f)
-                } else {
-                    assertEquals(centre, (scripts.left + scripts.right).value / 2, 1f)
-                    assertEquals(centre, (levels.left + levels.right).value / 2, 1f)
-                    assertEquals(12f, (levels.top - scripts.bottom).value, 1f)
-                }
+                assertEquals(centre, (scripts.left + scripts.right).value / 2, 1f)
                 assertEquals(centre, (count.left + count.right).value / 2, 1f)
-                assertTrue(count.top >= levels.bottom)
+                assertTrue(count.top >= scripts.bottom)
             }
             assertCentredPickers()
             val search = hasContentDescription("Search")
@@ -240,11 +240,22 @@ class StudyFlowTest {
             compose.onNode(hasSetTextAction()).performImeAction()
             waitFor(hasText("きゃ"), STEP_TIMEOUT)
             chooseLibraryScript("Katakana")
+            waitFor(hasText("アイウ"), STEP_TIMEOUT)
+            assertFalse(exists(hasText("きゃ")))
+            tap(hasContentDescription("Search"))
+            waitFor(hasSetTextAction(), STEP_TIMEOUT)
+            compose.onNode(hasSetTextAction()).performTextInput("キャ")
+            compose.onNode(hasSetTextAction()).performImeAction()
             waitFor(hasText("キャ"), STEP_TIMEOUT)
             waitFor(hasText("Kya + Gya"), STEP_TIMEOUT)
             assertFalse(exists(hasText("きゃ")))
+            chooseLibraryScript("Hiragana")
+            waitFor(hasText("きゃ"), STEP_TIMEOUT)
+            assertFalse(exists(hasText("あいう")))
 
             openPage("Cards")
+            waitFor(tile("あ"), STEP_TIMEOUT)
+            chooseLibraryScript("Katakana")
             waitFor(tile("ア"), STEP_TIMEOUT)
             compose.onRoot().saveLearningScreenshot("katakana-cards")
             assertEquals(studyScript, state.settings.value!!.study.script)
@@ -296,6 +307,9 @@ class StudyFlowTest {
         tap(hasText("Learn") and hasClickAction())
         waitFor(hasText("Start Learning"), STEP_TIMEOUT)
         openPage("Exercises")
+        // A tab visit now restores the open subpage. Reopening from the gear must agree.
+        waitFor(hasContentDescription("Difficulty, Hard"), STEP_TIMEOUT)
+        tap(hasContentDescription("Back"))
         openExerciseSettings()
         waitFor(hasContentDescription("Difficulty, Hard"), STEP_TIMEOUT)
     }
@@ -390,14 +404,19 @@ class StudyFlowTest {
         assertFalse(exists(hasText("Study it now")))
     }
 
-    /** The library starts on the study script, with a menu on phones and joined buttons on tablets. */
+    /** The selector has joined buttons on tablets, or a dropdown above the list on a phone. */
     private fun chooseLibraryScript(label: String) {
         compose.waitForIdle()
         val menu = hasContentDescription("Script")
         waitFor(menu or (hasText("Kanji") and hasClickAction()), STEP_TIMEOUT)
         if (exists(menu and hasText(label))) return
-        if (exists(menu)) tap(menu)
-        tap(hasText(label) and hasClickAction())
+        val compact = exists(menu)
+        if (compact) tap(menu)
+        val option = hasText(label) and hasClickAction()
+        waitFor(option, STEP_TIMEOUT)
+        // A collapsed path section can have the same name as a dropdown entry.
+        val matches = compose.onAllNodes(option)
+        (if (compact) matches.onLast() else matches.onFirst()).performClick()
     }
 
     /**

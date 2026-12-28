@@ -24,6 +24,14 @@ internal class MarkActions(private val state: AppState) {
     var version by mutableIntStateOf(0)
         private set
 
+    /** Flags don't change membership of a Saved shelf or its eligible exam pool. */
+    var savedVersion by mutableIntStateOf(0)
+        private set
+
+    /** Only a flag edit can change review priorities in a cached lesson catalogue. */
+    var difficultyVersion by mutableIntStateOf(0)
+        private set
+
     fun current(original: MarkState) = edits[original.id]?.displayed ?: original
 
     /** A newly launched collection or outgoing folder sync must include all earlier taps. */
@@ -36,11 +44,19 @@ internal class MarkActions(private val state: AppState) {
         for (id in edits.filterValues { it.pending.isEmpty() }.keys) edits.remove(id)
     }
 
+    /** A real review can retire a difficult flag. Never override a newer manual change. */
+    fun acceptReview(mark: MarkState?, versionAtSubmission: Int) {
+        if (mark == null || version != versionAtSubmission) return
+        val previous = edits[mark.id] ?: return
+        if (previous.pending.isEmpty() && previous.confirmed != mark) edits[mark.id] = MarkEdits(mark)
+    }
+
     fun toggle(original: MarkState, field: MarkField) {
         val id = original.id
         val previous = edits[id] ?: MarkEdits(original)
         val change = MarkChange(field, !field.isOn(previous.displayed))
         edits[id] = previous.copy(pending = previous.pending + change)
+        if (field == MarkField.Saved) savedVersion++
         writer.launch {
             writeLock.withLock {
                 val saved = state.attempt("Saving your mark") {
@@ -49,6 +65,7 @@ internal class MarkActions(private val state: AppState) {
                 }
                 val latest = edits.getValue(id)
                 edits[id] = MarkEdits(saved ?: latest.confirmed, latest.pending.drop(1))
+                if (saved != null && field == MarkField.Difficult) difficultyVersion++
                 if (latest.pending.size == 1) version++
             }
         }

@@ -29,6 +29,11 @@ function sitExam(app: HarnessApp, request: Record<string, unknown>, wrong = 0) {
       expect(question.guidance).toBe('none');
       expect(step.drawing.allowsHints).toBe(false);
     }
+    if (question.kind === 'word-drawing') {
+      for (const [position] of question.parts.filter(part => part.isDrawn).entries()) {
+        expect(app.call('drawing.start', { position })).toMatchObject({ allowsHints: false, mode: 'when-finished' });
+      }
+    }
     questions.push(question);
     symbols.push(...(question.kind === 'pairing' ? question.pairs.map(pair => pair.symbol) : [question.symbol]));
     app.now += 3000;
@@ -221,5 +226,62 @@ describe('Cards assessments', () => {
     expect(secondDevice.call('statistics').examHistory).toHaveLength(3);
     expect(secondDevice.call('sync.merge', { texts: [text] }).hasChanges).toBe(false);
     expect(secondDevice.saved.characters.size).toBe(0);
+  });
+});
+
+describe('Vocabulary assessments', () => {
+  test('uses the saved intersection, checks all without paging, retakes and practises only mistakes', () => {
+    const app = student();
+    const texts = ['学校', '大学', '学生', '日本', '先生', '美しい'];
+    for (const text of texts) app.call('marks.set', { id: 'word:' + text, field: 'saved', value: true });
+    const scope = { script: 'words', filter: 'unseen', savedOnly: true, limit: 1 };
+    expect(app.call('browse', scope).entries).toHaveLength(1);
+    expect(app.call('exam.options', { ...scope, search: '学' }).count).toBe(3);
+    const options = app.call('exam.options', scope);
+    expect(options.count).toBe(texts.length);
+    expect(options.modes.map((choice: any) => choice.value)).toEqual(['mixed', 'recognition', 'reading', 'writing', 'listening', 'matching']);
+    const before = structuredClone(app.saved);
+    const attempt = sitExam(app, { exam: { ...scope, mode: 'mixed', questionCount: 0 }, seed: 171 }, 1);
+    const seen = attempt.questions.flatMap(question => question.kind === 'pairing' ? question.pairs.map(pair => pair.id) : question.wordText!);
+    expect(seen.sort()).toEqual(texts.toSorted());
+    expect(attempt.summary.missedSymbols).toEqual([]);
+    expect(attempt.summary.missedWords.length).toBeGreaterThan(0);
+    expect(attempt.result.mistakes.map((miss: any) => miss.wordId)).toEqual(attempt.summary.missedWords.map((text: string) => 'word:' + text));
+    expect(app.saved.words).toEqual(before.words);
+    expect(app.saved.characters).toEqual(before.characters);
+    expect(app.saved.general!.settings.study).toEqual(before.general!.settings.study);
+    expect(app.saved.general!.days).toEqual(before.general!.days);
+    expect(app.saved.reviews).toEqual([]);
+    const repeat = sitExam(app, { retake: true, seed: 212 }, 1);
+    expect(repeat.result.changeText).toContain('pp');
+    const first = app.call('session.start', { examMistakes: true });
+    expect(repeat.summary.missedWords).toContain(first.word.text);
+    app.call('session.close');
+    app.open();
+    expect(app.call('browse', scope).lastExamText).toContain('Last exam:');
+    expect(app.call('browse', { ...scope, savedOnly: false }).lastExamText).toBe('');
+    expect(app.saved.general!.exams).toHaveLength(2);
+  });
+
+  test.each(['recognition', 'reading', 'writing', 'listening', 'matching'])('runs a scoped %s exam without teaching the words', mode => {
+    const app = student();
+    const scope = { script: 'words', search: '学', mode, questionCount: 9 };
+    const { questions, result } = sitExam(app, { exam: scope, seed: 3 });
+    expect(questions).toHaveLength(9);
+    expect(result.scoreText).toBe('100%');
+    expect(result.skills).toHaveLength(1);
+    expect(questions.every(question => question.wordText?.includes('学'))).toBe(true);
+    expect(app.saved.words.size).toBe(0);
+  });
+
+  test('a lone unknown word needs neither four invented choices nor an audio-only mode without a voice', () => {
+    const app = student(false);
+    const scope = { script: 'words', search: 'utsukushii' };
+    const options = app.call('exam.options', scope);
+    expect(options.count).toBe(1);
+    expect(options.modes.map((choice: any) => choice.value)).not.toContain('listening');
+    expect(options.modes.map((choice: any) => choice.value)).not.toContain('matching');
+    expect(sitExam(app, { exam: { ...scope, mode: 'recognition', questionCount: 0 } }).questions[0].kind).toBe('typing');
+    expect(app.send('session.start', { exam: { ...scope, savedOnly: true } }).ok).toBe(false);
   });
 });

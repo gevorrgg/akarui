@@ -8,16 +8,16 @@ using Akarui.Shared.Protocol;
 namespace Akarui.Linux.Views;
 
 /// <summary>
-/// Kanji by level and kana by row, with a line under each that grows as it becomes familiar. Search finds
-/// characters by meaning, reading or the character itself. The controls are made once; choosing a
+/// Kanji by level, kana by row and a paged dictionary of words. Saved narrows the
+/// selected category without leaving its search or progress filters. The controls are made once; choosing a
 /// level, script or filter slides the new cards in like the next slide.
 /// </summary>
 public sealed partial class CardsView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
     public override string Title => "Cards";
 
-    private readonly Adw.NavigationView navigation = Adw.NavigationView.New();
-    private CollectionPanel? collection;
+    private bool savedOnly;
+    private int offset;
     private readonly Gtk.Box controls = Ui.Column(12);
     private readonly SelectorPair choiceRow = new();
     private readonly Gtk.Label countText = Ui.Muted("", "caption-text");
@@ -34,11 +34,13 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
 
     public override async Task LoadAsync()
     {
-        if (App.LastCardSelection is { } previous && previous.Script == App.LibraryScript)
+        if (App.LastCardSelection is { } previous)
         {
             level = previous.Level;
             filter = previous.Filter;
             search = previous.Search;
+            savedOnly = previous.SavedOnly;
+            offset = previous.Script == App.LibraryScript ? App.LastCardOffset : 0;
         }
 
         BuildLayout();
@@ -61,9 +63,9 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         slides.SetTransitionDuration(Motion.SlideMilliseconds);
         slides.SetVexpand(true);
 
-        var open = Ui.TextButton("Words & collections", OpenCollection);
-        open.SetHalign(Gtk.Align.Center);
-        var counts = Ui.Column(2, Ui.Centered(countText), Ui.Centered(lastExam), open);
+        slides.AddNamed(wordScroller, "words");
+        wordScroller.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        var counts = Ui.Column(2, Ui.Centered(countText), Ui.Centered(lastExam));
         var column = Ui.Column(14, controls, counts, Ui.Column(0, WatchGridWidth(), slides));
         column.SetMarginTop(20);
         column.SetMarginStart(24);
@@ -75,7 +77,7 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
 
         var header = Navigator.CreateHeaderBar(Title);
         header.PackStart(CreateExamButton());
-        pageHeader = new PageHeader(header, "Search Cards", "Meaning, reading or character", Theme.UsesAnimations);
+        pageHeader = new PageHeader(header, "Search Cards", "Writing, reading or meaning", Theme.UsesAnimations);
         if (search.Length > 0)
         {
             pageHeader.Open();
@@ -94,27 +96,7 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         var toolbar = Adw.ToolbarView.New();
         toolbar.AddTopBar(pageHeader.Widget);
         toolbar.SetContent(Ui.Column(0, WatchHeaderWidth(), clamp));
-        navigation.Add(Adw.NavigationPage.New(toolbar, Title));
-        navigation.OnPopped += async (_, _) =>
-        {
-            collection = null;
-            if (await RequestBrowseAsync() is { } refreshed)
-            {
-                ShowTiles(refreshed, slide: null);
-            }
-        };
-        SetContentWithoutHeader(navigation);
-    }
-
-    private void OpenCollection()
-    {
-        // An in-flight exam setup belongs to the grid, never to the collection that replaced it.
-        browser.Invalidate();
-        collection = new CollectionPanel(App, Navigator);
-        var header = Adw.HeaderBar.New();
-        header.SetTitleWidget(Adw.WindowTitle.New("Words & collections", ""));
-        var toolbar = WithHeader(header, Ui.Page(collection.Widget, 680));
-        navigation.Push(Adw.NavigationPage.New(toolbar, "Words & collections"));
+        SetContentWithoutHeader(toolbar);
     }
 
     /// <summary>Fit both the current and incoming slide without fetching the cards again.</summary>
@@ -141,15 +123,7 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
 
         if (isControl && key == Gdk.Constants.KEY_f)
         {
-            if (collection is not null)
-            {
-                collection.FocusSearch();
-            }
-            else
-            {
-                pageHeader.Open();
-            }
-
+            pageHeader.Open();
             return true;
         }
 
@@ -163,24 +137,25 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
     private Task<BrowseState?> RequestBrowseAsync(bool afterTyping = false)
     {
         examButton.SetSensitive(false);
-        countText.SetOpacity(0);
-        lastExam.SetOpacity(0);
 
-        return browser.LoadAsync(new ExamCategory(App.LibraryScript, level, filter, search), afterTyping);
+        return browser.LoadAsync(new ExamCategory(App.LibraryScript, level, filter, search, savedOnly), afterTyping, offset);
     }
 
     public override void Leave() => browser.Invalidate();
 
     private void BuildControls(BrowseState browse)
     {
+        ShowFilters(browse);
         var scripts = BrowseState.ScriptChoices;
         var scriptChoice = new SegmentedChoice("Script", scripts, browse.Script);
+        scriptChoice.Widget.AddCssClass("compact");
+        choiceRow.FitGroups = width =>
+        {
+            scriptChoice.Fit(width);
+            levelChoice?.Fit(width);
+            strengthChoice?.Fit(width - savedWidth);
+        };
         scriptChoice.Changed += async value => await ChangeAsync(() => App.LibraryScript = value, scripts, value);
-
-        var filterChoice = new SegmentedChoice("Show", browse.Filters, browse.Filter);
-        filterChoice.Changed += async value => await ChangeAsync(() => filter = value, browse.Filters, value);
-        filterChoice.Widget.AddCssClass("compact");
-        choiceRow.Row.Append(filterChoice.Widget);
 
         controls.Append(scriptChoice.Widget);
         controls.Append(choiceRow.Widget);
@@ -218,6 +193,7 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
     {
         var previousState = state;
         change();
+        offset = 0;
 
         var nextState = await RequestBrowseAsync();
 
@@ -255,7 +231,8 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
     /// <summary>"12 of 79 learned", the learned number brighter, and how many are shown when a filter hides some.</summary>
     private void ShowCount(BrowseState browse)
     {
-        App.LastCardSelection = ExamCategory.From(browse);
+        App.LastCardSelection = ExamCategory.From(browse) with { Level = level };
+        App.LastCardOffset = offset = browser.Offset;
         lastExam.SetText(browse.LastExamText);
         lastExam.SetVisible(browse.LastExamText.Length > 0);
         countText.SetOpacity(1);
@@ -264,7 +241,7 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
 
         if (browse.LearnedCount is int learned && browse.TotalCount is int total && total > 0)
         {
-            var shown = browse.Tiles.Count != total ? $" · {Ui.Escape(browse.CountText)} shown" : "";
+            var shown = browse.ResultCount != total ? $" · {Ui.Escape(browse.CountText)} shown" : "";
             countText.SetMarkup($"<b>{learned:N0}</b> of {total:N0} learned{shown}");
 
             return;
@@ -287,11 +264,18 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         state = browse;
         ShowCount(browse);
 
+        if (browse.IsWords || browse.ResultCount == 0)
+        {
+            ShowWordPage(browse);
+            return;
+        }
+
         var slidesIn = slide is not null && Theme.UsesAnimations;
 
         if (!slidesIn)
         {
             grids[shownGridIndex].Show(browse);
+            slides.SetVisibleChildName(shownGridIndex == 0 ? "first" : "second");
 
             return;
         }
@@ -311,6 +295,7 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         }
 
         search = text.Trim();
+        offset = 0;
         var nextState = await RequestBrowseAsync(afterTyping: true);
 
         if (nextState is not null)

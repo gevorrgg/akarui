@@ -11,9 +11,39 @@ import { gloss, readings, type ExamSkill } from '../../training/examQuestions.ts
 import type { EngineContext } from '../EngineContext.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { capitalize } from '../wording.ts';
+import { wordScope } from './wordBrowser.ts';
+import { asPracticeWord, type PracticeWord } from '../../training/practiceWords.ts';
+import { wordExamModes } from '../../training/wordExam.ts';
 import { browse } from './characters.ts';
 
-function examScope(context: EngineContext, request: EngineRequest) {
+/** Exam setup and launch are separate requests. Recheck actual membership every time
+ * (even if the filter label is unchanged) but classify the same 11k words only once.
+ * The one-entry cache contains no answers, profile, progress or random source.
+ */
+const lastWordBank = new WeakMap<EngineContext, {
+  texts: string[];
+  cards: PracticeWord[];
+  eligible: ReturnType<typeof wordExamModes>;
+  hasAudio: boolean;
+}>();
+
+function examScope(context: EngineContext, request: EngineRequest): Omit<ExamPlan, 'mode' | 'questionCount'> {
+  if (request.script === 'words') {
+    const { texts, examKey, search, filter, savedOnly } = wordScope(context, request);
+    const learner = context.requireLearner();
+    const { library, hasAudio } = context;
+    const category = ['Words', savedOnly ? 'Saved' : '', filter === 'all' ? '' : capitalize(filter), search].filter(Boolean).join(' · ');
+    const wordOptions = { library, learner, profile: learner.activeProfile, hasAudio, random: new RandomSource(0) };
+    let bank = lastWordBank.get(context);
+    if (!bank || bank.hasAudio !== hasAudio || bank.texts.length !== texts.length
+        || bank.texts.some((text, index) => texts[index] !== text)) {
+      context.ensureSymbolsLoaded(new Set(texts.join('')));
+      const cards = texts.flatMap(text => asPracticeWord(library, learner, library.getWord(text), true) ?? []);
+      bank = { texts, cards, eligible: wordExamModes(wordOptions, cards), hasAudio };
+      lastWordBank.set(context, bank);
+    }
+    return { key: examKey, category, cards: bank.cards, eligible: bank.eligible, wordOptions };
+  }
   const page = browse(context, request);
   const { script, filter, level, search } = page;
   const cards = page.tiles.flatMap(({ symbol }) => {
@@ -22,7 +52,7 @@ function examScope(context: EngineContext, request: EngineRequest) {
   });
   const name = script === 'kanji' ? 'Kanji · ' + (level === 0 ? 'Advanced' : getLevelName(level)) : capitalize(script);
   const suffix = filter === 'all' ? '' : ' · ' + page.filters.find(choice => choice.value === filter)!.label;
-  const category = name + suffix + (search ? ' · ' + search : '');
+  const category = name + (page.savedOnly ? ' · Saved' : '') + suffix + (search ? ' · ' + search : '');
   const eligible = new Map<ExamSkill, Set<Character>>();
   const add = (mode: ExamSkill, candidates: Character[]) => {
     if (candidates.length) eligible.set(mode, new Set(candidates));
@@ -109,14 +139,14 @@ export function finishExam(context: EngineContext, exam: Exam, startedAt: number
   const entry = exam.completedAt(context.now);
   const learner = context.requireLearner();
   learner.finishExam(entry, exam.confusions);
-  context.lastExam = { plan: exam.plan, missed: entry.missedSymbols };
+  context.lastExam = { plan: exam.plan, missed: entry.missedSymbols, missedWords: entry.missedWords };
   const result = examHistory(learner.exams)[0];
   const skills = [...exam.totals].map(([skill, { right, count }]) => ({
     name: capitalize(skill), scoreText: percent(right, count) + '%',
   }));
   return {
     title: 'Exam Complete', isEmpty: false, text: entry.category,
-    newSymbols: [], newWords: [], missedSymbols: entry.missedSymbols, missedWords: [], categories: [],
+    newSymbols: [], newWords: [], missedSymbols: entry.missedSymbols, missedWords: entry.missedWords ?? [], categories: [],
     accuracyText: result.scoreText, durationText: elapsedTime(context.now - startedAt), readableWordCount: 0, isQuick: false,
     exam: { ...result, skills, mistakes: exam.mistakes },
   };

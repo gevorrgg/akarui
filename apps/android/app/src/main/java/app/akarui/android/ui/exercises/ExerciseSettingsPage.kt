@@ -62,7 +62,7 @@ internal fun ExerciseSettingsPage(state: AppState, loaded: ExercisesState, open:
             scope.launch {
                 state.attempt("Changing how likes and dislikes count") {
                     state.engine.send("exercises.preferences", arguments(change), SettingsValues.serializer())
-                }?.let { values = it.values }
+                }?.let { state.applySettingsValues(it.values) }
             }
         }
 

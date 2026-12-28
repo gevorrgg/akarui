@@ -1,11 +1,19 @@
 package app.akarui.android.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
@@ -29,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,35 +68,31 @@ import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.theme.Akarui
 import kotlin.math.roundToInt
 
-/**
- * The short look at a character or a deck while its tile is held down, as on the Mac: after a moment
- * the card grows over the dimmed page, and letting go folds it away. Nothing on it can be pressed, so
- * a hold never opens anything; a tap opens the item as before.
- */
+/** One held preview for the entire window. Removing a recycled row must also release its preview. */
 @Stable
 class PeekState {
     internal var card by mutableStateOf<(@Composable () -> Unit)?>(null)
-    internal var isShown by mutableStateOf(false)
+        private set
+    private var owner: Any? = null
 
-    fun show(card: @Composable () -> Unit) {
+    internal fun show(press: Any, card: @Composable () -> Unit) {
+        owner = press
         this.card = card
-        isShown = true
     }
 
-    fun hide() {
-        isShown = false
+    internal fun hide(press: Any? = owner) {
+        if (owner !== press) return
+        owner = null
+        card = null
     }
 }
 
 val LocalPeek = staticCompositionLocalOf { PeekState() }
 
-/** How long a press lasts before it becomes a peek: as on the Mac, shorter than Android's long press. */
+/** Match the existing short hold on character cards. A scroll before this point wins. */
 private const val HOLD_MILLISECONDS = 200L
 
-/**
- * A tap calls [onTap]; a press held still for a moment shows [card] until the finger lifts. A press
- * that moves first is left to the list, which scrolls. TalkBack users get the tap as the click.
- */
+/** The normal click opens details. A stationary hold is a temporary, noninteractive preview. */
 fun Modifier.tapOrPeek(label: String, onTap: () -> Unit, card: @Composable () -> Unit): Modifier = composed {
     val peek = LocalPeek.current
     val haptics = LocalHapticFeedback.current
@@ -96,7 +101,6 @@ fun Modifier.tapOrPeek(label: String, onTap: () -> Unit, card: @Composable () ->
     val currentCard by rememberUpdatedState(card)
 
     this
-        // One node with the row's words and its click, as clickable makes, for TalkBack and tests.
         .semantics(mergeDescendants = true) {
             role = Role.Button
             onClick(label) {
@@ -104,89 +108,96 @@ fun Modifier.tapOrPeek(label: String, onTap: () -> Unit, card: @Composable () ->
                 true
             }
         }
+        .onKeyEvent { event ->
+            if (event.key == Key.Escape && peek.card != null) {
+                peek.hide()
+                return@onKeyEvent true
+            }
+            if (event.key != Key.Enter && event.key != Key.DirectionCenter && event.key != Key.Spacebar) return@onKeyEvent false
+            if (event.type == KeyEventType.KeyUp && peek.card == null) currentTap()
+            true
+        }
+        .focusable(interactionSource = interactions)
         .indication(interactions, ripple())
-        .pointerInput(Unit) {
+        .pointerInput(label, LocalWindowInfo.current.isWindowFocused) {
             awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
+                val down = awaitFirstDown()
                 val press = PressInteraction.Press(down.position)
                 interactions.tryEmit(press)
-
-                // "up", "moved", or null when the press lasted long enough.
-                val ending = withTimeoutOrNull(HOLD_MILLISECONDS) {
-                    var result: String? = null
-
-                    while (result == null) {
-                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-
-                        result = when {
-                            change == null || change.isConsumed -> "moved"
-                            !change.pressed -> "up"
-                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop -> "moved"
-                            else -> null
-                        }
-                    }
-
-                    result
-                }
-
-                when (ending) {
-                    "up" -> {
-                        interactions.tryEmit(PressInteraction.Release(press))
-                        currentTap()
-                    }
-
-                    "moved" -> interactions.tryEmit(PressInteraction.Cancel(press))
-
-                    else -> {
-                        interactions.tryEmit(PressInteraction.Cancel(press))
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        peek.show(currentCard)
-
-                        // Held: the list must not scroll under the card, and lifting must not open anything.
+                var tapped = false
+                try {
+                    val completed = withTimeoutOrNull(HOLD_MILLISECONDS) {
                         do {
                             val event = awaitPointerEvent()
-                            event.changes.forEach { it.consume() }
-                        } while (event.changes.any { it.pressed })
-
-                        peek.hide()
+                            val change = event.changes.singleOrNull { it.id == down.id }
+                            if (change == null || change.isConsumed || event.changes.size > 1 ||
+                                (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                            ) return@withTimeoutOrNull false
+                            if (!change.pressed) change.consume()
+                        } while (change.pressed)
+                        true
                     }
+                    if (completed == true) {
+                        tapped = true
+                        currentTap()
+                    } else if (completed == null) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        peek.show(press, currentCard)
+                        // Keep the original pointer's capture outside the tile. Neither a second
+                        // finger nor the source leaving composition may leave a preview behind.
+                        do {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (change.isConsumed) break
+                            change.consume()
+                        } while (change.pressed)
+                    }
+                } finally {
+                    peek.hide(press)
+                    interactions.tryEmit(if (tapped) PressInteraction.Release(press) else PressInteraction.Cancel(press))
                 }
             }
         }
 }
 
-/** The dimmed page and the card over it; drawn above everything by the app shell. */
+/**
+ * All previews share the same window-sized animation layer. The shadow is outside the rounded
+ * surface, never clipped to a list cell, dialog, or a tight alpha/scale layer around the card.
+ */
 @Composable
 fun PeekOverlay(peek: PeekState) {
-    val usesAnimations = Akarui.appearance.usesAnimations
-    val enterTime = if (usesAnimations) 220 else 0
-    val exitTime = if (usesAnimations) 180 else 0
-
-    AnimatedVisibility(peek.isShown, enter = fadeIn(tween(enterTime)), exit = fadeOut(tween(exitTime))) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
-    }
-
+    val animate = Akarui.appearance.usesAnimations
+    val heldCard = peek.card
+    val shape = RoundedCornerShape(28.dp)
+    BackHandler(enabled = heldCard != null) { peek.hide() }
     AnimatedVisibility(
-        peek.isShown,
+        visible = heldCard != null,
         modifier = Modifier.fillMaxSize(),
-        enter = fadeIn(tween(enterTime)) + scaleIn(tween(enterTime), initialScale = 0.82f),
-        exit = fadeOut(tween(exitTime)) + scaleOut(tween(exitTime), targetScale = 0.9f),
+        enter = if (animate) fadeIn(tween(140)) else EnterTransition.None,
+        exit = if (animate) fadeOut(tween(150, easing = LinearEasing)) else ExitTransition.None,
     ) {
-        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        // Release ends the gesture immediately. Keep its actual content in the outgoing
+        // layer until Compose disposes it. A new press can reverse that fade at any point;
+        // there is no delayed close callback that might dismiss the new card.
+        var lastCard by remember { mutableStateOf(heldCard) }
+        if (heldCard != null) SideEffect { lastCard = heldCard }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))) {
             Box(
-                Modifier
-                    .widthIn(max = 400.dp)
-                    .shadow(24.dp, RoundedCornerShape(28.dp))
-                    .background(Akarui.colors.surface, RoundedCornerShape(28.dp))
-                    .padding(24.dp),
+                Modifier.fillMaxSize().animateEnterExit(
+                    enter = if (animate) scaleIn(tween(140), initialScale = 0.94f) else EnterTransition.None,
+                    exit = ExitTransition.None,
+                ).safeDrawingPadding().padding(horizontal = 28.dp, vertical = 32.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                peek.card?.invoke()
+                Box(
+                    Modifier.widthIn(max = 400.dp).testTag("Held preview")
+                        .shadow(14.dp, shape, clip = false)
+                        .background(Akarui.colors.surface, shape)
+                        .padding(20.dp),
+                ) { (heldCard ?: lastCard)?.invoke() }
             }
         }
     }
 }
-
-// The two cards
 
 /** A character at a glance: large, its meaning, a line for each kind of reading, how well it is known. */
 @Composable
@@ -243,6 +254,9 @@ fun DeckPeekCard(state: AppState, id: String, name: String) {
 
         if (shown == null) {
             MutedText("Getting ready…")
+        } else if (shown.script == "words") {
+            LessonVocabularyPeek(shown.words, Modifier.weight(1f, fill = false))
+            MutedText(deckSummary(shown), fontSize = 13.sp)
         } else {
             if (shown.description.isNotEmpty()) MutedText(shown.description)
 
@@ -299,7 +313,7 @@ private fun characterSummary(detail: CharacterDetail): String = buildList {
 private fun deckSummary(detail: DeckDetail): String = buildList {
     var count = detail.countText ?: "${detail.count} kanji"
 
-    if (detail.count > PEEK_SHOWN_KANJI) count += " (${detail.count - PEEK_SHOWN_KANJI} more)"
+    if (detail.script != "words" && detail.count > PEEK_SHOWN_KANJI) count += " (${detail.count - PEEK_SHOWN_KANJI} more)"
 
     add(count)
     add("${detail.learnedCount} learned")

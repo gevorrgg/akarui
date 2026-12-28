@@ -6,16 +6,12 @@ import UniformTypeIdentifiers
 /// engine says which section belongs where.
 struct SettingsPage: View {
     @Environment(AppState.self) private var state
-    @State private var settings: Loaded<SettingsState> = .loading
     /// Opened as a sheet (from Learn on a narrow screen), with a close button.
     var isSheet = false
 
     var body: some View {
-        LoadedView(loaded: settings) { loaded in
-            ApplicationSettings(loaded: loaded, isSheet: isSheet)
-        }
-        .task(id: state.progressVersion) {
-            settings = await Loaded.run { try await state.engine.send("settings", as: SettingsState.self) }
+        if let presentation = state.settingsPage {
+            ApplicationSettings(loaded: presentation, isSheet: isSheet)
         }
     }
 }
@@ -51,6 +47,7 @@ private struct ApplicationSettings: View {
                 AboutSection()
             }
             .akaruiForm()
+            .modifier(TabBodyMotion())
             .navigationTitle("Settings")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {

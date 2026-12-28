@@ -20,6 +20,19 @@ public sealed class MarkEditor(EngineConnection engine, MarkState initial)
     public event Action? WriteFailed;
     public event Action? Settled;
 
+    /// <summary>A graded answer may release a Difficult flag on the same target.
+    /// A newer optimistic button press wins over the step's snapshot.</summary>
+    public void ApplyReview(MarkState reviewed)
+    {
+        if (outstanding > 0 || reviewed.Id != Displayed.Id || reviewed == Displayed)
+        {
+            return;
+        }
+
+        Displayed = confirmed = reviewed;
+        Changed?.Invoke(Displayed);
+    }
+
     public Task ToggleDifficultAsync() => ToggleAsync("difficult", !Displayed.Difficult);
 
     public Task ToggleSavedAsync() => ToggleAsync("saved", !Displayed.Saved);

@@ -83,12 +83,12 @@ are not in git. **Keep a copy somewhere safe**: if the key is lost, users have t
 1. Commit and push the tested change to main. Check the CI run, write the release notes
    and create a draft for the exact commit to be tagged:
 
-       gh release create v3.4.0 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.4.0" --notes-file notes.md \
+       gh release create v3.5.0 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.5.0" --notes-file notes.md \
          Akarui-macOS.dmg Akarui-iOS-unsigned.ipa Akarui-android.apk
 
-2. Tag and push: `git tag -a v3.4.0 -m "Akarui 3.4.0" && git push origin v3.4.0`. The Release workflow builds
+2. Tag and push: `git tag -a v3.5.0 -m "Akarui 3.5.0" && git push origin v3.5.0`. The Release workflow builds
    the Windows and Linux files and attaches them to the draft (about 15 minutes).
-3. When the release has all six files, publish it: `gh release edit v3.4.0 --draft=false --latest`.
+3. When the release has all six files, publish it: `gh release edit v3.5.0 --draft=false --latest`.
 
 The workflow can also be started by hand for a tag that exists (Actions › Release › Run workflow).
 
@@ -114,4 +114,16 @@ To make the latter for other devices:
   the window with `import`; `xdotool` clicks through the pages.
 
 Put dedicated captures in `docs/screenshots/`, at most 1,600 pixels wide. Link to existing
-UI-test images under `docs/checks/` directly rather than duplicating them.
+UI-test images under `docs/checks/` directly when they are already suitable for the gallery.
+
+Capture a Mac window by ID with `screencapture -x -o -l`, not a desktop rectangle.
+Keep the native alpha channel through resizing. If XCTest has flattened a window,
+recapture it or use the compositor's coverage from a matching window at the same
+backing scale. For mobile gallery images, use the outer corners of the simulator
+framebuffer or emulator skin, without adding a bezel or a camera cutout.
+Keep the source captures for test comparisons.
+
+Run `swift tools/screenshots/CheckGallery.swift` from the repository root. It checks
+all four corners of each README screenshot, including linked PNGs and the dark
+hero. Inspect the results on white and dark backgrounds as well: an alpha check
+alone cannot reveal a dark fringe or a piece of the desktop inside the edge.

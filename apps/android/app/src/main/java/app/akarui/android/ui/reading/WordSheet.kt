@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPiece, dismiss: () -> Unit, practise: (List<String>) -> Unit, openCharacter: (String) -> Unit) {
+internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPiece, dismiss: () -> Unit, practise: (List<String>) -> Unit, openCharacter: (String) -> Unit, openWord: (String) -> Unit) {
     var word by remember(piece) { mutableStateOf<ReadingVocabulary?>(null) }
     /** The kanji of the word that AKARUI teaches, as the engine describes them. */
     val taughtKanji = remember(piece) { mutableStateMapOf<String, CharacterDetail>() }
@@ -114,6 +114,9 @@ internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPie
                         LinkButton("Practise this word", onClick = { practise(available.take(1)) }, modifier = Modifier.weight(1f))
                     }
                     wordMark?.let { MarkButtons(state, it) }
+                }
+                wordMark?.let { mark ->
+                    LinkButton("Open word card", onClick = { openWord(mark.id) })
                 }
             }
 

@@ -15,8 +15,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,21 +28,33 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.akarui.android.AppState
 import app.akarui.android.protocol.DeckDetail
 import app.akarui.android.protocol.DeckEditorLabels
 import app.akarui.android.ui.components.MutedText
+import app.akarui.android.ui.components.rememberEditorSheetState
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
 
 /** The lesson keeps its original script even if the learner studies a different one on Learn. */
-internal data class DeckFields(val script: String, val name: String = "", val description: String = "", val symbols: String = "") {
+internal data class DeckFields(
+    val script: String,
+    val name: String = "",
+    val description: String = "",
+    val symbols: String = "",
+    val words: List<LessonWord> = emptyList(),
+) {
     /** The fields as the engine's deck.create and deck.save requests take them. */
-    fun engineArguments(): Array<Pair<String, Any?>> = arrayOf("script" to script, "name" to name, "description" to description, "symbols" to symbols)
+    fun engineArguments(): Array<Pair<String, Any?>> = arrayOf(
+        "script" to script, "name" to name, "description" to description,
+        if (script == "words") "wordIds" to words.map { it.id } else "symbols" to symbols,
+    )
 
     companion object {
         /** Separate sounds for editing without ever breaking a combined sound like きゃ. */
         fun from(deck: DeckDetail) = DeckFields(
             deck.script, deck.name, deck.description, deck.kanji.joinToString(if (deck.isKana) " " else "") { it.symbol },
+            deck.wordIds.mapIndexed { index, id -> LessonWord(id, deck.words.getOrNull(index)?.text ?: id) },
         )
     }
 }
@@ -59,12 +69,17 @@ internal data class DeckFields(val script: String, val name: String = "", val de
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DeckEditor(
+    state: AppState,
     title: String,
     fields: DeckFields,
     labels: DeckEditorLabels,
     dismiss: () -> Unit,
     save: suspend (DeckFields) -> Boolean,
 ) {
+    if (fields.script == "words") {
+        WordLessonEditor(state, title, fields, dismiss, save)
+        return
+    }
     var name by rememberSaveable(fields) { mutableStateOf(fields.name) }
     var description by rememberSaveable(fields) { mutableStateOf(fields.description) }
     var symbols by rememberSaveable(fields) { mutableStateOf(fields.symbols) }
@@ -88,7 +103,9 @@ internal fun DeckEditor(
 
     ModalBottomSheet(
         onDismissRequest = { if (!isSaving) dismiss() },
-        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        sheetState = rememberEditorSheetState(
+            name != fields.name || description != fields.description || symbols != fields.symbols, isSaving, dismiss,
+        ),
         containerColor = colors.page,
     ) {
         Column(

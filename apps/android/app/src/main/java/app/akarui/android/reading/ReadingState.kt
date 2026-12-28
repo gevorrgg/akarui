@@ -44,6 +44,7 @@ class ReadingState(private val context: Context, source: ReadingHistory? = null)
     var pendingText: String? = null
 
     private val opening = Mutex()
+    private var profileRevision: Int? = null
 
     suspend fun open() = opening.withLock {
         if (library != null || problem != null) return@withLock
@@ -62,10 +63,12 @@ class ReadingState(private val context: Context, source: ReadingHistory? = null)
     }
 
     /** The learner's characters and their strength, as the engine has them now. */
-    suspend fun reloadProfile(engine: EngineConnection) {
+    suspend fun reloadProfile(engine: EngineConnection, revision: Int? = null) {
+        if (revision != null && revision == profileRevision) return
         val result = runCatching { engine.send("reading.profile", arguments(), ReaderProfileResult.serializer()) }.getOrNull() ?: return
         val strengths = HashMap<String, Double>()
         for (character in result.characters) strengths.merge(character.symbol, character.strength, ::maxOf)
+        profileRevision = revision
         profile = ReaderProfile(strengths, result.strongStrength, result.knownWords.toSet())
     }
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 8–11 keep this starting window until Compose draws its first useful frame. -->
+    <style name="Theme.Akarui.Launch" parent="Theme.Akarui">
+        <item name="android:windowBackground">@drawable/launch_window</item>
+    </style>
+</resources>

@@ -12,10 +12,12 @@ final class CardMarkStore {
     }
 
     private var confirmed: [String: CardMark] = [:]
+    @ObservationIgnored private var lastEditByTarget: [String: Int] = [:]
     private var pending: [Edit] = []
     @ObservationIgnored private var writer: Task<Void, Never>?
     private(set) var revision = 0
     private(set) var externalRevision = 0
+    private(set) var difficultyRevision = 0
 
     /// Replay pending fields separately: if saving one fails, a later bookmark must not
     /// accidentally restore the failed flag, even when the two taps were milliseconds apart.
@@ -39,6 +41,8 @@ final class CardMarkStore {
                 do {
                     confirmed[edit.id] = try await save(edit)
                     revision += 1
+                    if edit.field == .difficult { difficultyRevision += 1 }
+                    lastEditByTarget[edit.id] = revision
                 } catch {
                     report(error)
                 }
@@ -53,10 +57,21 @@ final class CardMarkStore {
         await writer?.value
     }
 
+    /// A real review may retire a flag. Prefer the new engine snapshot over any older
+    /// confirmed tap, but never over a tap the learner made while the answer was judged.
+    func acceptReview(_ mark: CardMark?, since revisionBeforeReview: Int) {
+        // Match can retire several flags at once. A tap on another result in the
+        // same set must not discard the rest of this review's confirmations.
+        guard let mark, (lastEditByTarget[mark.id] ?? 0) <= revisionBeforeReview,
+              confirmed[mark.id] != mark else { return }
+        confirmed[mark.id] = mark
+    }
+
     /// A sync, restore or erase can change the state of an already open card. Only visible
     /// mark controls need to resolve their stale snapshots; never materialize the dictionary.
     func invalidate() {
         confirmed.removeAll()
+        lastEditByTarget.removeAll()
         externalRevision += 1
     }
 

@@ -15,8 +15,8 @@ using Microsoft.UI.Xaml.Shapes;
 namespace Akarui.Windows.Views;
 
 /// <summary>
-/// Kanji by level and kana by row, with a line under each that grows as it becomes familiar. Search finds
-/// characters by meaning, reading or the character itself.
+/// Kanji by level, kana by row and a paged dictionary of words. Saved narrows the
+/// selected category without leaving its search or progress filters.
 /// </summary>
 public sealed partial class CardsView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
@@ -32,8 +32,8 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         </DataTemplate>
         """;
 
-    private PageStack stack = null!;
-    private CollectionPanel? collection;
+    private bool savedOnly;
+    private int offset;
     private int level = 5;
     private string filter = "all";
     private string search = "";
@@ -61,11 +61,13 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
     public override async Task LoadAsync()
     {
         brushes = new TileBrushes(new SolidColorBrush(Theme.Ink), new SolidColorBrush(Theme.Muted), new SolidColorBrush(Theme.Good));
-        if (App.LastCardSelection is { } previous && previous.Script == App.LibraryScript)
+        if (App.LastCardSelection is { } previous)
         {
             level = previous.Level;
             filter = previous.Filter;
             search = previous.Search;
+            savedOnly = previous.SavedOnly;
+            offset = previous.Script == App.LibraryScript ? App.LastCardOffset : 0;
         }
 
         BuildLayout();
@@ -111,8 +113,7 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         countText.TextAlignment = TextAlignment.Center;
         lastExam.TextAlignment = TextAlignment.Center;
         lastExam.Foreground = Theme.MutedBrush;
-        var open = Ui.Centered(Ui.TextButton("Words & collections", (_, _) => OpenCollection()));
-        var counts = Ui.Column(2, countText, lastExam, open);
+        var counts = Ui.Column(2, countText, lastExam);
         Grid.SetRow(counts, 1);
         Grid.SetRow(tiles, 2);
         Grid.SetRow(kana, 2);
@@ -120,22 +121,9 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         layout.Children.Add(counts);
         layout.Children.Add(tiles);
         layout.Children.Add(kana);
-        stack = new PageStack(Theme);
-        stack.SetRoot(PageStack.WithHeader(CreateHeader(), CreateCenteredColumns(layout, 980)));
-        stack.Popped += async () =>
-        {
-            collection = null;
-            await RefreshAsync();
-        };
-        Content = stack.Host;
-    }
-
-    private void OpenCollection()
-    {
-        // An in-flight exam setup belongs to the grid, never to the collection that replaced it.
-        browser.Invalidate();
-        collection = new CollectionPanel(App, Navigator);
-        stack.Push(stack.CreatePage("Words & collections", CreatePage(collection.Widget, 680)));
+        Grid.SetRow(wordScroller, 2);
+        layout.Children.Add(wordScroller);
+        Content = PageStack.WithHeader(CreateHeader(), CreateCenteredColumns(layout, 980));
     }
 
     /// <summary>
@@ -145,10 +133,8 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
     private Task<BrowseState?> RequestBrowseAsync(bool afterTyping = false)
     {
         examButton.IsEnabled = false;
-        countText.Opacity = 0;
-        lastExam.Opacity = 0;
 
-        return browser.LoadAsync(new ExamCategory(App.LibraryScript, level, filter, search), afterTyping);
+        return browser.LoadAsync(new ExamCategory(App.LibraryScript, level, filter, search, savedOnly), afterTyping, offset);
     }
 
     public override void Leave() => browser.Invalidate();
@@ -156,16 +142,18 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
     /// <summary>The controls are made once; afterwards only the cards under them change.</summary>
     private void BuildControls(BrowseState browse)
     {
+        ShowFilters(browse);
         var scripts = BrowseState.ScriptChoices;
         var scriptChoice = new SegmentedChoice("Script", scripts, browse.Script, Theme);
         scriptChoice.Changed += async value => await ChangeAsync(() => App.LibraryScript = value, scripts, value);
 
         scriptChoice.HorizontalAlignment = HorizontalAlignment.Center;
+        controls.SizeChanged += (_, args) =>
+        {
+            scriptChoice.Fit(args.NewSize.Width);
+            FitFilters(args.NewSize.Width);
+        };
 
-        var filterChoice = new SegmentedChoice("Show", browse.Filters, browse.Filter, Theme, compact: true);
-        filterChoice.Changed += async value => await ChangeAsync(() => filter = value, browse.Filters, value);
-
-        choiceRow.Children.Add(filterChoice);
         controls.Children.Add(scriptChoice);
         controls.Children.Add(choiceRow);
     }
@@ -202,6 +190,7 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
     {
         var previousState = state;
         change();
+        offset = 0;
 
         var nextState = await RequestBrowseAsync();
 
@@ -240,7 +229,8 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
     /// <summary>"12 of 79 learned", the learned number brighter, and how many are shown when a filter hides some.</summary>
     private void ShowCount(BrowseState browse)
     {
-        App.LastCardSelection = ExamCategory.From(browse);
+        App.LastCardSelection = ExamCategory.From(browse) with { Level = level };
+        App.LastCardOffset = offset = browser.Offset;
         lastExam.Text = browse.LastExamText;
         lastExam.Visibility = browse.LastExamText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         countText.Opacity = 1;
@@ -257,7 +247,7 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Theme.Ink),
             };
-            var shown = browse.Tiles.Count != total ? $" · {browse.CountText} shown" : "";
+            var shown = browse.ResultCount != total ? $" · {browse.CountText} shown" : "";
             countText.Inlines.Add(number);
             countText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $" of {total:N0} learned{shown}" });
 
@@ -272,10 +262,19 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         if (state?.Script != browse.Script)
         {
             ShowLevelChoiceFor(browse);
+            FitFilters(controls.ActualWidth);
         }
 
         state = browse;
         ShowCount(browse);
+
+        if (browse.IsWords || browse.ResultCount == 0)
+        {
+            ShowWordPage(browse);
+            return;
+        }
+
+        wordScroller.Visibility = Visibility.Collapsed;
 
         if (browse.KanaRows is { } rows)
         {
@@ -348,8 +347,16 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
             return;
         }
 
-        // Opening a collection may have interrupted a script or search change in the grid.
-        if (newState.Script != state?.Script || (newState.KanaRows is null) != (state?.KanaRows is null))
+        if (newState.IsWords && state?.Script == newState.Script)
+        {
+            state = newState;
+            ShowCount(newState);
+            ShowWordPage(newState, wordScroller.VerticalOffset);
+            return;
+        }
+
+        if (newState.ResultCount == 0 || state?.ResultCount == 0 || newState.Script != state?.Script ||
+            (newState.KanaRows is null) != (state?.KanaRows is null))
         {
             ShowTiles(newState, slide: null);
             return;
@@ -402,6 +409,7 @@ public sealed partial class CardsView(AppState app, INavigator navigator) : AppV
         }
 
         search = text.Trim();
+        offset = 0;
         var nextState = await RequestBrowseAsync(afterTyping: true);
 
         if (nextState is not null)

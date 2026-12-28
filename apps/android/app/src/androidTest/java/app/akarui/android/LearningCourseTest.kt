@@ -7,6 +7,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -107,6 +109,8 @@ class LearningCourseTest {
     fun customKanaLessonsKeepCombinedSoundsAndStayInTheirOwnLibrary() {
         compose.onNode(hasText("Lessons") and hasClickAction()).performClick()
         waitFor("あいう")
+        chooseOtherScript("Hiragana")
+        waitFor("Basic")
         makeAndEditLesson("hiragana", first = "きゃ", second = "きゅ", otherScript = "キャ")
 
         chooseOtherScript("Katakana")
@@ -163,8 +167,10 @@ class LearningCourseTest {
 
     private fun chooseOtherScript(label: String) {
         val menu = hasContentDescription("Script")
-        if (compose.onAllNodes(menu).fetchSemanticsNodes().isNotEmpty()) compose.onNode(menu).performClick()
-        compose.onNode(hasText(label) and hasClickAction()).performClick()
+        val compact = compose.onAllNodes(menu).fetchSemanticsNodes().isNotEmpty()
+        if (compact) compose.onNode(menu).performClick()
+        val matches = compose.onAllNodes(hasText(label) and hasClickAction())
+        (if (compact) matches.onLast() else matches.onFirst()).performClick()
     }
 
     @Test

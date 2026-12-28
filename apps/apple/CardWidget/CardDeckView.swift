@@ -1,8 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// Both families use the same column: a heading, one tappable character and
-/// two page controls. The medium family gets room for longer names and answers.
+/// The overlay is attached to the entire widget, not the variable-height answer.
 struct CardDeckView: View {
     let entry: CardDeckEntry
     @Environment(\.widgetFamily) private var family
@@ -15,10 +14,15 @@ struct CardDeckView: View {
                     heading(for: card)
                     if let symbol = card.symbol {
                         CardFace(symbol: symbol, card: card, controls: entry.controls)
-                        if card.count > 1 { CardArrows(controls: entry.controls) }
+
                     } else {
                         message(card.message ?? "No cards in this deck.")
                     }
+                }
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay {
+                    if card.count > 1 { CardArrows(controls: entry.controls) }
                 }
                 .privacySensitive()
                 // Replace the counter and face as one unit. Reusing separate
@@ -26,13 +30,10 @@ struct CardDeckView: View {
                 .id(CardPresentation(card))
                 .transition(reduceMotion ? .identity : .opacity)
             } else {
-                setup
+                setup.padding(12)
             }
         }
         .multilineTextAlignment(.center)
-        .padding(.horizontal, family == .systemSmall ? 11 : 16)
-        .padding(.top, 11)
-        .padding(.bottom, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .transaction { if reduceMotion { $0.disablesAnimations = true } }
     }
@@ -49,6 +50,7 @@ struct CardDeckView: View {
                     .accessibilityLabel("Card \(card.index + 1) of \(card.count)")
             }
         }
+        .padding(.horizontal, family == .systemSmall ? 12 : 16)
         .font(.caption)
         .foregroundStyle(.secondary)
         .lineLimit(1)
@@ -102,72 +104,116 @@ private struct CardFace: View {
     let card: WidgetDeckDisplay
     let controls: DeckControls?
 
-    private var answer: String {
-        [card.reading, card.meaning].filter { !$0.isEmpty }.joined(separator: " · ")
+    @Environment(\.widgetFamily) private var family
+
+    private var spokenAnswer: String {
+        guard card.revealed else { return "" }
+        return [
+            card.meaning,
+            card.on.isEmpty && card.kun.isEmpty ? card.reading : "",
+            card.on.isEmpty ? "" : "On’yomi: " + card.on.joined(separator: ", "),
+            card.kun.isEmpty ? "" : "Kun’yomi: " + card.kun.joined(separator: ", ")
+        ].filter { !$0.isEmpty }.joined(separator: ". ")
     }
 
     var body: some View {
-        if let controls {
-            Button(intent: TurnCardIntent(controls: controls, action: .toggle)) {
-                face
+        VStack(spacing: 1) {
+            Group {
+                if let controls {
+                    Button(intent: TurnCardIntent(controls: controls, action: .toggle)) { face }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(verbatim: symbol))
+                        .accessibilityValue(Text(verbatim: spokenAnswer))
+                        .accessibilityHint(card.revealed ? "Hide answer" : "Show answer")
+                } else {
+                    face
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: symbol))
-            .accessibilityValue(Text(verbatim: card.revealed ? answer : ""))
-            .accessibilityHint(card.revealed ? "Hide answer" : "Show answer")
-        } else {
-            face
+            .padding(.horizontal, card.count > 1 ? 44 : 10)
+            if card.revealed {
+                answer
+                    .font(.caption)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 9)
+                    .layoutPriority(1)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
-    /// Keep a concrete label in the archived button. With a GeometryReader as
-    /// its root, SpringBoard can route taps to the app despite a correct AX frame.
+    // Keep the intent's label concrete. A GeometryReader here can route taps to the app.
     private var face: some View {
-        VStack(spacing: 0) {
-            Text(verbatim: symbol)
-                .font(.custom("HiraginoSans-W3", fixedSize: 82))
-                .lineLimit(1)
-                .minimumScaleFactor(0.1)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if card.revealed && !answer.isEmpty {
-                Text(verbatim: answer)
-                    .font(.footnote)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.65)
-                    .layoutPriority(1)
-                    .padding(.bottom, 2)
+        Text(verbatim: symbol)
+            .font(.custom("HiraginoSans-W3", fixedSize: 82))
+            .lineLimit(1)
+            .minimumScaleFactor(0.1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+    }
+
+    private var answer: some View {
+        VStack(spacing: 1) {
+            if card.on.isEmpty && card.kun.isEmpty {
+                if !card.reading.isEmpty && card.reading != symbol {
+                    Text(verbatim: card.reading).lineLimit(1)
+                }
+                if !card.meaning.isEmpty { Text(verbatim: card.meaning).lineLimit(2) }
+            } else {
+                if !card.meaning.isEmpty { Text(verbatim: card.meaning).lineLimit(1) }
+                ViewThatFits(in: .horizontal) {
+                    if family == .systemMedium {
+                        readings(limit: 3)
+                        readings(limit: 2)
+                    }
+                    readings(limit: 1)
+                    VStack(spacing: 0) {
+                        reading("On", variants: card.on, limit: 1)
+                        reading("Kun", variants: card.kun, limit: 1)
+                    }
+                }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
+    }
+
+    private func readings(limit: Int) -> some View {
+        HStack(spacing: 8) {
+            reading("On", variants: card.on, limit: limit)
+            reading("Kun", variants: card.kun, limit: limit)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    @ViewBuilder
+    private func reading(_ label: String, variants: [String], limit: Int) -> some View {
+        if !variants.isEmpty {
+            HStack(spacing: 3) {
+                Text(verbatim: label).foregroundStyle(.secondary).fontWeight(.medium)
+                Text(verbatim: variants.prefix(limit).joined(separator: "、"))
+            }
+            .lineLimit(1)
+        }
     }
 }
 
-/// Generous hit targets with small, system-tint chevrons. A one-card deck
-/// has no navigation row, leaving more space for the answer.
+/// A small glyph in a full-sized target on each edge. Neither changes height on reveal.
 private struct CardArrows: View {
     let controls: DeckControls?
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 0) {
             arrow("chevron.left", title: "Previous card", action: .previous)
+            Spacer(minLength: 0)
             arrow("chevron.right", title: "Next card", action: .next)
         }
-        .frame(maxWidth: 180)
     }
 
     @ViewBuilder
     private func arrow(_ icon: String, title: LocalizedStringKey, action: WidgetDeckAction) -> some View {
         let label = Image(systemName: icon)
-            .font(.body.weight(.semibold))
-            .foregroundStyle(.tint)
-            .widgetAccentable()
-            .frame(maxWidth: .infinity)
-            .frame(height: 29)
-            .background(.tint.opacity(0.10), in: Capsule())
-            .frame(height: 40)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.secondary)
+            .frame(width: 44, height: 44)
             .contentShape(Rectangle())
-
         if let controls {
             Button(intent: TurnCardIntent(controls: controls, action: action)) { label }
                 .buttonStyle(.plain)

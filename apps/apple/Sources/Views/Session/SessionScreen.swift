@@ -20,12 +20,16 @@ struct SessionScreen: View {
             )
 
             if let session, let step = session.step {
+                // Capture feedback with its step. A departing view remains alive during
+                // the slide; observing the next step's cleared feedback there would
+                // recreate a writing pad after the engine has closed that question.
+                let feedback = session.feedback
                 FoldReader { fold in
                     if let fold {
                         // On a folding display the question keeps one side and the answers and
                         // feedback the other, so the question stays in view while reading feedback.
                         FoldSplit(fold: fold) {
-                            stepArea(session: session, step: step)
+                            stepArea(session: session, step: step, feedback: feedback)
                         } secondary: {
                             ScrollView {
                                 answerArea(session: session, step: step)
@@ -35,7 +39,7 @@ struct SessionScreen: View {
                         }
                     } else {
                         VStack(spacing: 0) {
-                            stepArea(session: session, step: step)
+                            stepArea(session: session, step: step, feedback: feedback)
                             answerArea(session: session, step: step)
                         }
                     }
@@ -55,11 +59,11 @@ struct SessionScreen: View {
         .onChange(of: navigator.endSessionRequests) { close() }
     }
 
-    private func stepArea(session: SessionController, step: SessionStep) -> some View {
+    private func stepArea(session: SessionController, step: SessionStep, feedback: Feedback?) -> some View {
         ScrollViewReader { scroller in
             ScrollView {
                 VStack(spacing: akarui.spacing) {
-                    StepContent(session: session, step: step)
+                    StepContent(session: session, step: step, feedback: feedback)
                 }
             .frame(maxWidth: Self.contentWidth)
             .padding(.horizontal, 20)
@@ -177,6 +181,7 @@ private struct StepContent: View {
     @Environment(Navigator.self) private var navigator
     let session: SessionController
     let step: SessionStep
+    let feedback: Feedback?
 
     var body: some View {
         if let label = step.label, !label.isEmpty {
@@ -196,8 +201,8 @@ private struct StepContent: View {
         } else if step.isWordIntroduction, let word = step.word {
             WordCard(word: word, speak: state.speakIfAvailable)
         } else if step.isQuestion {
-            QuestionHost(step: step, session: session)
-            if let targets = session.feedback?.markedTargets, !targets.isEmpty {
+            QuestionHost(step: step, session: session, feedback: feedback)
+            if let targets = feedback?.markedTargets, !targets.isEmpty {
                 ReviewedTargets(targets: targets)
             }
         } else if step.isSummary, let summary = step.summary {

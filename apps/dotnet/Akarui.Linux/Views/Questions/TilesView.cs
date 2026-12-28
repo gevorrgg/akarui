@@ -9,7 +9,7 @@ public sealed class TilesView : QuestionView
 {
     private readonly TilesQuestion question;
     private readonly List<int> chosenIndexes = [];
-    private readonly Gtk.Box slots = Ui.Row(8);
+    private readonly Gtk.FlowBox slots = Ui.WrappingRow(8, centersLines: true);
     private readonly Gtk.FlowBox supply = Ui.WrappingRow(8, centersLines: true);
     private readonly Gtk.Button checkButton;
     private bool isShownAsRight;
@@ -18,14 +18,31 @@ public sealed class TilesView : QuestionView
     {
         question = (TilesQuestion)context.Question;
         checkButton = Ui.PrimaryButton("Check", async () => await CheckAsync());
-        slots.SetHalign(Gtk.Align.Center);
+        Redraw();
 
         Widget.SetSpacing((int)(Theme.Gap * 1.5));
         Widget.Append(PromptView.Create(question.Prompt, context));
-        Widget.Append(slots);
-        Widget.Append(supply);
+        Widget.Append(CenteredTiles(slots));
+        Widget.Append(CenteredTiles(supply));
         Widget.Append(checkButton);
-        Redraw();
+    }
+
+    /// <summary>Constrain each line to its natural width without forcing a long word off the screen.
+    /// The flow box fills the clamp and can wrap safely when the window narrows.</summary>
+    private static Adw.Clamp CenteredTiles(Gtk.FlowBox tiles)
+    {
+        // FlowBox reports one cell as its natural width before the first allocation.
+        var naturalWidth = 0;
+        for (var cell = tiles.GetFirstChild(); cell is not null; cell = cell.GetNextSibling())
+        {
+            cell.Measure(Gtk.Orientation.Horizontal, -1, out _, out var width, out _, out _);
+            naturalWidth += width + (naturalWidth == 0 ? 0 : 8);
+        }
+        var clamp = Adw.Clamp.New();
+        clamp.SetMaximumSize(naturalWidth);
+        clamp.SetTighteningThreshold(naturalWidth);
+        clamp.SetChild(tiles);
+        return clamp;
     }
 
     private bool IsFull => chosenIndexes.Count == question.Solution.Count;

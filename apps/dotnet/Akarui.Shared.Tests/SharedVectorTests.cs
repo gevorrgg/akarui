@@ -35,6 +35,13 @@ public sealed class SharedVectorTests
             Assert.True(difference is null, $"Exchange {index} ({command}) differs: {difference}");
         }
 
-        Assert.True(database.CountReviews() > 50, "The scenario should have saved its reviews.");
+        // Introductory checks are deliberately ungraded. Verify persistence against the
+        // reference writes rather than assuming a fixed ratio of questions to reviews.
+        var expectedReviews = exchanges.SelectMany(exchange =>
+                exchange.GetProperty("response").GetProperty("changes").EnumerateArray())
+            .Where(change => change.GetProperty("kind").GetString() == "add-reviews")
+            .Sum(change => change.GetProperty("reviews").GetArrayLength());
+        Assert.True(expectedReviews > 0);
+        Assert.Equal(expectedReviews, database.CountReviews());
     }
 }

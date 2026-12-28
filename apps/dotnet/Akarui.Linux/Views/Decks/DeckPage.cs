@@ -1,5 +1,6 @@
 using Akarui.Linux.Controls;
 using Akarui.Linux.Services;
+using Akarui.Shared;
 using Akarui.Shared.Protocol;
 
 namespace Akarui.Linux.Views;
@@ -87,11 +88,18 @@ public sealed class DeckPage
         column.Append(AboutTheDeck());
         column.Append(DeckActions());
 
-        var isPartlyInStudy = !detail.IsKana && detail.StudyCount > 0 && !detail.IsInStudy;
+        var isPartlyInStudy = detail.Script == "kanji" && detail.StudyCount > 0 && !detail.IsInStudy;
 
         if (isPartlyInStudy)
         {
             column.Append(Ui.Muted($"{detail.StudyCount} of {detail.Count} already in My list", "caption-text"));
+        }
+
+        if (detail.IsWords && detail.Words is { Count: > 0 } words)
+        {
+            var entries = words.Select(WordLessonDraft.FromPresentation).ToArray();
+            column.Append(WordList.Create(entries, app, navigator, OpenWordAsync, () => _ = ReloadAsync()));
+            return;
         }
 
         if (detail.Kanji.Count == 0)
@@ -142,14 +150,14 @@ public sealed class DeckPage
         return about;
     }
 
-    /// <summary>Start Exercise and Add to Study (or Remove from Study); both off for a deck without kanji.</summary>
+    /// <summary>Practice the current lesson; only a kanji lesson can also be added to My list.</summary>
     private Gtk.Box DeckActions()
     {
-        var hasKanji = detail.Kanji.Count > 0;
+        var hasMaterial = detail.Count > 0;
 
-        var start = Ui.ToolButton(Ui.Icons.Play, detail.ActionLabel, () => navigator.StartSession(detail.LessonSymbols));
+        var start = Ui.ToolButton(Ui.Icons.Play, detail.ActionLabel, () => StartLesson());
         start.AddCssClass("suggested-action");
-        start.SetSensitive(hasKanji);
+        start.SetSensitive(hasMaterial);
 
         var actions = Ui.Column(8);
         var main = Ui.Row(12, start);
@@ -157,11 +165,11 @@ public sealed class DeckPage
 
         if (detail.DifficultSymbols is { Count: > 0 } difficult)
         {
-            var practice = Ui.TextButton($"Practice difficult cards ({difficult.Count})", () => navigator.StartSession(difficult));
+            var practice = Ui.TextButton($"Practice difficult cards ({difficult.Count})", () => StartLesson(difficult));
             actions.Append(practice);
         }
 
-        if (detail.IsKana)
+        if (detail.IsKana || detail.IsWords)
         {
             return actions;
         }
@@ -170,7 +178,7 @@ public sealed class DeckPage
         var studyLabel = detail.IsInStudy ? "Remove from Study" : "Add to Study";
         var study = Ui.ToolButton(studyIcon, studyLabel, () => _ = ToggleStudyAsync());
         study.AddCssClass("tonal");
-        study.SetSensitive(hasKanji);
+        study.SetSensitive(hasMaterial);
 
         main.Append(study);
 
@@ -346,8 +354,35 @@ public sealed class DeckPage
         }
     }
 
+    private void StartLesson(IReadOnlyList<string>? difficult = null)
+    {
+        if (detail.IsWords)
+        {
+            navigator.StartSession(focus: new SessionFocus(WordDeckId: detail.Id, DifficultOnly: difficult is not null));
+            return;
+        }
+
+        navigator.StartSession(difficult ?? detail.LessonSymbols);
+    }
+
+    private async Task OpenWordAsync(CollectionEntry entry)
+    {
+        await new WordDetailDialog(app, navigator).OpenAsync(entry.Mark.Id, entry.Text);
+        await ReloadAsync();
+    }
+
     private async Task EditAsync()
     {
+        if (detail.IsWords)
+        {
+            if (await WordLessonEditor.EditAsync(app, navigator, detail) is { } saved)
+            {
+                detail = saved;
+                Show();
+            }
+            return;
+        }
+
         await DeckEditor.EditAsync(navigator.Window, Theme, "Edit Lesson", detail.Editor, detail.Name, detail.Description, detail.EditorText(), async (name, description, symbols) =>
         {
             detail = await app.Engine.SendAsync<DeckDetail>("deck.save", new { id = detail.Id, script = detail.Script, name, description, symbols });

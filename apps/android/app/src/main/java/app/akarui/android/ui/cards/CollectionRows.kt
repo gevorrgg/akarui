@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
+import app.akarui.android.protocol.Choice
+import kotlinx.serialization.json.JsonPrimitive
 import app.akarui.android.protocol.CollectionEntry
 import app.akarui.android.protocol.CollectionPage
 import app.akarui.android.protocol.SessionFocus
@@ -25,6 +27,13 @@ import app.akarui.android.ui.components.*
 import app.akarui.android.ui.theme.Akarui
 
 private const val PageSize = 24
+
+private val Kinds = listOf(Choice(JsonPrimitive("character"), "Characters"), Choice(JsonPrimitive("word"), "Words"))
+
+@Composable
+internal fun CollectionKind(kind: String, choose: (String) -> Unit) {
+    SegmentedChoice(Kinds, kind, choose)
+}
 
 /** The search and pagination belong to the engine. Removing the last card on a later page
  * returns to the last non-empty page instead of telling the learner their collection is empty. */

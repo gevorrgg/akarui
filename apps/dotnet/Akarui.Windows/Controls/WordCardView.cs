@@ -31,7 +31,7 @@ public static class WordCardView
 
     private static StackPanel CreateWordWithSound(WordPresentation word, AppState app)
     {
-        var written = Furigana.Create(word.Segments, app.Theme, Ui.DisplaySize);
+        var written = Furigana.Create(word.Segments, app.Theme, word.DisplaySize(Ui.DisplaySize));
         written.CentersLines = true;
         var speaker = CharacterCardView.SpeakerButton(word.Reading, $"Play {word.Text}", app);
 

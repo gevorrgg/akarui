@@ -1,0 +1,285 @@
+175 emotions Emotions and reactions
+3000 Inner life
+3002 Surprise and excitement
+3010 Moods
+3011 Joy and pleasure
+3012 Fear and anger
+3013 Worry and relief
+3014 Sadness and pain
+
+176 emotions Love and respect
+3020 Likes and dislikes
+3021 Trust and gratitude
+3030 Expressions and attitudes
+3031 Tone of voice
+
+177 emotions Motivation
+3040 Effort and perseverance
+3041 Pride and self-awareness
+3042 Hopes and expectations
+3045 Intentions
+
+178 emotions Character and ability
+3420 Personal qualities
+3421 Skills and talents
+3430 Actions and behaviour
+3470 Success and failure
+3480 Results and achievements
+
+179 time Calendar
+1624 Seasons
+1630,1631 Years and months
+weekdays Days of the week
+days Days and holidays
+years Talking about years
+1635 Times of day
+
+180 time Telling time
+1600 Moments and duration
+1611 Timing and deadlines
+1612 How often
+1620 Periods of time
+1621 A lifetime and beyond
+
+181 time Past, present and future
+1623 Eras
+1641 The present
+1642 The past
+1643 The future
+1660 Old and new
+
+182 time Sequence and timing
+1650 Order and sequence
+1651,1652 Beginnings and endings
+1670 Before and after
+1671 Right away
+
+183 numbers Counting and grouping
+quantities Counting more things
+1962 Units and counters
+1900,1902,1903 Numbers and quantities
+1950,1951 Units and groups
+1910 Many and few
+
+184 numbers Amounts and comparisons
+1901 Totals and amounts
+1920 Degree and extent
+1921 Limits
+1930 Differences and ratios
+1931 Too much or too little
+1940 Parts and wholes
+
+185 colors Size and distance
+1911 Distance and dimensions
+1912 Size and area
+1913 Speed
+1916 Angles and coordinates
+
+186 colors Shapes and patterns
+1710,1711 Points and lines
+1800 Forms and outlines
+1810,1820 Three-dimensional shapes
+1840 Patterns
+1850 Arrangements
+
+187 colors Light and colour
+5010 Light and shade
+5020 Colours and hues
+1345 Beauty and appearance
+
+188 body Senses and sound
+3001 Sensations
+5030 Sounds
+3090,3093 Hearing and perception
+
+189 nature Mountains and landscapes
+5230 Land and continents
+5240 Mountains and valleys
+5270 Terrain
+5280 Regions
+5290 Scenery
+
+190 nature Oceans and rivers
+5250 Rivers and lakes
+5260 Seas and islands
+5155 Waves and tides
+5130 Water and moisture
+
+191 weather Climate and forecasts
+5150 Climate
+5151 Wind
+5152 Cloud and mist
+5153 Rain and snow
+5154 Weather conditions
+5140 Natural hazards
+1915 Temperature
+
+192 nature Sky and space
+5200,5210 The sky and stars
+
+193 plants Trees and flowers
+5400 Plant life
+5401 Trees and shrubs
+5402 Flowers and crops
+5410 Branches, leaves and blossoms
+
+194 animals Animal life
+animals Small creatures
+5500,5501 Mammals
+5502 Birds
+5504 Fish
+5505 Insects
+
+195 technology Chemistry
+5100 Substances
+chemicals Household and industrial chemicals
+5110 Elements and compounds
+5111 Minerals and rocks
+5112 Dust, smoke and ash
+5160 Chemical changes
+5060 Properties of materials
+
+196 technology Energy
+1401 Forces and power
+5001,5120 Air and waves
+5161 Fire
+5170 Heat and cooling
+
+197 society Government
+2710 Government agencies
+2720 Public services
+2730 Parliament
+3600 Governing
+3601 Affairs of state
+3610 Official status
+
+198 society Organisations
+2700,2750,2760 Groups and associations
+2320 Heads of state
+2330 Social classes
+
+199 society Law and justice
+3440 Crime
+3611,3612 Trials and sentencing
+3613 Arrest and release
+3670 Commands and restrictions
+3682 Rewards and punishments
+
+200 society Conflict and peace
+3543 Disputes
+3550,3551 War and unrest
+3560 Attack and defence
+3580 Military affairs
+2420 Military personnel
+2740 Armed forces
+4551 Weapons
+
+201 society How we treat others
+3660 Requests and applications
+3680 Treatment and hospitality
+3681 Retaliation and repayment
+3683 Threats and insults
+
+202 culture Referring to things
+1010 This, that and which
+1000 Matters and events
+1030 Fact and truth
+1040 Originals and substitutes
+
+203 education Comparing and classifying
+1100 Types and examples
+1101 Grades and standards
+1120 Opposing sides
+1130 Similarities and differences
+1131 Affiliation
+
+204 education Connections and causes
+1110 Connections
+1111 Roots and origins
+1112 Causes and effects
+1113 Reasons and purposes
+3081 Methods and procedures
+
+205 culture Presence and absence
+1200 Existence
+1210 Appearing and hiding
+1211 Origins and revival
+1220 Establishment
+1240 Preserving things
+1250 Disappearing and ending
+1251 Removing things
+
+206 culture Describing situations
+1300 Conditions and trends
+1302 Atmosphere and tone
+1310 Outward appearances
+1320 Structure and contents
+1330 Quality and properties
+1690 Circumstances
+
+207 culture Qualities and contrasts
+1331 Distinctive features
+1332 Good and bad
+1340 Order and disorder
+1341 Simplicity and complexity
+1346 Ease, safety and risk
+
+208 work Processes and changes
+1500 Forms of change
+1502 Getting started
+1503 Stopping and finishing
+1504 Continuing and repeating
+
+209 work Strength and progress
+1400 Strength and weakness
+1402,1403 Power and momentum
+1583 Progress and decline
+1584 Relative strengths
+
+210 work Growth and reduction
+1580 Increases and decreases
+1581 Expansion and contraction
+
+211 places In, out, up and down
+1531 Exits and removal
+1532 Entry and insertion
+1535 Covering and enclosing
+1540 Rising and falling
+1541 Boarding, floating and sinking
+
+212 work Joining and separating
+1550 Coming together
+1551 Unifying and combining
+1552 Dividing and spreading
+1553 Opening and closing
+1560 Contact and separation
+
+213 work Physical actions
+1561,1562 Pushing and striking
+1563 Prevention and obstruction
+1570,1571 Shaping and cutting
+1572 Damage and breakage
+
+214 culture Everyday exchanges
+thanks Saying thanks
+question Asking questions
+connect Linking ideas
+choice Alternatives and contrasts
+
+215 numbers Counting in context
+digits One to five
+upperdigits Six to ten
+counted Everyday counters
+
+216 technology Life sciences
+nutrition Nutrition
+microbes Microorganisms
+
+217 legend Folktales
+creatures Mythical creatures
+spirits Ghosts and spirits
+
+218 education At school
+campus School buildings and rules
+classroom Lessons and learning
+schooldays Breaks and holidays

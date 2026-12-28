@@ -11,6 +11,9 @@ import { suggestRating } from '../../training/answerReviews.ts';
 import { focusedExercises } from '../../training/focusedExercises.ts';
 import { DifficultPractice } from '../../training/DifficultPractice.ts';
 import { Exam } from '../../training/Exam.ts';
+import { createAutomaticSession } from '../../training/automaticCourse.ts';
+import { dictionaryText } from './wordBrowser.ts';
+import { lessonPractice } from './wordLessons.ts';
 import { WordPractice } from '../../training/WordPractice.ts';
 import { resolvePractice } from './quickPractice.ts';
 import { examOptions, startExam } from './exams.ts';
@@ -40,6 +43,11 @@ function startSession(context: EngineContext, original: EngineRequest): unknown 
   const learner = context.requireLearner();
   const seed = readOptionalNumber(original, 'seed');
   const request = resolvePractice(context, original);
+  const wordId = readOptionalText(request, 'wordId');
+  const wordDeckId = readOptionalText(request, 'wordDeckId');
+  if (wordId) request.words = [dictionaryText(context, wordId)];
+  if (wordDeckId) request.words = lessonPractice(context, wordDeckId, request.difficultOnly === true);
+  if (request.examMistakes && context.lastExam?.missedWords?.length) request.words = context.lastExam.missedWords;
   const isExam = Boolean(request.exam || request.retake);
   const session = isExam ? startExam(context, request, seed) : startPractice(context, request, seed);
   context.lastMissedWords.clear();
@@ -61,8 +69,8 @@ function startPractice(context: EngineContext, request: EngineRequest, seed?: nu
   const compare = readOptionalStrings(request, 'compare');
   const words = readOptionalStrings(request, 'words');
   if (words) context.ensureSymbolsLoaded(words.flatMap(word => [...word]));
-  const symbols = request.examMistakes ? context.lastExam?.missed : compare ?? readOptionalStrings(request, 'symbols');
-  if (request.examMistakes && !symbols?.length) throw new EngineFailure('invalid-request', 'No mistakes to practise.');
+  const symbols = request.examMistakes && !words ? context.lastExam?.missed : compare ?? readOptionalStrings(request, 'symbols');
+  if (request.examMistakes && !words?.length && !symbols?.length) throw new EngineFailure('invalid-request', 'No mistakes to practise.');
   if (compare) {
     const [first, second] = compare.map(symbol => context.findCharacter(symbol));
     if (compare.length !== 2 || first === second || first.script !== second.script) {
@@ -96,6 +104,10 @@ function startPractice(context: EngineContext, request: EngineRequest, seed?: nu
     getNow: () => context.now,
   };
   if (request.quickId === 'words' || words) {
+    if (words && (request.wordDeckId || request.wordId || request.examMistakes)) {
+      const length = Math.min(questionCount, words.length === 1 ? 1 : words.length * 3);
+      return new WordPractice(options, length, words, 'lesson');
+    }
     const correction = words?.length && words.every(text => context.lastMissedWords.has(text));
     const collection = words && (request.quickId || correction);
     return new WordPractice(options, questionCount, words, collection ? 'collection' : 'general');
@@ -111,6 +123,7 @@ function startPractice(context: EngineContext, request: EngineRequest, seed?: nu
   if ((request.quickId && symbols) || request.examMistakes) {
     return new DifficultPractice(options, questionCount);
   }
+  if (!direct && !symbols && onlyLevel === undefined) return createAutomaticSession(options, questionCount);
   return new Session(options, compare ? 6 : questionCount);
 }
 
@@ -269,7 +282,7 @@ function recordAnswer(context: EngineContext, { session }: RunningSession, step:
   }
   const { evaluation, milliseconds } = judged;
 
-  if (wasRight && !canBeOverruled(step.question, judged)) {
+  if (wasRight && (step.introductionCheck || !canBeOverruled(step.question, judged))) {
     throw new EngineFailure('invalid-request', 'Only a typed answer can be right after all.');
   }
 

@@ -25,6 +25,7 @@ function listFirstMet(learner: Learner, dayCount = 1): string[] {
 
 describe('the lessons', () => {
   test('hold every kanji of every level exactly once, in the order of the plan', () => {
+    expect(library.indexedKanjiLessons()).toEqual(lessons.map(lesson => [...lesson.symbols]));
     for (const [level, symbols] of Object.entries(symbolsByLevel)) {
       const inLessons = lessons.filter(lesson => lesson.level === Number(level)).map(lesson => lesson.symbols).join('');
 

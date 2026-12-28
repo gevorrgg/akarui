@@ -38,12 +38,13 @@ struct CharacterSheet: View {
                     content
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                CloseButton { dismiss() }
+                                CloseButton { dismiss() }.keyboardShortcut(.cancelAction)
                             }
                         }
                 }
                 #if os(macOS)
-                .frame(minWidth: isInInspector ? nil : 520, idealWidth: isInInspector ? nil : 620, minHeight: isInInspector ? nil : 640)
+                .frame(minWidth: isInInspector ? nil : 360, idealWidth: isInInspector ? nil : 580,
+                       minHeight: isInInspector ? nil : 320, idealHeight: isInInspector ? nil : 480)
                 #endif
             }
         }
@@ -107,7 +108,7 @@ private struct CharacterDetailContent: View {
                             Furigana(segments: word.shownSegments, size: 22, wraps: true)
                             Spacer(minLength: 0)
                             SpeakerButton(text: word.reading, speak: speakIfPossible)
-                            if let mark = word.mark { CardMarkButtons(mark: mark) }
+                            if let mark = word.mark { CardMarkButtons(mark: mark, spacing: 8) }
                         }
                         MutedText(word.meaning)
                     }

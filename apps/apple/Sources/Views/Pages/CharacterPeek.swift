@@ -1,62 +1,65 @@
 import SwiftUI
 
-/// What a held tile or row shows: a character, or a deck.
+/// What a held tile or row shows. The word carries the row's existing presentation.
 enum PeekItem: Hashable {
     case character(String)
     case deck(String)
+    case word(WordPeek)
 }
 
-/// A short look at a character (or a deck) while its tile is held down: the card grows out of the
-/// tile, and folds back into it when the mouse button or the finger is let go. A click or tap without
-/// holding opens it as usual; holding never opens it. The same on the Mac, iPhone and iPad.
+/// A single hold owns the preview. Releasing or cancelling ends the interaction
+/// immediately; the host fades the outgoing presentation without blocking a new press.
 @MainActor @Observable
 final class CharacterPeek {
     nonisolated static let space = "character-peek"
-    /// How long a tile is held before the card comes out.
     static let holdTime: Duration = .milliseconds(200)
 
     private(set) var item: PeekItem?
     private(set) var sourceFrame: CGRect = .zero
-    private(set) var isClosing = false
-    /// The tile whose hold showed the card: its click, which follows the release, opens nothing.
-    private var peekedItem: PeekItem?
+    private var pressed: PeekItem?
+    private var suppressClick: PeekItem?
     private var holding: Task<Void, Never>?
 
     func pressChanged(_ isPressed: Bool, item: PeekItem, frame: CGRect) {
-        holding?.cancel()
-
         guard isPressed else {
-            close()
+            if pressed == item { cancel() }
             return
         }
-
-        peekedItem = nil
+        cancel()
+        pressed = item
+        suppressClick = nil
         holding = Task { [weak self] in
             try? await Task.sleep(for: CharacterPeek.holdTime)
-
-            guard !Task.isCancelled, let self else {
-                return
-            }
-
-            peekedItem = item
+            guard !Task.isCancelled, let self, pressed == item else { return }
+            suppressClick = item
             sourceFrame = frame
-            isClosing = false
             self.item = item
         }
     }
 
-    /// Whether the click on this tile opens it: not when holding it showed the card.
+    /// A native Button can deliver the release click before or after isPressed changes.
+    func shouldOpen(_ item: PeekItem) -> Bool {
+        guard suppressClick == item else { return true }
+        suppressClick = nil
+        return false
+    }
+
     func shouldOpen(_ symbol: String) -> Bool {
         shouldOpen(.character(symbol))
     }
 
-    func shouldOpen(_ item: PeekItem) -> Bool {
-        guard peekedItem == item else {
-            return true
+    func cancel() {
+        holding?.cancel()
+        holding = nil
+        pressed = nil
+        item = nil
+        guard let released = suppressClick else { return }
+        // A drag out of a button cancels its click entirely. Let the current native event
+        // finish, but never swallow an unrelated tap or keyboard activation afterwards.
+        Task { @MainActor [weak self] in
+            guard let self, pressed == nil, suppressClick == released else { return }
+            suppressClick = nil
         }
-
-        peekedItem = nil
-        return false
     }
 
     #if DEBUG
@@ -66,42 +69,13 @@ final class CharacterPeek {
         self.item = item
     }
     #endif
-
-    func finishClosing() {
-        if isClosing {
-            item = nil
-            isClosing = false
-        }
-    }
-
-    private func close() {
-        if item != nil {
-            isClosing = true
-        }
-    }
 }
 
 extension View {
-    /// The page the held tiles are in: the card is drawn over it, growing from the tile it was held on.
-    /// On iOS the whole window is the host (see characterPeekWindow), so that the card dims the bars
-    /// as well; there this changes nothing.
-    @ViewBuilder
-    func characterPeekHost() -> some View {
-        #if os(macOS)
-        modifier(CharacterPeekHost())
-        #else
-        self
-        #endif
-    }
-
-    /// The window's pages, tab bar and navigation bars, all dimmed under a held card (iOS).
-    @ViewBuilder
-    func characterPeekWindow() -> some View {
-        #if os(iOS)
-        modifier(CharacterPeekHost())
-        #else
-        self
-        #endif
+    /// The scrim belongs to the window, not a scroll view or a split column.
+    /// Keep the card centred on the content column even when the sidebar is visible.
+    func characterPeekWindow(columnWidth: CGFloat? = nil) -> some View {
+        modifier(CharacterPeekHost(columnWidth: columnWidth))
     }
 }
 
@@ -118,6 +92,10 @@ struct PeekButtonStyle: ButtonStyle {
         item = .deck(id)
     }
 
+    init(word: WordPeek) {
+        item = .word(word)
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         PeekPressedLabel(configuration: configuration, item: item)
     }
@@ -125,32 +103,61 @@ struct PeekButtonStyle: ButtonStyle {
 
 private struct PeekPressedLabel: View {
     @Environment(CharacterPeek.self) private var peek: CharacterPeek?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.akarui) private var akarui
     let configuration: ButtonStyleConfiguration
     let item: PeekItem
     @State private var frame: CGRect = .zero
+    @Environment(\.isShownPage) private var isShown
 
     var body: some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(duration: 0.25), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(reduceMotion ? nil : akarui.animation(.spring(duration: 0.25)), value: configuration.isPressed)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(CharacterPeek.space)) } action: { frame = $0 }
             .onChange(of: configuration.isPressed) { _, isPressed in
                 peek?.pressChanged(isPressed, item: item, frame: frame)
             }
+            .onChange(of: isShown) { if !isShown { endPress() } }
+            .onDisappear(perform: endPress)
+    }
+
+    private func endPress() {
+        peek?.pressChanged(false, item: item, frame: frame)
     }
 }
 
 private struct CharacterPeekHost: ViewModifier {
+    let columnWidth: CGFloat?
     @State private var peek = CharacterPeek()
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.akarui) private var appearance
+
+    private var fadesOnRelease: Bool {
+        !reduceMotion && appearance.usesAnimations && scenePhase == .active
+    }
 
     func body(content: Content) -> some View {
         content
             .environment(peek)
+            .onChange(of: scenePhase) { if scenePhase != .active { peek.cancel() } }
+            .onDisappear { peek.cancel() }
             .coordinateSpace(.named(CharacterPeek.space))
             .overlay {
-                if let item = peek.item {
-                    PeekOverlay(peek: peek, item: item)
+                // Animate only the outgoing overlay, not the pressed row or the rest of the
+                // page. Its backing, shadow and card disappear as one non-interactive layer.
+                ZStack {
+                    if let item = peek.item {
+                        PeekOverlay(peek: peek, item: item, columnWidth: columnWidth)
+                            .id(item)
+                            .transition(.asymmetric(insertion: .identity,
+                                                    removal: fadesOnRelease ? .opacity : .identity))
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .allowsHitTesting(false)
+                .animation(fadesOnRelease && peek.item == nil ? .easeOut(duration: 0.15) : nil, value: peek.item)
             }
             #if os(iOS)
             // The tap the finger feels when the card comes up, as with any preview in iOS.
@@ -167,36 +174,50 @@ private struct CharacterPeekHost: ViewModifier {
     }
 }
 
-/// The dimmed page and the card. The card's place is the middle of the page; while it opens and
-/// closes it is moved and shrunk onto the tile it came from.
+/// The dimmed page and the card. The card's place is the middle of the page; while it opens
+/// it is moved and shrunk onto the tile it came from.
 private struct PeekOverlay: View {
     @Environment(\.akarui) private var akarui
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let peek: CharacterPeek
     let item: PeekItem
+    let columnWidth: CGFloat?
     @State private var isOpen = false
     @State private var cardSize = CGSize(width: PeekCard.width, height: 260)
 
     private static let opening = Animation.spring(duration: 0.26, bounce: 0.16)
-    private static let closing = Animation.spring(duration: 0.22, bounce: 0)
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let sidebar = max(0, size.width - (columnWidth ?? size.width))
+            let center = CGPoint(x: (size.width + sidebar) / 2, y: size.height / 2)
             let source = peek.sourceFrame
+            let hasOrigin = !reduceMotion && !source.isEmpty
             let scale = max(0.05, min(source.width / cardSize.width, source.height / cardSize.height))
 
             ZStack {
                 Color.black.opacity(isOpen ? 0.12 : 0)
+                    // Dim behind the transparent unified toolbar as well. Expanding
+                    // the card's coordinate space would move its origin during the hold.
+                    .ignoresSafeArea(.container, edges: .top)
+                    .accessibilityHidden(true)
 
                 card
+                    .padding(16)
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
-                    .scaleEffect(isOpen ? 1 : scale)
+                    // Reserve transparent pixels *inside* the moving layer. The outer
+                    // negative inset restores the original layout proposal and centre.
+                    .padding(PeekSurface.bleed)
+                    .compositingGroup()
+                    .padding(-PeekSurface.bleed)
+                    .scaleEffect(isOpen || !hasOrigin ? 1 : scale)
                     .offset(
-                        x: isOpen ? 0 : source.midX - center.x,
-                        y: isOpen ? 0 : source.midY - center.y
+                        x: isOpen || !hasOrigin ? 0 : source.midX - center.x,
+                        y: isOpen || !hasOrigin ? 0 : source.midY - center.y
                     )
                     .opacity(isOpen ? 1 : 0)
+                    .padding(.leading, sidebar)
             }
             .frame(width: size.width, height: size.height)
         }
@@ -204,29 +225,46 @@ private struct PeekOverlay: View {
         // Over the whole screen, the bars included, with the card in its middle.
         .ignoresSafeArea()
         #endif
+        // Let the originating native button receive its own release, including a
+        // drag outside the row. A preview is never an interactive sheet.
         .allowsHitTesting(false)
-        .onAppear {
-            withAnimation(Self.opening) { isOpen = true }
-        }
-        .onChange(of: peek.isClosing) { _, isClosing in
-            guard isClosing else {
-                return
-            }
-
-            withAnimation(Self.closing) {
-                isOpen = false
-            } completion: {
-                peek.finishClosing()
-            }
-        }
         .accessibilityHidden(true)
+        .onAppear {
+            withAnimation(reduceMotion ? nil : akarui.animation(Self.opening)) { isOpen = true }
+        }
     }
 
     @ViewBuilder private var card: some View {
         switch item {
         case .character(let symbol): PeekCard(symbol: symbol)
         case .deck(let id): DeckPeekCard(id: id)
+        case .word(let word): WordPeekCard(word: word)
         }
+    }
+}
+
+/// Only the opaque rounded shape casts a shadow. Shadowing a hierarchy casts
+/// separate dark silhouettes behind letters and controls and clips them to their layers.
+struct PeekSurface: ViewModifier {
+    // Four blur radii leave the falloff below an 8-bit alpha step, including the drop.
+    static let bleed: CGFloat = 64
+    @Environment(\.akarui) private var appearance
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        content
+            .background {
+                // A shape's implicit shadow can be rasterised at its own rectangular
+                // bounds during an opacity/scale transition. Give the blur a real canvas
+                // of its own, with the rounded path inset on all four edges.
+                Canvas { context, size in
+                    let face = CGRect(origin: .zero, size: size).insetBy(dx: Self.bleed, dy: Self.bleed)
+                    context.addFilter(.shadow(color: .black.opacity(0.14), radius: 16, y: 6))
+                    context.fill(shape.path(in: face), with: .color(appearance.colors.surface))
+                }
+                .padding(-Self.bleed)
+            }
+            .overlay { shape.strokeBorder(appearance.colors.ghost, lineWidth: 1) }
     }
 }
 
@@ -277,10 +315,8 @@ private struct PeekCard: View {
             }
         }
         .padding(20)
-        .frame(width: Self.shownWidth)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(akarui.colors.surface))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(akarui.colors.ghost, lineWidth: 1))
-        .shadow(color: .black.opacity(0.18), radius: 24, y: 10)
+        .frame(maxWidth: Self.shownWidth)
+        .modifier(PeekSurface())
         .task(id: symbol) {
             detail = await state.attempt("Opening \(symbol)") {
                 try await state.engine.send("character", ["symbol": .string(symbol)], as: CharacterDetail.self)
@@ -320,109 +356,6 @@ private struct PeekCard: View {
             parts.append("\(Int((strength * 100).rounded()))% known")
         } else {
             parts.append("Not studied yet")
-        }
-
-        return parts.joined(separator: " · ")
-    }
-}
-
-/// A deck at a glance: its name, what it is about, its kanji (outlined as on its page when learned
-/// or being learned) and how many of them are learned.
-private struct DeckPeekCard: View {
-    static let width: CGFloat = 400
-    /// The narrowest iPhone leaves room for a preview about 340 points wide.
-    #if os(macOS)
-    static let shownWidth = width
-    #else
-    static let shownWidth: CGFloat = 340
-    #endif
-
-    @Environment(AppState.self) private var state
-    @Environment(\.akarui) private var akarui
-    let id: String
-    @State private var detail: DeckDetail?
-
-    var body: some View {
-        VStack(spacing: 12) {
-            if let detail {
-                VStack(spacing: 4) {
-                    Text(detail.name)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(akarui.colors.ink)
-                        .multilineTextAlignment(.center)
-
-                    if !detail.description.isEmpty {
-                        Text(detail.description)
-                            .font(.callout)
-                            .foregroundStyle(akarui.colors.muted)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                    }
-                }
-
-                CenteredFlowLayout(spacing: 6, lineSpacing: 6) {
-                    ForEach(detail.kanji.prefix(Self.shownKanji)) { kanji in
-                        JapaneseText(kanji.symbol, size: 24)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .frame(width: 40, height: 40)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(akarui.colors.page.opacity(0.6)))
-                            .overlay {
-                                if let outline = outline(of: kanji) {
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(outline, lineWidth: 1.5)
-                                }
-                            }
-                    }
-                }
-
-                Text(summary(of: detail))
-                    .font(.caption)
-                    .foregroundStyle(akarui.colors.muted)
-                    .monospacedDigit()
-            } else {
-                ProgressView()
-                    .controlSize(.small)
-                    .frame(height: 60)
-            }
-        }
-        .padding(20)
-        .frame(width: Self.shownWidth)
-        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(akarui.colors.surface))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(akarui.colors.ghost, lineWidth: 1))
-        .shadow(color: .black.opacity(0.18), radius: 24, y: 10)
-        .task(id: id) {
-            detail = await state.attempt("Opening the lesson") {
-                try await state.engine.send("deck", ["id": .string(id)], as: DeckDetail.self)
-            }
-        }
-    }
-
-    /// A long deck of the learner's own shows its first kanji and how many more there are.
-    private static let shownKanji = 24
-
-    private func outline(of kanji: DeckKanji) -> Color? {
-        switch kanji.state {
-        case "learned": akarui.colors.good
-        case "learning": akarui.colors.accent.opacity(0.45)
-        default: nil
-        }
-    }
-
-    private func summary(of detail: DeckDetail) -> String {
-        var parts = [detail.countText ?? "\(detail.count) kanji"]
-
-        if detail.count > Self.shownKanji {
-            parts[0] += " (\(detail.count - Self.shownKanji) more)"
-        }
-
-        parts.append("\(detail.learnedCount) learned")
-
-        if detail.learningCount > 0 {
-            parts.append("\(detail.learningCount) learning")
-        }
-
-        if detail.isInStudy {
-            parts.append("in My list")
         }
 
         return parts.joined(separator: " · ")

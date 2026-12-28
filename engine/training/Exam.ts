@@ -6,21 +6,29 @@ import type { JudgedAnswer } from '../interface/EngineContext.ts';
 import { isPassed } from '../questions/evaluateAnswer.ts';
 import type { AnswerByKind, Evaluation, Question } from '../questions/types.ts';
 import { choosePairLabels } from './introductionQuestions.ts';
-import { examQuestion, type ExamSkill, type ExamTask } from './examQuestions.ts';
+import { canMatchWords, wordExamQuestion } from './wordExam.ts';
+import type { PracticeWord } from './practiceWords.ts';
+import type { TrainingOptions } from './trainingOptions.ts';
+import { examQuestion, type ExamSkill } from './examQuestions.ts';
 import type { QuestionStep, SessionStep } from './Session.ts';
 
+type ExamCard = Character | PracticeWord;
+interface ExamTask { cards: ExamCard[]; skill: ExamSkill }
+
 export interface ExamPlan extends ExamPreferences {
+  wordOptions?: TrainingOptions;
   key: string;
   category: string;
-  cards: Character[];
-  eligible: Map<ExamSkill, Set<Character>>;
+  cards: ExamCard[];
+  eligible: ReadonlyMap<ExamSkill, ReadonlySet<ExamCard>>;
 }
 
-export interface ExamMistake { symbol: string; correct: string; answer: string }
+export interface ExamMistake { wordId?: string; symbol: string; correct: string; answer: string }
 
 /** Test the same label allocation as the renderer, including homophones and synonyms. */
-function canMatch(cards: Character[], candidate: Character): boolean {
-  return choosePairLabels([...cards, candidate]).size === cards.length + 1;
+function canMatch(cards: ExamCard[], candidate: ExamCard): boolean {
+  if ('word' in candidate) return cards.every(card => 'word' in card && canMatchWords(card, candidate));
+  return choosePairLabels([...cards as Character[], candidate]).size === cards.length + 1;
 }
 
 /** Each pass deals a shuffled deck without replacement. A board consumes several cards, not one.
@@ -62,7 +70,7 @@ function planTasks(plan: ExamPlan, random: RandomSource): ExamTask[] {
 
 function describeMisses(question: Question, judged: JudgedAnswer): ExamMistake[] {
   const { answer, evaluation, hasGivenUp } = judged;
-  const { symbol } = question;
+  const symbol = question.wordText ?? question.symbol;
   const skipped = 'No answer';
   if (question.kind === 'pairing') {
     const responses = (answer as AnswerByKind['pairing'] | null)?.mistakenAnswers;
@@ -103,7 +111,12 @@ export class Exam {
     const task = this.tasks[this.answered];
     if (!task) return { kind: 'end' };
     const seen = this.totals.get(task.skill)?.count ?? 0;
-    return examQuestion(task, this.plan.cards, this.random, seen % 2 === 1);
+    const typed = seen % 2 === 1;
+    if (this.plan.wordOptions) {
+      return wordExamQuestion({ ...this.plan.wordOptions, random: this.random }, task.cards as PracticeWord[],
+        this.plan.cards as PracticeWord[], task.skill, typed);
+    }
+    return examQuestion({ ...task, cards: task.cards as Character[] }, this.plan.cards as Character[], this.random, typed);
   }
 
   score(step: QuestionStep, judged: JudgedAnswer): void {
@@ -113,7 +126,12 @@ export class Exam {
     this.correct += correct;
     this.answered++;
     this.totals.set(skill, { right: totals.right + correct, count: totals.count + 1 });
-    this.mistakes.push(...describeMisses(step.question, judged));
+    const mistakes = describeMisses(step.question, judged);
+    if (this.plan.wordOptions) {
+      this.mistakes.push(...mistakes.map(miss => ({ ...miss, wordId: 'word:' + miss.symbol })));
+      return;
+    }
+    this.mistakes.push(...mistakes);
     this.confusions.push(...judged.evaluation.confusions);
     if (step.question.kind === 'pairing') {
       const { pairs } = step.question;
@@ -131,7 +149,8 @@ export class Exam {
       id: finishedAt + '-' + this.random.integerBelow(2 ** 32), finishedAt, key, category, mode,
       ...(this.plan.questionCount === 0 ? { coversAll: true } : {}),
       questionCount: this.answered, rightCount: this.correct,
-      missedSymbols: [...new Set(this.mistakes.map(mistake => mistake.symbol))],
+      missedSymbols: [...new Set(this.mistakes.filter(mistake => !mistake.wordId).map(mistake => mistake.symbol))],
+      ...(this.plan.wordOptions ? { missedWords: [...new Set(this.mistakes.map(mistake => mistake.symbol))] } : {}),
     };
   }
 }

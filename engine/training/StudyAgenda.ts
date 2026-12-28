@@ -306,7 +306,14 @@ export class StudyAgenda {
   private describeWord(word: Word, progress: WordProgress): StudyEntry | null {
     const { library, pool } = this.options;
     const symbols = listSymbolsInWord(library, word);
-    const charactersInPool = symbols.map(symbol => library.get(symbol)).filter(character => pool.has(character));
+    // An independently opened word can outlive, or reach beyond, the active
+    // character catalogue. Never schedule it against a partial spelling.
+    const charactersInPool: Character[] = [];
+    for (const symbol of symbols) {
+      const character = library.find(symbol);
+      if (!character) return null;
+      if (pool.has(character)) charactersInPool.push(character);
+    }
     const askedCharacters = charactersInPool.filter(character => this.canStandFor(character, word));
 
     if (askedCharacters.length === 0) {

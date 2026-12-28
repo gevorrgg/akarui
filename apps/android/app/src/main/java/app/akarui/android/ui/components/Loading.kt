@@ -1,5 +1,6 @@
 package app.akarui.android.ui.components
 
+import app.akarui.android.ui.AwaitFirstContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -39,7 +40,10 @@ fun <Value> rememberLoaded(vararg keys: Any?, load: suspend () -> Value): Mutabl
 @Composable
 fun <Value> ShowLoaded(loaded: Loaded<Value>, content: @Composable (Value) -> Unit) {
     when (loaded) {
-        is Loaded.Loading -> CenteredMessage("Getting ready…")
+        is Loaded.Loading -> {
+            AwaitFirstContent()
+            CenteredMessage("Getting ready…")
+        }
         is Loaded.Failed -> CenteredMessage("Something went wrong: ${loaded.message}")
         is Loaded.Ready -> content(loaded.value)
     }

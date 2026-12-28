@@ -9,6 +9,10 @@ import AVFoundation
 @MainActor
 final class JapaneseSpeech {
     private let synthesizer = AVSpeechSynthesizer()
+    #if os(iOS)
+    private var pendingPronunciation: Task<Void, Never>?
+    private static let audioQueue = DispatchQueue(label: "app.akarui.speech.activation", qos: .userInitiated)
+    #endif
     private static let pauseBetweenRepetitions: TimeInterval = 0.45
 
     /// The natural voices in this build, by their value in the settings, sorted.
@@ -66,8 +70,21 @@ final class JapaneseSpeech {
         }
 
         stop()
-        prepareAudioSession()
+        #if os(iOS)
+        // Audio activation can wait for the system's audio server. Do not hold
+        // up a tap, the next card or a drawing while the route is being prepared.
+        pendingPronunciation = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            await Self.prepareAudioSession()
+            guard !Task.isCancelled else { return }
+            self?.play(text, speed: speed, repetitions: repetitions, voiceName: voiceName)
+        }
+        #else
+        play(text, speed: speed, repetitions: repetitions, voiceName: voiceName)
+        #endif
+    }
 
+    private func play(_ text: String, speed: Double, repetitions: Int, voiceName: String) {
         let isDeviceVoice = japaneseVoices().contains { voice in voice.name == voiceName }
         if !isDeviceVoice, let recorded = recordedVoice(for: voiceName),
            recorded.say(text, speed: speed, repetitions: repetitions, pause: Self.pauseBetweenRepetitions) {
@@ -127,17 +144,27 @@ final class JapaneseSpeech {
         return Float(allowedRate)
     }
 
-    /// On iPhone and iPad a pronunciation is asked for with a tap, so it is heard with the ring
-    /// switch silent, as spoken audio, and plays over other sound (music, a podcast) without stopping it.
-    private func prepareAudioSession() {
-        #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers])
-        try? session.setActive(true)
-        #endif
+    #if os(iOS)
+    /// Spoken audio remains audible in silent mode without interrupting other apps.
+    /// Serialise category and activation changes across consecutive taps, including
+    /// on iOS versions without the asynchronous AVAudioSession activation API.
+    private static func prepareAudioSession() async {
+        await withCheckedContinuation { continuation in
+            audioQueue.async {
+                let session = AVAudioSession.sharedInstance()
+                try? session.setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers])
+                try? session.setActive(true)
+                continuation.resume()
+            }
+        }
     }
+    #endif
 
     func stop() {
+        #if os(iOS)
+        pendingPronunciation?.cancel()
+        pendingPronunciation = nil
+        #endif
         synthesizer.stopSpeaking(at: .immediate)
         playingRecordedVoice?.stop()
     }

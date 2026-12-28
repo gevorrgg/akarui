@@ -6,8 +6,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.lifecycleScope
 import app.akarui.android.ui.AkaruiApp
+import app.akarui.android.ui.LocalFirstFrame
+import app.akarui.android.ui.keepLaunchWindow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -16,8 +19,12 @@ class MainActivity : ComponentActivity() {
         get() = (application as AkaruiApplication).state
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The native starting window already owns the brush. Do not leave a second
+        // one behind the activity on older devices, or during a later rotation.
+        setTheme(R.style.Theme_Akarui)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val firstFrame = if (state.startup.value == StartupState.Opening) keepLaunchWindow(state) else null
 
         // In debug builds, `--es AkaruiStartPage Reading` and `--es AkaruiOpenReadingText <uid>` open a
         // page or a text at launch, so that they can be looked at in checks (as on the Mac and iPhone).
@@ -29,7 +36,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            AkaruiApp(state)
+            CompositionLocalProvider(LocalFirstFrame provides firstFrame) { AkaruiApp(state) }
         }
     }
 

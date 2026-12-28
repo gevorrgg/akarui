@@ -41,11 +41,10 @@ public sealed class SearchField : UserControl
     }
 
     /// <summary>Change what is being searched without replacing the field or moving the header.</summary>
-    public void Reset(string placeholder)
+    public void SetPlaceholder(string placeholder)
     {
         fullPlaceholder = placeholder;
         ShowPlaceholder();
-        textBox.Text = "";
     }
 
     public event Action<string>? Changed;

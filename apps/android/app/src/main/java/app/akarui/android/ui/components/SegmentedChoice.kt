@@ -1,7 +1,7 @@
 package app.akarui.android.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,7 +53,7 @@ internal fun SegmentedTrack(
             Box(
                 modifier = Modifier
                     .then(if (isChosen) Modifier.shadow(2.dp, shape).background(chosenFill, shape) else Modifier)
-                    .clickable(enabled = enabled, role = Role.RadioButton) { onChoose(choice.valueText) }
+                    .selectable(selected = isChosen, enabled = enabled, role = Role.RadioButton) { onChoose(choice.valueText) }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Text(

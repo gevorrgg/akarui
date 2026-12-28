@@ -5,9 +5,10 @@ import type { Learner } from '../core/Learner.ts';
 import type { WordReview } from '../core/LearnedWords.ts';
 import type { Rating } from '../core/memory.ts';
 import type { Evaluation } from '../questions/types.ts';
+import { WordIntroductionRound } from './WordIntroductionRound.ts';
 import { CardsToShow } from './CardsToShow.ts';
 import {
-  choosePracticeWords, collectionWords, introductoryWord, requestedPracticeWords, reviewPriority, WORD_SKILLS, type PracticeWord, type WordSkill,
+  asPracticeWord, choosePracticeWords, collectionWords, isStandaloneKanji, requestedPracticeWords, reviewPriority, WORD_SKILLS, type PracticeWord, type WordSkill,
 } from './practiceWords.ts';
 import type { QuestionStep, SessionProgress, SessionResult, SessionStep } from './Session.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
@@ -31,13 +32,13 @@ export class WordPractice {
   private activeScript: Script;
   private readonly options: TrainingOptions;
   private readonly count: number;
-  private readonly focus: 'general' | 'listening' | 'collection';
+  private readonly focus: 'general' | 'listening' | 'collection' | 'course' | 'lesson';
   private readonly cards: CardsToShow;
   private readonly pool: PracticeWord[];
   private readonly retries: Retry[] = [];
   private readonly timesAsked = new Map<WordMode, number>();
   private readonly attempts = new Map<string, number>();
-  private target?: PracticeWord;
+  private readonly introductions: WordIntroductionRound;
   private nextTarget = 0;
 
   constructor(options: TrainingOptions, count: number, words?: string[], focus: WordPractice['focus'] = 'general') {
@@ -45,7 +46,12 @@ export class WordPractice {
     const collection = focus === 'collection';
     this.options = options;
     this.cards = new CardsToShow(options.library, options.learner);
-    this.pool = collection && words ? collectionWords(options, words, count) : choosePracticeWords(options, count, words);
+    const ordered = focus === 'course' || focus === 'lesson';
+    this.pool = ordered && words ? words.slice(0, count).flatMap(text => {
+      const word = options.library.findWord(text);
+      return word ? asPracticeWord(options.library, options.learner, word, focus === 'lesson') ?? [] : [];
+    }) : collection && words ? collectionWords(options, words, count) : choosePracticeWords(options, count, words);
+    this.introductions = new WordIntroductionRound(options, this.pool);
     // A lone saved word needs one useful retrieval, not an entire session of identical prompts.
     this.count = collection ? Math.min(count, this.pool.length === 1 ? 1 : this.pool.length * 3) : count;
     this.activeScript = this.pool[0]?.script ?? options.learner.settings.study.script;
@@ -59,8 +65,7 @@ export class WordPractice {
 
   /** Each unseen word gets one card, even if the plan will ask about it several times. */
   get pendingIntroductions(): number {
-    const unseen = this.pool.filter(target => !this.options.learner.isWordShown(target.word.text));
-    return Math.min(unseen.length, this.count - this.results.length);
+    return this.introductions.pending;
   }
 
   get progress(): SessionProgress {
@@ -77,6 +82,13 @@ export class WordPractice {
       return { kind: 'end' };
     }
 
+    const introduction = this.introductions.next(this.cards);
+    if (introduction) {
+      const text = introduction.kind === 'word-introduction' ? introduction.word.text
+        : introduction.kind === 'question' ? introduction.question.wordText : undefined;
+      this.activeScript = this.pool.find(target => target.word.text === text)?.script ?? this.activeScript;
+      return introduction;
+    }
     const previous = this.results.at(-1)?.wordText;
     const retry = this.retries.find(candidate => candidate.after <= this.results.length
       && (this.pool.length === 1 || candidate.target.word.text !== previous));
@@ -85,20 +97,8 @@ export class WordPractice {
       return this.ask(retry.target, retry.skill);
     }
 
-    if (!this.target) {
-      this.target = this.pool[this.nextTarget++ % this.pool.length];
-      if (this.pool.length > 1 && this.target.word.text === previous) {
-        this.target = this.pool[this.nextTarget++ % this.pool.length];
-      }
-      this.activeScript = this.target.script;
-      if (!this.options.learner.isWordShown(this.target.word.text)) {
-        this.cards.addNew([], [introductoryWord(this.target, this.options.learner)]);
-        return this.cards.showNext()!;
-      }
-    }
-
-    const target = this.target;
-    this.target = undefined;
+    let target = this.pool[this.nextTarget++ % this.pool.length];
+    if (this.pool.length > 1 && target.word.text === previous) target = this.pool[this.nextTarget++ % this.pool.length];
     return this.ask(target);
   }
 
@@ -111,19 +111,29 @@ export class WordPractice {
       const asked = this.attempts.get(skill + target.word.text) ?? 0;
       // A one-word drill ends after one question. Across visits, give the next untested
       // skill a turn rather than always starting again with a fresh meaning question.
-      const untested = this.focus === 'collection' && !options.learner.getWordProgress(target.word.text)?.[skill];
+      const memory = options.learner.getWordProgress(target.word.text)?.[skill];
+      const untested = !memory && (this.focus === 'collection' || this.focus === 'course' || this.focus === 'lesson');
       const need = untested ? 1 : reviewPriority(target, skill, options, this.now);
+      // Reading kana aloud alone says little about whether the learner understands the word.
+      const primary = target.script === 'kanji' ? 'reading' : 'meaning';
+      if (this.focus === 'course' && !memory && skill === primary && !retry) return 1.25 - 2 * asked;
       return (skill === retry ? 100 : 0) + need - 2 * asked;
     };
     const skills = WORD_SKILLS.filter(skill => {
+      // A deliberate single-kanji word drill tests a dictionary reading, not
+      // a second elementary character-meaning prompt. Old reviews still count.
+      if (isStandaloneKanji(target) && skill !== 'reading' && skill !== 'listening'
+        && skill !== retry && !reviewPriority(target, skill, options, this.now)) return false;
       if (skill === 'listening') return options.hasAudio;
       if (this.focus === 'listening') return false;
+      if (skill === 'recall') return Boolean(options.learner.getWordProgress(target.word.text)?.meaning?.wasLastAnswerCorrect);
       if (skill === 'writing') return canWriteWord(options, target);
       return true;
     }).sort((first, second) => priority(second) - priority(first));
 
     for (const skill of skills) {
-      const uses = (mode: WordMode) => this.timesAsked.get(mode) ?? 0;
+      const uses = (mode: WordMode) => (this.timesAsked.get(mode) ?? 0)
+        + (mode === 'pair' && this.results.length === 0 && this.introducedWords.length > 1 ? 1 : 0);
       const modes = MODES[skill].toSorted((first, second) => uses(first) - uses(second));
       for (const mode of modes) {
         const step = createWordStep(options, { target, pool, skill, isRetry: retry !== undefined }, mode);
@@ -138,7 +148,8 @@ export class WordPractice {
     throw new Error('No reading question for a supported word.');
   }
 
-  recordAnswer(step: QuestionStep, evaluation: Evaluation, rating: Rating, milliseconds: number): void {
+  recordAnswer(step: QuestionStep, evaluation: Evaluation, rating: Rating, milliseconds: number, hasGivenUp = false): void {
+    if (step.introductionCheck) return this.introductions.record(step, evaluation, hasGivenUp);
     const { exercise, question, isRetry } = step;
     const { symbol, skill, wordText, wordSkill } = question;
     const { learner } = this.options;
@@ -154,7 +165,7 @@ export class WordPractice {
     const missed = wordReviews.filter(answer => answer.rating === 'again');
     const isCorrect = rating !== 'again';
     learner.recordAnswer({
-      exerciseId: exercise.id, reviews: [], wordReviews, isCorrect, milliseconds, answeredAt: this.now,
+      usedHint: evaluation.hasSeenReading, exerciseId: exercise.id, reviews: [], wordReviews, isCorrect, milliseconds, answeredAt: this.now,
       traps: evaluation.traps, confusions: evaluation.confusions,
     }, () => 0);
 
@@ -174,11 +185,9 @@ export class WordPractice {
 
   markWordAsKnown(word: Word): void {
     this.options.learner.markWordAsKnown(word.text, this.now);
-    if (this.target) {
-      this.pool.splice(this.pool.indexOf(this.target), 1);
-      this.nextTarget--;
-      this.target = undefined;
-    }
+    this.introductions.skip();
+    const index = this.pool.findIndex(target => target.word.text === word.text);
+    if (index >= 0) this.pool.splice(index, 1);
   }
 
   markAsKnown(): never {

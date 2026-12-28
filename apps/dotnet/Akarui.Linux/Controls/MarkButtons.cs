@@ -8,9 +8,11 @@ namespace Akarui.Linux.Controls;
 /// <summary>Native toggle states and generic tooltips never disclose a question's answer.</summary>
 internal static class MarkButtons
 {
-    public static Gtk.Box Create(MarkState mark, AppState app, INavigator navigator, Action? settled = null)
+    public static Gtk.Box Create(MarkState mark, AppState app, INavigator navigator, Action? settled = null) =>
+        Create(new MarkEditor(app.Engine, mark), app, navigator, settled);
+
+    public static Gtk.Box Create(MarkEditor editor, AppState app, INavigator navigator, Action? settled = null)
     {
-        var editor = new MarkEditor(app.Engine, mark);
         var flag = Button("Mark as difficult", "mark-difficult");
         var bookmark = Button("Save", "mark-saved");
         void Show(MarkState current)
@@ -19,7 +21,7 @@ internal static class MarkButtons
             ShowIcon(bookmark, "bookmark", current.Saved);
         }
 
-        Show(mark);
+        Show(editor.Displayed);
         // Programmatic restoration after a failed write also emits Toggled. Only forward
         // a change which did not originate in the editor.
         flag.OnToggled += async (_, _) =>

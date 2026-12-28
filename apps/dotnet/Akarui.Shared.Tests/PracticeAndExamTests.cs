@@ -53,6 +53,39 @@ public sealed class PracticeAndExamTests
     }
 
     [Fact]
+    public void EveryPinMoveIsAnInsertionAndUnavailablePinsAreNotLost()
+    {
+        Practice[] defaults = [
+            new("characters", "Characters", true), new("words", "Words", true),
+            new("handwriting", "Handwriting", true), new("listening", "Listening", false),
+        ];
+        var replacement = new Practice("difficult-words", "Difficult Words", true);
+        var unavailable = new Practice("saved-words", "Saved Words", false);
+        var library = new PracticeLibrary(defaults, [.. defaults, replacement, unavailable], defaults);
+        for (var source = 0; source < defaults.Length; source++)
+        {
+            for (var target = 0; target < defaults.Length; target++)
+            {
+                var draft = new PracticePins(library);
+                var moved = defaults[source];
+                draft.Move(moved.Id, target);
+                Assert.Equal(moved, draft.Pinned[target]);
+                Assert.Equal(defaults.Except([moved]), draft.Pinned.Except([moved]));
+                Assert.Equal(new[] { moved, replacement }, draft.ChoicesFor(target));
+                draft.Replace(target, unavailable);
+                Assert.Equal(moved, draft.Pinned[target]);
+                draft.Replace(target, replacement);
+                Assert.Equal(replacement, draft.Pinned[target]);
+                Assert.Equal(4, draft.Ids.Distinct().Count());
+                if (source != 3) Assert.Contains(defaults[3], draft.Pinned);
+                draft.RestoreDefaults();
+                Assert.True(draft.IsDefault);
+                Assert.Equal(defaults, draft.Pinned);
+            }
+        }
+    }
+
+    [Fact]
     public async Task PinsReorderWithoutDuplicatesAndSurviveRestart()
     {
         using var scratch = new ScratchDirectory();
@@ -67,16 +100,22 @@ public sealed class PracticeAndExamTests
             Assert.Equal("Start Learning", home.StartLabel);
             Assert.Equal(new[] { "characters", "words", "handwriting", "listening" }, home.QuickPractice!.Select(pin => pin.Id));
 
-            var library = await engine.SendAsync<PracticeLibrary>("quick.list");
+            var library = Assert.IsType<PracticeLibrary>(home.QuickPracticeLibrary);
+            Assert.Equal(home.QuickPractice, library.Pinned);
             var draft = new PracticePins(library);
+            Assert.True(draft.IsDefault);
+            Assert.Contains(draft.Pinned[1], draft.ChoicesFor(1));
+            Assert.DoesNotContain(draft.Pinned[2], draft.ChoicesFor(1));
             var difficult = draft.Available.First(choice => choice.Id == "difficult-characters");
             draft.Replace(3, difficult);
             draft.Replace(1, difficult);
             Assert.Equal("words", draft.Ids[1]);
+            Assert.False(draft.IsDefault);
             draft.Move("difficult-characters", 0);
             Assert.Equal(new[] { "difficult-characters", "characters", "words", "handwriting" }, draft.Ids);
             await engine.SendAsync("quick.save", new { ids = draft.Ids });
             draft.RestoreDefaults();
+            Assert.True(draft.IsDefault);
             Assert.Equal(library.Defaults, draft.Pinned);
             Assert.Equal("difficult-characters", (await engine.GetHomeAsync()).QuickPractice![0].Id);
             var empty = await new StudySession(engine).StartAsync(focus: new SessionFocus(QuickId: "words"));
@@ -88,9 +127,9 @@ public sealed class PracticeAndExamTests
                 await engine.SendAsync("character.mark-known", new { symbol });
             }
 
-            var selected = new SelectedWords(["キャラ", "あい", "unknown"]);
+            var selected = new SelectedWords(["キャラ", "愛", "いいえ", "unknown"]);
             var eligible = await engine.SendAsync<SelectedWords>("reading.practice", selected);
-            Assert.Equal("あい", Assert.Single(eligible.Words));
+            Assert.Equal("いいえ", Assert.Single(eligible.Words));
             var words = await new StudySession(engine).StartAsync(focus: new SessionFocus(QuickId: "words"));
             Assert.True(words.IsWordIntroduction);
             Assert.NotNull(words.Word);

@@ -25,8 +25,6 @@ export const KANJI_WORDS_PER_CHARACTER = 2;
 export const EVERYDAY_WORDS_PER_CHARACTER = 0.5;
 export const MOST_EVERYDAY_SHARE_OF_NEW_WORDS = 0.5;
 export const DAYS_UNTIL_CONFIDENT = 2;
-/** A kanji without a word made only of familiar kanji waits this long before it gets another one. */
-export const DAYS_BEFORE_UNFAMILIAR_KANJI = 3;
 
 export const MOST_NEW_CHARACTERS_PER_SESSION = 5;
 export const MOST_NEW_WORDS_PER_SESSION = 5;

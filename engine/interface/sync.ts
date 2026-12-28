@@ -22,6 +22,8 @@
  * Known limitation: forgetting a character on one device does not remove it from the others; the next
  * merge brings it back.
  */
+import { mergeRecovery } from '../core/flagRecovery.ts';
+import { mergeWordCourse } from '../core/wordCourse.ts';
 import { mergeExamHistory } from '../core/exams.ts';
 import { mergeCollections } from './syncCollections.ts';
 import { compareText, toCanonicalJson } from './syncOrdering.ts';
@@ -76,11 +78,17 @@ function mergeCharacter(local: CharacterProgress, other: CharacterProgress): Cha
   const memories: CharacterProgress['memories'] = {};
 
   for (const skill of [...skills].sort()) {
-    memories[skill] = chooseMemory(local.memories[skill], other.memories[skill]);
+    const first = local.memories[skill];
+    const second = other.memories[skill];
+    // A bulk confirmation on another device cannot supersede a real answer.
+    if (first && second && local.markedKnown && !first.lastExerciseId && second.lastExerciseId) memories[skill] = second;
+    else if (first && second && other.markedKnown && !second.lastExerciseId && first.lastExerciseId) memories[skill] = first;
+    else memories[skill] = chooseMemory(first, second);
   }
 
   return {
     symbol: local.symbol,
+    ...((local.markedKnown || other.markedKnown) && { markedKnown: true as const }),
     introducedAt: Math.min(local.introducedAt, other.introducedAt),
     learnedAt: chooseEarliest(local.learnedAt, other.learnedAt),
     memories,
@@ -106,6 +114,7 @@ function mergeWord(local: WordProgress, other: WordProgress): WordProgress {
     meaning: chooseMemory(local.meaning ?? undefined, other.meaning ?? undefined) ?? null,
     listening: chooseMemory(local.listening, other.listening),
     writing: chooseMemory(local.writing, other.writing),
+    recall: chooseMemory(local.recall, other.recall),
     unaidedDayCount: Math.max(local.unaidedDayCount, other.unaidedDayCount),
     lastUnaidedDay: local.lastUnaidedDay > other.lastUnaidedDay ? local.lastUnaidedDay : other.lastUnaidedDay,
   };
@@ -133,6 +142,8 @@ function mergeRepeatMarks(local: Record<string, RepeatMark>, other: Record<strin
 
     if (isNewer || winsTie) {
       merged[symbol] = mark;
+    } else if (existing.changedAt === mark.changedAt && existing.isMarked && mark.recovery) {
+      merged[symbol] = { ...existing, recovery: existing.recovery ? mergeRecovery(existing.recovery, mark.recovery) : mark.recovery };
     }
   }
 
@@ -194,6 +205,7 @@ function mergeGeneral(local: GeneralData, other: GeneralData): GeneralData {
     notes: fillIn(local.notes, other.notes),
     preferredReadings: fillIn(local.preferredReadings, other.preferredReadings),
     ...mergeCollections(local, other),
+    ...(local.wordCourse || other.wordCourse ? { wordCourse: mergeWordCourse(local.wordCourse, other.wordCourse) } : {}),
     repeatMarks: mergeRepeatMarks(local.repeatMarks, other.repeatMarks),
     ...(local.wordRepeatMarks || other.wordRepeatMarks
       ? { wordRepeatMarks: mergeRepeatMarks(local.wordRepeatMarks ?? {}, other.wordRepeatMarks ?? {}) } : {}),

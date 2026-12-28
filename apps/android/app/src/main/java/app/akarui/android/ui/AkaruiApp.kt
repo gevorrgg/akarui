@@ -27,11 +27,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
+import app.akarui.android.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.StartupState
 import app.akarui.android.protocol.SessionFocus
+import app.akarui.android.ui.cards.WordDetailPage
 import app.akarui.android.ui.character.CharacterSheet
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.akarui.android.ui.components.LocalPeek
 import app.akarui.android.ui.components.PeekOverlay
 import app.akarui.android.ui.components.PeekState
@@ -43,10 +47,10 @@ import app.akarui.android.ui.theme.AkaruiTheme
 /** Page identities are independent of their position in the rail or bottom bar. */
 enum class Page(val title: String) {
     Learn("Learn"),
-    Cards("Cards"),
     Decks("Lessons"),
-    Reading("Reading"),
+    Cards("Cards"),
     Exercises("Exercises"),
+    Reading("Reading"),
     Progress("Progress"),
     Settings("Settings"),
     ;
@@ -56,7 +60,7 @@ enum class Page(val title: String) {
          * The navigation bar of a phone holds five, as Material asks: Reading and Exercises open
          * from Learn's top bar there. The rail of a wide window has every page.
          */
-        val compactPages = listOf(Learn, Cards, Decks, Progress, Settings)
+        val compactPages = listOf(Learn, Decks, Cards, Progress, Settings)
         val sidebarPages = listOf(Learn, Decks, Cards, Exercises, Reading, Progress, Settings)
     }
 }
@@ -92,10 +96,11 @@ interface Navigator {
     fun openSessionSettings()
     fun openReader(uid: String)
     fun startSession(onlySymbols: List<String>? = null, focus: SessionFocus? = null)
+    fun openWord(id: String)
     fun openCharacter(symbol: String)
 }
 
-/** The whole app: an opening page until the theme is known, then the app in its theme. */
+/** Keep the system launch surface until the engine and the selected page are ready. */
 @Composable
 fun AkaruiApp(state: AppState) {
     val startup by state.startup.collectAsStateWithLifecycle()
@@ -103,10 +108,16 @@ fun AkaruiApp(state: AppState) {
 
     val currentAppearance = appearance
 
-    if (currentAppearance == null) {
-        OpeningScreen(startup)
+    val failed = startup as? StartupState.Failed
+    if (failed != null) {
+        FirstContentComposed()
+        Box(Modifier.fillMaxSize().background(colorResource(R.color.page)), contentAlignment = Alignment.Center) {
+            Text("Akarui could not start: ${failed.message}", color = colorResource(R.color.launch_ink))
+        }
         return
     }
+    if (startup != StartupState.Ready || currentAppearance == null) return
+    FirstContentComposed()
 
     LaunchedEffect(state) {
         snapshotFlow { state.speech.isAvailable }.collect { state.updateAudioAvailability(it) }
@@ -118,19 +129,6 @@ fun AkaruiApp(state: AppState) {
     }
 }
 
-/** Before the theme is known: a plain, calm page with the state of the opening. */
-@Composable
-private fun OpeningScreen(startup: StartupState) {
-    val message = when (startup) {
-        is StartupState.Failed -> "Akarui could not start: ${startup.message}"
-        else -> "Getting ready…"
-    }
-
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(message)
-    }
-}
-
 /**
  * The window's content: the pages with their navigation, or a study session over everything; the
  * peek of a held tile above them; and the character sheet above all, when a character is open.
@@ -139,6 +137,7 @@ private fun OpeningScreen(startup: StartupState) {
 private fun AppShell(state: AppState) {
     val firstPage = Page.entries.firstOrNull { it.name == state.launchPage } ?: Page.Learn
     var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.OnPage(Page.Learn).visit(firstPage)) }
+    var openWordId by rememberSaveable { mutableStateOf<String?>(null) }
     var openCharacter by rememberSaveable { mutableStateOf<String?>(null) }
     val savedPages = rememberSaveableStateHolder()
 
@@ -163,10 +162,16 @@ private fun AppShell(state: AppState) {
         }
 
         override fun startSession(onlySymbols: List<String>?, focus: SessionFocus?) {
+            openWordId = null
             openCharacter = null
             val previous = screen as? Screen.Studying
             val source = previous?.source ?: screen as Screen.OnPage
             screen = Screen.Studying(onlySymbols, focus, source, (previous?.round ?: 0) + 1)
+        }
+
+        override fun openWord(id: String) {
+            openCharacter = null
+            openWordId = id
         }
 
         override fun openCharacter(symbol: String) {
@@ -184,7 +189,8 @@ private fun AppShell(state: AppState) {
                 transitionSpec = { slideBetween(initialState, targetState, usesAnimations) },
                 // Changing pages keeps the bar in place; only entering and leaving a session moves everything.
                 contentKey = { shown -> shown is Screen.Studying },
-                modifier = Modifier.fillMaxSize().background(Akarui.colors.page),
+                modifier = Modifier.fillMaxSize().background(Akarui.colors.page)
+                    .then(if (openWordId == null) Modifier else Modifier.clearAndSetSemantics { }),
                 label = "screen",
             ) { shownScreen ->
                 when (shownScreen) {
@@ -200,6 +206,8 @@ private fun AppShell(state: AppState) {
 
             // Over the pages, under the character sheet: a held tile shows its card here.
             PeekOverlay(peek)
+            // Leave the source composed: Back returns to the same scroll offset, search and filters.
+            openWordId?.let { id -> key(id) { WordDetailPage(state, navigator, id) { openWordId = null } } }
         }
     }
 

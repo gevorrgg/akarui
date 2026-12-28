@@ -14,12 +14,14 @@ internal data class MarkLookup(val mark: MarkState? = null)
 data class MarkedTarget(val text: String, val mark: MarkState)
 
 @Serializable
-internal data class CollectionEntry(
+data class CollectionEntry(
     val text: String,
     val reading: String,
     val meaning: String,
     val mark: MarkState,
     val missText: String = "",
+    val strength: Double = 0.0,
+    val isIntroduced: Boolean = false,
 )
 
 /** [quickId] selects the whole filtered collection, not just this page of results. */

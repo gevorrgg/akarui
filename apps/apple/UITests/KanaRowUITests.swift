@@ -70,10 +70,8 @@ final class KanaRowUITests: XCTestCase {
         XCTAssertEqual(title.frame.midX, app.frame.midX, accuracy: 2)
         XCTAssertLessThan(title.frame.maxX, search.frame.minX)
         XCTAssertLessThan(search.frame.maxX, addLesson.frame.minX)
-        let header = XCTAttachment(screenshot: app.screenshot())
-        header.name = "large-lessons"
-        header.lifetime = .keepAlways
-        add(header)
+        XCTAssertEqual(app.buttons["Script"].firstMatch.value as? String, "My Path")
+        capture(app, named: "large-lessons")
     }
 
     /// The phone keeps both the search and add buttons on its compact title line.
@@ -87,6 +85,9 @@ final class KanaRowUITests: XCTestCase {
         let firstRow = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "あ い う え お")).firstMatch
         XCTAssertTrue(firstRow.waitForExistence(timeout: 10))
         app.buttons["New Lesson"].firstMatch.tap()
+        let hiragana = app.buttons["new-lesson.hiragana"].firstMatch
+        XCTAssertTrue(hiragana.waitForExistence(timeout: 6))
+        hiragana.tap()
         let name = app.textFields["lesson-name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()

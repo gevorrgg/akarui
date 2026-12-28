@@ -61,7 +61,9 @@ class MarkFlowTest {
         }
         compose.setContent { AkaruiApp(learner.state) }
         tap("Cards")
-        tap(hasContentDescription("Collections"))
+        tap(hasContentDescription("Show Saved"))
+        val menu = hasContentDescription("Script")
+        if (compose.onAllNodes(menu).fetchSemanticsNodes().isNotEmpty()) tap(menu)
         tap("Words")
         tap(hasContentDescription("Search"))
         waitFor(hasSetTextAction() and isFocused())
@@ -142,6 +144,15 @@ class MarkFlowTest {
         waitFor(bookmark and isOn())
         screenshot("marks-feedback")
         tap("Continue")
+        // The first reconstruction is a check, not the graded retrieval.
+        waitFor(hasTestTag("Practice question"))
+        waitFor(flag and isOn())
+        waitFor(bookmark and isOn())
+        tap("美")
+        tap("し")
+        tap("い")
+        tap("Check")
+        tap("Continue")
         waitFor(hasText("1 of 1 right"))
         tap("Done")
         openSavedWord()
@@ -155,7 +166,7 @@ class MarkFlowTest {
         tap(hasText("美しい") and hasClickAction())
         waitFor(flag and isOn())
         waitFor(bookmark and isOn())
-        compose.onNode(isRoot() and hasAnyDescendant(flag)).saveLearningScreenshot("marks-reopened", isModal = true)
+        screenshot("marks-reopened")
         tap(flag)
         waitFor(flag and isOff())
         waitFor(bookmark and isOn())
@@ -172,7 +183,9 @@ class MarkFlowTest {
 
     private fun openSavedWord() {
         tap("Cards")
-        tap(hasContentDescription("Collections"))
+        tap(hasContentDescription("Show Saved"))
+        val menu = hasContentDescription("Script")
+        if (compose.onAllNodes(menu).fetchSemanticsNodes().isNotEmpty()) tap(menu)
         tap("Words")
         waitFor(hasContentDescription("Mark as difficult: 美しい") and isOn())
         waitFor(hasContentDescription("Save: 美しい") and isOn())

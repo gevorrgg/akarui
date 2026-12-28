@@ -1,5 +1,7 @@
+import { sharedTopic } from '../../training/topicTurn.ts';
 /** Opening the engine with the saved progress, and the home page. */
-import { getStudyKanaRows } from '../../content/kanaRows.ts';
+import { courseTitle } from '../../training/coursePlacement.ts';
+import { isWordKnown } from '../../training/learningPlan.ts';
 import type { BreakdownsFile, EverydayWordsFile, IndexFile, KanaFile, Script, PicturesFile } from '../../content/types.ts';
 import { formatDuration } from '../../core/dates.ts';
 import { Learner } from '../../core/Learner.ts';
@@ -7,9 +9,8 @@ import {
   completeCharacterProgress, completeGeneralData, completeWordProgress, createGeneralData, DATA_VERSION, type CharacterProgress,
   type SavedGeneralData, type WordProgress,
 } from '../../core/learnerData.ts';
-import { getTodaysWork, listStudiedKanji } from '../../training/progress.ts';
 import { advanceStudyRoute, beginnerStudySettings } from '../../training/studyRoute.ts';
-import { previewCourse } from './homePreview.ts';
+import { courseFocus } from './homePreview.ts';
 import { practiceMenu } from './quickPractice.ts';
 import { homeLesson } from './decks.ts';
 import { describeActivitySquares, describeStreak } from '../activity.ts';
@@ -81,40 +82,45 @@ export function describeHome(context: EngineContext, learner = context.requireLe
   const { now } = context;
   const { script, questionsPerDay, followsKanaCourse } = learner.settings.study;
   const profile = learner.activeProfile;
-  const work = getTodaysWork(context.library, learner, now, context.hasAudio);
+  const { work, plan, nextSymbol } = courseFocus(context, learner);
+  const { turn } = plan;
+  const topic = turn?.lesson && sharedTopic(turn.lesson);
+  const membership = topic?.texts ?? turn?.lesson?.texts;
+  const quickPracticeLibrary = practiceMenu(context, learner);
   const dueCount = work.dueSymbols.length + work.dueEverydayWords.length;
   const today = learner.getDay(now);
-  const firstInScope = script === 'kanji'
-    ? learner.introducedSymbols.find(symbol => context.library.find(symbol)?.script === script) ?? listStudiedKanji(context.library, learner)[0]
-    : getStudyKanaRows(script, learner.settings.study.kanaGroups).find(row =>
-      row.symbols.some(symbol => learner.getProgress(symbol)?.learnedAt == null))?.symbols[0];
   const hasReachedLimit = today.answerCount >= questionsPerDay;
   const isReviewOnly = profile.source === 'known' || profile.source === 'missed';
   const newCount = isReviewOnly ? 0 : work.newSymbols.length;
-
-  const plan = previewCourse(context, learner, Math.min(profile.questionCount, hasReachedLimit ? profile.questionCount : questionsPerDay - today.answerCount));
-  const nextSymbol = plan.symbols[0] ?? work.dueSymbols[0] ?? work.newSymbols[0] ?? firstInScope ?? '';
   const sessionNew = plan.symbols.length;
   const questions = plan.questionCount;
   const newLabel = plan.wordCount ? plan.wordCount + (plan.wordCount === 1 ? ' new word' : ' new words') : sessionNew + ' new';
-  const reviews = Math.min(dueCount, questions);
+  const reviews = turn?.reviews ?? Math.min(dueCount, questions);
   const secondsPerAnswer = today.activeMilliseconds && today.answerCount
     ? Math.min(45, Math.max(4, today.activeMilliseconds / today.answerCount / 1000)) : 9;
-  const minutes = Math.max(1, Math.round((questions * secondsPerAnswer + sessionNew * 36) / 60));
+  const minutes = Math.max(1, Math.round((questions * secondsPerAnswer + sessionNew * 36 + plan.wordCount * (8 + secondsPerAnswer)) / 60));
 
   return {
     script,
-    ...homeLesson(context, nextSymbol, script, learner),
+    ...(turn ? {
+      nextWordId: 'word:' + nextSymbol,
+      lessonId: topic?.id ?? turn.lesson?.id,
+      lessonName: turn.lesson ? 'Words · ' + (topic?.name ?? courseTitle(turn.lesson)) : 'Words · Review',
+      lessonPreview: (turn.newCount ? turn.texts.slice(0, turn.newCount) : turn.texts.slice(0, 5)).join(' '),
+      lessonProgress: membership ? membership.filter(text => learner.isWordShown(text) && isWordKnown(learner.getWordProgress(text)!)).length / membership.length : 0,
+    } : homeLesson(context, nextSymbol, script, learner)),
     sessionText: newLabel + ' · ' + reviews + (reviews === 1 ? ' review' : ' reviews') + ' · ~' + minutes + ' min',
     goalProgress: Math.min(1, today.answerCount / Math.max(1, questionsPerDay)),
     goalText: today.answerCount + ' / ' + questionsPerDay + ' questions',
     streakText: describeStreak(learner.days, now),
-    quickPractice: practiceMenu(context, learner).pinned,
-    scripts: ALL_SCRIPTS.map(value => ({ value, label: capitalize(value) })),
+    quickPractice: quickPracticeLibrary.pinned,
+    quickPracticeLibrary,
+    scripts: [...ALL_SCRIPTS, 'words'].map(value => ({ value, label: capitalize(value) })),
     nextSymbol,
-    dueCount,
-    newCount,
-    workText: describeWork(dueCount, work.newSymbols.length, isReviewOnly),
+    dueCount: turn?.reviews ?? dueCount,
+    newCount: turn?.newCount ?? newCount,
+    workText: turn ? newLabel + ' · ' + reviews + (reviews === 1 ? ' review' : ' reviews')
+      : describeWork(dueCount, work.newSymbols.length, isReviewOnly),
     profile: { id: profile.id, name: profile.name, description: profile.description },
     hasReachedLimit,
     limitText: describeLimit(hasReachedLimit, questionsPerDay),

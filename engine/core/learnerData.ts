@@ -15,6 +15,8 @@ export interface CharacterProgress {
   introducedAt: number;
   /** The first time enough different skills had been answered correctly. */
   learnedAt: number | null;
+  /** Explicit credit only. Missing on old profiles; never infer it from a date or score. */
+  markedKnown?: true;
   memories: Partial<Record<Skill, Memory>>;
 }
 
@@ -32,6 +34,7 @@ export interface WordProgress {
   /** Older progress has neither. A written answer never substitutes for a listening test, or vice versa. */
   listening?: Memory;
   writing?: Memory;
+  recall?: Memory;
   /** On how many different days it was read right with nothing to choose from. */
   unaidedDayCount: number;
   /** The last of those days ("2026-12-23"), or empty. */
@@ -40,6 +43,7 @@ export interface WordProgress {
 
 /** The learner's own "Repeat more often" for a character. The time decides which device's choice is newer. */
 export interface RepeatMark {
+  recovery?: import('./flagRecovery.ts').Recovery;
   isMarked: boolean;
   changedAt: number;
 }
@@ -94,6 +98,7 @@ export interface GeneralData {
   settings: Settings;
   /** Decks the learner made. Built-in decks come with the content and are not saved. */
   decks: CustomDeck[];
+  wordCourse?: import('./wordCourse.ts').WordLesson[];
   /** By character. A removed mark stays as isMarked: false, so that other devices learn about it. */
   repeatMarks: Record<string, RepeatMark>;
   /** Vocabulary uses the dictionary spelling, not the character it was introduced through. */
@@ -112,11 +117,12 @@ export interface GeneralData {
   listChanges?: Record<string, ListChange>;
 }
 
-/** A deck of the learner's own: only symbols, so progress stays with each character. */
+/** A personal lesson only references cards; editing it never moves or copies their progress. */
 export interface CustomDeck {
   id: string;
   /** Lessons saved without a script predate kana lessons and always contain kanji. */
-  script?: Script;
+  script?: Script | 'words';
+  wordIds?: string[];
   name: string;
   description: string;
   symbols: string;
@@ -182,6 +188,23 @@ function upgradePalette(settings: Settings, savedVersion: number): Settings {
 }
 
 /** Adds fields that were introduced after this data was saved. */
+/** The four retired beginner aliases were created in 3.4, not inferred from pronunciation.
+ * Transfer explicit user choices only. Their archived memory never qualifies a new spelling as read.
+ */
+function migrateAliases(marks: Record<string, RepeatMark>, prefix: string): Record<string, RepeatMark> {
+  const upgraded = { ...marks };
+  for (const [former, current] of Object.entries({ あい: '愛', いえ: '家', うえ: '上', あお: '青' })) {
+    const old = upgraded[prefix + former];
+    if (!old) continue;
+    const existing = upgraded[prefix + current];
+    if (!existing || existing.changedAt < old.changedAt || (existing.changedAt === old.changedAt && !old.isMarked)) {
+      upgraded[prefix + current] = old;
+    }
+    delete upgraded[prefix + former];
+  }
+  return upgraded;
+}
+
 export function completeGeneralData(saved: SavedGeneralData): GeneralData {
   const defaults = createGeneralData();
   const profiles = saved.profiles?.map(createProfile) ?? defaults.profiles;
@@ -190,6 +213,8 @@ export function completeGeneralData(saved: SavedGeneralData): GeneralData {
   return {
     ...defaults,
     ...saved,
+    ...(saved.savedMarks ? { savedMarks: migrateAliases(saved.savedMarks, 'word:') } : {}),
+    ...(saved.wordRepeatMarks ? { wordRepeatMarks: migrateAliases(saved.wordRepeatMarks, '') } : {}),
     version: DATA_VERSION,
     profiles,
     activeProfileId: activeProfileExists ? saved.activeProfileId! : profiles[0].id,

@@ -105,6 +105,10 @@ public sealed class Theme(ThemeColors colors)
             .japanese { font-family: "{{CharacterFamily}}", "{{FontSetup.GothicFamily}}"; }
             .gothic { font-family: {{FontSetup.GothicFamily}}; }
             button.start-button { border-radius: 28px; min-height: 30px; padding: 12px 26px; font-size: 17px; font-weight: 600; }
+            button.practice-pin { border-radius: 19px; }
+            button.practice-pin:focus-visible, button.practice-pin.choosing {
+                outline: none; box-shadow: inset 0 0 0 2px {{c.Accent}};
+            }
             .segmented.compact > button { padding: 6px 7px; min-width: 22px; }
             .option { border-radius: 19px; padding: 14px 18px; background: {{c.Surface}}; border: 1px solid {{c.Ghost}}; font-size: 16px; }
             .option.chosen { border-color: {{c.Accent}}; background: {{c.AccentSoft}}; }
@@ -115,12 +119,24 @@ public sealed class Theme(ThemeColors colors)
             .segmented { background: {{c.AccentSoft}}; border-radius: 12px; padding: 3px; }
             .segmented > button { border-radius: 10px; background: transparent; box-shadow: none; padding: 6px 14px; }
             .segmented > button:checked { background: {{c.Surface}}; color: {{c.Ink}}; }
+            .segmented > button.saved-filter:checked { color: {{c.Accent}}; }
             .feedback { border-radius: 28px; padding: 20px 22px; background: {{c.Surface}}; }
             .right-answer { background: {{c.GoodSoft}}; box-shadow: inset 0 0 0 1px {{c.Good}}; }
             .tone-good { color: {{c.Good}}; }
             .surface { background: {{c.Surface}}; border-radius: 19px; border: 1px solid {{c.Ghost}}; }
             .tile { border-radius: 12px; padding: 6px; min-width: 64px; min-height: 72px; }
             gridview > child, gridview > child:hover, gridview > child:selected { background: none; padding: 0; }
+            listview.lesson-library, listview.lesson-library > row { background: none; padding: 0; }
+            listview.lesson-library > row:hover, button.lesson-section, button.lesson-section:hover,
+            button.lesson-section:active { background: none; box-shadow: none; }
+            button.lesson-section { padding: 0; margin: 0; min-height: 28px; }
+            .lesson-topic { font-weight: 600; }
+            .lesson-arrow.animated { transition: transform 140ms ease-out; }
+            .lesson-arrow.expanded { transform: rotate(90deg); }
+            .lesson-row { background: {{c.Surface}}; border-bottom: 1px solid {{c.Ghost}}; }
+            .lesson-row.first { border-top-left-radius: 12px; border-top-right-radius: 12px; }
+            .lesson-row.last { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; border-bottom: 0; }
+            .lesson-row > row.activatable:hover { background: alpha({{c.Ink}}, 0.06); }
             .card-tile { border-radius: 16px; padding: 0; transition: background-color 120ms ease-out; }
             .card-tile:hover { background: mix({{c.Surface}}, {{c.Ink}}, 0.07); }
             .card-tile:active { background: mix({{c.Surface}}, {{c.Ink}}, 0.12); }
@@ -128,6 +144,10 @@ public sealed class Theme(ThemeColors colors)
             .divider { background: {{c.Ghost}}; min-height: 1px; }
             .progress-track trough { min-height: 3px; background: {{c.Ghost}}; }
             .progress-track progress { min-height: 3px; background: {{c.Accent}}; }
+            .lesson-stage trough, .lesson-stage progress {
+                min-height: 2px; border: none; border-radius: 1px; padding: 0;
+            }
+            menubutton.course-indicator > button { padding: 0 3px; }
             progressbar.lesson-progress, progressbar.lesson-progress trough { min-width: 62px; }
             .rating:checked { background: {{c.Accent}}; color: {{c.OnAccent}}; }
             .swatch { min-width: 30px; min-height: 30px; border-radius: 15px; padding: 0; }
@@ -149,8 +169,9 @@ public sealed class Theme(ThemeColors colors)
             .navigation-sidebar > row:selected label { font-weight: 600; }
             .peek-dim { background: rgba(0, 0, 0, 0.12); opacity: 0; transition: opacity 180ms ease-out; }
             .peek-dim.open { opacity: 1; }
-            .peek-card { background: {{c.Surface}}; border-radius: 24px; border: 1px solid {{c.Ghost}}; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18); margin: 24px; opacity: 0; transform: scale(0.82); transition: opacity 160ms ease-out, transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.12); }
-            .peek-card.open { opacity: 1; transform: none; }
+            .peek-card { background: {{c.Surface}}; border-radius: 24px; border: 1px solid {{c.Ghost}}; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18); }
+            .peek-host { opacity: 0; transform: scale(0.90); transition: opacity 160ms ease-out, transform 160ms ease-in; }
+            .peek-host.open { opacity: 1; transform: none; transition: opacity 160ms ease-out, transform 200ms ease-out; }
             .exercise-icon { border-radius: 6px; min-width: 24px; min-height: 24px; color: white; font-weight: 700; font-size: 13px; }
             .exercise-icon image, .exercise-icon label { color: white; -gtk-icon-style: symbolic; }
             .exercise-icon.blue { background: #1f74f0; }
@@ -181,6 +202,10 @@ public sealed class Theme(ThemeColors colors)
             scrollbar { opacity: 0; }
             """);
 
+        if (!UsesAnimations)
+        {
+            css.AppendLine(".peek-host, .peek-host.open, .peek-dim { transition: none; transform: none; }");
+        }
         return css.ToString();
     }
 

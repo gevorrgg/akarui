@@ -36,7 +36,11 @@ export class ShownMaterial {
   private listMissing(question: Question): string[] {
     const askedSymbols = question.isAboutEverydayWord ? [] : [question.symbol];
     const symbols = [...askedSymbols, ...listAnswerSymbols(question)].filter(symbol => !this.symbols.has(symbol));
-    const words = question.wordText === undefined || this.words.has(question.wordText) ? [] : [question.wordText];
+    // A word board uses the same pairing protocol as a character board. Check every
+    // dictionary key against actual word cards, not the unrelated set of seen glyphs.
+    const targets = question.kind === 'pairing' && question.wordSkill
+      ? question.pairs.map(pair => pair.id) : question.wordText ? [question.wordText] : [];
+    const words = targets.filter(text => !this.words.has(text));
 
     return [...symbols.map(symbol => `character ${symbol}`), ...words.map(text => `word ${text}`), ...this.listMissingSprintWords(question), ...this.listUnseenReadings(question)];
   }
@@ -86,7 +90,7 @@ function listAnswerSymbols(question: Question): string[] {
     case 'choice': return question.options.filter(option => option.value === question.solution).flatMap(option => option.symbol ?? []);
     case 'selection': return question.solutions;
     case 'passage': return question.goals.map(goal => goal.symbol);
-    case 'pairing': return question.pairs.map(pair => pair.symbol);
+    case 'pairing': return question.wordSkill ? [] : question.pairs.map(pair => pair.symbol);
     case 'word-drawing': return question.parts.filter(part => part.isDrawn).map(part => part.text).filter(isKanji);
     default: return [];
   }

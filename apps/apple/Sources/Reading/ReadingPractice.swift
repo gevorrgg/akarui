@@ -61,11 +61,11 @@ struct ReadingSuggestion: View {
             if let suggestion {
                 NavigationStack {
                     Reader(uid: suggestion.uid) { symbol in navigator.open(character: symbol) }
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { readingNow = false } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { readingNow = false }.keyboardShortcut(.cancelAction) } }
                 }
                 .environment(reading)
                 #if os(macOS)
-                .frame(minWidth: 500, minHeight: 500)
+                .frame(minWidth: 360, idealWidth: 570, maxWidth: 620, minHeight: 320, idealHeight: 460, maxHeight: 500)
                 #endif
             }
         }

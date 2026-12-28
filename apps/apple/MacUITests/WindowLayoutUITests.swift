@@ -208,7 +208,7 @@ final class WindowLayoutUITests: XCTestCase {
 
     func testSearchKeepsItsTextAndFocusAndCanUseTheWholeColumn() {
         window.typeKey("2", modifierFlags: .command)
-        XCTAssertTrue(window.buttons["Basic"].waitForExistence(timeout: 8))
+        XCTAssertTrue(window.buttons["My Path"].waitForExistence(timeout: 8))
         resize(to: 1100)
         app.pressCommand(withKeyCode: UInt16(kVK_ANSI_F))
         let field = window.textFields.firstMatch
@@ -257,7 +257,7 @@ final class WindowLayoutUITests: XCTestCase {
         toggleSidebar()
         assertSidebar(visible: true)
         window.typeKey("2", modifierFlags: .command)
-        XCTAssertTrue(window.buttons["Basic"].waitForExistence(timeout: 8))
+        XCTAssertTrue(window.buttons["My Path"].waitForExistence(timeout: 8))
         app.pressCommand(withKeyCode: UInt16(kVK_ANSI_F))
         let field = window.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))

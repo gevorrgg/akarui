@@ -71,7 +71,7 @@ export async function loadEngine(root: string): Promise<EngineModules> {
   };
 }
 
-function createLearner(engine: EngineModules, settings: object): any {
+export function createLearner(engine: EngineModules, settings: object): any {
   const ignore = () => {};
   const storage = { saveCharacter: ignore, deleteCharacter: ignore, saveWord: ignore, deleteWord: ignore, saveGeneralData: ignore, addReviews: ignore };
   const learner = new engine.Learner(storage, { characters: new Map(), words: new Map(), general: engine.createGeneralData() });
@@ -100,7 +100,7 @@ function listTopics(question: any): string[] {
 }
 
 /** The card shows one on'yomi and one kun'yomi too. */
-function listTopicsOnCard(symbol: string): string[] {
+export function listTopicsOnCard(symbol: string): string[] {
   return [`meaning ${symbol}`, `writing ${symbol}`, `reading ${symbol} onyomi`, `reading ${symbol} kunyomi`];
 }
 
@@ -112,7 +112,7 @@ function getGuessChance({ kind, options, guidance }: any): number {
   return kind === 'choice' ? 1 / options.length : 0;
 }
 
-function getSeconds(question: any, answerMode: string): number {
+export function getSeconds(question: any, answerMode: string): number {
   if (question.kind === 'pairing') {
     // Matching takes two taps per pair. The whole board is still one question.
     return 3 * question.pairs.length;
@@ -130,13 +130,13 @@ function getSeconds(question: any, answerMode: string): number {
 }
 
 /** A mismatched pair is a miss for that symbol only, not for the whole row. */
-function answerQuestion(engine: EngineModules, memory: HumanMemory, question: any, isRecall: boolean, now: number) {
+export function answerQuestion(engine: EngineModules, memory: HumanMemory, question: any, isRecall: boolean, now: number) {
   if (question.kind === 'pairing') {
     const mistakenIds: string[] = [];
     let isUnseen = false;
 
     for (const { id, symbol } of question.pairs) {
-      const topic = `meaning ${symbol}`;
+      const topic = question.wordSkill ? `word ${id}` : `meaning ${symbol}`;
       isUnseen ||= memory.getRecallChance(topic, now) === 0;
       if (!memory.answer([topic], 0, false, now)) {
         mistakenIds.push(id);

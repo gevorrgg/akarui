@@ -39,7 +39,7 @@ public sealed class EngineConnection : IDisposable
     private readonly Func<long> readClock;
     private HomeState? homePage;
     private readonly Dictionary<string, DeckLibrary> lessonPages = [];
-    private readonly Dictionary<(string Script, int Level, string Filter), BrowseState> cardPages = [];
+    private readonly Dictionary<(string Script, int Level, string Filter, bool SavedOnly), BrowseState> cardPages = [];
     private long libraryMinute;
     private Engine? javaScript;
     private JsValue handleFunction = JsValue.Undefined;
@@ -177,8 +177,19 @@ public sealed class EngineConnection : IDisposable
         RunOnWorker(() => ReadLibraryPage("decks", new { script, search }, search, lessonPages, script));
 
     /// <summary>Opening Cards and switching back to a previous selection reuse the same tiles.</summary>
-    public Task<BrowseState> GetCardsAsync(string script, int level, string filter, string search = "") =>
-        RunOnWorker(() => ReadLibraryPage("browse", new { script, level, filter, search }, search, cardPages, (script, level, filter)));
+    public Task<BrowseState> GetCardsAsync(
+        string script, int level, string filter, string search = "", bool savedOnly = false, int offset = 0)
+    {
+        var arguments = new { script, level, filter, search, savedOnly, offset, limit = CardBrowser.PageSize };
+        if (offset > 0)
+        {
+            // Only the first unfiltered page belongs in the cache, never the entire dictionary.
+            return SendAsync<BrowseState>("browse", arguments);
+        }
+
+        return RunOnWorker(() => ReadLibraryPage(
+            "browse", arguments, search, cardPages, (script, level, filter, savedOnly)));
+    }
 
     /// <summary>
     /// Keep only ordinary pages, never arbitrary searches. Even a cache hit goes through the worker:
@@ -200,6 +211,8 @@ public sealed class EngineConnection : IDisposable
 
         if (search.Length == 0)
         {
+            // Bound the many combinations of script, level, Saved and learning state.
+            if (pages.Count >= 8) pages.Remove(pages.Keys.First());
             pages[selection] = page;
         }
 
@@ -267,7 +280,19 @@ public sealed class EngineConnection : IDisposable
 
         if (changes.GetArrayLength() > 0)
         {
-            ClearLibraryPages();
+            // The Saved filter only affects Cards. Neither the course nor any lesson row
+            // displays bookmarks; refreshing them would rerank the entire plan unnecessarily.
+            var onlyBookmarkChanged = request?["command"]?.GetValue<string>() == "marks.set"
+                && request["field"]?.GetValue<string>() == "saved";
+            if (onlyBookmarkChanged)
+            {
+                cardPages.Clear();
+                homePage = null;
+            }
+            else
+            {
+                ClearLibraryPages();
+            }
         }
 
         try

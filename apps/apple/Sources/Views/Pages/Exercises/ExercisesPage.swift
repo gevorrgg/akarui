@@ -6,13 +6,18 @@ import SwiftUI
 struct ExercisesPage: View {
     @Environment(AppState.self) private var state
     @State private var loaded: Loaded<ExercisesState> = .loading
+    @State private var lastLoad = PageFreshness()
 
     var body: some View {
         LoadedView(loaded: loaded) { shown in
             ExercisesHome(loaded: shown)
         }
         .task(id: reloadKey) {
-            let reloaded = await Loaded.run { try await ExercisesState.load(from: state.engine) }
+            let requested = reloadKey
+            guard !lastLoad.contains(requested) else { return }
+            let reloaded = await Loaded.run { try await ExercisesState.load(from: state.engine, settings: state.settingsPage) }
+            guard !Task.isCancelled, requested == reloadKey else { return }
+            if reloaded.value != nil { lastLoad.confirm(requested) }
 
             // A failed reload keeps the page as it was, and says so.
             if case .failed(let reason) = reloaded, loaded.value != nil {
@@ -26,7 +31,7 @@ struct ExercisesPage: View {
 
     /// Reloads when progress, settings (the script decides which exercises exist) or session types change.
     private var reloadKey: String {
-        let script = state.settings?.study.script ?? ""
+        let script = state.settings.map { String(describing: $0.study) } ?? ""
         return "\(state.progressVersion)|\(state.sessionTypesVersion)|\(script)"
     }
 }
@@ -39,13 +44,15 @@ struct ExercisesState: Sendable {
     /// The session type Start Learning uses, with the names of the kinds of exercise.
     let active: SessionTypeDetail
 
-    static func load(from engine: EngineConnection) async throws -> ExercisesState {
+    static func load(from engine: EngineConnection, settings: SettingsState? = nil) async throws -> ExercisesState {
         let profiles = try await engine.send("profiles", as: ProfilesState.self)
         let exercises = try await engine.send("exercises", as: [ExerciseInfo].self)
-        let settings = try await engine.send("settings", as: SettingsState.self)
+        let presentation: SettingsState
+        if let settings { presentation = settings }
+        else { presentation = try await engine.send("settings", as: SettingsState.self) }
         let active = try await engine.send("profile.get", ["id": .string(profiles.activeProfileId)], as: SessionTypeDetail.self)
 
-        return ExercisesState(profiles: profiles, exercises: exercises, settings: settings, active: active)
+        return ExercisesState(profiles: profiles, exercises: exercises, settings: presentation, active: active)
     }
 
     /// The exercises that can be asked with the chosen script, in the engine's order.

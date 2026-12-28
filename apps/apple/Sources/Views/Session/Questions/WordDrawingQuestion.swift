@@ -25,9 +25,10 @@ struct WordDrawingView: View {
                 parts: question.parts,
                 writtenCount: finishedDrawings.count,
                 isWhole: context.isAnswered,
+                isExam: context.step.isExam,
                 color: context.isRight ? akarui.colors.good : akarui.colors.ink
             )
-            reading
+            if !context.step.isExam, !question.reading.isEmpty { reading }
 
             if isStillWriting {
                 // Each kanji gets a pad of its own, so that nothing of the last one stays on it.
@@ -57,29 +58,45 @@ struct WordDrawingView: View {
     }
 }
 
+/// Never put a submitted exam character in the view tree, even for VoiceOver.
+/// Its neutral line indicates only that an attempt has been submitted.
+enum WrittenPartLabel: Equatable {
+    case text(String)
+    case blank(submitted: Bool)
+
+    init(part: WordPart, submitted: Bool, isExam: Bool, answered: Bool) {
+        if part.isDrawn && !answered && (isExam || !submitted) {
+            self = .blank(submitted: submitted)
+        } else {
+            self = .text(part.text)
+        }
+    }
+}
+
 /// The kana and the kanji written so far, with a blank for each kanji still to write.
 private struct WordSoFar: View {
     @Environment(\.akarui) private var akarui
     let parts: [WordPart]
     let writtenCount: Int
     let isWhole: Bool
+    let isExam: Bool
     let color: Color
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 4) {
             ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
-                if isStillToWrite(part, at: index) {
-                    Rectangle().fill(akarui.colors.muted).frame(width: 40, height: 2)
-                } else {
-                    JapaneseText(part.text, size: 40, color: color)
+                let submitted = parts.prefix(index).count(where: \.isDrawn) < writtenCount
+                switch WrittenPartLabel(part: part, submitted: submitted, isExam: isExam, answered: isWhole) {
+                case .text(let text):
+                    JapaneseText(text, size: 40, color: color)
+                case .blank(let submitted):
+                    Rectangle().fill(akarui.colors.muted.opacity(submitted ? 0.35 : 1))
+                        .frame(width: 40, height: 2)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(submitted ? "Character submitted" : "Blank character")
                 }
             }
         }
-    }
-
-    private func isStillToWrite(_ part: WordPart, at index: Int) -> Bool {
-        let kanjiBefore = parts.prefix(index).count(where: \.isDrawn)
-        return part.isDrawn && kanjiBefore >= writtenCount && !isWhole
     }
 }
 
@@ -113,13 +130,12 @@ private struct KanjiPad: View {
     }
 
     private func openPad() async {
-        drawing = await context.state.attempt("Opening the writing pad") {
-            try await context.state.engine.send("drawing.start", ["position": JSONValue(position)], as: DrawingState.self)
-        }
+        guard let prepared = await context.openWritingPad(position: position), !Task.isCancelled else { return }
+        drawing = prepared
 
         // On a small screen the pad would start below the edge, and drawing on it does not scroll the
         // page. The pad has to be laid out before it can be scrolled to.
         try? await Task.sleep(for: .milliseconds(50))
-        revealInSession(Self.writingArea)
+        if !Task.isCancelled { revealInSession(Self.writingArea) }
     }
 }

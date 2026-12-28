@@ -34,7 +34,7 @@ struct DrawingQuestionView: View {
     /// Some questions show the character for a moment first, then ask for it from memory.
     private func prepare() async {
         isStudying = question.studyMilliseconds != nil
-        drawing = await context.state.attempt("Opening the writing pad") { try await context.state.engine.send("drawing.start", as: DrawingState.self) }
+        drawing = await context.openWritingPad()
 
         guard let studyMilliseconds = question.studyMilliseconds else {
             return

@@ -1,5 +1,6 @@
 package app.akarui.android.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import app.akarui.android.AppState
 import app.akarui.android.MarkField
 import app.akarui.android.protocol.MarkState
@@ -22,11 +24,11 @@ import app.akarui.android.ui.theme.Akarui
 /** Use a target name only in a visible list or after grading. Neither the session toolbar nor
  * its accessibility tree should give away an answer, including the word behind an audio prompt. */
 @Composable
-internal fun MarkButtons(state: AppState, mark: MarkState, visibleName: String? = null) {
+internal fun MarkButtons(state: AppState, mark: MarkState, visibleName: String? = null, gap: Dp = 0.dp) {
     val colors = Akarui.colors
     val current = state.marks.current(mark)
     key(mark.id) {
-        Row {
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             MarkButton(
                 label = "Mark as difficult",
                 visibleName = visibleName,

@@ -46,15 +46,19 @@ public sealed partial class MainWindow : INavigator
 
     /// <summary>The pages in the sidebar's order, as on the Mac: name, title, icon.</summary>
     public static readonly IReadOnlyList<(string Name, string Title, string Icon)> PageList =
-    [
-        ("learn", "Learn", Ui.Icons.Learn),
-        ("decks", "Lessons", Ui.Icons.Decks),
-        ("cards", "Cards", Ui.Icons.Cards),
-        ("exercises", "Exercises", Ui.Icons.Exercises),
-        ("reading", "Reading", Ui.Icons.Reading),
-        ("progress", "Progress", Ui.Icons.Progress),
-        ("settings", "Settings", Ui.Icons.Settings),
-    ];
+        DesktopPages.Ordered.Select(page => (page.Name, page.Title, PageIcon(page.Name))).ToArray();
+
+    private static string PageIcon(string page) => page switch
+    {
+        "learn" => Ui.Icons.Learn,
+        "decks" => Ui.Icons.Decks,
+        "cards" => Ui.Icons.Cards,
+        "exercises" => Ui.Icons.Exercises,
+        "reading" => Ui.Icons.Reading,
+        "progress" => Ui.Icons.Progress,
+        "settings" => Ui.Icons.Settings,
+        _ => throw new ArgumentOutOfRangeException(nameof(page)),
+    };
 
     public MainWindow(Adw.Application application)
     {

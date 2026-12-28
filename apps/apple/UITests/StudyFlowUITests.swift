@@ -13,7 +13,7 @@ final class StudyFlowUITests: XCTestCase {
         app = XCUIApplication()
         // A scratch database does not reset the device's last browsed JLPT level.
         app.launchArguments = ["-AkaruiFreshProgress", "-decks.level", "5"]
-        if name.contains("testMarksDuringPracticeSurviveRelaunch") {
+        if name.contains("testMarksDuringPracticeSurviveRelaunch") || name.contains("testCardsExamAndPersonalPractice") {
             app.launchArguments += ["-AkaruiTestProgress", UUID().uuidString]
         }
         app.launch()
@@ -23,13 +23,9 @@ final class StudyFlowUITests: XCTestCase {
     /// Use a named scratch profile so the second launch sees the same learner. Saving a
     /// word that has not been studied must allow practising it without marking its kanji.
     func testMarksDuringPracticeSurviveRelaunch() {
-        openWordCollections()
-        app.buttons["All"].firstMatch.tap()
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
-        search.tap()
-        search.typeText("utsukushii\n")
-        let word = app.buttons["collection.entry.美しい"].firstMatch
+        openWords()
+        searchWords(for: "utsukushii")
+        let word = app.buttons["word.entry.美しい"].firstMatch
         XCTAssertTrue(word.waitForExistence(timeout: 15))
         word.tap()
         let save = app.buttons["Save"].firstMatch
@@ -38,18 +34,7 @@ final class StudyFlowUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(save.isSelected)
         keepScreenshot("marks-word-card")
-        // Both sheets have a Close button. Only the foremost toolbar is hittable.
-        let close = app.buttons["word.close"].firstMatch
-        if close.exists && close.isHittable {
-            close.tap()
-        } else {
-            app.navigationBars["Word"].firstMatch.swipeDown()
-        }
-        XCTAssertTrue(app.navigationBars["Word"].firstMatch.waitForNonExistence(timeout: 5))
-        app.buttons["Saved"].firstMatch.tap()
-        let practice = app.buttons["collection.practice"].firstMatch
-        XCTAssertTrue(practice.waitForExistence(timeout: 8))
-        practice.tap()
+        app.buttons["Practise Word"].firstMatch.tap()
 
         let gotIt = app.buttons["Got it"].firstMatch
         XCTAssertTrue(gotIt.waitForExistence(timeout: 8))
@@ -57,37 +42,34 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertTrue(save.isSelected)
         XCTAssertFalse(difficult.isSelected)
         keepScreenshot("marks-introduction")
-        gotIt.tap()
-
-        // A single word has no multiple-choice distractors: restore the spelling.
-        let first = app.buttons["美"].firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 8))
-        first.tap()
         let progress = app.staticTexts["Session progress"].firstMatch
-        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        let original = progress.label
+        gotIt.tap()
+        let skip = app.buttons["I don't know"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 8))
         let before = progress.label
+        XCTAssertNotEqual(original, before)
         difficult.tap()
         XCTAssertTrue(difficult.isSelected)
         XCTAssertTrue(save.isSelected)
         XCTAssertEqual(progress.label, before)
-        XCTAssertTrue(app.buttons["Check"].firstMatch.isEnabled, "Flagging discarded a placed tile.")
         keepScreenshot("marks-question")
-        app.buttons["し"].firstMatch.tap()
-        app.buttons["い"].firstMatch.tap()
-        app.buttons["Check"].firstMatch.tap()
+        skip.tap()
         let next = app.buttons["Continue"].firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 8))
         XCTAssertTrue(save.isSelected)
         XCTAssertTrue(difficult.isSelected)
         keepScreenshot("marks-feedback")
         next.tap()
-        let done = app.buttons["Done"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 8))
-        done.tap()
-        XCTAssertTrue(app.buttons["Collections"].firstMatch.waitForExistence(timeout: 8))
-        app.buttons["Collections"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Words"].firstMatch.waitForExistence(timeout: 8))
-        app.buttons["Words"].firstMatch.tap()
+        XCTAssertTrue(gotIt.waitForExistence(timeout: 8), "A missed introduction must return to its card.")
+        XCTAssertTrue(difficult.isSelected)
+        app.buttons["End the session"].firstMatch.tap()
+        if app.buttons["Done"].firstMatch.waitForExistence(timeout: 2) { app.buttons["Done"].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["Practise Word"].firstMatch.waitForExistence(timeout: 8))
+        goBack()
+        let saved = app.buttons["Show Saved"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 8))
+        saved.tap()
         XCTAssertTrue(word.waitForExistence(timeout: 8))
         XCTAssertTrue(difficult.isSelected)
         XCTAssertTrue(save.isSelected)
@@ -96,42 +78,177 @@ final class StudyFlowUITests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(app.buttons["Edit Quick Practice"].firstMatch.waitForExistence(timeout: 20))
-        openWordCollections()
-        app.buttons["Difficult"].firstMatch.tap()
+        openWords()
+        saved.tap()
         XCTAssertTrue(word.waitForExistence(timeout: 8))
+        word.tap()
+        XCTAssertTrue(app.buttons["Practise Word"].firstMatch.waitForExistence(timeout: 8))
         XCTAssertTrue(difficult.isSelected)
         XCTAssertTrue(save.isSelected)
         keepScreenshot("marks-after-relaunch")
         difficult.tap()
-        XCTAssertTrue(word.waitForNonExistence(timeout: 8))
-        app.buttons["Saved"].firstMatch.tap()
-        XCTAssertTrue(word.waitForExistence(timeout: 8))
         XCTAssertTrue(save.isSelected)
         XCTAssertFalse(difficult.isSelected)
+        goBack()
+        XCTAssertTrue(word.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(word.waitForNonExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Start Exam"].firstMatch.isEnabled)
     }
 
-    private func openWordCollections() {
+    private func openWords() {
         openPage("Cards")
-        let collections = app.buttons["Collections"].firstMatch
-        XCTAssertTrue(collections.waitForExistence(timeout: 10))
-        collections.tap()
+        let saved = app.buttons["Show Saved"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Collections"].exists)
+        let menu = app.buttons["Script"].firstMatch
+        if menu.exists { menu.tap() }
         let words = app.buttons["Words"].firstMatch
         XCTAssertTrue(words.waitForExistence(timeout: 8))
         words.tap()
+        XCTAssertTrue(app.scrollViews["cards.words"].firstMatch.waitForExistence(timeout: 12))
+    }
+
+    private func searchWords(for prefix: String) {
+        app.buttons["Search"].firstMatch.tap()
+        let search = app.textFields["Writing, reading or meaning"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 8))
+        search.typeText(prefix + "\n")
+    }
+
+    func testSavedWordFilterSearchAndNativeBack() {
+        openWords()
+        keepScreenshot("words")
+        let saved = app.buttons["Show Saved"].firstMatch
+        XCTAssertGreaterThanOrEqual(saved.frame.width, 44)
+        saved.tap()
+        XCTAssertTrue(saved.isSelected)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'No saved words'")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Start Exam"].firstMatch.isEnabled)
+        keepScreenshot("empty-saved-words")
+        saved.tap()
+        // Exercise an okurigana word on the phone and a multi-kanji exam on iPad.
+        let isTablet = UIDevice.current.userInterfaceIdiom == .pad
+        let spelling = isTablet ? "美術館" : "美しい"
+        let searchTerm = isTablet ? "bijutsukan" : "utsukushii"
+        searchWords(for: searchTerm)
+        let word = app.buttons["word.entry." + spelling].firstMatch
+        XCTAssertTrue(word.waitForExistence(timeout: 10))
+        let flag = app.buttons["Mark as difficult"].firstMatch
+        let bookmark = app.buttons["Save"].firstMatch
+        XCTAssertEqual(bookmark.frame.minX - flag.frame.maxX, 8, accuracy: 1)
+        XCTAssertEqual(bookmark.frame.midY, flag.frame.midY, accuracy: 1)
+        flag.tap()
+        XCTAssertTrue(flag.isSelected)
+        let initialPosition = word.frame
+        word.press(forDuration: 0.8)
+        XCTAssertFalse(app.buttons["Open Card"].exists)
+        XCTAssertFalse(app.buttons["Practise Word"].exists)
+        XCTAssertTrue(word.isHittable)
+        XCTAssertTrue(flag.isSelected)
+        XCTAssertEqual(initialPosition.midY, word.frame.midY, accuracy: 1)
+        word.tap()
+        XCTAssertTrue(app.buttons["Add to Lesson"].firstMatch.waitForExistence(timeout: 8))
+        app.buttons["Save"].firstMatch.tap()
+        keepScreenshot("word-details")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.4))
+            edge.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.4)))
+        } else {
+            goBack()
+        }
+        XCTAssertTrue(saved.waitForExistence(timeout: 8))
+        saved.tap()
+        XCTAssertTrue(word.waitForExistence(timeout: 8))
+        XCTAssertTrue(saved.isSelected)
+        XCTAssertFalse(app.buttons["Collections"].exists)
+        let field = app.textFields["Writing, reading or meaning"].firstMatch
+        if !field.exists { app.buttons["Search"].firstMatch.tap() }
+        XCTAssertEqual(field.value as? String, searchTerm)
+        keepScreenshot("saved-word-search")
+        app.buttons["Start Exam"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["1 eligible word"].firstMatch.waitForExistence(timeout: 8))
+        let mode = app.buttons["exam.mode"].firstMatch
+        XCTAssertTrue(mode.waitForExistence(timeout: 6))
+        mode.tap()
+        let writing = app.buttons["Writing"].firstMatch
+        XCTAssertTrue(writing.waitForExistence(timeout: 6))
+        writing.tap()
+        app.buttons["All"].firstMatch.tap()
+        keepScreenshot("word-exam-setup")
+        app.buttons["Confirm exam"].firstMatch.tap()
+        let skip = app.buttons["I don't know"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Got it"].exists)
+        XCTAssertTrue(app.staticTexts["Write the word from memory."].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Show the reading"].exists)
+        XCTAssertFalse(app.buttons["Hint"].exists)
+        keepScreenshot("word-exam-question")
+        if isTablet { checkOnePartOfTheExamWord() }
+        skip.tap()
+        let next = app.buttons["Continue"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 8))
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Exam Complete"].firstMatch.waitForExistence(timeout: 8))
+        // The outgoing, answered pad must not try to open a drawing after
+        // the exam has been archived, even while the transition is running.
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1))
+        XCTAssertTrue(app.buttons["Retake Exam"].firstMatch.isHittable)
+        keepScreenshot("word-exam-results")
+    }
+
+    /// Write just one rough stroke. Checking an individual kanji cannot tell the
+    /// learner its correct spelling or even whether it was written correctly.
+    private func checkOnePartOfTheExamWord() {
+        let pad = app.descendants(matching: .any)["Writing pad"].firstMatch
+        XCTAssertTrue(pad.waitForExistence(timeout: 8))
+        let start = pad.coordinate(withNormalizedOffset: CGVector(dx: 0.24, dy: 0.3))
+        start.press(forDuration: 0.1, thenDragTo: pad.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.3)))
+        let check = app.buttons["Check"].firstMatch
+        XCTAssertTrue(check.wait(for: \.isEnabled, toEqual: true, timeout: 6))
+        check.tap()
+        let submitted = app.descendants(matching: .any)["Character submitted"].firstMatch
+        XCTAssertTrue(submitted.waitForExistence(timeout: 6))
+        XCTAssertTrue(pad.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.staticTexts["美"].exists)
+        XCTAssertFalse(app.buttons["Show the reading"].exists)
+        XCTAssertFalse(app.buttons["Hint"].exists)
+        keepScreenshot("word-exam-part")
+    }
+
+    /// The same surface handles a single tap and a diagonal drag. A drag must not
+    /// activate the menu or start practice, and Cancel must leave Learn untouched.
+    func testDragInTheQuickPracticeGrid() {
+        app.buttons["Edit Quick Practice"].firstMatch.tap()
+        let characters = app.buttons["Replace Characters"].firstMatch
+        let listening = app.buttons["Replace Listening"].firstMatch
+        XCTAssertTrue(characters.waitForExistence(timeout: 8))
+        XCTAssertTrue(listening.isHittable)
+        let destination = listening.frame
+        characters.press(forDuration: 0.65, thenDragTo: listening)
+        XCTAssertEqual(characters.frame.midX, destination.midX, accuracy: 2)
+        XCTAssertEqual(characters.frame.midY, destination.midY, accuracy: 2)
+        XCTAssertFalse(app.descendants(matching: .any)["Saved Characters"].firstMatch.exists)
+        keepScreenshot("practice-reordered")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Edit Quick Practice"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertLessThan(app.buttons["Characters"].firstMatch.frame.midX, app.buttons["Words"].firstMatch.frame.midX)
     }
 
     /// Back on the replacement list must leave the editor and its unsaved slots open.
-    func testBackSwipeReturnsToTheQuickPracticeDraft() throws {
+    func testDismissingTheChooserReturnsToTheQuickPracticeDraft() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         app.buttons["Edit Quick Practice"].firstMatch.tap()
         let replace = app.buttons["Replace Words"].firstMatch
         XCTAssertTrue(replace.waitForExistence(timeout: 8))
         replace.tap()
-        let alternative = app.buttons["Difficult Characters"].firstMatch
+        let alternative = app.descendants(matching: .any)["Difficult Characters"].firstMatch
         XCTAssertTrue(alternative.waitForExistence(timeout: 5))
-        let leadingEdge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.4))
-        let trailingEdge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.4))
-        leadingEdge.press(forDuration: 0.1, thenDragTo: trailingEdge)
+        XCTAssertFalse(app.textFields["Search exercises"].exists)
+        XCTAssertFalse(app.staticTexts["Move to position"].exists)
+        keepScreenshot("practice-choices")
+        // A native menu, not a second sheet. Tapping outside cancels only the choice.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.88)).tap()
         XCTAssertTrue(replace.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Cancel"].firstMatch.isHittable)
         XCTAssertFalse(alternative.exists)
@@ -147,11 +264,15 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertTrue(replace.waitForExistence(timeout: 8))
         keepScreenshot("practice-editor")
         replace.tap()
-        let alternative = app.buttons["Difficult Characters"].firstMatch
+        let alternative = app.descendants(matching: .any)["Difficult Characters"].firstMatch
         XCTAssertTrue(alternative.waitForExistence(timeout: 5))
         alternative.tap()
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(replace.waitForNonExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Words"].exists)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["Difficult Characters"].firstMatch.waitForExistence(timeout: 12))
         XCTAssertFalse(app.buttons["Words"].exists)
         openPage("Cards")
         let exam = app.buttons["Start Exam"].firstMatch
@@ -194,16 +315,13 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start Learning"].firstMatch.waitForExistence(timeout: 8))
     }
 
-    /// iPad uses a sidebar-adaptable tab view. The compact phone bar keeps its own order.
+    /// Both a compact tab bar and the adaptive iPad sidebar start with Learn, Lessons, Cards.
     func testLibraryNavigationOrderAndSelection() throws {
         let pages = ["Learn", "Lessons", "Cards"]
         let buttons = try pages.map { try XCTUnwrap(visibleItem($0)) }
         let positions = buttons.map(\.frame)
         if positions[0].maxY <= positions[1].minY {
             XCTAssertLessThan(positions[1].midY, positions[2].midY)
-        } else if UIDevice.current.userInterfaceIdiom == .phone {
-            XCTAssertLessThan(positions[0].midX, positions[2].midX)
-            XCTAssertLessThan(positions[2].midX, positions[1].midX)
         } else {
             XCTAssertLessThan(positions[0].midX, positions[1].midX)
             XCTAssertLessThan(positions[1].midX, positions[2].midX)
@@ -214,6 +332,79 @@ final class StudyFlowUITests: XCTestCase {
             XCTAssertTrue(try XCTUnwrap(visibleItem(page)).isSelected, page)
             keepScreenshot("navigation-" + page.lowercased())
         }
+    }
+
+    /// The compact menu exposes the same shelves as the wider segments.
+    private func chooseLessonCategory(_ name: String) {
+        let menu = app.buttons["Script"].firstMatch
+        if menu.exists { menu.tap() }
+        let button = app.buttons[name].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 6))
+        button.tap()
+    }
+
+    func testTopicSurvivesTabletRotation() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        let device = XCUIDevice.shared
+        defer { device.orientation = .portrait }
+        openPage("Lessons")
+        chooseLessonCategory("Words")
+        let heading = app.buttons["path.stage.101"].firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 8))
+        heading.tap()
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            device.orientation = orientation
+            XCTAssertTrue(heading.waitForExistence(timeout: 6))
+            XCTAssertEqual(heading.value as? String, "Collapsed")
+            XCTAssertEqual(app.frame.width > app.frame.height, orientation.isLandscape)
+            keepScreenshot(orientation.isLandscape ? "words-landscape" : "words-portrait", screen: true)
+        }
+    }
+
+    func testMyPathAndTopics() {
+        openPage("Lessons")
+        let controls = app.descendants(matching: .any)
+        let current = controls["lesson.kana-hiragana-a"].firstMatch
+        XCTAssertTrue(current.waitForExistence(timeout: 10))
+        XCTAssertTrue(current.label.contains("Current"))
+        let heading = app.buttons["path.stage.11"].firstMatch
+        XCTAssertTrue(heading.exists)
+        keepScreenshot("path-new")
+        heading.tap()
+        XCTAssertTrue(current.waitForNonExistence(timeout: 5))
+        keepScreenshot("path-folded")
+        for (category, identifier) in [("Hiragana", "kana-hiragana-a"), ("Katakana", "kana-katakana-a"), ("Words", "topic-words-greetings")] {
+            chooseLessonCategory(category)
+            XCTAssertTrue(controls["lesson." + identifier].firstMatch.waitForExistence(timeout: 8))
+        }
+        XCTAssertTrue(app.buttons["path.stage.101"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["Topics"].exists)
+        XCTAssertFalse(app.buttons["Readable"].exists)
+        XCTAssertFalse(app.buttons["Your Course"].exists)
+        keepScreenshot("path-topics")
+        let lesson = controls["lesson.topic-words-greetings"].firstMatch
+        let originalTop = lesson.frame.minY
+        lesson.press(forDuration: 1.6)
+        XCTAssertFalse(app.buttons["Start Lesson"].exists)
+        XCTAssertTrue(lesson.isHittable)
+        XCTAssertEqual(lesson.frame.minY, originalTop, accuracy: 1)
+        lesson.tap()
+        XCTAssertTrue(app.buttons["Start Lesson"].firstMatch.waitForExistence(timeout: 8))
+        keepScreenshot("path-word-lesson")
+        goBack()
+        XCTAssertTrue(app.buttons["path.stage.101"].firstMatch.waitForExistence(timeout: 6))
+        chooseLessonCategory("Kanji")
+        let count = controls.matching(NSPredicate(format: "label BEGINSWITH 'Count 1 to 5'")).firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 8))
+        keepScreenshot("path-kanji")
+        chooseLessonCategory("My Path")
+        XCTAssertTrue(heading.waitForExistence(timeout: 8))
+        XCTAssertFalse(current.exists)
+        heading.tap()
+        XCTAssertTrue(current.waitForExistence(timeout: 8))
+        openPage("Cards")
+        XCTAssertTrue(app.buttons["Show Saved"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["My Path"].exists)
     }
 
     func testSingleCourseActionAndBalancedCardsHeader() {
@@ -249,6 +440,11 @@ final class StudyFlowUITests: XCTestCase {
         let search = app.buttons["Search"].firstMatch
         XCTAssertTrue(create.waitForExistence(timeout: 8))
         XCTAssertTrue(search.waitForExistence(timeout: 5))
+        let course = app.buttons["lessons.overall"].firstMatch
+        XCTAssertTrue(course.waitForExistence(timeout: 8))
+        let progress = course.label
+        XCTAssertTrue(progress.contains(" 0%"))
+        XCTAssertLessThan(course.frame.maxX, title.frame.minX)
         let centre = title.frame.midX
         if UIDevice.current.userInterfaceIdiom == .phone {
             XCTAssertEqual(centre, app.frame.midX, accuracy: 2)
@@ -266,6 +462,8 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(
             NSPredicate(format: "label BEGINSWITH %@", "Ka + Ga,")
         ).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertEqual(course.label, progress)
+        XCTAssertLessThan(course.frame.maxX, title.frame.minX)
         keepScreenshot("lesson-search")
     }
 
@@ -280,6 +478,30 @@ final class StudyFlowUITests: XCTestCase {
             app.buttons["Mark as known"].firstMatch.tap()
             XCTAssertTrue(known.waitForNonExistence(timeout: 5))
         }
+        openPage("Lessons")
+        let course = app.buttons["lessons.overall"].firstMatch
+        XCTAssertTrue(course.waitForExistence(timeout: 8))
+        let progress = course.label
+        XCTAssertFalse(progress.contains(" 0%"))
+        let levels = app.descendants(matching: .any)
+        let numbers = levels["path.topic.lesson-5-1"].firstMatch
+        XCTAssertTrue(numbers.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["path.topic.lesson-5-1"].exists)
+        let firstNumbers = levels["lesson.lesson-5-1"].firstMatch
+        XCTAssertTrue(firstNumbers.isHittable)
+        XCTAssertTrue(firstNumbers.label.contains("Current"))
+        XCTAssertLessThan(numbers.frame.midY, firstNumbers.frame.minY)
+        XCTAssertTrue(levels["lesson.lesson-5-2"].firstMatch.exists)
+        keepScreenshot("known-path")
+        chooseLessonCategory("Hiragana")
+        XCTAssertTrue(app.buttons["path.stage.6"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertEqual(course.label, progress)
+        keepScreenshot("known-hiragana")
+        course.tap()
+        XCTAssertTrue(app.staticTexts["lessons.overall.title"].firstMatch.waitForExistence(timeout: 5))
+        keepScreenshot("overall-explanation")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.8)).tap()
+        openPage("Learn")
         app.buttons["Continue Learning"].tap()
         XCTAssertTrue(app.staticTexts["一"].firstMatch.waitForExistence(timeout: 10))
     }
@@ -345,6 +567,7 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["水, not studied yet"].waitForExistence(timeout: 10), "Searching by meaning should find 水.")
 
         openPage("Lessons")
+        chooseLessonCategory("Kanji")
         let lesson = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Count 1 to 5")).firstMatch
         XCTAssertTrue(lesson.waitForExistence(timeout: 10), "Lessons should list the lessons of N5.")
         keepScreenshot("decks")
@@ -406,6 +629,7 @@ final class StudyFlowUITests: XCTestCase {
         keepScreenshot("learn")
 
         openPage("Lessons")
+        chooseLessonCategory("Kanji")
         let firstLesson = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Count 1 to 5")).firstMatch
         XCTAssertTrue(firstLesson.waitForExistence(timeout: 10))
         sleep(1)
@@ -419,7 +643,7 @@ final class StudyFlowUITests: XCTestCase {
             water.tap()
             sleep(2)
             keepScreenshot("character")
-            app.buttons["Close"].firstMatch.tap()
+            closeCharacter()
         }
 
         openPage("Reading")
@@ -727,7 +951,9 @@ final class StudyFlowUITests: XCTestCase {
         let close = app.buttons["Close"].firstMatch
         let done = app.buttons["Done"].firstMatch
 
-        if close.exists {
+        if app.buttons["BackButton"].firstMatch.exists {
+            goBack()
+        } else if close.exists {
             close.tap()
         } else if done.exists {
             done.tap()
@@ -754,8 +980,10 @@ final class StudyFlowUITests: XCTestCase {
     }
 
     /// Kept with the results; with TEST_RUNNER_AKARUI_SHOTS set to a folder, also written there.
-    private func keepScreenshot(_ name: String) {
-        let screenshot = app.screenshot()
+    private func keepScreenshot(_ name: String, screen: Bool = false) {
+        // During rotation an application-only capture can crop the landscape window
+        // to its former portrait frame. Record the entire isolated simulator instead.
+        let screenshot = screen ? XCUIScreen.main.screenshot() : app.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways

@@ -3,15 +3,14 @@ import SwiftUI
 
 /// Page identity is independent of a page's position in the sidebar or compact tab bar.
 enum AppPage: Int, CaseIterable, Identifiable, Hashable {
-    case learn
-    case cards
-    /// The deck library.
-    case decks
-    /// The reading library and Quick Reading.
-    case reading
-    case exercises
-    case progress
-    case settings
+    // Preserve the original identifiers across changes to the visual order.
+    case learn = 0
+    case cards = 1
+    case decks = 2
+    case reading = 3
+    case exercises = 4
+    case progress = 5
+    case settings = 6
 
     var id: Int { rawValue }
 
@@ -27,10 +26,10 @@ enum AppPage: Int, CaseIterable, Identifiable, Hashable {
 
     /// The tabs of a narrow screen (iPhone, iPhone Duo folded), which has room for five. Reading and
     /// Exercises open from Learn there; the sidebar of a wide screen has every page.
-    static let compactPages: [AppPage] = [.learn, .cards, .decks, .progress, .settings]
+    static let compactPages: [AppPage] = [.learn, .decks, .cards, .progress, .settings]
 
     /// The pages that a narrow screen opens from Learn, over it, instead of as tabs.
-    static let pagesOpenedFromLearn: [AppPage] = [.reading, .exercises]
+    static let pagesOpenedFromLearn: [AppPage] = [.exercises, .reading]
 
     var title: String {
         switch self {
@@ -70,6 +69,9 @@ struct SessionFocus: Equatable, Sendable {
     var quickId: String?
     var search: String?
     var words: [String]?
+    var wordId: String?
+    var wordDeckId: String?
+    var difficultOnly = false
     var compare: [String]?
     var exam: [String: JSONValue]?
     var retake = false
@@ -85,6 +87,9 @@ struct SessionFocus: Equatable, Sendable {
         if let quickId { request["quickId"] = .string(quickId) }
         if let search, !search.isEmpty { request["search"] = .string(search) }
         if let words { request["words"] = JSONValue(words) }
+        if let wordId { request["wordId"] = .string(wordId) }
+        if let wordDeckId { request["wordDeckId"] = .string(wordDeckId) }
+        if difficultOnly { request["difficultOnly"] = .bool(true) }
         if let compare { request["compare"] = JSONValue(compare) }
         if let exam { request["exam"] = .object(exam) }
         if retake { request["retake"] = .bool(true) }
@@ -145,7 +150,10 @@ final class Navigator {
     /// on a page that is not a tab there, Learn is shown with that page over it, as it is opened on a
     /// narrow screen; when it becomes wide again, the page over Learn becomes the page shown.
     func fitPages(_ pages: [AppPage]) {
+        guard visiblePages != pages else { return }
         visiblePages = pages
+        fittingLayout = true
+        defer { fittingLayout = false }
         if let pageOverLearn, pages.contains(pageOverLearn) {
             page = pageOverLearn
             self.pageOverLearn = nil
@@ -161,14 +169,21 @@ final class Navigator {
         }
     }
 
-    /// Phone tabs and sidebar rows have different orders; transitions follow the visible one.
+    /// Phone tabs and sidebar rows contain different pages; transitions follow the visible one.
     private var visiblePages = AppPage.shownPages
 
-    /// Which way the last page change went, so the new page slides in from that side.
+    /// Only a confirmed change of selection can start a transition. A tab may be mounted
+    /// after selection or reused by the system, so observe a visit, not a view lifetime.
+    private(set) var visit = 0
     private(set) var movedForward = true
+    @ObservationIgnored private var pendingEntrance: AppPage?
+    @ObservationIgnored private var fittingLayout = false
 
-    /// Whether the learner has gone to another page since launch: the first page shown is not slid in.
-    private(set) var hasChangedPage = false
+    func takeEntrance(for destination: AppPage) -> Bool {
+        guard page == destination, pendingEntrance == destination else { return false }
+        pendingEntrance = nil
+        return true
+    }
 
     func showLearn() {
         study = nil
@@ -212,122 +227,15 @@ final class Navigator {
         #if os(iOS)
         if page != .progress { pendingStudyDays = false }
         #endif
-        movedForward = (visiblePages.firstIndex(of: page) ?? 0) >= (visiblePages.firstIndex(of: previousPage) ?? 0)
-        hasChangedPage = hasChangedPage || page != previousPage
-    }
-}
+        guard page != previousPage else { return }
+        pendingEntrance = nil
+        guard !fittingLayout, study == nil,
+              let origin = visiblePages.firstIndex(of: previousPage),
+              let destination = visiblePages.firstIndex(of: page) else { return }
 
-/// Slides a page in from the side the learner moved towards whenever it becomes the shown page.
-struct SlidesInWhenShown: ViewModifier {
-    @Environment(Navigator.self) private var navigator
-    @Environment(\.akarui) private var akarui
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let page: AppPage
-    @State private var offset: CGFloat = 0
-    @State private var opacity: Double = 1
-    @State private var hasAppeared = false
-    @State private var isLoading = false
-    /// A page shown for the first time waits for its content before it slides in, or it would
-    /// slide in empty and its content would then pop up in place.
-    @State private var isWaitingForContent = false
-
-    func body(content: Content) -> some View {
-        #if os(macOS)
-        // The sidebar already switches the active pane. A second slide used to hide mounted
-        // content and sometimes waited a whole second for a loading event that never came.
-        content
-        #else
-        sliding(content)
-        #endif
-    }
-
-    private func sliding(_ content: Content) -> some View {
-        content
-            .offset(x: offset)
-            .opacity(opacity)
-            .onPreferenceChange(PageIsLoading.self) { loading in
-                isLoading = loading
-                if !loading, isWaitingForContent {
-                    isWaitingForContent = false
-                    DispatchQueue.main.async(execute: comeIn)
-                }
-            }
-            .onChange(of: navigator.page) { _, shownPage in
-                if shownPage == page {
-                    slideIn()
-                }
-            }
-            #if os(macOS)
-            // The Mac's sidebar makes a page only when it is first shown, after the change above has
-            // gone by: the first showing slides in here instead (not the page shown at launch).
-            .onAppear {
-                guard !hasAppeared else { return }
-                hasAppeared = true
-
-                if navigator.hasChangedPage && navigator.page == page {
-                    // A page made just now has not been drawn yet: moving it aside and back in the
-                    // same update would be one change, and it would not slide. It is drawn aside
-                    // first, and slides in on the next turn.
-                    slideIn(afterFirstDrawing: true)
-                }
-            }
-            .task {
-                // Never wait long: a page whose content does not come keeps its slide.
-                try? await Task.sleep(for: .seconds(1))
-                if isWaitingForContent {
-                    isWaitingForContent = false
-                    comeIn()
-                }
-            }
-            #endif
-    }
-
-    private func slideIn(afterFirstDrawing: Bool = false) {
-        guard akarui.usesAnimations, !reduceMotion else {
-            return
-        }
-
-        offset = navigator.movedForward ? 48 : -48
-        opacity = 0
-
-        if afterFirstDrawing {
-            // By the next turn the new page has said whether its content is still loading.
-            DispatchQueue.main.async {
-                if isLoading {
-                    isWaitingForContent = true
-                } else {
-                    comeIn()
-                }
-            }
-        } else {
-            comeIn()
-        }
-    }
-
-    private func comeIn() {
-        withAnimation(.easeOut(duration: 0.24)) {
-            offset = 0
-            opacity = 1
-        }
-    }
-}
-
-/// Whether a page is still loading what it shows: see `SlidesInWhenShown`.
-struct PageIsLoading: PreferenceKey {
-    static let defaultValue = false
-
-    static func reduce(value: inout Bool, nextValue: () -> Bool) {
-        value = value || nextValue()
-    }
-}
-
-extension View {
-    func pageLoading(_ isLoading: Bool) -> some View {
-        preference(key: PageIsLoading.self, value: isLoading)
-    }
-
-    func slidesInWhenShown(_ page: AppPage) -> some View {
-        modifier(SlidesInWhenShown(page: page))
+        movedForward = destination > origin
+        pendingEntrance = page
+        visit += 1
     }
 }
 
@@ -383,19 +291,32 @@ struct PageNavigationStack<Route: Hashable, Root: View>: View {
     }
 
     @State private var visibility = Visibility()
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    /// A bottom tab has a private stack. Keep its scroll views and search fields mounted;
+    /// only a shared sidebar column needs the route-detachment workaround below.
+    private var hasPrivateStack: Bool {
+        #if os(iOS)
+        sizeClass == .compact
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
-        let _ = visibility.isShown = isShown
+        let _ = visibility.isShown = isShown || hasPrivateStack
 
         Group {
-            if isShown {
+            if isShown || hasPrivateStack {
                 NavigationStack(path: keptPath, root: root)
             } else {
                 Color.clear
             }
         }
         .onChange(of: isShown) { _, isShown in
-            guard isShown, !path.isEmpty else {
+            guard !hasPrivateStack, isShown, !path.isEmpty else {
                 return
             }
 
@@ -404,6 +325,7 @@ struct PageNavigationStack<Route: Hashable, Root: View>: View {
             DispatchQueue.main.async {
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
+                guard visibility.isShown, path.isEmpty || path == kept else { return }
                 withTransaction(transaction) {
                     path = kept
                 }
@@ -429,4 +351,3 @@ struct PageNavigationStack<Route: Hashable, Root: View>: View {
         var isShown = true
     }
 }
-

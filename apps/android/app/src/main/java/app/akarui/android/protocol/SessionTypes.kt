@@ -129,6 +129,9 @@ data class SessionFocus(
     val level: Int? = null,
     val quickId: String? = null,
     val words: List<String>? = null,
+    val wordId: String? = null,
+    val wordDeckId: String? = null,
+    val difficultOnly: Boolean = false,
     val compare: List<String>? = null,
     val exam: JsonObject? = null,
     val retake: Boolean = false,
@@ -144,6 +147,9 @@ data class SessionFocus(
         exerciseId?.let { put("exerciseId", it) }
         quickId?.let { put("quickId", it) }
         search?.let { put("search", it) }
+        wordId?.let { put("wordId", it) }
+        wordDeckId?.let { put("wordDeckId", it) }
+        if (difficultOnly) put("difficultOnly", true)
         words?.let { put("words", JsonArray(it.map(::JsonPrimitive))) }
         compare?.let { put("compare", JsonArray(it.map(::JsonPrimitive))) }
         exam?.let { put("exam", it) }

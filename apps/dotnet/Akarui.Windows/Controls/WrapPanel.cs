@@ -62,6 +62,12 @@ public sealed class WrapPanel : Panel
 
         foreach (var child in Children)
         {
+            // A collapsed secondary selector must not contribute an invisible inter-group gap.
+            if (child.Visibility == Visibility.Collapsed)
+            {
+                continue;
+            }
+
             if (measureFirst)
             {
                 child.Measure(new Size(availableWidth, double.PositiveInfinity));

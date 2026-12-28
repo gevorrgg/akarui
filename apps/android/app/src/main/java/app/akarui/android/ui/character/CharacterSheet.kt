@@ -1,5 +1,7 @@
 package app.akarui.android.ui.character
 
+import app.akarui.android.ui.AwaitFirstContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import app.akarui.android.AppState
 import app.akarui.android.protocol.CharacterDetail
 import app.akarui.android.protocol.DrawingState
@@ -69,6 +75,7 @@ fun CharacterSheet(state: AppState, navigator: Navigator, symbol: String, onDism
         detail = state.attempt("Opening $symbol") { state.engine.send("character", arguments("symbol" to symbol), CharacterDetail.serializer()) }
     }
 
+    if (detail == null) AwaitFirstContent()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(
@@ -115,7 +122,7 @@ private fun CharacterDetailContent(state: AppState, navigator: Navigator, detail
 
         if (detail.words.isNotEmpty()) {
             Heading("Words")
-            detail.words.forEach { WordWithMarks(state, it, speak) }
+            detail.words.forEach { WordWithMarks(state, it, speak, navigator::openWord) }
         }
 
         Heading("Practise writing")
@@ -137,9 +144,10 @@ private fun CharacterDetailContent(state: AppState, navigator: Navigator, detail
 
 /** A word in the kanji sheet is a target of its own, not an alias for the heading character. */
 @Composable
-private fun WordWithMarks(state: AppState, word: WordPresentation, speak: ((String) -> Unit)?) {
+private fun WordWithMarks(state: AppState, word: WordPresentation, speak: ((String) -> Unit)?, open: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        val action = word.mark?.let { mark -> Modifier.clickable(onClickLabel = "Open word") { open(mark.id) } } ?: Modifier
+        Column(Modifier.weight(1f).then(action)) {
             if (word.segments.isEmpty()) JapaneseText(word.text, fontSize = 22.sp)
             else Furigana(word.segments, fontSize = 22.sp, wraps = true)
             MutedText(word.meaning)
@@ -214,18 +222,31 @@ private fun PracticePad(state: AppState, symbol: String) {
     }
 }
 
-/** A note of the learner's own, saved a moment after typing stops. */
+/** Commit the final draft even when Back or a word link closes the sheet during the debounce. */
 @Composable
 private fun NoteField(state: AppState, detail: CharacterDetail) {
-    var note by remember(detail.card.symbol) { mutableStateOf(detail.note) }
+    val symbol = detail.card.symbol
+    var note by rememberSaveable(symbol) { mutableStateOf(detail.note) }
+    var submitted by remember(symbol) { mutableStateOf(detail.note) }
+    val writer = LocalLifecycleOwner.current.lifecycleScope
 
-    LaunchedEffect(note) {
-        if (note == detail.note) {
-            return@LaunchedEffect
+    fun saveDraft() {
+        val text = note
+        val previous = submitted
+        if (text == previous) return
+        submitted = text
+        writer.launch {
+            val saved = state.attempt("Saving your note") {
+                state.engine.send("character.note", arguments("symbol" to symbol, "text" to text))
+            }
+            if (saved == null && submitted == text) submitted = previous
         }
+    }
 
+    DisposableEffect(symbol) { onDispose { saveDraft() } }
+    LaunchedEffect(note) {
         delay(600)
-        state.attempt("Saving your note") { state.engine.send("character.note", arguments("symbol" to detail.card.symbol, "text" to note)) }
+        saveDraft()
     }
 
     OutlinedTextField(

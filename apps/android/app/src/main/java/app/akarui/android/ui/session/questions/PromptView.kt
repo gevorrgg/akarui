@@ -116,7 +116,7 @@ private fun WordPrompt(context: QuestionContext, prompt: Prompt.Word) {
                 FuriganaSegment(text, segment.reading, isTarget = isHighlighted)
             }
 
-            Furigana(segments, fontSize = 40.sp, showsReadings = showsReading)
+            Furigana(segments, fontSize = 40.sp, showsReadings = showsReading, wraps = true)
 
             if (context.isMissed) {
                 MutedText(word.meaning)

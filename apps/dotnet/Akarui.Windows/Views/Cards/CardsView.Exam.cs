@@ -22,7 +22,7 @@ public sealed partial class CardsView
         examButton.Height = 36;
         examButton.IsEnabled = false;
         ToolTipService.SetToolTip(examButton, "Start Exam");
-        searchField = new SearchField("Search characters", "Meaning, reading or character", Theme) { Text = search };
+        searchField = new SearchField("Search Cards", "Writing, reading or meaning", Theme) { Text = search };
         searchField.Changed += async text => await SearchSoonAsync(text);
 
         return PageHeader.Create("Cards", Theme, search: searchField, leading: examButton, leadingIcon: Glyphs.Edit);
@@ -30,23 +30,11 @@ public sealed partial class CardsView
 
     public override void HandleKey(KeyRoutedEventArgs args)
     {
-        if (stack.HandleKey(args))
-        {
-            return;
-        }
-
         var control = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control);
 
         if (args.Key == VirtualKey.F && control.HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down))
         {
-            if (collection is not null)
-            {
-                collection.FocusSearch();
-            }
-            else
-            {
-                searchField.FocusText();
-            }
+            searchField.FocusText();
             args.Handled = true;
         }
     }

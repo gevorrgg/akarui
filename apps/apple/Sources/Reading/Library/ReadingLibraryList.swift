@@ -355,13 +355,18 @@ private struct ContinueReadingSection: View {
     }
 
     var body: some View {
-        if !unfinishedTexts.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
+        let entries = unfinishedTexts
+        if let firstEntry = entries.first {
+            VStack(alignment: .leading, spacing: 0) {
                 Text("Continue Reading")
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(akarui.colors.ink)
+                    .padding(.bottom, 6)
 
-                ForEach(unfinishedTexts, id: \.uid) { entry in
+                ForEach(entries, id: \.uid) { entry in
+                    if entry.uid != firstEntry.uid {
+                        Divider()
+                    }
                     Button { openText(entry.uid) } label: {
                         HStack {
                             Text(entry.title)
@@ -373,11 +378,10 @@ private struct ContinueReadingSection: View {
                                 .foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 10)
-                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .hoverHighlight(radius: Radius.control)
                 }
             }
             // Inside, so that no space is left when there is nothing to continue.

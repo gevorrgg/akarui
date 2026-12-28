@@ -343,6 +343,7 @@ data class SessionStep(
     val question: Question? = null,
     val isRetry: Boolean = false,
     val isExam: Boolean = false,
+    val introductionCheck: String? = null,
     val resources: QuestionResources? = null,
     val drawing: QuestionDrawing? = null,
     val speakNow: String? = null,

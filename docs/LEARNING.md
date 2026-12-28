@@ -43,7 +43,7 @@ with `write-meaning` instead of `write-kana-sound`.
 FSRS-5 decides when each memory is due. It is neither replaced nor tuned. What is scheduled:
 
 - for a kanji: its meaning, its writing, its on'yomi, its kun'yomi, and hearing it in a word;
-- for a word: its reading in ordinary study; Words can test meaning, reading, listening and handwriting independently;
+- for a word: meaning, reading, listening, recall from a gloss and handwriting have independent dates;
 - for an everyday word written in kana: its meaning;
 - for a kana: its sound and its writing.
 
@@ -74,12 +74,20 @@ It is due from the morning of that day, whatever hour it was studied. A miss sta
 often", only the date changes: what FSRS stores stays the same. Characters marked as known are not held to these waits.
 For progress saved before days were counted, the count is filled in only for what was last asked on the day it was first shown.
 
+## Vocabulary throughout the course
+
+[The vocabulary guide](WORDS.md) describes the Smart planner, cohort admission and
+recovery thresholds. Vocabulary runs alongside the current script; reviews can cross
+a route boundary. A spelling becoming readable is **not** a word being recalled.
+
 ## Everyday words written in kana
 
 これ, とても, もう: no kanji leads to such words, though every text is full of them. 300 of them, 200 in hiragana and 100
-loanwords, are part of studying kanji (`public/content/kana-words.json`, built by `npm run data:everyday`). They are the
+loanwords, are available during the appropriate kana stage and later practice (`public/content/kana-words.json`, built by `npm run data:everyday`). They are the
 commonest in the example sentences, commonest first; the meanings come from JMdict. Particles, endings and set phrases are
 left out, because they are grammar.
+
+The following describes the dedicated everyday-word exercises in character profiles, not the Smart word turn:
 
 - Reading kana is no test here, so the meaning is asked: first chosen from options, then the word is recalled from its
   meaning or from a sentence with a gap.
@@ -101,7 +109,11 @@ lives in Progress. On phones and tablets, the flame and day count on Learn open 
 
 Learn starts the saved profile directly (Smart session by default). Choose a different permanent
 profile in Exercises → Settings. Quick Practice has four slots: Characters, Words, Handwriting and
-Listening by default. Edit replaces or reorders them locally. Restore Defaults changes only the
+Listening by default. Edit presents the same grid without launching practice. Each tile opens
+a native dropdown of available replacements with the current choice checked. A disabled
+pin stays in its slot. Drag to insert a tile or use its accessible move actions. On the Mac,
+Option and an arrow key move the focused tile. Escape dismisses a menu before it can
+cancel the editor. Restore Defaults changes only the
 draft, Cancel discards it and Done saves it. Older lists show the first four recognised exercises,
 filling gaps from the defaults without duplicates. No pin changes automatic likes, dislikes or profile weights.
 An explicit drill can practise familiar signs even when their reviews are not due. It uses
@@ -125,10 +137,18 @@ Repeat more often and targeted drills) remain eligible. The engine recognises th
 from memories seeded without an exercise; it does not change FSRS, migrate old saves, or grant
 credit for words.
 
-Learn and Quick Practice → Words favour compounds, repeated kanji such as 九九, and words with kana
-endings such as 美しい over a single isolated kanji. Standalone words remain available when the
-vocabulary is small, for explicit practice, and for corrections. Quick Practice still prioritises
-missed and due words and requires familiar spelling components.
+For new vocabulary, Smart sessions use compounds (including repeated signs such as 九九),
+words with kana endings such as 美しい and natural kana spellings. They do not introduce
+an isolated kanji again just to fill a vocabulary turn. Existing cohorts and genuine
+reviews still count. Quick Practice → Words can use a one-kanji entry when there is no
+contextual alternative or the word has already been shown. It still prioritises missed
+and due words and requires familiar spelling components.
+
+An explicit request for the dictionary word 水 remains valid even when the character
+is already familiar. The first check asks for the reading, not the character's meaning.
+Practice focuses on reading and, with sound enabled, listening. Other skills can still
+return for a retry or an outstanding review. A one-kanji entry is not used to pad a
+word–meaning matching board. Its memory remains separate from the character's.
 
 ## Quick Practice: Words
 
@@ -140,8 +160,8 @@ can request particular words; the first usable word selects one script for the e
 
 Words with a missed or due skill come first. Among new words the engine favours signs met recently
 and earlier entries in the dictionary's common-word lists. After あいうえお alone, a learner can
-already meet あい, いえ, うえ and あお. These are the dictionary readings of 愛, 家, 上 and 青.
-Katakana has its own starter words, not mechanical transcriptions of those four.
+already meet いいえ. 愛, 家, 上 and 青 wait for their actual spellings. Katakana has its own
+starter words, not mechanical transcriptions of hiragana words.
 
 Before a word is tested for the first time, its card shows the spelling, reading, meaning and
 pronunciation. It includes the kanji and their meanings when available. A dictionary example
@@ -166,10 +186,11 @@ covers ordinary study, not optional additional Words sessions.
 With no saved settings, characters, words or reviews, Learn starts a course:
 **Hiragana → Katakana → Kanji**. The first session starts with あ. All three kana groups are
 enabled initially. The first rows are あいうえお, かきくけこ, がぎぐげご, then さしすせそ.
-The same order starts again with ア in katakana. Each session uses one script. Due work still
-comes first; when a row fits, the course prefers it to a batch of new words. This prevents an
-alphabet with many familiar signs from spending session after session on new words instead
-of reaching the last lessons. The usual daily limit spans script changes.
+The same order starts again with ア in katakana. A dedicated alphabet lesson uses one
+script. Smart vocabulary turns can revisit earlier scripts without mixing the alphabets
+on a board. Recent introductions, due work and the available question budget determine
+when the next word cohort fits. The first session of the day protects an unfinished alphabet
+from being displaced by yesterday's vocabulary. The usual daily limit spans script changes.
 
 A row is ready to give way to the next once **shown**. An alphabet is finished when every
 sign in its **enabled** rows counts as **learned** in Lessons, including signs explicitly
@@ -189,16 +210,78 @@ Erasing progress preserves manual choices; an active course starts over at hirag
 
 ## Lessons
 
-Cards and Lessons each have a Kanji / Hiragana / Katakana selector. They share the same browsing
-choice, initially the script on Learn. Selecting Hiragana on Cards and opening Lessons shows
-hiragana rows, even while studying kanji. The automatic course can advance independently.
-Neither browsing nor starting one lesson switches the regular study plan.
+Lessons opens on **My Path**. Kanji, Hiragana, Katakana and Words are independent libraries
+for studying ahead or revisiting material. Cards has only those four categories. Browsing
+either page, starting a lesson or taking an exam does not select a different course.
+Genuine answers in practice contribute to the same memories as automatic sessions.
+
+### Whole-course completion
+
+The ring beside the Lessons title counts **finished built-in lessons**, not answers,
+characters plus words, time spent, current recall, or exam readiness. The current
+catalogue has 17 hiragana families, 17 katakana families, 651 kanji lessons and
+1,156 topic lessons (1,841 total). Count each source lesson once. The path reuses
+those sources; learner-created decks and personalised cohorts add no denominator.
+Practising the same material elsewhere still counts toward the built-in lessons.
+
+A character needs its recorded learning milestone (including an explicit mark as
+known). A word needs the course's independent recall-day threshold and a successful
+unaided reading or meaning recall. All entries in the lesson must qualify. A later
+mistake or due date can change the current practice state, not the historical credit.
+No new event, memory or backup field is written. The first completion is 0.05%
+in this catalogue; 100% is reserved for completing the last lesson. Tap the ring
+to see the counts. The thin bar below the selector describes only the current
+stage or shelf. On a kana shelf its label is just the number learned / total.
+
+### My Path
+
+The eight sections are **Hiragana, Katakana, JLPT N5, JLPT N4, JLPT N3, JLPT N2,
+JLPT N1 and Advanced**. Each preserves the order of its character lessons. Within
+a section, a caption such as *Basic*, *Numbers & Counters* or *Nature* introduces
+the following rows. Captions are not controls. A subject can recur at another level:
+the first N5 counters do not bring the N2 lesson containing 数値 forward.
+
+Section headers count only learned characters, including those marked known.
+Kana shows learned / total; each kanji stage shows the percentage rounded down.
+Vocabulary has its own row counts. The separate meter below the selector follows the
+configured study sequence (including enabled kana groups, My List or a custom
+profile), not whichever lesson is open. Its percentage describes the selected
+Akarui stage, **not** JLPT exam readiness. The independent kana libraries still show
+Basic and Combined even if regular sessions use only some of those rows.
+
+The current lesson is the one previewed by Learn for the selected profile and remaining
+budget. For a word review spanning multiple lessons, keep the position in the character
+course instead of inventing a review lesson. With no scheduled sign and no budget for
+introductions, use the first unfinished sign in the configured course, or its final
+sign if complete. Never use the order in which records arrived from another device.
+The next character lesson is the first different one with unseen material in the
+selected order, respecting enabled kana groups, the learner's kanji list and course
+settings. Neither indicator locks any lesson.
+
+The current section starts open. Disclosure choices and scroll anchors belong to the
+device, not to the study plan. Search covers the entire path, including closed sections.
+Searching for *Numbers & Counters* finds lessons under that heading across stages.
+Returning from a lesson or clearing a search restores the list rather than starting
+another trip to the current lesson.
+
+### Words
+
+My Path places each complete vocabulary lesson after **all** its spellings become
+possible in course order. Learn can offer a smaller [personal turn](WORDS.md#smart-session)
+earlier. After 一二三, for example, *Counting things* can cover 一つ, 二つ and 三つ
+without asking about 四つ or 五つ. The current row opens only that part of the lesson.
+
+**Words** lists complete lessons directly under topic headings for study at any time.
+Search matches topics and lesson titles as well as the spelling, reading, romaji and
+translation of entries in thematic and custom lessons. All uses of a word share the
+same five skills.
 
 ### My Lessons
 
-The **+** next to Search opens the editor for the selected script. Each script has its own
-list and search results. Name, description and symbols can be edited later, but the script
-of a saved lesson is fixed. Old lessons without a script remain kanji lessons.
+The **+** next to Search opens the editor for the selected category. On My Path it first
+asks which of the four kinds to create. Custom lessons appear only in their own library,
+not in My Path. Word lessons store ordered dictionary keys. Name, description and contents
+can be edited later, but the type is fixed. Old lessons without a script remain kanji lessons.
 
 The engine removes duplicates and characters outside that script. For example, pasting
 `きゃ キャ きゃ きゅ 水` in a hiragana lesson gives two cards: きゃ and きゅ. A combination
@@ -298,9 +381,7 @@ compounds, and each one shows two kanji at work: 火山, 水中, 大雨. For eac
 1. a compound of familiar kanji that shows the on or kun reading not met yet;
 2. any other word of familiar kanji that does, such as 日 (ひ) or 食べる;
 3. another compound of familiar kanji;
-4. from 3 days after the kanji was met, a compound with an unfamiliar kanji, such as 火力 for someone who knows only 火.
-   Its card shows the reading. With one level chosen, these words may use kanji of the next harder one;
-5. anything else. Words with more than 3 kanji, such as 四十九日, are left out.
+4. another word whose complete spelling is familiar. There is no time-based exception for unknown kanji. Words with more than 3 kanji, such as 四十九日, are left out.
 
 The content lists up to 6 extra compounds for each N5 and N4 kanji, on top of its usual words: the commonest in JMdict made
 of two N5 or N4 kanji, such as 水力 and 海水 (`tools/data/elementaryCompounds.ts`).
@@ -454,7 +535,9 @@ missing sign is not itself the target. The learner can flag or save a single tar
 while writing or answering, and during feedback. For a board, the engine returns individual
 targets **after** checking. Exams never show marks before checking and marks never affect scoring.
 
-Cards → Collections has separate character and vocabulary lists with search. Exercises → Difficult
+The books control in Cards filters the current script or Words to Saved, including during search.
+The Difficult flag is retired only after [stable post-flag practice](WORDS.md#flags-history-and-migration).
+ Exercises → Difficult
 Cards separates manual flags, frequent mistakes and confused pairs. Any of the four saved/difficult
 collections can occupy a Quick Practice slot. A drill reads current membership and the search, not
 just the visible page of results. An empty list stays empty. Deliberately practising a saved word

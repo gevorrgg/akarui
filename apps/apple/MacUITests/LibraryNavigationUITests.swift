@@ -28,7 +28,7 @@ final class LibraryNavigationUITests: XCTestCase {
             let selected = sidebar.cells.containing(.staticText, identifier: title).firstMatch
             XCTAssertTrue(selected.isSelected, title)
             XCTAssertTrue(window.toolbars.firstMatch.staticTexts[title].waitForExistence(timeout: 8), title)
-            if title == "Lessons" { XCTAssertTrue(window.buttons["New Lesson"].exists) }
+            if title == "Lessons" { XCTAssertTrue(window.descendants(matching: .any)["New Lesson"].firstMatch.exists) }
             if title == "Cards" { XCTAssertTrue(window.buttons["Start Exam"].exists) }
             if title == "Learn" { XCTAssertTrue(window.buttons["Start Learning"].exists) }
         }
@@ -55,7 +55,7 @@ final class LibraryNavigationUITests: XCTestCase {
         let firstRow = window.links.matching(NSPredicate(format: "label CONTAINS %@", "あ い う え お")).firstMatch
         XCTAssertTrue(firstRow.waitForExistence(timeout: 10))
         XCTAssertTrue(firstRow.label.contains("0 of 5 learned"))
-        XCTAssertTrue(window.buttons["New Lesson"].isEnabled)
+        XCTAssertTrue(window.descendants(matching: .any)["New Lesson"].firstMatch.isEnabled)
         let ka = window.links.matching(NSPredicate(format: "label BEGINSWITH %@", "Ka + Ga,")).firstMatch
         XCTAssertTrue(ka.label.contains("0 of 10 learned"))
         capture(window, "hiragana-lessons")
@@ -63,25 +63,28 @@ final class LibraryNavigationUITests: XCTestCase {
         window.buttons["Katakana"].click()
         let katakana = window.links.matching(NSPredicate(format: "label CONTAINS %@", "ア イ ウ エ オ")).firstMatch
         XCTAssertTrue(katakana.waitForExistence(timeout: 5))
-        XCTAssertTrue(window.buttons["New Lesson"].isEnabled)
-        window.buttons["Combined"].click()
+        XCTAssertTrue(window.descendants(matching: .any)["New Lesson"].firstMatch.isEnabled)
+        window.buttons["path.stage.6"].click()
         let combination = window.links.matching(NSPredicate(format: "label CONTAINS %@", "キャ キュ キョ")).firstMatch
         XCTAssertTrue(combination.waitForExistence(timeout: 5))
         capture(window, "katakana-lessons")
 
         window.typeKey("3", modifierFlags: .command)
+        XCTAssertTrue(window.buttons["あ, not studied yet"].waitForExistence(timeout: 8))
+        XCTAssertTrue(window.buttons["Hiragana"].isSelected)
+        XCTAssertFalse(window.buttons["My Path"].exists)
+        window.buttons["Katakana"].click()
         verifyFirstRows(in: window, vowels: "アイウエオ", next: "カ")
         capture(window, "katakana-cards")
         window.typeKey("2", modifierFlags: .command)
         XCTAssertTrue(window.buttons["Kanji"].waitForExistence(timeout: 5))
         window.buttons["Kanji"].click()
-        XCTAssertTrue(window.buttons["N5"].waitForExistence(timeout: 5))
-        XCTAssertTrue(window.buttons["New Lesson"].exists)
+        XCTAssertTrue(window.buttons["path.stage.5"].waitForExistence(timeout: 5))
+        XCTAssertTrue(window.descendants(matching: .any)["New Lesson"].firstMatch.exists)
         capture(window, "kanji-lessons")
     }
 
-    /// A shorter kana group changes the horizontal position of the first control,
-    /// but the entire visible group stays centred below the fixed title.
+    /// The five categories stay centred below the fixed title, with no second filter row.
     func testStableLessonHeaderWithAndWithoutAnimations() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -95,7 +98,7 @@ final class LibraryNavigationUITests: XCTestCase {
         window.typeKey("2", modifierFlags: .command)
         XCTAssertTrue(window.buttons["Kanji"].waitForExistence(timeout: 10))
         window.buttons["Kanji"].click()
-        XCTAssertTrue(window.buttons["N5"].waitForExistence(timeout: 10))
+        XCTAssertTrue(window.buttons["path.stage.5"].waitForExistence(timeout: 10))
         let title = window.toolbars.firstMatch.staticTexts["Lessons"]
         let titlePosition = title.frame
         let initialTop = window.buttons["Kanji"].frame.minY
@@ -108,23 +111,19 @@ final class LibraryNavigationUITests: XCTestCase {
                 window.buttons[script].click()
                 let lesson = window.links.matching(NSPredicate(format: "label CONTAINS %@", content)).firstMatch
                 XCTAssertTrue(lesson.waitForExistence(timeout: 5))
-                let first = window.buttons["Kanji"].frame
-                let last = window.buttons[script == "Kanji" ? "Advanced" : "Combined"].frame
+                let first = window.buttons["My Path"].frame
+                let last = window.buttons["Words"].frame
                 XCTAssertEqual(title.frame.midX, titlePosition.midX, accuracy: 1)
                 XCTAssertEqual(title.frame.midY, titlePosition.midY, accuracy: 1)
-                if abs(first.midY - last.midY) < 1 {
-                    XCTAssertEqual((first.minX + last.maxX) / 2, title.frame.midX, accuracy: 2, script)
-                    XCTAssertEqual(first.minY, initialTop, accuracy: 1)
-                } else {
-                    let scriptEnd = window.buttons["Katakana"].frame
-                    let levelStart = window.buttons[script == "Kanji" ? "N5" : "Basic"].frame
-                    XCTAssertEqual((first.minX + scriptEnd.maxX) / 2, title.frame.midX, accuracy: 2)
-                    XCTAssertEqual((levelStart.minX + last.maxX) / 2, title.frame.midX, accuracy: 2)
-                }
+                XCTAssertEqual(first.midY, last.midY, accuracy: 1)
+                XCTAssertEqual((first.minX + last.maxX) / 2, title.frame.midX, accuracy: 2, script)
+                XCTAssertEqual(first.minY, initialTop, accuracy: 1)
+                XCTAssertFalse(window.buttons["Kana group"].exists)
+                XCTAssertFalse(window.buttons["JLPT level"].exists)
             }
             capture(window, animated ? "animated-hiragana" : "instant-hiragana")
             window.buttons["Kanji"].click()
-            XCTAssertTrue(window.buttons["N5"].waitForExistence(timeout: 5))
+            XCTAssertTrue(window.buttons["path.stage.5"].waitForExistence(timeout: 5))
         }
 
         window.buttons["Hiragana"].click()
@@ -168,7 +167,7 @@ final class LibraryNavigationUITests: XCTestCase {
         XCTAssertTrue(window.toolbars.buttons["Show Sidebar"].waitForExistence(timeout: 4))
         capture(window, "narrow-learn")
         window.typeKey("2", modifierFlags: .command)
-        XCTAssertTrue(window.buttons["Basic"].waitForExistence(timeout: 5))
+        XCTAssertTrue(window.buttons["My Path"].waitForExistence(timeout: 5))
         capture(window, "narrow-lessons")
         window.typeKey("3", modifierFlags: .command)
         XCTAssertTrue(window.buttons["あ, not studied yet"].waitForExistence(timeout: 5))
@@ -206,8 +205,15 @@ final class LibraryNavigationUITests: XCTestCase {
         XCTAssertLessThan(title.frame.maxX, search.frame.minX)
         XCTAssertEqual(start.frame.midY, search.frame.midY, accuracy: 2)
         let middle = title.frame.midX
-        let filters = (window.buttons["Kanji"].frame.minX + window.buttons["Not started"].frame.maxX) / 2
-        XCTAssertEqual(middle, filters, accuracy: 2)
+        let first = window.buttons["Kanji"].frame
+        let last = window.buttons["Show Saved"].frame
+        if abs(first.midY - last.midY) < 1 {
+            // The selected segment is inset 4pt from the glass; the icon includes its surround.
+            XCTAssertEqual(middle, (first.minX - 4 + last.maxX) / 2, accuracy: 2)
+        } else {
+            XCTAssertEqual(middle, (first.minX + window.buttons["Words"].frame.maxX) / 2, accuracy: 2)
+            XCTAssertEqual(middle, (window.buttons["All"].frame.minX - 4 + last.maxX) / 2, accuracy: 2)
+        }
         capture(window, "cards-header")
 
         window.buttons["Strong"].click()
@@ -227,7 +233,14 @@ final class LibraryNavigationUITests: XCTestCase {
         capture(window, "cards-search-other-alphabet")
 
         window.buttons["Kanji"].click()
+        XCTAssertTrue(window.buttons["N4"].waitForExistence(timeout: 5))
         window.buttons["N4"].click()
+        // A category change keeps the active search. Clear it to examine the whole level.
+        app.pressCommand(withKeyCode: UInt16(kVK_ANSI_F))
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "水")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
         let ready = NSPredicate(format: "enabled == true")
         wait(for: [expectation(for: ready, evaluatedWith: start)], timeout: 5)
         start.click()

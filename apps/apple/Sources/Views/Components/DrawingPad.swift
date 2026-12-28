@@ -74,17 +74,21 @@ struct DrawingPad: View {
         .sheet(isPresented: $practisingAgain) {
             // Practice in a separate pad. The submitted grade (including an exam miss) stays final.
             NavigationStack {
-                PracticePad(symbol: drawing.symbol)
-                    .padding()
+                ScrollView {
+                    PracticePad(symbol: drawing.symbol)
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                }
+                    .scrollBounceBehavior(.basedOnSize)
                     .navigationTitle("Writing practice")
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { practisingAgain = false }
+                            Button("Done") { practisingAgain = false }.keyboardShortcut(.cancelAction)
                         }
                     }
             }
             #if os(macOS)
-            .frame(width: 420, height: 500)
+            .frame(minWidth: 320, idealWidth: 420, maxWidth: 510, minHeight: 300, idealHeight: 460, maxHeight: 500)
             #endif
         }
     }
@@ -283,7 +287,9 @@ struct DrawingPad: View {
             }
             return StrokeScene(showsGrid: false, strokes: animated)
         }
-        let isRevealed = isLocked || isFinished
+        // In a multi-part exam, checking one drawing is not feedback on the
+        // entire answer. Do not flash its model or colour mistakes on dismissal.
+        let isRevealed = isLocked || (isFinished && drawing.allowsHints)
         let inkColor = isRight ? akarui.colors.good : akarui.colors.ink
         let ghost = akarui.colors.ink.opacity(DrawingMetrics.ghostOpacity)
         var strokes: [ModelStroke] = []
@@ -306,7 +312,8 @@ struct DrawingPad: View {
         }
 
         let ink = drawing.isFreehand ? freehandStrokes + [liveStroke] : [rejected, liveStroke]
-        let colors = drawing.isFreehand ? accepted.map { $0 ? inkColor : Color.red } : [Color.red.opacity(0.75), inkColor]
+        let visibleVerdicts = isRevealed ? accepted : []
+        let colors = drawing.isFreehand ? visibleVerdicts.map { $0 ? inkColor : Color.red } : [Color.red.opacity(0.75), inkColor]
 
         return StrokeScene(
             showsGrid: drawing.showsGrid,

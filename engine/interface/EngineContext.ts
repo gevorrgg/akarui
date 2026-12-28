@@ -58,7 +58,7 @@ export class EngineContext {
   running: RunningSession | null = null;
   /** Valid only until the host either rolls back a failed mark write or sends its next command. */
   undoMark?: () => void;
-  lastExam: { plan: ExamPlan; missed: string[] } | null = null;
+  lastExam: { plan: ExamPlan; missed: string[]; missedWords?: string[] } | null = null;
   /** A correction launched from the summary must still work if a flag was removed during feedback. */
   lastMissedWords = new Set<string>();
   drawing: RunningDrawing | null = null;
@@ -137,7 +137,9 @@ export class EngineContext {
 
   /** The levels the learner studies and those of the kanji they chose, and the next harder one: 火 is N5, but its everyday word 火力 needs an N4 kanji. */
   ensureStudyLevelsLoaded(levels = this.requireLearner().settings.study.levels, learner = this.requireLearner()): void {
-    this.ensureSymbolsLoaded(listChosenSymbols(learner));
+    // A manually known character can unlock a word even outside the selected levels.
+    // Loading it here keeps the Learn preview independent of previous Cards visits.
+    this.ensureSymbolsLoaded([...listChosenSymbols(learner), ...learner.introducedSymbols]);
 
     if (levels.length === 0) {
       return;

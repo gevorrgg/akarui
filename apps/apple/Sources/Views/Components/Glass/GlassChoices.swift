@@ -1,5 +1,13 @@
 import SwiftUI
 
+/// Adjacent icon filters use the same glass surface and selected inset.
+enum GlassChoiceSize {
+    static let inset: CGFloat = 4
+    static let segment: CGFloat = 30
+    static let capsule = segment + 2 * inset
+    static let menu: CGFloat = 34
+}
+
 /// Choices in one glass capsule, as tall as the search field, the chosen one lit in the accent
 /// colour; the highlight slides from one choice to the next. Each choice is a button, so the
 /// keyboard and VoiceOver reach it like any other.
@@ -20,7 +28,7 @@ struct GlassChoice: View {
                 choiceButton(choice, isChosen: choice.valueText == chosenValue)
             }
         }
-        .padding(4)
+        .padding(GlassChoiceSize.inset)
         .glassBackground(in: Capsule())
         .fixedSize()
         .accessibilityElement(children: .contain)
@@ -39,7 +47,7 @@ struct GlassChoice: View {
             }
                 .foregroundStyle(isChosen ? akarui.colors.accent : akarui.colors.ink.opacity(isEnabled ? 0.85 : 0.4))
                 .padding(.horizontal, 8)
-                .frame(height: 30)
+                .frame(height: GlassChoiceSize.segment)
                 .background {
                     if isChosen {
                         Capsule()
@@ -65,6 +73,8 @@ struct GlassChoiceMenu: View {
     let label: String
     let choose: (String) -> Void
 
+    @ScaledMetric(relativeTo: .subheadline) private var compactHeight = GlassChoiceSize.menu
+
     private var chosenLabel: String {
         choices.first { $0.valueText == chosenValue }?.label ?? chosenValue
     }
@@ -87,7 +97,7 @@ struct GlassChoiceMenu: View {
             }
             .foregroundStyle(akarui.colors.accent)
             .padding(.horizontal, 14)
-            .frame(height: 34)
+            .frame(minHeight: max(compactHeight, GlassChoiceSize.menu))
             .glassBackground(in: Capsule())
             .contentShape(Capsule())
         }
@@ -118,13 +128,9 @@ struct PageChoice: Identifiable {
         GlassChoiceMenu(choices: choices, chosenValue: chosenValue, label: label, choose: choose)
     }
 
-    /// The same selector on Cards and Lessons, independent of Start Learning.
+    /// The four Cards shelves, independent of Lessons and Start Learning.
     static func libraryScript(_ state: AppState) -> PageChoice {
-        let choices = [
-            Choice(value: "kanji", label: "Kanji"),
-            Choice(value: "hiragana", label: "Hiragana"),
-            Choice(value: "katakana", label: "Katakana"),
-        ]
+        let choices = state.engine.libraryCategories
         return PageChoice(label: "Script", choices: choices, chosenValue: state.libraryScript) {
             state.libraryScript = $0
         }

@@ -6,39 +6,49 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Timelapse
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
-import app.akarui.android.protocol.DeckLevel
 import app.akarui.android.protocol.DeckLibrary
 import app.akarui.android.protocol.DeckSummary
 import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.DeckPeekCard
 import app.akarui.android.ui.components.JapaneseText
-import app.akarui.android.ui.components.LibraryScripts
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.readableListPadding
 import app.akarui.android.ui.components.sideSlide
@@ -46,51 +56,34 @@ import app.akarui.android.ui.components.tapOrPeek
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.Radius
 
-/** Keep the departing page's level, custom lessons and search results together during a slide. */
-private data class LessonPage(val source: LessonLibrary, val level: DeckLevel?)
-
+/** The search and each shelf own separate anchors, even while the engine prepares a cold shelf. */
 @Composable
-internal fun LessonList(state: AppState, library: LessonLibrary, level: DeckLevel?, slideMovesForward: Boolean, open: (String) -> Unit) {
+internal fun LessonList(state: AppState, script: String, library: LessonLibrary?, open: (String) -> Unit) {
+    val locations = rememberSaveableStateHolder()
     val usesAnimations = Akarui.appearance.usesAnimations
-
+    val order = remember(state) { listOf(MY_PATH) + state.libraryScripts.map { it.valueText } }
     AnimatedContent(
-        targetState = LessonPage(library, level),
+        targetState = script,
         modifier = Modifier.fillMaxSize(),
-        contentKey = { it.source.script to it.level?.level },
         transitionSpec = {
-            val previous = LibraryScripts.indexOfFirst { it.valueText == initialState.source.script }
-            val next = LibraryScripts.indexOfFirst { it.valueText == targetState.source.script }
-            val movesForward = if (previous == next) slideMovesForward else next > previous
-            sideSlide(movesForward, usesAnimations, shareOfWidth = 6, slideMillis = 240, fadeInMillis = 240)
+            sideSlide(order.indexOf(targetState) > order.indexOf(initialState), usesAnimations,
+                shareOfWidth = 6, slideMillis = 240, fadeInMillis = 240)
         },
-        label = "lesson script and level",
-    ) { page ->
-        val openShown: (String) -> Unit = { id -> if (state.libraryScript == page.source.script) open(id) }
-        val results = page.source.searchResults
-        if (results != null) {
-            DeckSearchResults(state, results, openShown)
+        label = "lesson shelf",
+    ) { shelf ->
+        // Keep the outgoing shelf intact through its exit. Never accept a late result for another tab.
+        val current = library?.takeIf { it.script == shelf }
+        val last = remember(shelf) { mutableStateOf<LessonLibrary?>(null) }
+        SideEffect { if (current != null) last.value = current }
+        val page = current ?: last.value
+        val results = page?.searchResults
+        if (page == null) {
+            LoadingLessons()
         } else {
-            LevelDeckList(state, page.source.library.custom.orEmpty(), page.level, openShown)
-        }
-    }
-}
-
-/** The learner's own decks, then the decks of one level with the level's description below them. */
-@Composable
-private fun LevelDeckList(state: AppState, ownDecks: List<DeckSummary>, level: DeckLevel?, open: (String) -> Unit) {
-    DeckColumn {
-        if (ownDecks.isNotEmpty()) {
-            item { DeckListHeading("My lessons") }
-            items(ownDecks, key = { "custom-${it.id}" }) { deck -> DeckRow(state, deck, showsLevel = false, open = open) }
-            item { Spacer(Modifier.height(16.dp)) }
-        }
-
-        if (level != null) {
-            item { DeckListHeading(level.name) }
-            items(level.decks, key = { it.id }) { deck -> DeckRow(state, deck, showsLevel = false, open = open) }
-
-            if (level.description.isNotEmpty()) {
-                item { MutedText(level.description, Modifier.padding(horizontal = 4.dp, vertical = 8.dp), fontSize = 13.sp) }
+            locations.SaveableStateProvider(if (results == null) shelf else "search:$shelf") {
+                val openShown: (String) -> Unit = { id -> if (shelf == script && current != null) open(id) }
+                if (results != null) DeckSearchResults(state, results, openShown)
+                else LessonSections(state, page.library, openShown)
             }
         }
     }
@@ -101,20 +94,29 @@ private fun LevelDeckList(state: AppState, ownDecks: List<DeckSummary>, level: D
 private fun DeckSearchResults(state: AppState, library: DeckLibrary, open: (String) -> Unit) {
     val found = library.results.orEmpty()
     when {
+        found.isEmpty() && library.script == MY_PATH -> CenteredMessage("No lessons found in My Path.")
+        found.isEmpty() && library.script == "words" -> CenteredMessage("No lessons found. Try a name, topic or word.")
         found.isEmpty() && library.isKana -> CenteredMessage("No lessons found. Try a lesson name, kana or romaji.")
         found.isEmpty() -> CenteredMessage("No lessons found. Searched in lesson names, topics and related words, and in what each kanji means.")
         else -> DeckColumn {
             item { DeckListHeading("Lessons") }
-            items(found, key = { it.id }) { deck -> DeckRow(state, deck, showsLevel = true, open = open) }
+            items(found, key = { it.id }) { deck ->
+                DeckRow(state, deck, showsLevel = true, open = open, inPath = library.script == MY_PATH)
+            }
         }
     }
 }
 
 /** A scrolling list of deck rows, at a readable width. */
 @Composable
-private fun DeckColumn(content: LazyListScope.() -> Unit) {
+internal fun DeckColumn(
+    scroll: LazyListState = rememberLazyListState(),
+    modifier: Modifier = Modifier,
+    content: LazyListScope.() -> Unit,
+) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
+        state = scroll,
         contentPadding = readableListPadding(),
         verticalArrangement = Arrangement.spacedBy(2.dp),
         content = content,
@@ -125,7 +127,7 @@ private fun DeckColumn(content: LazyListScope.() -> Unit) {
 private fun DeckListHeading(text: String) {
     Text(
         text,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp).semantics { heading() },
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
         color = Akarui.colors.muted,
@@ -138,28 +140,40 @@ private fun DeckListHeading(text: String) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DeckRow(state: AppState, deck: DeckSummary, showsLevel: Boolean, open: (String) -> Unit) {
+internal fun DeckRow(state: AppState, deck: DeckSummary, showsLevel: Boolean, open: (String) -> Unit, inPath: Boolean = false) {
     val colors = Akarui.colors
+    val density = LocalDensity.current
+    val largeType = density.fontScale > 1.25f
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .testTag("Lesson: ${deck.id}")
             .background(colors.surface, RoundedCornerShape(Radius.control))
-            .tapOrPeek("Open ${deck.name}", onTap = { open(deck.id) }) { DeckPeekCard(state, deck.id, deck.name) }
+            .tapOrPeek("Open ${deck.name}", onTap = { open(deck.detailId) }) { DeckPeekCard(state, deck.detailId, deck.name) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // The engine fits kana previews to the tile without splitting a combined sound.
-        JapaneseText(if (deck.isKana) deck.preview else deck.preview.take(3), fontSize = 20.sp, modifier = Modifier.width(64.dp))
-
-        Column(Modifier.weight(1f)) {
-            Text(deck.name, color = colors.ink, fontSize = 16.sp)
-            Text(deckRowDetail(deck, showsLevel), color = colors.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            LessonProgress(deck.learnedCount, deck.count)
+        if (inPath) PathStatus(deck)
+        // Leave extra width for accessible type by moving the preview above the title.
+        if (!largeType) {
+            val previewWidth = with(density) { 20.sp.toDp() * 3 + 4.dp }
+            LessonPreview(deck, Modifier.width(previewWidth))
         }
 
-        if (deck.isInStudy) {
+        Column(Modifier.weight(1f)) {
+            if (largeType) LessonPreview(deck, Modifier, fullWidth = true)
+            Text(deck.name, color = if (deck.isCurrent) colors.accent else colors.ink, fontSize = 16.sp,
+                fontWeight = if (deck.isCurrent) FontWeight.SemiBold else FontWeight.Normal)
+            Text(deckRowDetail(deck, showsLevel, inPath), color = colors.muted, fontSize = 13.sp,
+                maxLines = if (largeType) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+            if (!inPath || deck.learningCount > 0 || deck.learnedCount in 1 until deck.count) {
+                LessonProgress(deck.learnedCount, deck.count)
+            }
+        }
+
+        if (!inPath && deck.isInStudy) {
             Icon(Icons.Outlined.CheckCircle, contentDescription = "In your study list", tint = colors.good, modifier = Modifier.size(20.dp))
         }
 
@@ -174,14 +188,47 @@ private fun DeckRow(state: AppState, deck: DeckSummary, showsLevel: Boolean, ope
     }
 }
 
-/**
- * The line under a deck's name: whether it comes next, its level (in search results), its size, and why a search found it
- * or else its description.
+/** Fit the engine's whole representative word in the same column as three kanji.
+ * An exceptionally long custom spelling may wrap rather than becoming illegible.
  */
-private fun deckRowDetail(deck: DeckSummary, showsLevel: Boolean): String {
+@Composable
+private fun LessonPreview(deck: DeckSummary, modifier: Modifier, fullWidth: Boolean = false) {
+    val text = if (deck.script == "kanji") deck.preview.take(3) else deck.preview
+    val characters = text.codePointCount(0, text.length)
+    val size = if (!fullWidth && deck.script == "words" && characters > 3) {
+        (60f / characters).coerceAtLeast(10f).sp
+    } else 20.sp
+    JapaneseText(text, fontSize = size, modifier = modifier)
+}
+
+/** A quiet icon reinforces the row's spoken status. The active lesson can also have reviews due. */
+@Composable
+private fun PathStatus(deck: DeckSummary) {
+    val colors = Akarui.colors
+    val (icon, tint) = when {
+        deck.isCurrent -> Icons.Filled.PlayCircle to colors.accent
+        deck.isNext -> Icons.AutoMirrored.Outlined.ArrowForward to colors.accent
+        deck.state == "review" -> Icons.Outlined.Schedule to colors.fair
+        deck.state == "complete" -> Icons.Outlined.CheckCircle to colors.good
+        deck.state == "learning" -> Icons.Outlined.Timelapse to colors.muted
+        else -> Icons.Outlined.RadioButtonUnchecked to colors.muted.copy(alpha = 0.65f)
+    }
+    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+}
+
+/**
+ * Keep path rows compact: the preview already shows the symbols. The standalone shelves
+ * also include descriptions, and a match explanation takes priority during search.
+ */
+private fun deckRowDetail(deck: DeckSummary, showsLevel: Boolean, inPath: Boolean): String {
     val parts = mutableListOf<String>()
 
-    parts.add(lessonState(deck.state, deck.dueCount))
+    if (deck.isCurrent || deck.isNext) {
+        parts.add(if (deck.isCurrent) "Current" else "Up next")
+        if (deck.dueCount > 0) parts.add("${deck.dueCount} due")
+    } else {
+        parts.add(lessonState(deck.state, deck.dueCount, deck.isMarkedKnown))
+    }
 
     if (showsLevel && deck.levelName.isNotEmpty()) {
         parts.add(deck.levelName)
@@ -191,7 +238,7 @@ private fun deckRowDetail(deck: DeckSummary, showsLevel: Boolean): String {
 
     if (deck.matches.isNotEmpty()) {
         parts.add(deck.matches)
-    } else if (deck.description.isNotEmpty()) {
+    } else if ((!inPath || deck.script == "words") && deck.description.isNotEmpty()) {
         parts.add(deck.description)
     }
 
@@ -201,7 +248,7 @@ private fun deckRowDetail(deck: DeckSummary, showsLevel: Boolean): String {
 /** "1 kanji" or "12 kanji". */
 internal fun kanjiCount(count: Int): String = if (count == 1) "1 kanji" else "$count kanji"
 
-internal fun lessonState(state: String, dueCount: Int): String = when (state) {
+internal fun lessonState(state: String, dueCount: Int, markedKnown: Boolean = false): String = if (markedKnown) "Marked as known" else when (state) {
     "next" -> "Up next"
     "learning" -> "In progress"
     "complete" -> "Completed"

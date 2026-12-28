@@ -78,6 +78,14 @@ private struct OpensSettingsForChecks: ViewModifier {
     func body(content: Content) -> some View {
         #if DEBUG
         content.task {
+            let process = ProcessInfo.processInfo
+            if process.arguments.contains("-AkaruiFreshProgress"),
+               let value = process.environment["AKARUI_GALLERY_WIDTH"], let width = Double(value),
+               let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" }) {
+                var frame = window.frame
+                frame.size.width = max(720, width)
+                window.setFrame(frame, display: true)
+            }
             if ProcessInfo.processInfo.arguments.contains("-AkaruiOpenSettings") {
                 openSettings()
             }

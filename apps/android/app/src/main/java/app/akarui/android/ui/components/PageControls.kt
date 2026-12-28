@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -91,7 +91,7 @@ fun ChoiceMenu(choices: List<Choice>, chosenValue: String, label: String, choose
     Box {
         Row(
             Modifier
-                .height(34.dp)
+                .heightIn(min = 34.dp)
                 .clip(CircleShape)
                 .background(if (isEnabled) colors.accentSoft else colors.ghost, CircleShape)
                 .clickable(enabled = isEnabled) { isOpen = true }
@@ -103,7 +103,9 @@ fun ChoiceMenu(choices: List<Choice>, chosenValue: String, label: String, choose
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(chosenLabel, color = if (isEnabled) colors.accent else colors.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            // Measure the arrow first. The status label can wrap at accessibility font sizes.
+            Text(chosenLabel, Modifier.weight(1f, fill = false), color = if (isEnabled) colors.accent else colors.muted,
+                fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, tint = colors.muted, modifier = Modifier.size(20.dp))
         }
 

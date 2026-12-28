@@ -1,12 +1,12 @@
 namespace Akarui.Shared.Protocol;
 
 /// <summary>Freeze the actual visible category when opening setup; a newer browse cannot change the exam.</summary>
-public sealed record ExamCategory(string Script, int Level, string Filter, string Search)
+public sealed record ExamCategory(string Script, int Level, string Filter, string Search, bool SavedOnly = false)
 {
-    public static ExamCategory From(BrowseState browse) => new(browse.Script, browse.Level, browse.Filter, browse.Search);
+    public static ExamCategory From(BrowseState browse) => new(browse.Script, browse.Level, browse.Filter, browse.Search, browse.SavedOnly);
 }
 
-public sealed record ExamRequest(string Script, int Level, string Filter, string Search, string Mode, int QuestionCount);
+public sealed record ExamRequest(string Script, int Level, string Filter, string Search, string Mode, int QuestionCount, bool SavedOnly = false);
 
 public sealed record ExamMode(string Value, string Label, int Count);
 
@@ -25,7 +25,7 @@ public sealed record ExamOptions(string Category, int Count, IReadOnlyList<ExamM
             return null;
         }
 
-        return new ExamRequest(category.Script, category.Level, category.Filter, category.Search, mode, questionCount);
+        return new ExamRequest(category.Script, category.Level, category.Filter, category.Search, mode, questionCount, category.SavedOnly);
     }
 }
 
@@ -33,7 +33,7 @@ public record ExamRecord(
     string Date, string Category, string Mode, int QuestionCount, int RightCount, string ScoreText, string ChangeText);
 
 public sealed record ExamSkill(string Name, string ScoreText);
-public sealed record ExamMistake(string Symbol, string Answer, string Correct);
+public sealed record ExamMistake(string Symbol, string Answer, string Correct, string? WordId = null);
 
 public sealed record ExamResult(
     string Date, string Category, string Mode, int QuestionCount, int RightCount, string ScoreText, string ChangeText,

@@ -52,7 +52,7 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
         var hero = Ui.Column(8);
         hero.Margin = new Thickness(0, 0, 0, 8);
 
-        var nextCharacter = Ui.Japanese(home.NextSymbol, Theme, Theme.CharacterSize * 0.8);
+        var nextCharacter = Ui.Japanese(home.NextSymbol, Theme, home.HeroSize(Theme.CharacterSize * 0.8));
         var nextCharacterButton = new Button
         {
             Content = nextCharacter,
@@ -64,7 +64,7 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
 
         AutomationProperties.SetName(nextCharacterButton, $"Next up: {home.NextSymbol}. Open its card");
         ToolTipService.SetToolTip(nextCharacterButton, "Next up. Open its card");
-        nextCharacterButton.Click += async (_, _) => await Navigator.OpenCharacterAsync(home.NextSymbol);
+        nextCharacterButton.Click += async (_, _) => await new WordDetailDialog(App, Navigator).OpenAsync(home.NextWordId, home.NextSymbol);
 
         var work = Ui.Muted(home.SessionText, Theme, Ui.BodyLargeSize);
         work.HorizontalAlignment = HorizontalAlignment.Center;
@@ -136,16 +136,8 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
 
     public override void HandleKey(KeyRoutedEventArgs args)
     {
-        if (isEditingPins)
-        {
-            if (args.Key == VirtualKey.Escape)
-            {
-                args.Handled = true;
-                _ = LoadAsync();
-            }
-
-            return;
-        }
+        // The native menu and dialog handle Escape in that order.
+        if (isEditingPins) return;
 
         var isEnter = args.Key == VirtualKey.Enter;
 

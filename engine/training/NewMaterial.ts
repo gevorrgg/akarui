@@ -2,7 +2,7 @@
 import type { ContentLibrary } from '../content/ContentLibrary.ts';
 import { findKanaFamily } from '../content/kanaRows.ts';
 import type { Character, Word } from '../content/types.ts';
-import { DAY, getStartOfDayAfter, toDayKey } from '../core/dates.ts';
+import { getStartOfDayAfter, toDayKey } from '../core/dates.ts';
 import { isKanji } from '../core/kana.ts';
 import type { Learner } from '../core/Learner.ts';
 import type { WordProgress } from '../core/learnerData.ts';
@@ -10,14 +10,14 @@ import { clamp } from '../core/numbers.ts';
 import { isKanjiCompound } from '../exercises/reading.ts';
 import type { ExerciseSelection } from './ExerciseSelection.ts';
 import {
-  DAYS_BEFORE_UNFAMILIAR_KANJI, EVERYDAY_WORDS_PER_CHARACTER, hasBeenRecalled, isConfidentlyRead, KANJI_WORDS_PER_CHARACTER, MOST_EVERYDAY_SHARE_OF_NEW_WORDS,
+  EVERYDAY_WORDS_PER_CHARACTER, hasBeenRecalled, isConfidentlyRead, KANJI_WORDS_PER_CHARACTER, MOST_EVERYDAY_SHARE_OF_NEW_WORDS,
   MOST_NEW_CHARACTERS_PER_SESSION, MOST_NEW_WORDS_PER_SESSION, QUESTIONS_PER_NEW_CHARACTER, QUESTIONS_PER_NEW_WORD, WORDLESS_CHARACTERS_BEFORE_WORDS,
   WORDS_PER_KANA, WORDS_PER_KANJI, writingShareLimit,
 } from './learningPlan.ts';
 import { listCharactersMetToday, lookAlike, remainingIntroductions } from './progress.ts';
 import type { SessionScope } from './SessionScope.ts';
 import { isAboutWriting, type StudyAgenda } from './StudyAgenda.ts';
-import { listSymbolsInWord } from './wordSymbols.ts';
+import { listSymbolsInWord, listSpellingSymbols } from './wordSymbols.ts';
 
 export interface NewMaterial {
   characters: Character[];
@@ -30,6 +30,7 @@ export interface NewMaterialOptions {
   library: ContentLibrary;
   learner: Learner;
   scope: SessionScope;
+  characterTurn?: boolean;
   selection: ExerciseSelection;
   agenda: StudyAgenda;
   questionCount: number;
@@ -47,6 +48,8 @@ export function chooseNewMaterial(options: NewMaterialOptions): NewMaterial {
   if (!scope.allowsNewCharacters) {
     return NOTHING_NEW;
   }
+
+  if (options.characterTurn) return { ...NOTHING_NEW, characters: chooseCharacters(options) };
 
   if (selection.asksOnlyAboutEverydayWords) {
     return { ...NOTHING_NEW, everydayWords: chooseEverydayWords(options) };
@@ -280,7 +283,7 @@ function isSimpleCompound(word: Word): boolean {
 function findNextKanjiWord(
   options: NewMaterialOptions, character: Character, candidates: Word[], newCharacters: Character[],
 ): Word | undefined {
-  const { learner, scope, selection, now } = options;
+  const { learner } = options;
   const { symbol } = character;
   const isMet = (other: string) => {
     return learner.isIntroduced(other) || other === REPETITION_MARK || newCharacters.some(newCharacter => newCharacter.symbol === other);
@@ -291,13 +294,7 @@ function findNextKanjiWord(
   });
   const metReadingKinds = new Set(listShownWords(options, character).map(word => word.kanjiReadings[symbol]?.kind));
   const showsNewReading = (word: Word) => !metReadingKinds.has(word.kanjiReadings[symbol].kind);
-  const isFamiliar = (word: Word) => [...word.text].filter(isKanji).every(isMet);
-  const familiarWords = suitableWords.filter(isFamiliar);
-  const introducedAt = learner.getProgress(symbol)?.introducedAt ?? now;
-  const hasWaitedLongEnough = now - introducedAt >= DAYS_BEFORE_UNFAMILIAR_KANJI * DAY;
-  const isAskedFor = selection.asksOnlyAboutWords || scope.isAboutChosenSymbols;
-
-  const unfamiliarWords = hasWaitedLongEnough || isAskedFor ? suitableWords.filter(word => !isFamiliar(word)) : [];
+  const familiarWords = suitableWords.filter(word => listSpellingSymbols(options.library, word.text).every(isMet));
 
   // Prefer known components, including repeated kanji and words with okurigana.
   const inContext = familiarWords.filter(word => word.text !== symbol);
@@ -306,9 +303,7 @@ function findNextKanjiWord(
     ?? inContext.find(isSimpleCompound)
     ?? inContext[0]
     ?? familiarWords.find(showsNewReading)
-    ?? unfamiliarWords.find(isSimpleCompound)
-    ?? familiarWords[0]
-    ?? unfamiliarWords[0];
+    ?? familiarWords[0];
 }
 
 /** Kanji are met to read words with them, so new kanji wait while the words fall behind. */
@@ -350,5 +345,6 @@ function chooseEverydayWords(options: NewMaterialOptions): Word[] {
   const spareCount = Math.floor(countSpareQuestions(options) / QUESTIONS_PER_NEW_WORD);
   const count = Math.min(allowedToday, spareCount, MOST_NEW_WORDS_PER_SESSION);
 
-  return library.everydayWords.filter(({ text }) => !learner.isWordShown(text)).slice(0, count);
+  return library.everydayWords.filter(({ text }) => !learner.isWordShown(text)
+    && listSpellingSymbols(library, text).every(symbol => learner.isIntroduced(symbol))).slice(0, count);
 }

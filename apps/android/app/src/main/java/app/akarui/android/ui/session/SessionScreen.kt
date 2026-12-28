@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
+import app.akarui.android.protocol.Feedback
 import app.akarui.android.protocol.MarkState
 import app.akarui.android.protocol.SessionStep
 import app.akarui.android.protocol.SessionFocus
@@ -148,13 +149,20 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
     }
 }
 
+/**
+ * The outgoing question remains composed during a slide. Keep its own feedback until it leaves:
+ * clearing it early would reopen a skipped writing pad against the next question or a closed exam.
+ */
+private data class StepFrame(val step: SessionStep, val feedback: Feedback?)
+
 /** The card or question, scrolling, with a short slide between steps. */
 @Composable
 private fun StepArea(state: AppState, navigator: Navigator, session: SessionController, step: SessionStep, modifier: Modifier) {
     val usesAnimations = Akarui.appearance.usesAnimations
 
     AnimatedContent(
-        targetState = step,
+        targetState = StepFrame(step, session.feedback),
+        contentKey = { it.step },
         transitionSpec = {
             if (usesAnimations) {
                 (slideInHorizontally(tween(220)) { it / 8 } + fadeIn(tween(220))) togetherWith fadeOut(tween(120))
@@ -164,13 +172,13 @@ private fun StepArea(state: AppState, navigator: Navigator, session: SessionCont
         },
         modifier = modifier,
         label = "step",
-    ) { shownStep ->
+    ) { frame ->
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(Akarui.appearance.gap),
             ) {
-                StepContent(state, navigator, session, shownStep)
+                StepContent(state, navigator, session, frame)
             }
         }
     }
@@ -199,7 +207,8 @@ private fun TopBar(state: AppState, progress: StepProgress?, mark: MarkState?, o
 }
 
 @Composable
-private fun StepContent(state: AppState, navigator: Navigator, session: SessionController, step: SessionStep) {
+private fun StepContent(state: AppState, navigator: Navigator, session: SessionController, frame: StepFrame) {
+    val step = frame.step
     val label = step.label.orEmpty()
     val title = step.title.orEmpty()
     val speak: ((String) -> Unit)? = if (state.speech.isAvailable) state::speak else null
@@ -209,15 +218,20 @@ private fun StepContent(state: AppState, navigator: Navigator, session: SessionC
     }
 
     if (title.isNotEmpty()) {
-        Title(title, Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        val instruction = when {
+            step.introductionCheck != null -> Modifier.testTag("Introduction check")
+            step.isQuestion -> Modifier.testTag("Practice question")
+            else -> Modifier
+        }
+        Title(title, instruction.fillMaxWidth(), textAlign = TextAlign.Center)
     }
 
     when {
         step.isIntroduction && step.card != null -> CharacterCard(step.card, speak)
 
-        step.isWordIntroduction && step.word != null -> WordCard(step.word, speak, openCharacter = navigator::openCharacter)
+        step.isWordIntroduction && step.word != null -> WordCard(step.word, speak)
 
-        step.isQuestion -> QuestionHost(state, step, session)
+        step.isQuestion -> QuestionHost(state, step, frame.feedback, session)
 
         step.isSummary && step.summary != null -> SessionResults(state, step.summary, navigator)
 

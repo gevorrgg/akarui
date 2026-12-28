@@ -29,7 +29,7 @@ public static class WordCardView
 
     private static Gtk.Box CreateWordWithSound(WordPresentation word, AppState app)
     {
-        var written = Furigana.Create(word.Segments, app.Theme, WordSize);
+        var written = Furigana.Create(word.Segments, app.Theme, word.DisplaySize(WordSize));
         written.SetHalign(Gtk.Align.Center);
         var speaker = CharacterCardView.SpeakerButton(word.Reading, $"Play {word.Text}", app);
         speaker.SetHalign(Gtk.Align.Center);

@@ -73,7 +73,7 @@ function describeGroup(script: KanaScript, group: 'basic' | 'combined', enabled:
     return `${scriptName} · Not in regular sessions. You can still start any lesson here.`;
   }
 
-  return active.length === included.length ? scriptName : `${scriptName} · Only ${active[0]} rows in regular sessions.`;
+  return active.length === included.length ? '' : `${scriptName} · Only ${active[0]} rows in regular sessions.`;
 }
 
 /** Lessons and the offline card catalog use the same family IDs, names and sound boundaries. */

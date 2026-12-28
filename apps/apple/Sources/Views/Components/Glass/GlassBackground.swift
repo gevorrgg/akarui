@@ -34,18 +34,25 @@ private struct GlassBackground<Shape: InsettableShape>: ViewModifier {
 
 /// A round glass button with an icon, as large as the closed search beside it.
 struct GlassCircleButton: View {
-    @Environment(\.akarui) private var akarui
     let systemImage: String
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.body.weight(.medium))
-                .foregroundStyle(akarui.colors.ink)
-                .frame(width: ExpandingSearchField.closedWidth, height: ExpandingSearchField.closedWidth)
-                .glassBackground(in: Circle())
-        }
-        .buttonStyle(.plain)
+        Button(action: action) { GlassCircleLabel(systemImage: systemImage) }
+            .buttonStyle(.plain)
+    }
+}
+
+/// Keep toolbar actions aligned whether a click opens a menu or runs a command.
+struct GlassCircleLabel: View {
+    @Environment(\.akarui) private var akarui
+    let systemImage: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.body.weight(.medium))
+            .foregroundStyle(akarui.colors.ink)
+            .frame(width: ExpandingSearchField.closedWidth, height: ExpandingSearchField.closedWidth)
+            .glassBackground(in: Circle())
     }
 }

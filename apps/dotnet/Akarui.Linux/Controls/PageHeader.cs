@@ -42,6 +42,9 @@ internal sealed class PageHeader
         field.SetTransitionDuration(120);
         field.SetChild(Entry);
         field.SetValign(Gtk.Align.Center);
+        // A collapsed crossfade revealer can still span the header and receive
+        // pointer events before its first fit. Keep the toolbar reachable.
+        field.SetCanTarget(false);
 
         // Overlay children do not contribute to the width of the window, even while closing.
         secondLine.SetHexpand(true);
@@ -79,15 +82,23 @@ internal sealed class PageHeader
         Entry.GrabFocus();
     }
 
-    public void Reset(string newPlaceholder)
+    /// <summary>Close an active search before Escape is handled by the containing page.</summary>
+    public bool CloseSearch()
+    {
+        if (!toggle.GetActive()) return false;
+        toggle.SetActive(false);
+        return true;
+    }
+
+    public void SetPlaceholder(string newPlaceholder)
     {
         placeholder = newPlaceholder;
-        Entry.SetText("");
         Fit();
     }
 
     private void SetSearchVisible(bool visible)
     {
+        field.SetCanTarget(visible);
         if (visible)
         {
             Fit();

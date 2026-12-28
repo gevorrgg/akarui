@@ -90,7 +90,7 @@ function planQuestionDrawing(context: EngineContext, preferences: DrawingSetting
   const { question } = step;
 
   if (question.kind === 'word-drawing') {
-    return planWordDrawing(question, preferences, position);
+    return planWordDrawing(question, preferences, position, step.isExam === true);
   }
 
   if (question.kind !== 'drawing') {
@@ -118,7 +118,7 @@ export function describeQuestionDrawing(preferences: DrawingSettings, question: 
   };
 }
 
-function planWordDrawing(question: WordDrawingQuestion, preferences: DrawingSettings, position: number): DrawingPlan {
+function planWordDrawing(question: WordDrawingQuestion, preferences: DrawingSettings, position: number, isExam: boolean): DrawingPlan {
   const drawnPart = question.parts.filter(part => part.isDrawn)[position];
 
   if (!drawnPart) {
@@ -128,7 +128,8 @@ function planWordDrawing(question: WordDrawingQuestion, preferences: DrawingSett
   return {
     symbol: drawnPart.text,
     strokesToDraw: undefined,
-    mode: chooseDrawingMode({ guidance: 'none', difficulty: question.difficulty }, preferences.judging),
+    mode: isExam ? 'when-finished' : chooseDrawingMode({ guidance: 'none', difficulty: question.difficulty }, preferences.judging),
+    allowsHints: !isExam,
     tolerance: getTolerance(preferences.strictness, question.difficulty),
     isTraced: false,
   };

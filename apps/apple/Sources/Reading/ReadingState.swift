@@ -9,6 +9,7 @@ final class ReadingState {
     private(set) var library: ReadingLibrary?
     private(set) var history: ReadingHistory?
     private(set) var profile = ReaderProfile.empty
+    private var profileVersion: Int?
     private(set) var knownWords: Set<String> = []
     var completionText: String {
         let entries = historySnapshot.newestFirst
@@ -41,10 +42,14 @@ final class ReadingState {
 
     /// The learner's characters and their strength, as the engine has them now.
     func reloadProfile(from state: AppState) async {
-        guard let result = try? await state.engine.send("reading.profile", as: ReaderProfileResult.self) else {
+        let requested = state.progressVersion
+        guard profileVersion != requested,
+              let result = try? await state.engine.send("reading.profile", as: ReaderProfileResult.self),
+              !Task.isCancelled, requested == state.progressVersion else {
             return
         }
 
+        profileVersion = requested
         knownWords = Set(result.knownWords ?? [])
         profile = ReaderProfile(
             strengths: Dictionary(result.characters.map { ($0.symbol, $0.strength) }, uniquingKeysWith: max),

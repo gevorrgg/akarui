@@ -114,7 +114,7 @@ export function isOftenMissed(learner: Learner, symbol: string): boolean {
 }
 
 /** Three successful practice days since the last lapse retire that skill's old mistakes.
- * Repeating a test within a day cannot retire them. Manual marks are never inferred or cleared.
+ * Repeating a test within a day cannot retire them. Manual recovery is measured separately from the date of the flag.
  */
 function hasRecovered(memory: Memory): boolean {
   return memory.wasLastAnswerCorrect && (memory.rightDayCount ?? 0) >= 3;
@@ -131,7 +131,7 @@ function frequentlyMissed(memories: Memory[]): boolean {
 function wordMemories(learner: Learner, text: string): Memory[] {
   const progress = learner.getWordProgress(text);
   if (!progress) return [];
-  return [progress.meaning, progress.reading, progress.listening, progress.writing].filter(memory => memory != null);
+  return [progress.meaning, progress.reading, progress.listening, progress.writing, progress.recall].filter(memory => memory != null);
 }
 
 export function countWordMisses(learner: Learner, text: string): number {

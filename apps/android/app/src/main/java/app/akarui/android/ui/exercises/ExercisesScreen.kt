@@ -17,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.ExerciseInfo
 import app.akarui.android.protocol.PracticeLibrary
@@ -32,7 +31,8 @@ import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.Page
 import app.akarui.android.ui.components.ShowLoaded
-import app.akarui.android.ui.components.rememberLoaded
+import app.akarui.android.ui.PageProjection
+import app.akarui.android.ui.rememberProjection
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
@@ -121,24 +121,17 @@ internal sealed interface ExercisesSubpage {
  * and beside the title a gear that opens every setting of automatic sessions.
  */
 @Composable
-fun ExercisesScreen(state: AppState, navigator: Navigator, opensSettings: Boolean = false) {
-    val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
-    val sessionTypesVersion by state.sessionTypesVersion.collectAsStateWithLifecycle()
-    // The script decides which exercises exist.
-    val settings by state.settings.collectAsStateWithLifecycle()
-    val script = settings?.study?.script
-
-    val loaded = rememberLoaded(progressVersion, sessionTypesVersion, script) { loadExercisesState(state) }
-
-    ShowLoaded(loaded.value) { shown ->
-        ExercisesPages(state, navigator, shown, opensSettings)
+internal fun ExercisesScreen(state: AppState, navigator: Navigator, projection: PageProjection<ExercisesState>, opensSettings: Boolean = false) {
+    val settings = state.settingsPage ?: return
+    val loaded = rememberProjection(projection, state.marks.version) { loadExercisesState(state, settings) }
+    ShowLoaded(loaded) { shown ->
+        ExercisesPages(state, navigator, shown.copy(settings = settings), opensSettings)
     }
 }
 
-private suspend fun loadExercisesState(state: AppState): ExercisesState {
+private suspend fun loadExercisesState(state: AppState, settings: SettingsState): ExercisesState {
     val profiles = state.engine.send("profiles", arguments(), ProfilesState.serializer())
     val exercises = state.engine.send("exercises", arguments(), ListSerializer(ExerciseInfo.serializer()))
-    val settings = state.engine.send("settings", arguments(), SettingsState.serializer())
     val activeSessionType = state.engine.send("profile.get", arguments("id" to profiles.activeProfileId), SessionTypeDetail.serializer())
     val repeats = state.engine.send("repeats", arguments(), RepeatsState.serializer())
 
@@ -177,6 +170,7 @@ private fun ExercisesPages(state: AppState, navigator: Navigator, loaded: Exerci
             }
 
             exercises = saved ?: previous
+            if (saved != null) state.sessionTypesChanged()
         }
     }
 

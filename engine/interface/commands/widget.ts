@@ -19,13 +19,15 @@ export function createWidgetCommands(context: EngineContext): CommandTable {
 function lessonSources(context: EngineContext): WidgetSource[] {
   const nameCounts = new Map<string, number>();
   return context.requireLearner().decks.map(deck => {
-    const lesson = customLesson(context, deck);
+    const isWordLesson = deck.script === 'words';
+    const lesson = isWordLesson ? { ...deck, script: 'words',
+      symbols: availableTexts(context, 'word', (deck.wordIds ?? []).map(id => id.slice(5))) } : customLesson(context, deck);
     const title = `${lesson.name} · ${capitalize(lesson.script)}`;
     const occurrence = (nameCounts.get(title) ?? 0) + 1;
     nameCounts.set(title, occurrence);
     const name = occurrence === 1 ? title : `${title} (${occurrence})`;
 
-    return { id: `lesson:${lesson.id}`, name, symbols: lesson.symbols };
+    return { id: `lesson:${lesson.id}`, name, symbols: lesson.symbols, ...(isWordLesson ? { words: true } : {}) };
   });
 }
 
@@ -50,12 +52,14 @@ function widgetSnapshot(context: EngineContext): WidgetSnapshot {
   const savedCharacters = availableTexts(context, 'character', savedTexts(context, 'character'));
   const savedWords = availableTexts(context, 'word', savedTexts(context, 'word'));
   const hardWords = availableTexts(context, 'word', difficultWords(learner).practiceWords);
-  const wordCards = Object.fromEntries([...new Set([...savedWords, ...hardWords])].map(text => {
+  const lessons = lessonSources(context);
+  const personalWords = lessons.flatMap(lesson => lesson.words ? lesson.symbols : []);
+  const wordCards = Object.fromEntries([...new Set([...savedWords, ...hardWords, ...personalWords])].map(text => {
     const word = context.library.getWord(text);
     return [text, { reading: word.reading, meaning: word.meanings.slice(0, 2).join(', ') }];
   }));
   const sources = [
-    ...lessonSources(context),
+    ...lessons,
     { id: 'difficult', name: 'Difficult Characters', symbols: practiceSymbols },
     { id: 'difficult-words', name: 'Difficult Words', symbols: hardWords, words: true },
     { id: 'saved-characters', name: 'Saved Characters', symbols: savedCharacters },

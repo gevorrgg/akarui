@@ -48,6 +48,13 @@ struct ExamSetup: View {
         options?.modes.isEmpty == false && (count == 0 || (1...10000).contains(questionCount))
     }
 
+    private func eligibilityLabel(for count: Int) -> String {
+        if selection.scope["script"]?.text == "words" {
+            return count == 1 ? "1 eligible word" : "\(count) eligible words"
+        }
+        return count == 1 ? "1 eligible character" : "\(count) eligible characters"
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -55,7 +62,8 @@ struct ExamSetup: View {
                     Section {
                         Text(options.category).font(.headline)
                         let eligible = options.modes.first { $0.value == mode }?.count ?? 0
-                        Text("\(eligible) eligible characters").foregroundStyle(.secondary)
+                        Text(eligibilityLabel(for: eligible))
+                            .foregroundStyle(.secondary)
                     }
                     Section {
                         Picker("Mode", selection: $mode) {
@@ -64,6 +72,7 @@ struct ExamSetup: View {
                             }
                         }
                         .pickerStyle(.menu)
+                        .accessibilityIdentifier("exam.mode")
                     }
                     Section("Questions") {
                         Picker("Questions", selection: $count) {
@@ -90,7 +99,7 @@ struct ExamSetup: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start Exam", action: start)
                         .accessibilityIdentifier("Confirm exam")
@@ -99,7 +108,7 @@ struct ExamSetup: View {
             }
         }
         #if os(macOS)
-        .frame(width: 450, height: 420)
+        .frame(minWidth: 340, idealWidth: 450, maxWidth: 520, minHeight: 300, idealHeight: 420, maxHeight: 480)
         #else
         .presentationDetents([.height(450), .large])
         #endif

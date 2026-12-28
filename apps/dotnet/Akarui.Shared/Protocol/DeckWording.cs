@@ -3,11 +3,15 @@ namespace Akarui.Shared.Protocol;
 /// <summary>The lines Linux and Windows show about a deck, worded once so both say the same.</summary>
 public static class DeckWording
 {
-    public static string SearchPlaceholder(bool isKana) =>
-        isKana ? "Lesson names, kana or romaji" : "Names, topics, meanings or kanji";
+    public static string SearchPlaceholder(DeckLibrary library) =>
+        library.IsPath ? "Search the whole path" :
+        library.Script == "words" ? "Topics, words, readings or meanings" :
+        library.IsKana ? "Lesson names, kana or romaji" : "Names, topics, meanings or kanji";
 
-    public static string EmptySearch(bool isKana) =>
-        isKana ? "Searched in lesson names, kana and romaji." : "Searched in lesson names, topics and related words, and in what each kanji means.";
+    public static string EmptySearch(DeckLibrary library) =>
+        library.IsPath ? "Searched every section, including closed ones." :
+        library.Script == "words" ? "Searched in topics, lesson names, words, readings and meanings." :
+        library.IsKana ? "Searched in lesson names, kana and romaji." : "Searched in lesson names, topics and related words, and in what each kanji means.";
 
     public static string EmptyLesson(DeckDetail detail)
     {
@@ -30,13 +34,17 @@ public static class DeckWording
     {
         var details = new List<string>();
 
-        details.Add(StateText(deck.IsNext ? "next" : deck.State));
+        details.Add(deck.IsCurrent ? "Current lesson" : deck.IsMarkedKnown ? "Marked as known"
+            : StateText(deck.IsNext ? "next" : deck.State));
         if (deck.DueCount > 0)
         {
             details.Add($"{deck.DueCount} due");
         }
 
-        details.Add($"{deck.Count - deck.LearnedCount} left");
+        if (deck.LearnedCount > 0 && deck.Count > deck.LearnedCount)
+        {
+            details.Add($"{deck.Count - deck.LearnedCount} left");
+        }
 
         if (showsLevel && deck.LevelName.Length > 0)
         {
@@ -45,7 +53,7 @@ public static class DeckWording
 
         details.Add(deck.CountText ?? KanjiCount(deck.Count));
 
-        if (deck.Matches.Length > 0)
+        if (!deck.IsWords && deck.Matches.Length > 0)
         {
             details.Add(deck.Matches);
         }
@@ -73,7 +81,7 @@ public static class DeckWording
 
         var due = deck.DueCount > 0 ? $" · {deck.DueCount} due" : "";
 
-        return $"{deck.CountText ?? KanjiCount(deck.Count)} · {StateText(deck.State)}{due} · {deck.LearnedCount} learned · {deck.LearningCount} learning · {notStartedCount} not started";
+        return $"{deck.CountText ?? KanjiCount(deck.Count)} · {(deck.IsMarkedKnown ? "Marked as known" : StateText(deck.State))}{due} · {deck.LearnedCount} learned · {deck.LearningCount} learning · {notStartedCount} not started";
     }
 
     /// <summary>Kana show romaji as the meaning and have no separate kun or on reading.</summary>

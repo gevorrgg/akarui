@@ -26,12 +26,13 @@ import app.akarui.android.ui.theme.Akarui
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ExamLauncher(state: AppState, navigator: Navigator, shelf: CardShelf, hasCards: Boolean, compact: Boolean) {
-    var isOpen by rememberSaveable(shelf, hasCards) { mutableStateOf(false) }
-    var options by remember(shelf, hasCards) { mutableStateOf<ExamOptions?>(null) }
+    val membership = if (shelf.savedOnly) state.marks.savedVersion else 0
+    var isOpen by rememberSaveable(shelf, hasCards, membership) { mutableStateOf(false) }
+    var options by remember(shelf, hasCards, membership) { mutableStateOf<ExamOptions?>(null) }
 
     // Search is global, but exams are restricted to the current script and level. A nonempty
     // result grid need not have even one eligible card. Ask the engine before enabling the action.
-    LaunchedEffect(shelf, hasCards, isOpen) {
+    LaunchedEffect(shelf, hasCards, membership, isOpen) {
         if (!hasCards || options != null || (!isOpen && shelf.search.isEmpty())) return@LaunchedEffect
         options = state.attempt("Loading exam options") {
             state.engine.send("exam.options", shelf.request(), ExamOptions.serializer())
@@ -98,7 +99,7 @@ private fun ExamForm(options: ExamOptions, start: (String, Int) -> Unit) {
                 FilterChip(selected = mode == choice.value, enabled = choice.count > 0, onClick = { mode = choice.value }, label = { Text(choice.label) })
             }
         }
-        Heading("Questions · $available cards")
+        Heading(if (available == 1) "Questions · 1 card" else "Questions · $available cards")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (preset in sizes + (-1)) {
                 val name = when (preset) { 0 -> "All"; -1 -> "Custom"; else -> preset.toString() }

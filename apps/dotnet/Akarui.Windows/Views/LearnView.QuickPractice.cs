@@ -1,23 +1,37 @@
-using Akarui.Shared;
 using Akarui.Shared.Protocol;
 using Akarui.Windows.Controls;
+using Akarui.Windows.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.System;
 
 namespace Akarui.Windows.Views;
 
-/// <summary>Practice launches immediately. Editing changes shortcuts, never ratings or the study route.</summary>
+/// <summary>Learn and its dialog render the same four slots. Only the dashboard starts a session.</summary>
 public sealed partial class LearnView
 {
     private bool isEditingPins;
-    private bool isSavingPins;
+    private string? draggedPin;
+    private readonly global::Windows.UI.ViewManagement.UISettings system = new();
+    private bool AnimatePins => Theme.UsesAnimations && system.AnimationsEnabled;
 
     private StackPanel CreateQuickPractice(HomeState home)
     {
         var heading = Ui.Heading("Quick Practice", Theme);
-        var edit = Ui.TextButton("Edit", async (_, _) => await EditPinsAsync());
+        var library = home.QuickPracticeLibrary;
+        var tiles = new Grid { Children = { CreatePracticeGrid(library?.Pinned ?? home.QuickPractice ?? []) } };
+        var edit = Ui.TextButton("Edit", async (_, _) =>
+        {
+            if (library is null || isEditingPins) return;
+            var saved = await EditPinsAsync(library);
+            if (saved is null) return;
+            library = saved;
+            Motion.CrossfadeTo(tiles, CreatePracticeGrid(saved.Pinned), AnimatePins);
+        });
+        edit.IsEnabled = library is not null;
         edit.HorizontalAlignment = HorizontalAlignment.Right;
         var headingRow = new Grid { ColumnSpacing = 8 };
         headingRow.ColumnDefinitions.Add(new ColumnDefinition());
@@ -25,166 +39,207 @@ public sealed partial class LearnView
         Grid.SetColumn(edit, 1);
         headingRow.Children.Add(heading);
         headingRow.Children.Add(edit);
-        var tiles = new PracticeGrid();
-
-        foreach (var practice in home.QuickPractice ?? [])
-        {
-            var content = new Grid { ColumnSpacing = 10 };
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            content.ColumnDefinitions.Add(new ColumnDefinition());
-            var icon = ExerciseIcons.Category(practice.IconCategory);
-            var title = Ui.Text(practice.Name, Theme);
-            title.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(title, 1);
-            content.Children.Add(icon);
-            content.Children.Add(title);
-
-            var tile = Ui.QuietButton(practice.Name, (_, _) => Navigator.StartSession(focus: new SessionFocus(QuickId: practice.Id)));
-            tile.Content = content;
-            tile.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            tile.HorizontalAlignment = HorizontalAlignment.Stretch;
-            tile.VerticalAlignment = VerticalAlignment.Stretch;
-            tile.MinHeight = 64;
-            tile.Padding = new Thickness(14, 8, 14, 8);
-            tile.IsEnabled = practice.Available;
-            AutomationProperties.SetName(tile, practice.Name);
-            ToolTipService.SetToolTip(tile, practice.Available ? practice.Name : "Not currently available");
-            tiles.Children.Add(tile);
-        }
 
         return Ui.Column(8, headingRow, tiles);
     }
 
-    private async Task EditPinsAsync()
+    private PracticeGrid CreatePracticeGrid(IReadOnlyList<Practice> pins, Action<Button, int>? configure = null)
     {
-        var library = await App.Engine.SendAsync<PracticeLibrary>("quick.list");
-        var draft = new PracticePins(library);
+        var grid = new PracticeGrid();
+        for (var index = 0; index < pins.Count; index++)
+        {
+            var practice = pins[index];
+            var label = new Grid { ColumnSpacing = 10 };
+            label.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            label.ColumnDefinitions.Add(new ColumnDefinition());
+            var title = Ui.Text(practice.Name, Theme);
+            title.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(title, 1);
+            label.Children.Add(ExerciseIcons.Category(practice.IconCategory));
+            label.Children.Add(title);
+            var tile = Ui.QuietButton(practice.Name, (_, _) =>
+            {
+                if (configure is null) Navigator.StartSession(focus: new SessionFocus(QuickId: practice.Id));
+            });
+            tile.Content = label;
+            tile.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            tile.HorizontalAlignment = HorizontalAlignment.Stretch;
+            tile.VerticalAlignment = VerticalAlignment.Stretch;
+            tile.MinHeight = 64;
+            tile.CornerRadius = new CornerRadius(Services.Theme.OptionRadius);
+            tile.Padding = new Thickness(14, 8, 14, 8);
+            AutomationProperties.SetName(tile, practice.Name);
+            if (configure is null)
+            {
+                tile.IsEnabled = practice.Available;
+                ToolTipService.SetToolTip(tile, practice.Available ? practice.Name : "Not currently available");
+            }
+            else
+            {
+                label.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var disclosure = new FontIcon { Glyph = "\uE70D", FontFamily = Theme.SymbolFont, FontSize = 12 };
+                Grid.SetColumn(disclosure, 2);
+                label.Children.Add(disclosure);
+                configure(tile, index);
+            }
+            grid.Children.Add(tile);
+        }
+        return grid;
+    }
+
+    /// <summary>Open synchronously with the engine's menu from home, not a second engine round trip.</summary>
+    private async Task<PracticeLibrary?> EditPinsAsync(PracticeLibrary library)
+    {
         isEditingPins = true;
-        var slots = Ui.Column(6);
-        var done = Ui.PrimaryButton("Done", async (_, _) => await SavePinsAsync(draft));
-        var cancel = Ui.QuietButton("Cancel", async (_, _) => await LoadAsync());
-        var restore = Ui.TextButton("Restore Defaults", (_, _) =>
+        var draft = new PracticePins(library);
+        PracticeLibrary? saved = null;
+        var error = Ui.Text("", Theme, Ui.CaptionSize, Theme.Missed);
+        error.Visibility = Visibility.Collapsed;
+        var gridHost = new Grid();
+        var restore = new Button { Content = "Restore Defaults", HorizontalAlignment = HorizontalAlignment.Left };
+        restore.Click += (_, _) =>
         {
             draft.RestoreDefaults();
-            ShowSlots();
-        });
-
-        void ShowSlots()
-        {
-            slots.Children.Clear();
-            slots.Children.Add(Ui.Muted("Choose a shortcut to replace it. Drag or use the arrows to reorder.", Theme));
-
-            for (var index = 0; index < draft.Pinned.Count; index++)
-            {
-                slots.Children.Add(CreatePinRow(draft, index, ShowChoices, ShowSlots));
-            }
-        }
-
-        void ShowChoices(int index)
-        {
-            slots.Children.Clear();
-            var back = Ui.TextButton("Back", (_, _) => ShowSlots());
-            slots.Children.Add(Ui.Row(12, back, Ui.Heading($"Replace {draft.Pinned[index].Name}", Theme)));
-
-            foreach (var choice in draft.Available)
-            {
-                slots.Children.Add(PracticeChoice(choice.Name, () =>
-                {
-                    draft.Replace(index, choice);
-                    ShowSlots();
-                }));
-            }
-        }
-
-        ShowSlots();
-        var actions = new WrapPanel { Spacing = 8, Children = { done, cancel, restore } };
-        var page = Ui.Column(14, Ui.Heading("Edit Quick Practice", Theme), actions, slots);
-        Content = CreatePage(page, 640);
-    }
-
-    private Button PracticeChoice(string title, Action choose)
-    {
-        var button = Ui.QuietButton(title, (_, _) => choose());
-        button.Content = Ui.Text(title, Theme);
-        button.HorizontalAlignment = HorizontalAlignment.Stretch;
-        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        AutomationProperties.SetName(button, title);
-
-        return button;
-    }
-
-    private Grid CreatePinRow(PracticePins draft, int index, Action<int> showChoices, Action refresh)
-    {
-        var pin = draft.Pinned[index];
-
-        void Move(int destination)
-        {
-            draft.Move(pin.Id, destination);
-            refresh();
-        }
-
-        var title = pin.Available ? pin.Name : $"{pin.Name} · Unavailable";
-        var up = Ui.QuietButton("↑", (_, _) => Move(index - 1));
-        var down = Ui.QuietButton("↓", (_, _) => Move(index + 1));
-        var replace = PracticeChoice(title, () => showChoices(index));
-        up.IsEnabled = index > 0;
-        down.IsEnabled = index + 1 < draft.Pinned.Count;
-        AutomationProperties.SetName(up, $"Move {pin.Name} up");
-        AutomationProperties.SetName(down, $"Move {pin.Name} down");
-
-        var row = new Grid { ColumnSpacing = 6, AllowDrop = true };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var grip = Ui.Text("☰", Theme);
-        grip.Padding = new Thickness(6);
-        ToolTipService.SetToolTip(grip, $"Drag to reorder {pin.Name}");
-        grip.VerticalAlignment = VerticalAlignment.Center;
-        grip.CanDrag = true;
-        grip.DragStarting += (_, args) =>
-        {
-            args.Data.SetText(pin.Id);
-            args.Data.RequestedOperation = DataPackageOperation.Move;
+            Refresh();
         };
-        row.DragOver += (_, args) => args.AcceptedOperation = DataPackageOperation.Move;
-        row.Drop += async (_, args) =>
+
+        void Refresh(int? focusPosition = null)
         {
-            if (args.DataView.Contains(StandardDataFormats.Text))
+            restore.IsEnabled = !draft.IsDefault;
+            var tiles = CreatePracticeGrid(draft.Pinned, (tile, index) =>
             {
-                draft.Move(await args.DataView.GetTextAsync(), index);
-                refresh();
+                var help = $"Replace or move {draft.Pinned[index].Name} (Ctrl+arrows to move)";
+                ToolTipService.SetToolTip(tile, help);
+                AutomationProperties.SetHelpText(tile, help);
+                tile.Flyout = CreatePinMenu(draft, index, () => Refresh(index));
+                AttachReordering(tile, draft, index, position => Refresh(position));
+                if (index == focusPosition) tile.Loaded += (_, _) => tile.Focus(FocusState.Keyboard);
+            });
+            Motion.CrossfadeTo(gridHost, tiles, AnimatePins);
+        }
+
+        Refresh();
+        var column = Ui.Column(12,
+            Ui.Centered(Ui.Heading("Quick Practice", Theme)),
+            Ui.Centered(Ui.Muted("Choose an exercise or drag to reorder.", Theme)),
+            gridHost, error, restore);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Navigator.XamlRoot,
+            RequestedTheme = Theme.ElementTheme,
+            Content = new ScrollViewer { Content = column, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            PrimaryButtonText = "Done",
+            CloseButtonText = "Cancel",
+        }.OpeningSmoothly(AnimatePins);
+        AutomationProperties.SetName(dialog, "Quick Practice");
+        dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            var deferral = args.GetDeferral();
+            try
+            {
+                saved = await App.Engine.SendAsync<PracticeLibrary>("quick.save", new { ids = draft.Ids });
+            }
+            catch (Exception failure)
+            {
+                args.Cancel = true;
+                error.Text = failure.Message;
+                error.Visibility = Visibility.Visible;
+            }
+            finally
+            {
+                deferral.Complete();
             }
         };
-        var actions = Ui.Row(6, up, down);
-        Grid.SetColumn(replace, 1);
-        Grid.SetColumn(actions, 2);
-        row.Children.Add(replace);
-        row.Children.Add(grip);
-        row.Children.Add(actions);
-
-        return row;
-    }
-
-    private async Task SavePinsAsync(PracticePins draft)
-    {
-        if (isSavingPins)
-        {
-            return;
-        }
-
-        isSavingPins = true;
         try
         {
-            await App.Engine.SendAsync("quick.save", new { ids = draft.Ids });
-            await LoadAsync();
-        }
-        catch (EngineException error)
-        {
-            await Navigator.ShowErrorAsync("Could not save shortcuts", error);
+            await dialog.ShowAsync();
+            return saved;
         }
         finally
         {
-            isSavingPins = false;
+            draggedPin = null;
+            isEditingPins = false;
         }
+    }
+
+    /// <summary>Use the standard attached flyout; only replacement names and the current check belong here.</summary>
+    private static MenuFlyout CreatePinMenu(PracticePins draft, int index, Action refresh)
+    {
+        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.Bottom };
+        var pin = draft.Pinned[index];
+        foreach (var choice in draft.ChoicesFor(index))
+        {
+            var option = new ToggleMenuFlyoutItem { Text = choice.Name, IsChecked = choice.Id == pin.Id };
+            option.Click += (_, _) =>
+            {
+                if (choice.Id == pin.Id)
+                {
+                    option.IsChecked = true;
+                    return;
+                }
+                draft.Replace(index, choice);
+                refresh();
+            };
+            menu.Items.Add(option);
+        }
+        return menu;
+    }
+
+    /// <summary>Only drags from this dialog are accepted; the system supplies the drag visual.</summary>
+    private void AttachReordering(Button tile, PracticePins draft, int index, Action<int> refresh)
+    {
+        tile.PreviewKeyDown += (_, args) =>
+        {
+            var control = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control);
+            if (!control.HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down)) return;
+            var destination = args.Key switch
+            {
+                VirtualKey.Left when index % 2 == 1 => index - 1,
+                VirtualKey.Right when index % 2 == 0 => index + 1,
+                VirtualKey.Up when index >= 2 => index - 2,
+                VirtualKey.Down when index < 2 => index + 2,
+                _ => index,
+            };
+            if (destination == index) return;
+            args.Handled = true;
+            draft.Move(draft.Pinned[index].Id, destination);
+            refresh(destination);
+        };
+
+        // Paint focus on the button's own border, not a second rectangular focus adorner.
+        var border = tile.BorderBrush;
+        var choosing = false;
+        void UpdateFocus() => tile.BorderBrush = choosing || tile.FocusState == FocusState.Keyboard ? Theme.AccentBrush : border;
+        tile.UseSystemFocusVisuals = false;
+        tile.BorderThickness = new Thickness(2);
+        tile.GotFocus += (_, _) => UpdateFocus();
+        tile.LostFocus += (_, _) => UpdateFocus();
+        tile.Flyout.Opened += (_, _) => { choosing = true; UpdateFocus(); };
+        tile.Flyout.Closed += (_, _) => { choosing = false; UpdateFocus(); };
+        tile.CanDrag = true;
+        tile.AllowDrop = true;
+        tile.DragStarting += (_, args) =>
+        {
+            draggedPin = draft.Pinned[index].Id;
+            args.Data.SetText(draggedPin);
+            args.Data.RequestedOperation = DataPackageOperation.Move;
+        };
+        tile.DragOver += (_, args) =>
+        {
+            if (draggedPin is null) return;
+            tile.BorderBrush = Theme.AccentBrush;
+            args.AcceptedOperation = DataPackageOperation.Move;
+        };
+        tile.DragLeave += (_, _) => UpdateFocus();
+        tile.DropCompleted += (_, _) => draggedPin = null;
+        tile.Drop += (_, args) =>
+        {
+            UpdateFocus();
+            if (draggedPin is null) return;
+            args.AcceptedOperation = DataPackageOperation.Move;
+            draft.Move(draggedPin, index);
+            draggedPin = null;
+            refresh(index);
+        };
     }
 }

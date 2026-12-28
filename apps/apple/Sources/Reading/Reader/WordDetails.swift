@@ -23,6 +23,21 @@ struct WordDetails: View {
     }
 
     var body: some View {
+        // Fit short entries at their natural height. Long meanings and multiple
+        // kanji scroll inside the popover or half-height phone sheet.
+        ViewThatFits(in: .vertical) {
+            details.fixedSize(horizontal: false, vertical: true)
+            ScrollView { details }.frame(idealHeight: 400)
+        }
+        #if os(macOS)
+        .frame(width: 360, alignment: .leading)
+        #else
+        .frame(minWidth: 280, idealWidth: 360, maxWidth: .infinity, alignment: .topLeading)
+        #endif
+        .task(id: piece.id) { await loadDetails() }
+    }
+
+    private var details: some View {
         VStack(alignment: .leading, spacing: 12) {
             wordHeading
 
@@ -31,16 +46,20 @@ struct WordDetails: View {
             }
 
             HStack {
-                if !practiceWords.isEmpty {
+                if mark != nil || !practiceWords.isEmpty {
                     Button("Practise Word") {
                         dismiss()
-                        navigator.startSession(focus: SessionFocus(words: practiceWords))
+                        let focus = mark.map { SessionFocus(wordId: $0.id) } ?? SessionFocus(words: practiceWords)
+                        navigator.startSession(focus: focus)
                     }
                 }
                 if let mark {
                     Spacer(minLength: 0)
-                    CardMarkButtons(mark: mark)
+                    CardMarkButtons(mark: mark, spacing: 8)
                 }
+            }
+            if let mark, let word {
+                AddWordToLesson(wordId: mark.id, text: word.lemma)
             }
             ForEach(piece.kanji, id: \.self) { symbol in
                 KanjiOfWordRow(
@@ -61,15 +80,8 @@ struct WordDetails: View {
                 .disabled(studyableKanji.allSatisfy { kanjiDetails[$0]?.isListed == true })
             }
         }
-        #if os(macOS)
         .padding(16)
-        .frame(width: 360, alignment: .leading)
-        #else
-        // A popover on iPad and the open iPhone Duo; a sheet as wide as the screen on iPhone.
-        .padding(20)
-        .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        #endif
-        .task(id: piece.id) { await loadDetails() }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The word's dictionary form, its reading when that differs, and a button that says it.
@@ -99,6 +111,10 @@ struct WordDetails: View {
 
     private func loadDetails() async {
         mark = nil
+        word = nil
+        practiceWords = []
+        kanjiDetails = [:]
+        kanjiNotTaught = []
         if let id = piece.vocabularyId, let library = reading.library {
             word = try? await library.vocabulary(id: id)
             // An inflected spelling, or the first kanji of a word, is not its dictionary identity.

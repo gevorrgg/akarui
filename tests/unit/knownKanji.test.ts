@@ -77,6 +77,17 @@ describe('kanji the learner marked as known', () => {
   });
 });
 
+/** The immediate check rehearses the card. Only the next question can schedule a correction. */
+function firstGradedWordQuestion(practice: WordPractice): QuestionStep {
+  const check = practice.getNextStep();
+  if (check.kind !== 'question' || check.introductionCheck !== 'single') throw new Error('Expected an ungraded word check.');
+  practice.recordAnswer(check, evaluateAnswer(check.question, getPerfectAnswer(check.question)), 'good', 5000);
+  expect(practice.results).toHaveLength(0);
+  const question = practice.getNextStep();
+  if (question.kind !== 'question' || question.introductionCheck) throw new Error('Expected a graded word question.');
+  return question;
+}
+
 describe('words with known kanji', () => {
   test('Learn and Words favour compounds and okurigana over isolated signs', () => {
     const options = studyWithKnownSigns('一二三四五六七八九十');
@@ -94,11 +105,11 @@ describe('words with known kanji', () => {
   test('a repeated kanji forms a new word; answering it does not change the known sign', () => {
     const options = studyWithKnownSigns('九');
     const before = structuredClone(options.learner.getProgress('九'));
-    const practice = new WordPractice(options, 20);
+    const practice = new WordPractice(options, 1);
     expect(practice.getNextStep()).toMatchObject({ kind: 'word-introduction', word: { text: '九九' } });
     expect(options.learner.getWordProgress('九九')).toBeUndefined();
-    const step = practice.getNextStep();
-    if (step.kind !== 'question') throw new Error('Expected a word question.');
+    const step = firstGradedWordQuestion(practice);
+    expect(step.question.wordText).toBe('九九');
     practice.recordAnswer(step, evaluateAnswer(step.question, getPerfectAnswer(step.question)), 'good', 5000);
     expect(options.learner.getWordProgress('九九')).toBeDefined();
     expect(options.learner.getProgress('九')).toEqual(before);
@@ -109,8 +120,8 @@ describe('words with known kanji', () => {
     const options = studyWithKnownSigns('一二三四五六七八九十');
     const practice = new WordPractice(options, 20, ['九']);
     expect(practice.getNextStep()).toMatchObject({ kind: 'word-introduction', word: { text: '九' } });
-    const step = practice.getNextStep();
-    if (step.kind !== 'question') throw new Error('Expected the requested word.');
+    const step = firstGradedWordQuestion(practice);
+    expect(step.question.wordText).toBe('九');
     practice.recordAnswer(step, evaluateGivingUp(), 'again', 5000);
     expect(choosePracticeWords(options, 20)[0].word.text).toBe('九');
   });

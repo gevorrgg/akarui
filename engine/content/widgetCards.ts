@@ -18,5 +18,5 @@ export interface WidgetSnapshot {
 
 /** One answer per symbol, regardless of the number of lessons or installed widgets. */
 export interface WidgetCatalog extends WidgetSnapshot {
-  cards: Record<string, { reading: string; meaning: string }>;
+  cards: Record<string, { reading: string; meaning: string; on?: string[]; kun?: string[] }>;
 }

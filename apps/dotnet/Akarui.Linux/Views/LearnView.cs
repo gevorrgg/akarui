@@ -51,11 +51,11 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
         hero.SetMarginBottom(8);
 
         var nextCharacterButton = Gtk.Button.New();
-        nextCharacterButton.SetChild(Ui.Japanese(home.NextSymbol, Theme, Theme.CharacterSize * 0.8));
+        nextCharacterButton.SetChild(Ui.Japanese(home.NextSymbol, Theme, home.HeroSize(Theme.CharacterSize * 0.8)));
         nextCharacterButton.AddCssClass("flat");
         nextCharacterButton.SetHalign(Gtk.Align.Center);
         nextCharacterButton.SetTooltipText("Next up. Open its card");
-        nextCharacterButton.OnClicked += async (_, _) => await Navigator.OpenCharacterAsync(home.NextSymbol);
+        nextCharacterButton.OnClicked += async (_, _) => await new WordDetailDialog(App, Navigator).OpenAsync(home.NextWordId, home.NextSymbol);
 
         var work = Ui.Centered(Ui.Muted(home.SessionText, "body-large"));
 
@@ -117,17 +117,8 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
 
     public override bool HandleKey(uint key, Gdk.ModifierType modifiers)
     {
-        if (isEditingPins)
-        {
-            if (key == Gdk.Constants.KEY_Escape)
-            {
-                _ = LoadAsync();
-
-                return true;
-            }
-
-            return false;
-        }
+        // The native menu and dialog handle Escape in that order.
+        if (isEditingPins) return false;
 
         var isEnter = key is Gdk.Constants.KEY_Return or Gdk.Constants.KEY_KP_Enter;
 

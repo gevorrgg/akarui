@@ -149,7 +149,7 @@ public sealed partial class SessionView
                 while (shown < next)
                 {
                     var mistake = exam.Mistakes[shown++];
-                    var card = Ui.QuietButton(mistake.Symbol, async (_, _) => await Navigator.OpenCharacterAsync(mistake.Symbol));
+                    var card = Ui.QuietButton(mistake.Symbol, async (_, _) => await new WordDetailDialog(App, Navigator).OpenAsync(mistake.WordId, mistake.Symbol));
                     card.Content = Ui.Japanese(mistake.Symbol, Theme, 28);
                     var answer = Ui.Muted($"Your answer: {mistake.Answer}", Theme);
                     var correct = Ui.Text($"Correct: {mistake.Correct}", Theme);

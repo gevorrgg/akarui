@@ -67,8 +67,42 @@ What to teach, and when, is `engine/training/`; the plan itself is described in 
 
 `tools/simulation/` studies 90 simulated days with the engine to find piled-up reviews.
 
-The library pages are read-only presentations, not a second study plan. `decks` returns the
-editor text and lessons for one script. `engine/interface/commands/customLessons.ts` parses
+The Lessons-only `decks {script:"path"}` request joins the
+[shared Learn preview](../engine/interface/commands/homePreview.ts) to the same lesson
+IDs used by the four libraries. The [stage index](../engine/interface/commands/courseChapters.ts)
+keeps the character order of Hiragana, Katakana, JLPT N5 through N1 and Advanced.
+It inserts vocabulary after its spelling prerequisites. A row's optional `topicHeading`
+is a static caption, not another stage, filter or navigation destination.
+
+The [path projection](../engine/interface/commands/myPath.ts) returns all eight stages
+in one response. When Learn offers only part of a topic, the current row keeps the
+topic's ID and supplies a separate `pathTurnId` for Peek, detail and practice. This
+replaces the full row for that turn; it never changes the complete lesson under Words.
+The engine caches the index per context and the summaries per learner, course revision,
+audio availability and minute. A bookmark alone does not invalidate the course.
+Clients own disclosure and scroll state. Search covers closed sections without loading
+individual lessons. See the [protocol](../spec/ENGINE-PROTOCOL.md#my-path-and-the-four-lesson-libraries)
+and [measurements](checks/navigation/README.md).
+
+In SwiftUI, a committed page selection owns the entrance keyframe, not the tab icon,
+a size change or the arrival of an asynchronous reply. System template icons (including
+字) and labels let the tab bar tint the entire selection while dragging. The serial
+engine queue produces typed page snapshots. Reusable responses have a short lifetime,
+are keyed by request and invalidated by writes. Learn seeds its editor from the same
+response rather than fetching a second list. A held Peek uses a transient, non-interactive
+presentation at the host level so that bounds and masks on list rows cannot crop it.
+On Mac there is one dim layer above the complete tab window. The measured detail
+width centres the preview without cutting the backdrop at the sidebar or toolbar.
+The shadow has its own transparent drawing margin before scale and opacity are applied.
+
+Mobile startup is presentation state, not another study request. On iOS the same
+launch storyboard is used by the system and while the requested first snapshot
+is prepared. Android keeps the starting window until the destination commits its
+first usable Compose frame. A failure exposes the error instead. Neither system
+waits for a minimum display time, reloads the course on resume, or starts a second
+copy of the logo animation. See [launch checks](checks/navigation/README.md#latest-follow-ups).
+
+`engine/interface/commands/customLessons.ts` parses
 symbols for creation and editing, including complete combined kana. Native clients send text
 to the engine and launch the returned array of symbols rather than splitting strings themselves.
 Clients can reuse decoded catalogue pages across tab changes, invalidating them on progress,
@@ -83,9 +117,29 @@ tables:
 | Table | Holds |
 | --- | --- |
 | `characters` | one row per character: introduction and learning dates, and the memory of each skill |
-| `words` | one row per word that was shown: when, how well it is read or, for everyday kana words, understood |
+| `words` | one row per shown spelling, with independent meaning, reading, listening, recall and writing memories |
 | `general` | settings, session types, practice pins, exam preferences and completed attempts, lessons, daily activity, notes, preferred readings, character and word flags, bookmarks and sync edit times |
 | `reviews` | skill reviews for statistics, backups and sync; one answer can produce several rows |
+
+[Vocabulary](WORDS.md) is a Cards/Lessons category, not a fourth study script.
+The [whole-course measure](../engine/interface/commands/overallProgress.ts) is a
+read-only, learner-versioned projection. The indexed kanji sequence plus generated
+`kanjiLessonSizes` reconstructs its lesson boundaries without opening the detailed
+library on a kana shelf. Older indexes fall back to the original lesson file.
+Topic row spellings and short glosses are generated offline alongside the topic
+references. Only a request for specific lesson details needs its full word records.
+
+`npm run decks` generates `word-index.json`: compact searchable rows with no examples.
+The engine caches one index per context. Cards and the lesson picker page it; a detail
+request resolves full dictionary data, and exams use the entire matching scope. The
+automatic planner instead uses the inverted per-sign lists. Course cohorts are immutable
+ordered references in `general.wordCourse`. At admission, not on browse, the engine
+stores the last spelling prerequisite as `afterSymbol`. The optional `topicId`
+links an eligible subset to a shared lesson from the [offline catalogue](WORD-TOPICS.md).
+Neither its display position nor the learner's scroll position is a scheduling rule.
+An explicit character confirmation carries optional provenance in the existing
+versioned records; older records without it are not relabelled. Custom word lessons use the same ID and
+deletion clocks as character lessons. Neither stores a second word memory.
 
 Data versions are migrated by the engine
 (`DATA_VERSION` in `engine/core/learnerData.ts`); each platform's database has its own schema version.

@@ -17,17 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.BuildConfig
 import app.akarui.android.protocol.SettingDescription
 import app.akarui.android.protocol.SettingsState
-import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.Page
-import app.akarui.android.ui.components.ShowLoaded
-import app.akarui.android.ui.components.rememberLoaded
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -39,12 +35,7 @@ import kotlinx.serialization.json.JsonElement
  */
 @Composable
 fun SettingsScreen(state: AppState) {
-    val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
-    val settingsPage = rememberLoaded(progressVersion) { state.engine.send("settings", arguments(), SettingsState.serializer()) }
-
-    ShowLoaded(settingsPage.value) { page ->
-        SettingsPage(state, page)
-    }
+    state.settingsPage?.let { SettingsPage(state, it) }
 }
 
 /** The engine's sections that are not about learning, then Your data and About. */

@@ -31,12 +31,16 @@ internal class DeckWidgets(private val context: Context) {
 
     init {
         scope.launch {
+            // Android can discard the launcher's RemoteViews while updating/stopping the app.
+            // Rebind saved cursors on the first open even when the learner has not edited a deck.
+            var needsRebind = true
             for (connection in pendingSnapshots) {
                 try {
                     lock.withLock {
                         val ids = manager.getAppWidgetIds(provider)
                         if (ids.isNotEmpty()) {
-                            publish(connection.send("widget.snapshot"), ids)
+                            publish(connection.send("widget.snapshot"), ids, rebind = needsRebind)
+                            needsRebind = false
                         }
                     }
                 } catch (cancelled: CancellationException) {
@@ -54,17 +58,17 @@ internal class DeckWidgets(private val context: Context) {
         pendingSnapshots.trySend(connection)
     }
 
-    private fun publish(result: JsonElement, ids: IntArray): WidgetDecks {
+    private fun publish(result: JsonElement, ids: IntArray, rebind: Boolean = false): WidgetDecks {
         val snapshot = EngineJson.decodeFromJsonElement(WidgetDecks.serializer(), result)
         val previous = store.readSnapshot()
-        if (previous != snapshot) {
-            store.saveSnapshot(snapshot)
+        if (previous != snapshot || rebind) {
+            if (previous != snapshot) store.saveSnapshot(snapshot)
             for (id in ids) {
                 val cursor = store.readCursor(id) ?: continue
                 val old = previous?.sources?.find { it.id == cursor.sourceId }
                 val new = snapshot.sources.find { it.id == cursor.sourceId }
                 val changedAnswer = new?.words == true && new.symbols.any { previous?.wordCards?.get(it) != snapshot.wordCards[it] }
-                if (old != new || changedAnswer) show(id, cursor, new, previous = old, snapshot = snapshot)
+                if (rebind || old != new || changedAnswer) show(id, cursor, new, previous = old, snapshot = snapshot)
             }
         }
         return snapshot

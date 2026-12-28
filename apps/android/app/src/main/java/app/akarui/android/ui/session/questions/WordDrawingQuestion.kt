@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -58,11 +60,12 @@ fun WordDrawingView(context: QuestionContext, question: Question.WordDrawing) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(question.meaning, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink, textAlign = TextAlign.Center)
         PromptView(context, question.prompt)
-        WordSoFar(question.parts, finishedDrawings.size, isWhole = context.isAnswered, color = if (context.isRight) Akarui.colors.good else Akarui.colors.ink)
+        WordSoFar(question.parts, finishedDrawings.size, context.isAnswered, context.step.isExam,
+            color = if (context.isRight) Akarui.colors.good else Akarui.colors.ink)
 
         if (hasSeenReading) {
             JapaneseText(question.reading, fontSize = 22.sp, color = Akarui.colors.muted)
-        } else if (!context.isAnswered) {
+        } else if (!context.isAnswered && !context.step.isExam) {
             LinkButton("Show the reading", onClick = { hasSeenReading = true })
         }
 
@@ -74,16 +77,18 @@ fun WordDrawingView(context: QuestionContext, question: Question.WordDrawing) {
     }
 }
 
-/** The kana and the kanji written so far, with a blank for each kanji still to write. */
+/** Exam slots stay blank until the entire word is graded, even if a part was submitted. */
 @Composable
-private fun WordSoFar(parts: List<WordPart>, writtenCount: Int, isWhole: Boolean, color: Color) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+private fun WordSoFar(parts: List<WordPart>, writtenCount: Int, isWhole: Boolean, isExam: Boolean, color: Color) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.Bottom) {
         parts.forEachIndexed { index, part ->
             val kanjiBefore = parts.take(index).count { it.isDrawn }
-            val isStillToWrite = part.isDrawn && kanjiBefore >= writtenCount && !isWhole
-
-            if (isStillToWrite) {
-                Box(Modifier.width(40.dp).height(2.dp).background(Akarui.colors.muted))
+            val submitted = kanjiBefore < writtenCount
+            if (part.isDrawn && !isWhole && (isExam || !submitted)) {
+                val tint = if (submitted) Akarui.colors.muted.copy(alpha = 0.4f) else Akarui.colors.muted
+                Box(Modifier.width(40.dp).height(2.dp).background(tint).semantics {
+                    contentDescription = if (submitted) "Part ${kanjiBefore + 1} submitted" else "Part ${kanjiBefore + 1} blank"
+                })
             } else {
                 JapaneseText(part.text, fontSize = 40.sp, color = color)
             }
@@ -109,6 +114,6 @@ private fun KanjiPad(context: QuestionContext, question: Question.WordDrawing, p
     LaunchedEffect(shown) { padInView.bringIntoView() }
 
     Box(Modifier.bringIntoViewRequester(padInView)) {
-        DrawingPad(context.state, shown) { judgedDrawing -> onFinished(judgedDrawing) }
+        DrawingPad(context.state, shown, revealOnFinish = !context.step.isExam) { judgedDrawing -> onFinished(judgedDrawing) }
     }
 }

@@ -1,6 +1,8 @@
 package app.akarui.android.ui.learn
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -27,13 +29,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.ActivitySquares
 import app.akarui.android.protocol.HomeState
 import app.akarui.android.protocol.KanaToConfirm
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
+import app.akarui.android.ui.components.WordPreview
 import app.akarui.android.ui.components.Loaded
 import app.akarui.android.ui.components.JapaneseText
 import app.akarui.android.ui.components.LinkButton
@@ -42,22 +44,22 @@ import app.akarui.android.ui.components.PageHeader
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.ShowLoaded
 import app.akarui.android.ui.components.Title
-import app.akarui.android.ui.components.rememberLoaded
+import app.akarui.android.ui.PageProjection
+import app.akarui.android.ui.rememberProjection
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
 
 /** The header and course share one home request, including the current local-day streak. */
 @Composable
-fun LearnScreen(
+internal fun LearnScreen(
     state: AppState,
     navigator: Navigator,
+    projection: PageProjection<HomeState>,
     openStudyDays: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
 ) {
-    val progressVersion by state.progressVersion.collectAsStateWithLifecycle()
-    val sessionTypesVersion by state.sessionTypesVersion.collectAsStateWithLifecycle()
-    val settings by state.settings.collectAsStateWithLifecycle()
-    val home by rememberLoaded(progressVersion, sessionTypesVersion, settings) { state.home() }
+    val marks = state.marks.version
+    val home = rememberProjection(projection, marks, initial = state.firstDashboard?.takeIf { marks == 0 }) { state.home() }
 
     Column(Modifier.fillMaxSize()) {
         PageHeader(
@@ -121,9 +123,25 @@ private fun Course(state: AppState, navigator: Navigator, home: HomeState, compa
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 8.dp),
     ) {
-        if (home.nextSymbol.isNotEmpty()) JapaneseText(home.nextSymbol, fontSize = if (compact) 50.sp else 72.sp)
+        if (home.nextSymbol.isNotEmpty()) {
+            BoxWithConstraints(contentAlignment = Alignment.Center) {
+                val size = with(LocalDensity.current) {
+                    val preferred = if (compact) 50.sp else 72.sp
+                    val fitted = maxWidth.toPx() * 0.95f / home.nextSymbol.length
+                    fitted.coerceIn(24.sp.toPx(), preferred.toPx()).toSp()
+                }
+                val open = home.nextWordId?.let { id ->
+                    Modifier.clickable(onClickLabel = "Open word") { navigator.openWord(id) }
+                } ?: Modifier
+                JapaneseText(home.nextSymbol, fontSize = size, modifier = open)
+            }
+        }
         Title(home.lessonName.ifEmpty { home.workText }, textAlign = TextAlign.Center)
-        if (home.lessonPreview.isNotEmpty()) JapaneseText(home.lessonPreview, fontSize = if (compact) 19.sp else 23.sp)
+        if (home.lessonPreview.isNotEmpty()) {
+            val size = if (compact) 19.sp else 23.sp
+            if (home.nextWordId != null) WordPreview(home.lessonPreview, size, Alignment.CenterHorizontally)
+            else JapaneseText(home.lessonPreview, fontSize = size)
+        }
         if (home.lessonName.isNotEmpty()) ProgressLine(home.lessonProgress)
         MutedText(home.sessionText.ifEmpty { home.workText }, textAlign = TextAlign.Center)
         if (home.hasReachedLimit) MutedText(home.limitText, textAlign = TextAlign.Center)
@@ -141,7 +159,7 @@ private fun Course(state: AppState, navigator: Navigator, home: HomeState, compa
 @Composable
 private fun Practice(state: AppState, navigator: Navigator, home: HomeState, compact: Boolean) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
-        QuickPractice(state, home.quickPractice, navigator, compact)
+        QuickPractice(state, home.quickPracticeLibrary, navigator, compact)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Heading("Today", Modifier.weight(1f))
             MutedText(home.goalText)

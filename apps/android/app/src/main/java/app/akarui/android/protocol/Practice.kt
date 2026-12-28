@@ -26,8 +26,8 @@ data class ConfusedPair(val symbols: List<String>, val count: Int, val labels: L
 
 /** A snapshot of the exact Cards shelf, including the current search. */
 @Serializable
-data class CardShelf(val script: String, val level: Int, val filter: String, val search: String) {
-    fun request(): JsonObject = arguments("script" to script, "level" to level, "filter" to filter, "search" to search)
+data class CardShelf(val script: String, val level: Int, val filter: String, val search: String, val savedOnly: Boolean = false) {
+    fun request(): JsonObject = arguments("script" to script, "level" to level, "filter" to filter, "search" to search, "savedOnly" to savedOnly)
 
     fun exam(mode: String, questionCount: Int): JsonObject =
         JsonObject(request() + arguments("mode" to mode, "questionCount" to questionCount))
@@ -57,4 +57,4 @@ data class ExamRecord(
 data class ExamSkill(val name: String, val scoreText: String)
 
 @Serializable
-data class ExamMistake(val symbol: String, val answer: String, val correct: String)
+data class ExamMistake(val symbol: String, val answer: String, val correct: String, val wordId: String? = null)

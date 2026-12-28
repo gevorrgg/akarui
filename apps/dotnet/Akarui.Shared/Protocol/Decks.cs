@@ -1,7 +1,7 @@
 namespace Akarui.Shared.Protocol;
 
 // The deck library (see engine/interface/commands/decks.ts and the deck commands in spec/ENGINE-PROTOCOL.md).
-// A deck is only a list of characters: their progress is the same wherever they appear.
+// A deck refers to characters or dictionary words: their progress is the same wherever they appear.
 
 /// <summary>The heading, example and explanation for the lesson editor of one script.</summary>
 public sealed record DeckEditorFields(string Label, string Placeholder, string Hint);
@@ -30,15 +30,27 @@ public sealed record DeckSummary(
     string State = "new",
     int DueCount = 0,
     string ActionLabel = "",
-    IReadOnlyList<string>? DifficultSymbols = null)
+    IReadOnlyList<string>? DifficultSymbols = null,
+    bool IsCurrent = false,
+    bool IsMarkedKnown = false,
+    string? TopicHeading = null,
+    string? PathTurnId = null)
 {
-    public bool IsInStudy => !IsKana && Count > 0 && StudyCount == Count;
+    public bool IsWords => Script == "words";
+    public bool IsInStudy => Script == "kanji" && !IsKana && Count > 0 && StudyCount == Count;
 
-    /// <summary>The engine already fits a kana preview to the row, keeping combined sounds intact.</summary>
-    public string RowPreview => IsKana ? Preview : string.Concat(Preview.EnumerateRunes().Take(3).Select(rune => rune.ToString()));
+    /// <summary>Open or peek at Learn's admitted words without changing the stable lesson ID used for scrolling.</summary>
+    public string DetailId => PathTurnId ?? Id;
+
+    /// <summary>Keep a whole word or combined sound in the same leading column as three kanji.</summary>
+    public string RowPreview => IsWords || IsKana ? Preview :
+        string.Concat(Preview.EnumerateRunes().Take(3).Select(rune => rune.ToString()));
+
+    /// <summary>Fit a complete spelling in the same leading column, without wrapping its kana.</summary>
+    public double PreviewSize => IsWords ? Math.Min(20, Math.Floor(70.0 / Math.Max(1, RowPreview.EnumerateRunes().Count()))) : 20;
 }
 
-/// <summary>One kanji level or kana group of the library, with its lessons.</summary>
+/// <summary>One path section, word topic, kanji level or kana group, in engine order.</summary>
 public sealed record DeckLevel(
     int Level,
     string Name,
@@ -46,7 +58,24 @@ public sealed record DeckLevel(
     string Description = "",
     /// <summary>Learned, as Cards counts it, of the level's kanji, each once.</summary>
     int? LearnedCount = null,
-    int? TotalCount = null);
+    int? TotalCount = null,
+    bool IsCurrent = false,
+    string? ProgressText = null)
+{
+    public string HeaderProgress => ProgressText ?? (LearnedCount is { } learned && TotalCount is { } total ? $"{learned}/{total}" : "");
+}
+
+/// <summary>Derived once in the engine. A course stage is not an exam score.</summary>
+public sealed record LessonProgress(string Label, double Fraction, string Explanation);
+
+/// <summary>Unique built-in lessons across all five shelves, not a sum of their visible rows.</summary>
+public sealed record OverallCourseProgress(int Completed, int Total, double Percent, string Label, string Detail)
+{
+    public const string Title = "Overall course progress";
+
+    /// <summary>Use the engine's fractional label even when the ring covers less than one pixel.</summary>
+    public string Announcement => $"{Title}: {Label}, {Detail}";
+}
 
 /// <summary>The answer to decks: the library, or, after a search, what matched.</summary>
 public sealed record DeckLibrary(
@@ -56,12 +85,16 @@ public sealed record DeckLibrary(
     IReadOnlyList<DeckSummary>? Results = null,
     bool IsKana = false,
     string Script = "kanji",
-    DeckEditorFields? Editor = null)
+    DeckEditorFields? Editor = null,
+    LessonProgress? Progress = null,
+    OverallCourseProgress? Overall = null)
 {
+    public bool IsPath => Script == "path";
+
     /// <summary>Open kana at the next row's group without using or replacing the saved JLPT level.</summary>
     public int InitialLevel(int savedKanjiLevel)
     {
-        if (!IsKana)
+        if (!IsKana && Script == "kanji")
         {
             return savedKanjiLevel;
         }
@@ -106,9 +139,12 @@ public sealed record DeckDetail(
     string State = "new",
     int DueCount = 0,
     string ActionLabel = "",
-    IReadOnlyList<string>? DifficultSymbols = null)
+    IReadOnlyList<string>? DifficultSymbols = null,
+    IReadOnlyList<string>? WordIds = null,
+    bool IsMarkedKnown = false)
 {
-    public bool IsInStudy => !IsKana && Count > 0 && StudyCount == Count;
+    public bool IsWords => Script == "words";
+    public bool IsInStudy => Script == "kanji" && !IsKana && Count > 0 && StudyCount == Count;
 
     /// <summary>Pass complete sounds to session.start; splitting a text would turn きゃ into two cards.</summary>
     public IReadOnlyList<string> LessonSymbols => Kanji.Select(character => character.Symbol).ToList();

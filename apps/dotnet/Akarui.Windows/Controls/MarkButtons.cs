@@ -14,9 +14,11 @@ namespace Akarui.Windows.Controls;
 /// <summary>Native toggle states and generic tooltips never disclose a question's answer.</summary>
 internal static class MarkButtons
 {
-    public static StackPanel Create(MarkState mark, AppState app, INavigator navigator, Action? settled = null)
+    public static StackPanel Create(MarkState mark, AppState app, INavigator navigator, Action? settled = null) =>
+        Create(new MarkEditor(app.Engine, mark), app, navigator, settled);
+
+    public static StackPanel Create(MarkEditor editor, AppState app, INavigator navigator, Action? settled = null)
     {
-        var editor = new MarkEditor(app.Engine, mark);
         var flag = Button("Mark as difficult", Flag(), editor.ToggleDifficultAsync);
         var bookmark = Button("Save", Bookmark(), editor.ToggleSavedAsync);
         var orange = new SolidColorBrush(Theme.ParseColor(app.Theme.IsDark ? "#FFAC55" : "#AF4A00"));
@@ -27,7 +29,7 @@ internal static class MarkButtons
             ShowIcon(bookmark, current.Saved, blue, app.Theme);
         }
 
-        Show(mark);
+        Show(editor.Displayed);
         editor.Changed += Show;
         editor.WriteFailed += () => navigator.ShowToast("Could not save this change. Please try again.");
         editor.Settled += settled;

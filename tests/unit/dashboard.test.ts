@@ -129,9 +129,21 @@ describe('Practice and the main course', () => {
     app.call('session.close');
     const listening = app.call('session.start', { quickId: 'listening' });
     expect(listening.kind).toBe('word-introduction');
-    const first = app.call('session.continue');
-    expect(first.question).toMatchObject({ wordSkill: 'listening', prompt: { kind: 'audio' } });
-    expect(first.question.timeLimitSeconds).toBeUndefined();
+    let next = app.call('session.continue');
+    expect(next).toMatchObject({ introductionCheck: 'single', question: { wordText: listening.word.text } });
+    let graded = 0;
+    while (next.kind !== 'summary') {
+      if (next.kind === 'question') {
+        if (!next.introductionCheck) {
+          expect(next.question).toMatchObject({ wordSkill: 'listening', prompt: { kind: 'audio' } });
+          expect(next.question.timeLimitSeconds).toBeUndefined();
+          graded++;
+        }
+        app.call('session.answer', { answer: getPerfectAnswer(next.question) });
+      }
+      next = app.call('session.continue');
+    }
+    expect(graded).toBeGreaterThan(0);
   });
 
   test('recent reciprocal misses suggest a contrast, not a one-off mistake or an old pair', () => {

@@ -128,10 +128,13 @@ describe('over weeks', () => {
   });
 
   test('every core kanji exercise is used, no extra one, and characters become learned', () => {
-    const learner = createLearner();
+    const learner = createLearner({ script: 'kanji' });
+    for (const card of [...library.getKana('hiragana'), ...library.getKana('katakana')]) {
+      learner.markMissingSkillsAsKnown(card.symbol, library.getSkills(card), START - DAY);
+    }
     const steps = simulateLearner({ library, learner, dayCount: 60, sessionsPerDay: 3, getSuccessChance: () => 0.93 });
     const usedIds = [...new Set(steps.map(step => step.exercise.id))];
-    const learnedCount = learner.introducedSymbols.filter(symbol => learner.getProgress(symbol)?.learnedAt).length;
+    const learnedCount = library.getLoadedKanji().filter(card => learner.getProgress(card.symbol)?.learnedAt).length;
 
     expect(usedIds.sort()).toEqual(listCoreExerciseIds('kanji').toSorted());
     expect(learnedCount).toBeGreaterThan(60);

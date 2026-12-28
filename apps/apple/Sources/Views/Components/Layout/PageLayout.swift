@@ -33,11 +33,11 @@ struct LearnedCountLine: View {
     }
 }
 
-/// Lays its views out in rows as wide as it is given, each row centred, so that a last row that is
-/// not full sits in the middle rather than at the left.
+/// Lays out whole views in rows. Centre by default, or line previews up with a leading title.
 struct CenteredFlowLayout: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat
+    var leadingAligned = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = arrangeInRows(subviews, width: proposal.width ?? .infinity)
@@ -49,10 +49,11 @@ struct CenteredFlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var rowTop = bounds.minY
         for row in arrangeInRows(subviews, width: bounds.width) {
-            var itemLeft = bounds.minX + (bounds.width - row.width) / 2
+            var itemLeft = leadingAligned ? bounds.minX : bounds.minX + (bounds.width - row.width) / 2
             for index in row.subviewIndexes {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: itemLeft, y: rowTop), proposal: ProposedViewSize(size))
+                let size = fittingSize(of: subviews[index], width: bounds.width)
+                let top = rowTop + (row.height - size.height) / 2
+                subviews[index].place(at: CGPoint(x: itemLeft, y: top), proposal: ProposedViewSize(size))
                 itemLeft += size.width + spacing
             }
             rowTop += row.height + lineSpacing
@@ -65,13 +66,21 @@ struct CenteredFlowLayout: Layout {
         var height: CGFloat = 0
     }
 
+    /// Measure at the intrinsic width first so adjoining buttons can share a line.
+    /// A single long label (especially at Dynamic Type sizes) can wrap on its own line.
+    private func fittingSize(of subview: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal = subview.sizeThatFits(.unspecified)
+        guard width > 0, ideal.width > width else { return ideal }
+        return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
     /// Fills each row with as many views as fit, in order.
     private func arrangeInRows(_ subviews: Subviews, width: CGFloat) -> [Row] {
         var rows: [Row] = []
         var currentRow = Row()
 
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = fittingSize(of: subviews[index], width: width)
             let widthWithThisView = currentRow.subviewIndexes.isEmpty ? size.width : currentRow.width + spacing + size.width
 
             if widthWithThisView > width, !currentRow.subviewIndexes.isEmpty {

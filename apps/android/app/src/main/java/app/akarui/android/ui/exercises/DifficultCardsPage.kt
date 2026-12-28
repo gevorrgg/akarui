@@ -55,7 +55,6 @@ internal fun DifficultCardsPage(state: AppState, repeats: RepeatsState, navigato
 @Composable
 private fun DifficultSection(state: AppState, navigator: Navigator, kind: String, filter: String, title: String) {
     var page by rememberSaveable { mutableIntStateOf(0) }
-    var wordId by rememberSaveable { mutableStateOf<String?>(null) }
     val results = collectionPage(state, kind, filter, "", page) { page = it }
     SettingsGroup(title) {
         ShowLoaded(results) { collection ->
@@ -71,12 +70,10 @@ private fun DifficultSection(state: AppState, navigator: Navigator, kind: String
             }
             for (entry in collection.entries) {
                 key(entry.mark.id) {
-                    CollectionRow(state, entry) {
-                        if (kind == "word") wordId = entry.mark.id else navigator.openCharacter(entry.text)
-                    }
+                    if (kind == "word") WordListing(state, entry, navigator::openWord)
+                    else CollectionRow(state, entry) { navigator.openCharacter(entry.text) }
                 }
             }
         }
     }
-    wordId?.let { WordDetailSheet(state, navigator, it) { wordId = null } }
 }

@@ -20,6 +20,12 @@ internal class DeckViews(
     private val cursor: DeckCursor,
     private val cards: Map<String, WidgetAnswer>,
 ) {
+    private val wide by lazy {
+        val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
+        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+        width >= 235 * context.resources.configuration.fontScale
+    }
+
     fun render(source: WidgetSource?): RemoteViews {
         if (source == null || source.symbols.isEmpty()) return empty(source)
         val views = RemoteViews(context.packageName, R.layout.deck_widget)
@@ -29,6 +35,7 @@ internal class DeckViews(
         } else {
             DeckStackService.bind(views, context, widgetId, cursor.revision)
         }
+        views.setContentDescription(R.id.deck_edit, "${source.name}, choose a deck")
         views.setOnClickPendingIntent(R.id.deck_edit, editDeck())
         return views
     }
@@ -46,24 +53,32 @@ internal class DeckViews(
 
     fun page(source: WidgetSource, index: Int): RemoteViews {
         val symbol = source.symbols[index]
-        val answer = cards[symbol]?.text.orEmpty()
+        val entry = cards[symbol]
+        val hasAnswer = entry != null && (entry.below(symbol).isNotEmpty() || entry.on.isNotEmpty() || entry.kun.isNotEmpty())
         val revealed = if (cursor.symbol == symbol) cursor.answerShown else cursor.answerByDefault
+        val answer = entry?.presentation(symbol, source.words, wide, revealed) ?: WidgetPresentation()
         val views = RemoteViews(context.packageName, R.layout.deck_page)
         views.setTextViewText(R.id.deck_title, source.name)
-        views.setTextViewText(R.id.deck_number, "${index + 1}/${source.symbols.size}")
+        views.setTextViewText(R.id.deck_number, " · ${index + 1}/${source.symbols.size}")
         views.setTextViewText(R.id.deck_character, symbol)
-        views.setTextViewText(R.id.deck_answer, if (revealed) answer else "")
-        views.setViewVisibility(R.id.deck_answer, if (revealed && answer.isNotEmpty()) View.VISIBLE else View.GONE)
+        views.setTextViewText(R.id.deck_answer, answer.meaning)
+        views.setTextViewText(R.id.deck_readings, answer.readings)
+        views.setViewVisibility(R.id.deck_answer, if (answer.meaning.isBlank()) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.deck_readings, if (answer.readings.isBlank()) View.GONE else View.VISIBLE)
+        val position = "${index + 1} of ${source.symbols.size}"
         views.setContentDescription(R.id.deck_face, when {
-            answer.isEmpty() -> symbol
-            revealed -> "$symbol, $answer. Hide answer"
-            else -> "$symbol. Show answer"
+            !hasAnswer -> "$symbol, $position"
+            revealed -> "$symbol, $position. ${answer.spoken}. Hide answer"
+            else -> "$symbol, $position. Show answer"
         })
-        if (answer.isNotEmpty()) {
+        if (hasAnswer) {
             views.setOnClickFillInIntent(R.id.deck_face, DeckWidgetProvider.onPage(DeckAction.REVEAL, symbol, cursor.revision))
         }
         val many = source.symbols.size > 1
-        views.setViewVisibility(R.id.deck_controls, if (many) View.VISIBLE else View.GONE)
+        val inset = if (many) (20 * context.resources.displayMetrics.density).toInt() else 0
+        views.setViewPadding(R.id.deck_character, inset, 0, inset, 0)
+        views.setViewVisibility(R.id.deck_back, if (many) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.deck_next, if (many) View.VISIBLE else View.GONE)
         if (many) {
             views.setOnClickFillInIntent(R.id.deck_back, DeckWidgetProvider.onPage(DeckAction.BACK, symbol, cursor.revision))
             views.setOnClickFillInIntent(R.id.deck_next, DeckWidgetProvider.onPage(DeckAction.NEXT, symbol, cursor.revision))

@@ -51,6 +51,7 @@ export function createAnswerRecord(learner: Learner, library: ContentLibrary, ju
   const isCorrect = rating !== 'again';
 
   return {
+    usedHint: evaluation.hasSeenReading,
     exerciseId: exercise.id,
     // An everyday word is no character's: its kana is only a place to hang the question on.
     reviews: exercise.isAboutEverydayWords ? [] : [...createTestedReviews(learner, judged), ...createSupportingReviews(library, judged)],

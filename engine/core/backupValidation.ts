@@ -51,6 +51,7 @@ function isWord(word: WordProgress): boolean {
     && (word.reading === null || isMemory(word.reading))
     && (word.meaning === null || word.meaning === undefined || isMemory(word.meaning))
     && (word.listening === undefined || isMemory(word.listening))
+    && (word.recall === undefined || isMemory(word.recall))
     && (word.writing === undefined || isMemory(word.writing))
     && isCount(word.unaidedDayCount) && (word.lastUnaidedDay === '' || isDay(word.lastUnaidedDay));
 }
@@ -69,6 +70,7 @@ function uniqueKeys<Row>(rows: Row[], key: (row: Row) => string): boolean {
 export function validateSavedRows(file: ExportFile): void {
   const { characters, words = [], general, reviews = [] } = file;
   requireValid(characters.every(character => isRecord(character) && isKey(character.symbol)
+    && (character.markedKnown === undefined || character.markedKnown === true)
     && isTimestamp(character.introducedAt) && (character.learnedAt === null || isTimestamp(character.learnedAt))
     && validEntries(character.memories, (memory, skill) => ALL_SKILLS.some(name => name === skill) && isMemory(memory)))
     && uniqueKeys(characters, character => character.symbol), 'characters');
@@ -92,6 +94,11 @@ function isCustomDeck(deck: CustomDeck): boolean {
     return false;
   }
 
+  if (deck.script === 'words') {
+    return !deck.symbols && Array.isArray(deck.wordIds) && deck.wordIds.every(id => typeof id === 'string' && /^word:.+$/u.test(id))
+      && new Set(deck.wordIds).size === deck.wordIds.length;
+  }
+  if (deck.wordIds !== undefined) return false;
   if (deck.script === undefined || deck.script === 'kanji') {
     return /^[\u3400-\u9fff\uf900-\ufaff]*$/u.test(deck.symbols);
   }
@@ -117,7 +124,9 @@ export function validateGeneral(general: GeneralData): void {
       && Object.values(preference).every(reading => typeof reading === 'string')), 'notes or readings');
   for (const marks of [general.repeatMarks, general.wordRepeatMarks ?? {}, general.savedMarks ?? {}]) {
     requireValid(validEntries(marks, mark => isRecord(mark) && typeof mark.isMarked === 'boolean'
-      && isTimestamp(mark.changedAt)), 'card marks');
+      && isTimestamp(mark.changedAt)
+      && (!mark.recovery || (isTimestamp(mark.recovery.resetAt) && validEntries(mark.recovery.successes,
+        days => Array.isArray(days) && days.length <= 3 && days.every(isTimestamp))))), 'card marks');
   }
   requireValid(Object.keys(general.savedMarks ?? {}).every(id => /^(word|character):.+$/u.test(id)), 'bookmark identities');
 
@@ -130,6 +139,16 @@ export function validateGeneral(general: GeneralData): void {
   requireValid(Array.isArray(general.decks) && general.decks.every(isCustomDeck)
     && uniqueKeys(general.decks, deck => deck.id), 'lessons');
 
+  if (general.wordCourse !== undefined) {
+    const lessons = general.wordCourse;
+    requireValid(Array.isArray(lessons) && lessons.every(lesson => isRecord(lesson) && isKey(lesson.id)
+      && lesson.id.startsWith('course-') && isTimestamp(lesson.createdAt) && Array.isArray(lesson.texts)
+      && (lesson.topicId === undefined || (isKey(lesson.topicId) && lesson.topicId.startsWith('topic-words-')))
+      && (lesson.afterSymbol === undefined || isKey(lesson.afterSymbol))
+      && lesson.texts.length > 0 && lesson.texts.every(isKey)) && uniqueKeys(lessons, lesson => lesson.id)
+      && uniqueKeys(lessons.flatMap(lesson => lesson.texts), text => text), 'personal vocabulary course');
+  }
+
   const { exams, practicePins, examPreferences, confusedAt } = general;
   requireValid(practicePins === undefined || (Array.isArray(practicePins) && practicePins.every(isKey)
     && new Set(practicePins).size === practicePins.length), 'quick practice');
@@ -138,8 +157,9 @@ export function validateGeneral(general: GeneralData): void {
   requireValid(exams === undefined || (Array.isArray(exams) && exams.every(entry => isRecord(entry)
     && isKey(entry.id) && isKey(entry.key) && isKey(entry.category) && isTimestamp(entry.finishedAt)
     && (entry.coversAll === undefined || typeof entry.coversAll === 'boolean')
-    && EXAM_MODES.includes(entry.mode) && isCount(entry.questionCount) && entry.questionCount > 0 && entry.questionCount <= MAX_EXAM_LENGTH
+    && EXAM_MODES.includes(entry.mode) && isCount(entry.questionCount) && entry.questionCount > 0 && (entry.coversAll || entry.questionCount <= MAX_EXAM_LENGTH)
     && isCount(entry.rightCount) && entry.rightCount <= entry.questionCount && Array.isArray(entry.missedSymbols)
+    && (entry.missedWords === undefined || (Array.isArray(entry.missedWords) && entry.missedWords.every(isKey)))
     && entry.missedSymbols.every(isKey)) && uniqueKeys(exams, entry => entry.id)), 'exam history');
   requireValid(confusedAt === undefined || validEntries(confusedAt, isTimestamp), 'confusion dates');
 

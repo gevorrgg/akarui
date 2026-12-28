@@ -50,7 +50,13 @@ describe('the first Start Learning', () => {
     expect(app.send('deck', { id: 'kana-katakana-ka' }).changes).toEqual([]);
 
     for (const first of ['あ', 'か', 'が', 'さ', 'ざ']) {
-      const lesson = app.call('session.start', { seed: 7 });
+      let lesson = app.call('session.start', { seed: 7 });
+      // Vocabulary can be interleaved, but cannot change the order of character families.
+      if (lesson.kind === 'word-introduction') {
+        while (lesson.kind === 'word-introduction') lesson = app.call('session.mark-known');
+        if (lesson.kind !== 'summary') app.call('session.close');
+        lesson = app.call('session.start', { seed: 7 });
+      }
       expect(lesson).toMatchObject({ kind: 'introduction', card: { script: 'hiragana', symbol: first } });
       let step = lesson;
       while (step.kind === 'introduction') {
@@ -71,12 +77,17 @@ describe('the first Start Learning', () => {
     const first = next === 'katakana' ? 'ア' : '一';
     const lastRow = getStudyKanaRows(script).at(-1)!.symbols;
     let sawLastCheck = false;
+    // One session per day, not a loop that silently clears the vocabulary queue
+    // before going to bed. The final row must get a turn after the first cohort.
     for (let day = 0; day < 8 && app.saved.general!.settings.study.script === script; day++) {
       let step = app.call('session.start', { seed: day + 5 });
+      if (day === 1) {
+        expect(step).toMatchObject({ kind: 'introduction', card: { script, symbol: lastRow[0] } });
+      }
       while (step.kind !== 'summary') {
         expect(app.saved.general!.settings.study.script).toBe(script);
         if (step.kind === 'question') {
-          if (step.introductionCheck === 'mix') {
+          if (step.introductionCheck === 'mix' && !step.question.wordText) {
             sawLastCheck = true;
             for (const symbol of lastRow) {
               expect(app.saved.characters.get(symbol)?.learnedAt).toBeNull();

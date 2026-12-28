@@ -1,5 +1,6 @@
 package app.akarui.android.ui.reading
 
+import app.akarui.android.ui.AwaitFirstContent
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +87,7 @@ private class ReaderLookPreferences(private val preferences: SharedPreferences) 
  * where the learner was, and Mark as Read records the text as finished.
  */
 @Composable
-fun Reader(state: AppState, reading: ReadingState, uid: String, back: () -> Unit, openCharacter: (String) -> Unit, practise: (List<String>) -> Unit) {
+fun Reader(state: AppState, reading: ReadingState, uid: String, back: () -> Unit, openCharacter: (String) -> Unit, openWord: (String) -> Unit, practise: (List<String>) -> Unit) {
     val context = LocalContext.current
     val lookPreferences = remember { ReaderLookPreferences(readingPreferences(context)) }
     var furiganaMode by remember { mutableStateOf(lookPreferences.furiganaMode) }
@@ -149,6 +150,9 @@ fun Reader(state: AppState, reading: ReadingState, uid: String, back: () -> Unit
         WordSheet(state, reading, word, dismiss = { openedWord = null }, practise = { words ->
             openedWord = null
             practise(words)
+        }, openWord = { id ->
+            openedWord = null
+            openWord(id)
         }, openCharacter = { symbol ->
             openedWord = null
             openCharacter(symbol)
@@ -249,6 +253,7 @@ private fun ReaderText(
 
 @Composable
 private fun LoadingIndicator() {
+    AwaitFirstContent()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(color = Akarui.colors.accent)
     }

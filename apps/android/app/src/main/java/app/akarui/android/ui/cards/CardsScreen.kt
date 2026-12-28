@@ -1,5 +1,6 @@
 package app.akarui.android.ui.cards
 
+import app.akarui.android.ui.AwaitFirstContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,8 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -49,22 +48,16 @@ import app.akarui.android.ui.components.JapaneseText
 import app.akarui.android.ui.components.sideSlide
 import app.akarui.android.ui.components.tapOrPeek
 import app.akarui.android.ui.components.MutedText
-import app.akarui.android.ui.components.SegmentedChoice
 import app.akarui.android.ui.theme.Akarui
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
-import androidx.window.core.layout.WindowSizeClass
-import app.akarui.android.ui.components.ChoiceMenu
 import app.akarui.android.ui.components.LearnedCountLine
-import app.akarui.android.ui.components.LibraryScriptPicker
-import app.akarui.android.ui.components.LibraryScripts
+import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.fadingTopEdge
 import app.akarui.android.ui.components.rememberClearsFocusOnScroll
 import kotlinx.coroutines.Dispatchers
@@ -72,9 +65,26 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 
-/** The choices local to Cards. The script is shared with Lessons. */
+/** The choices local to Cards. A category change in Lessons never changes the exam scope. */
 @Immutable
-internal data class CardQuery(val level: Int = 5, val filter: String = "all", val search: String = "")
+internal data class CardQuery(
+    val level: Int = 5,
+    val filter: String = "all",
+    val search: String = "",
+    val savedOnly: Boolean = false,
+    val offset: Int = 0,
+) {
+    /** Only dictionary words are paged. Search, bookmarks and status follow the reader. */
+    fun forScript(script: String): CardQuery = if (script == "words" || offset == 0) this else copy(offset = 0)
+
+    fun shelf(script: String) = CardShelf(script, if (script == "words") 5 else level, filter, search, savedOnly)
+}
+
+/** A single recent request per shelf; a Saved edit invalidates only filtered membership. */
+internal class CardShelfSnapshot(val query: CardQuery, val membership: Int, val page: BrowseState) {
+    fun matches(selection: CardQuery, savedVersion: Int): Boolean =
+        query == selection && (!query.savedOnly || membership == savedVersion)
+}
 
 private val InitialQuery = CardQuery()
 
@@ -84,15 +94,10 @@ internal class CardFilters(initial: CardQuery = InitialQuery) {
     val query = mutableStateOf(initial)
     val typedSearch = mutableStateOf(initial.search)
 
-    fun reset() {
-        query.value = InitialQuery
-        typedSearch.value = ""
-    }
-
     companion object {
         val saver = listSaver<CardFilters, Any>(
-            save = { listOf(it.query.value.level, it.query.value.filter, it.typedSearch.value) },
-            restore = { CardFilters(CardQuery(it[0] as Int, it[1] as String, it[2] as String)) },
+            save = { listOf(it.query.value.level, it.query.value.filter, it.typedSearch.value, it.query.value.savedOnly, it.query.value.offset) },
+            restore = { CardFilters(CardQuery(it[0] as Int, it[1] as String, it[2] as String, it[3] as Boolean, it[4] as Int)) },
         )
     }
 }
@@ -103,43 +108,46 @@ internal class CardFilters(initial: CardQuery = InitialQuery) {
  */
 @Composable
 internal fun CardsScreen(state: AppState, navigator: Navigator, cache: LibraryCache) {
-    var collections by rememberSaveable { mutableStateOf(false) }
-    val pages = rememberSaveableStateHolder()
-    pages.SaveableStateProvider(collections) {
-        if (collections) {
-            CollectionBrowser(state, navigator) { collections = false }
-        } else {
-            CharacterLibrary(state, navigator, cache) { collections = true }
-        }
-    }
-}
-
-/** Collection searches are independent of this shelf, including its exam scope and scroll. */
-@Composable
-private fun CharacterLibrary(state: AppState, navigator: Navigator, cache: LibraryCache, openCollections: () -> Unit) {
     val script = state.libraryScript
-    var query by cache.cardFilters.query
+    var savedQuery by cache.cardFilters.query
+    val query = savedQuery.forScript(script)
     var typedSearch by cache.cardFilters.typedSearch
     var lastPage by remember(cache) { mutableStateOf(cache.cards[script]) }
-    val browse = if (query == InitialQuery) cache.cards[script] ?: lastPage else lastPage
+    val page = cache.cards[script]?.takeIf { it.matches(query, state.marks.savedVersion) } ?: lastPage?.takeIf { it.page.script == script }
+    val browse = page?.page
+    val lastOffset = page?.query?.offset ?: 0
+    val lastMembership = page?.membership
     var slideDirection by remember { mutableStateOf(1) }
 
     LaunchedEffect(cache) {
         // Let one request finish instead of cancelling QuickJS on each tap. Skip obsolete choices.
-        snapshotFlow { state.libraryScript to query }.conflate().collect { (requestedScript, requestedQuery) ->
-            val cached = cache.cards[requestedScript].takeIf { requestedQuery == InitialQuery }
+        snapshotFlow {
+            val category = state.libraryScript
+            val selection = savedQuery.forScript(category)
+            Triple(category, selection, if (selection.savedOnly) state.marks.savedVersion else 0)
+        }.conflate().collect { (requestedScript, requestedQuery, membership) ->
+            if (requestedQuery.savedOnly) state.marks.awaitWrites()
+            val cached = cache.cards[requestedScript]?.takeIf { it.matches(requestedQuery, membership) }?.page
             val loaded = cached ?: state.attempt("Loading the cards") {
                 loadCards(state, requestedScript, requestedQuery)
             } ?: return@collect
-            if (requestedQuery == InitialQuery) cache.cards[requestedScript] = loaded
-            if (state.libraryScript == requestedScript && query == requestedQuery) lastPage = loaded
+            val snapshot = CardShelfSnapshot(requestedQuery, membership, loaded)
+            cache.cards[requestedScript] = snapshot
+            if (state.libraryScript != requestedScript || savedQuery.forScript(requestedScript) != requestedQuery) return@collect
+            if (requestedQuery.savedOnly && state.marks.savedVersion != membership) return@collect
+            if (requestedQuery.offset > 0 && requestedQuery.offset >= loaded.matchedCount) {
+                // Removing the last bookmark on a page takes us to the previous non-empty page.
+                savedQuery = requestedQuery.copy(offset = (loaded.matchedCount - 1).coerceAtLeast(0) / WordPageSize * WordPageSize)
+                return@collect
+            }
+            lastPage = snapshot
         }
     }
 
     // Searches when typing pauses, not on every key.
     LaunchedEffect(typedSearch) {
         if (typedSearch.isNotEmpty()) delay(250)
-        query = query.copy(search = typedSearch.trim())
+        if (savedQuery.search != typedSearch.trim()) savedQuery = savedQuery.copy(search = typedSearch.trim(), offset = 0)
     }
 
     fun change(choices: List<Choice>, before: String, after: String, update: () -> Unit) {
@@ -148,7 +156,6 @@ private fun CharacterLibrary(state: AppState, navigator: Navigator, cache: Libra
         update()
     }
 
-    val isCompact = !currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val focusManager = LocalFocusManager.current
     val clearsFocusOnScroll = rememberClearsFocusOnScroll()
 
@@ -160,41 +167,30 @@ private fun CharacterLibrary(state: AppState, navigator: Navigator, cache: Libra
             .nestedScroll(clearsFocusOnScroll),
     ) {
         val shown = browse
-        val shelf = CardShelf(script, query.level, query.filter, typedSearch.trim())
+        val shelf = query.copy(search = typedSearch.trim()).shelf(script)
         // A previous grid can stay in place during a request, but its exam and score cannot.
         val current = shown?.takeIf { page ->
-            shelf == CardShelf(page.script, page.level, page.filter, page.search) && query.search == shelf.search
+            shelf == CardShelf(page.script, page.level, page.filter, page.search, page.savedOnly) &&
+                query.search == shelf.search && (!query.savedOnly || lastMembership == state.marks.savedVersion) &&
+                (query == InitialQuery || lastOffset == query.offset)
         }
-        CardsHeader(state, navigator, shelf, current?.tiles?.isNotEmpty() == true, typedSearch, openCollections) { typedSearch = it }
-
-        val levels = shown?.levels.orEmpty()
-        val chooseScript: (String) -> Unit = { chosen -> change(LibraryScripts, script, chosen) { state.libraryScript = chosen } }
-        val chooseLevel: (String) -> Unit = { level -> change(levels, query.level.toString(), level) { query = query.copy(level = level.toInt()) } }
-        val chooseFilter: (String) -> Unit = { filter -> change(shown?.filters.orEmpty(), query.filter, filter) { query = query.copy(filter = filter) } }
-
-        if (isCompact) {
-            // Allow the compact menus to wrap at larger text sizes.
-            FlowRow(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                LibraryScriptPicker(script, isCompact, chooseScript)
-                if (script == "kanji" && levels.isNotEmpty()) ChoiceMenu(levels, query.level.toString(), "Level", chooseLevel)
-                shown?.let { if (it.filters.isNotEmpty()) ChoiceMenu(it.filters, query.filter, "Show", chooseFilter) }
-            }
-        } else {
-            // Wide: the choices as segments in centred rows that wrap, as on the Mac and iPad.
-            FlowRow(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                LibraryScriptPicker(script, isCompact, chooseScript)
-                if (script == "kanji" && levels.isNotEmpty()) SegmentedChoice(levels, query.level.toString(), onChoose = chooseLevel)
-                shown?.let { if (it.filters.isNotEmpty()) SegmentedChoice(it.filters, query.filter, onChoose = chooseFilter) }
-            }
-        }
+        CardsHeader(state, navigator, shelf, (current?.matchedCount ?: 0) > 0, typedSearch) { typedSearch = it }
+        CardFiltersBar(
+            state.libraryScripts, script, query, shown,
+            chooseScript = { chosen ->
+                change(state.libraryScripts, script, chosen) {
+                    savedQuery = query.forScript(chosen).copy(offset = 0)
+                    state.libraryScript = chosen
+                }
+            },
+            chooseLevel = { level ->
+                change(shown?.levels.orEmpty(), query.level.toString(), level) { savedQuery = query.copy(level = level.toInt(), offset = 0) }
+            },
+            chooseFilter = { filter ->
+                change(shown?.filters.orEmpty(), query.filter, filter) { savedQuery = query.copy(filter = filter, offset = 0) }
+            },
+            toggleSaved = { savedQuery = savedQuery.copy(savedOnly = !savedQuery.savedOnly, offset = 0) },
+        )
 
         Column(
             Modifier.fillMaxWidth().heightIn(min = 22.dp).padding(horizontal = 12.dp),
@@ -205,7 +201,14 @@ private fun CharacterLibrary(state: AppState, navigator: Navigator, cache: Libra
                 if (current.lastExamText.isNotEmpty()) MutedText(current.lastExamText)
             }
         }
-        val shownBrowse = browse ?: return@Column
+        if (browse == null) {
+            AwaitFirstContent()
+            Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                androidx.compose.material3.CircularProgressIndicator(color = Akarui.colors.accent)
+            }
+            return@Column
+        }
+        val shownBrowse = browse
         val usesAnimations = Akarui.appearance.usesAnimations
         val groupKey = Triple(shownBrowse.script, shownBrowse.level, shownBrowse.filter)
 
@@ -216,7 +219,13 @@ private fun CharacterLibrary(state: AppState, navigator: Navigator, cache: Libra
             label = "cards $groupKey",
         ) { shown ->
             val rows = shown.kanaRows
-            if (rows == null) {
+            if (shown.matchedCount == 0) {
+                CenteredMessage(shown.emptyText.ifBlank { "No matching cards." })
+            } else if (shown.script == "words") {
+                WordCatalog(state, shown, lastOffset, open = navigator::openWord) { offset ->
+                    if (current === shown) savedQuery = query.copy(offset = offset)
+                }
+            } else if (rows == null) {
                 TileGrid(state, shown.tiles, onOpen = navigator::openCharacter)
             } else {
                 KanaChart(state, rows, shown.tiles, onOpen = navigator::openCharacter)
@@ -227,7 +236,10 @@ private fun CharacterLibrary(state: AppState, navigator: Navigator, cache: Libra
 
 /** Decoding a large result must not block a slide between Cards and Lessons. */
 private suspend fun loadCards(state: AppState, script: String, query: CardQuery): BrowseState = withContext(Dispatchers.Default) {
-    val request = arguments("script" to script, "level" to query.level, "filter" to query.filter, "search" to query.search)
+    val request = arguments(
+        "script" to script, "level" to query.level, "filter" to query.filter, "search" to query.search,
+        "savedOnly" to query.savedOnly, "offset" to query.offset, "limit" to WordPageSize,
+    )
     state.engine.send("browse", request, BrowseState.serializer())
 }
 
@@ -236,6 +248,7 @@ private suspend fun loadCards(state: AppState, script: String, query: CardQuery)
 private fun CountLine(browse: BrowseState, modifier: Modifier = Modifier) {
     if (browse.learnedCount != null && browse.totalCount != null) {
         LearnedCountLine(browse.learnedCount, browse.totalCount, modifier)
+        if (browse.matchedCount != browse.totalCount) MutedText(browse.countText, fontSize = 13.sp)
     } else {
         MutedText(browse.countText, modifier, fontSize = 13.sp)
     }

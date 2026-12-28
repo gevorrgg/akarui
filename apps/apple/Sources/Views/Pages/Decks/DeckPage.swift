@@ -8,6 +8,7 @@ struct DeckPage: View {
     @Environment(\.akarui) private var akarui
     let id: String
     let openCharacter: (String) -> Void
+    let openWord: (String) -> Void
     let whenChanged: () -> Void
     let whenDeleted: () -> Void
     @State private var deck: DeckDetail?
@@ -32,10 +33,9 @@ struct DeckPage: View {
                 }
             }
         }
-        .task(id: "\(id)|\(state.progressVersion)") {
+        .task(id: "\(id)|\(state.progressVersion)|\(state.wordLessonsVersion)|\(state.marks.revision)") {
             await loadDeck()
         }
-        .characterPeekHost()
         .sheet(isPresented: $isEditing) {
             if let deck {
                 DeckEditor(title: "Edit Lesson", deck: DeckEditor.Fields(of: deck)) { fields in
@@ -46,7 +46,7 @@ struct DeckPage: View {
         .confirmationDialog("Delete “\(deck?.name ?? "")”?", isPresented: $isConfirmingDelete) {
             Button("Delete", role: .destructive) { Task { await deleteDeck() } }
         } message: {
-            Text("The characters and your progress with them stay.")
+            Text("The cards and your progress with them stay.")
         }
     }
 
@@ -58,8 +58,10 @@ struct DeckPage: View {
                     Task { await changeStudyList(add: add) }
                 }
 
-                if deck.kanji.isEmpty {
+                if deck.count == 0 {
                     EmptyDeckMessage(script: deck.editor.label)
+                } else if deck.script == "words" {
+                    LessonVocabulary(deck: deck, open: openWord)
                 } else {
                     DeckKanjiGrid(kanji: deck.kanji, kanaRowLengths: deck.kanaRowLengths,
                                   open: openCharacter, remove: characterRemoval(in: deck))
@@ -67,8 +69,9 @@ struct DeckPage: View {
                     LessonWords(words: deck.words)
                 }
             }
+            .frame(maxWidth: deck.script == "words" ? 710 : .infinity, alignment: .leading)
             .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -86,7 +89,7 @@ struct DeckPage: View {
         let loaded = await state.attempt("Opening the lesson") {
             try await state.engine.send("deck", ["id": .string(id)], as: DeckDetail.self)
         }
-        if let loaded {
+        if let loaded, !Task.isCancelled {
             deck = loaded
         }
     }
@@ -171,19 +174,19 @@ private struct DeckActions: View {
     var body: some View {
         WrappingRow(spacing: 12, lineSpacing: 8) {
             Button {
-                navigator.startSession(onlySymbols: deck.kanji.map(\.symbol))
+                practise(difficultOnly: false)
             } label: {
                 Label(deck.actionLabel, systemImage: "play.fill")
             }
             .prominentAction()
-            .help("Practise only the characters of this lesson")
+            .help("Practise only this lesson")
 
             if !deck.difficultSymbols.isEmpty {
-                Button("Practise Difficult Characters") {
-                    navigator.startSession(onlySymbols: deck.difficultSymbols)
+                Button(deck.script == "words" ? "Practise Difficult Words" : "Practise Difficult Characters") {
+                    practise(difficultOnly: true)
                 }
             }
-            if !deck.isKana {
+            if deck.script == "kanji" {
                 studyListButton
             }
 
@@ -194,7 +197,15 @@ private struct DeckActions: View {
             }
         }
         .controlSize(.large)
-        .disabled(deck.kanji.isEmpty)
+        .disabled(deck.count == 0)
+    }
+
+    private func practise(difficultOnly: Bool) {
+        if deck.script == "words" {
+            navigator.startSession(focus: SessionFocus(wordDeckId: deck.id, difficultOnly: difficultOnly))
+        } else {
+            navigator.startSession(onlySymbols: difficultOnly ? deck.difficultSymbols : deck.kanji.map(\.symbol))
+        }
     }
 
     private var studyListButton: some View {
@@ -239,6 +250,42 @@ private struct EmptyDeckMessage: View {
             Label("No \(script) Yet", systemImage: "character.book.closed")
         } description: {
             Text("Add \(script.lowercased()) to this lesson with Edit Lesson.")
+        }
+    }
+}
+
+/// Follow the deck order and route by canonical IDs, even when a spelling is one kanji.
+private struct LessonVocabulary: View {
+    let deck: DeckDetail
+    let open: (String) -> Void
+
+    var body: some View {
+        LazyVStack(spacing: 8) {
+            ForEach(deck.words.indices, id: \.self) { index in
+                let word = deck.words[index]
+                if deck.wordIds.indices.contains(index) {
+                    let id = deck.wordIds[index]
+                    let preview = WordPeek(id: id, text: word.text, reading: word.reading, meaning: word.meaning)
+                    HStack {
+                        WordPeekButton(word: preview, open: { open(id) }) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: word.text).font(.title3)
+                                if !word.reading.isEmpty, word.reading != word.text {
+                                    Text(verbatim: word.reading).foregroundStyle(.secondary)
+                                }
+                                Text(verbatim: word.meaning)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("lesson.word." + word.text)
+                        if let mark = word.mark { CardMarkButtons(mark: mark, spacing: 8) }
+                    }
+                    Divider()
+                }
+            }
         }
     }
 }

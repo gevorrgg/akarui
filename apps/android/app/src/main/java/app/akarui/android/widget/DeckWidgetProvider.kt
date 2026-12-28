@@ -22,6 +22,7 @@ class DeckWidgetProvider : AppWidgetProvider() {
         val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS) ?: intArrayOf()
         val operation: suspend () -> Unit = when (intent.action) {
+            AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED -> suspend { widgets.update(widgetId) }
             AppWidgetManager.ACTION_APPWIDGET_UPDATE -> { -> ids.forEach { widgets.update(it) } }
             AppWidgetManager.ACTION_APPWIDGET_DELETED -> { -> widgets.remove(widgetId) }
             AppWidgetManager.ACTION_APPWIDGET_RESTORED -> {

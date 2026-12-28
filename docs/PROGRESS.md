@@ -3,6 +3,51 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Akarui 3.5.0 — My Path and words alongside the three scripts (28 December 2026)
+
+Lessons opens on **My Path**, ahead of Kanji, Hiragana, Katakana and Words.
+Its eight collapsible stages are Hiragana, Katakana, JLPT N5 through N1 and
+Advanced. Static topic headings group nearby lessons without changing character
+order or adding a filter. Stage totals count signs only. Marking a partially
+studied alphabet known fills in missing progress without erasing actual practice.
+See the [stage and vocabulary checks](checks/stages/README.md) and
+[navigation checks](checks/navigation/README.md).
+
+A single ring in the leading toolbar counts completed built-in lessons across
+all five views. The local bar below the selector stays separate. Word lessons
+use the same row as character lessons with one intact spelling and dictionary
+glosses. Hold a lesson for multiple word–translation pairs; release to dismiss.
+The ring is derived from the existing achievements, not from a second progress file.
+
+Apple tabs use system template tint during a drag. The editor opens with Learn's four
+tiles and uses a native dropdown on the pressed tile. Keyboard focus follows the same
+outline as the tile, including after a replacement. Only Done commits the draft.
+A held word, character or lesson previews in place. Release immediately starts a
+non-interactive fade of the card, its shadow and backdrop; reduced motion skips it. Card Deck places the arrows halfway
+up each side and separates on and kun readings for kanji.
+
+Cards retains four categories. The books toggle narrows the current Cards
+query to Saved instead of opening Collections. Hold a word for an in-place preview,
+tap it for details or use the two spaced mark buttons independently. The word
+catalogue pages through 11,036 offline entries; spelling coverage is a course and
+statistics measure, not a filter. Learn, Lessons and Cards come first on every shell.
+
+Smart sessions interleave vocabulary with new rows and reviews. Complete word
+lessons follow their final spelling prerequisites. Learn can offer a smaller
+group sooner: the current path row opens just those words, while Words still
+opens the full lesson. The [stage regressions](../tests/unit/courseStages.test.ts)
+cover placement, scoped practice, restart and sync. A single-kanji dictionary word
+remains available for reading practice without a second automatic character lesson.
+The 1,156 shared lessons under 118 topic headings and ordered custom lessons use
+the same dictionary entries, independent skill memories and marks. Word
+exams use the complete filter and leave FSRS untouched. A manual difficulty flag
+can retire after spaced, stable practice; a bookmark never does. Historic kana
+practice remains in backups without granting knowledge of a replacement kanji.
+
+See [vocabulary](WORDS.md), the [implementation checklist](WORDS-CHECKLIST.md)
+and [before/after checks](checks/words/README.md) for the migration, measurements,
+observed trade-offs, native screenshots and platform limitations.
+
 ## Akarui 3.4.0 — flags and bookmarks in practice (27 December 2026)
 
 The session header, character and word details, and matching Reading entries now have two

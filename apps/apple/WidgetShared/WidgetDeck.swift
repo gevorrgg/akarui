@@ -20,6 +20,8 @@ struct WidgetCatalogue: Decodable, Sendable {
     struct Answer: Codable, Equatable, Sendable {
         let reading: String
         let meaning: String
+        var on: [String]? = nil
+        var kun: [String]? = nil
     }
 
     let version: Int
@@ -54,6 +56,8 @@ struct WidgetDeckDisplay: Sendable {
     let revealed: Bool
     let nextRefresh: Date?
     let message: String?
+    var on: [String] = []
+    var kun: [String] = []
 
     static func unavailable(_ message: String, name: String = "Akarui", retryAt: Date? = nil) -> Self {
         Self(name: name, symbol: nil, reading: "", meaning: "", index: 0, count: 0,
@@ -147,7 +151,9 @@ struct WidgetBookmark: Codable, Equatable, Sendable {
         return WidgetDeckDisplay(
             name: source.name, symbol: selected,
             reading: revealed ? answer.reading : "", meaning: revealed ? answer.meaning : "",
-            index: index, count: symbols.count, revealed: revealed, nextRefresh: nextRefresh, message: nil
+            index: index, count: symbols.count, revealed: revealed, nextRefresh: nextRefresh, message: nil,
+            on: revealed && source.words != true ? answer.on ?? [] : [],
+            kun: revealed && source.words != true ? answer.kun ?? [] : []
         )
     }
 }

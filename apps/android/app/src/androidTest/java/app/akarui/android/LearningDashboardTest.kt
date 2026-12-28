@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -66,10 +69,17 @@ class LearningDashboardTest {
         assertEquals(bounds.first().left, bounds[2].left)
         assertTrue(bounds[2].top > bounds.first().bottom)
         tap("Edit")
-        waitFor(hasContentDescription("Reorder Characters"))
+        waitFor(hasTestTag("Replace characters"))
+        compose.onNodeWithText("Restore Defaults").assertIsNotEnabled()
+        val editor = initial.map { compose.onNodeWithTag("Replace " + it.lowercase()).getBoundsInRoot() }
+        assertEquals(editor[0].top, editor[1].top)
+        assertEquals(editor[0].left, editor[2].left)
+        assertEquals(editor[2].top, editor[3].top)
         screenshot("pins", hasText("Edit Quick Practice"))
         tap(hasTestTag("Replace words"))
-        waitFor(hasText("Replace Words"))
+        waitFor(hasTestTag("Choose words"))
+        compose.onNodeWithTag("Choose words").assertIsSelected()
+        assertFalse(exists(hasTestTag("Choose characters")))
         assertFalse(exists(hasTestTag("Choose handwriting")))
         tap(hasTestTag("Choose difficult-characters"))
         tap("Done")
@@ -134,16 +144,93 @@ class LearningDashboardTest {
     fun dragChangesPinOrderWithoutChangingLikes() {
         val originalExercises = runBlocking { state.engine.send("exercises") }
         tap("Edit")
-        val handle = hasContentDescription("Reorder Words")
+        val handle = hasTestTag("Replace words")
         waitFor(handle)
         compose.onNode(handle).performTouchInput {
-            swipe(center, Offset(center.x, center.y + height * 1.2f), 450L)
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100L)
+            moveTo(Offset(center.x - width * 1.05f, center.y + height * 1.1f), 100L)
+            up()
         }
         tap("Done")
         waitForEditorToClose()
         val pinned = reopenedHome().quickPractice.map { it.id }
         assertEquals(listOf("characters", "handwriting", "words", "listening"), pinned)
         assertEquals(originalExercises, runBlocking { state.engine.send("exercises") })
+    }
+
+    @Test
+    fun accessibilityMoveCanReachEitherDiagonalAndRestoreOnlyChangesTheDraft() {
+        val original = reopenedHome().quickPractice.map { it.id }
+        tap("Edit")
+        val tile = compose.onNodeWithTag("Replace characters")
+        waitFor(hasTestTag("Practice editor grid"))
+        val actions = tile.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(3, actions.size)
+        compose.runOnIdle { assertTrue(actions.single { it.label == "Move to position 4" }.action()) }
+        compose.waitForIdle()
+        tile.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Position 4 of 4"))
+        compose.onNodeWithTag("Choose characters").assertDoesNotExist()
+        assertEquals(original, runBlocking { state.home().quickPractice.map { it.id } })
+        tap("Restore Defaults")
+        tile.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Position 1 of 4"))
+        compose.onNodeWithText("Restore Defaults").assertIsNotEnabled()
+        // Switch the real sheet window out of touch mode before requesting keyboard focus.
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB)
+        tile.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+        tile.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.DirectionDown) } }
+        tile.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Position 3 of 4"))
+        tap("Cancel")
+        waitForEditorToClose()
+        assertEquals(original, runBlocking { state.home().quickPractice.map { it.id } })
+    }
+
+    @Test
+    fun everyReplacementMenuContainsOnlyAvailableNamesAndOneCurrentChoice() {
+        val library = runBlocking { state.home() }.quickPracticeLibrary
+        tap("Edit")
+        val menu = hasTestTag("Replacement choices")
+        for (pin in library.pinned) {
+            tap(hasTestTag("Replace " + pin.id))
+            waitFor(menu)
+            val expected = library.choices.filter { choice ->
+                choice.id == pin.id || (choice.available && library.pinned.none { it.id == choice.id })
+            }
+            val rows = compose.onAllNodes(hasClickAction() and hasAnyAncestor(menu)).fetchSemanticsNodes()
+            assertEquals(expected.map { it.name }, rows.map { it.config[SemanticsProperties.Text].single().text })
+            assertEquals(1, rows.count { it.config[SemanticsProperties.Selected] })
+            compose.onNodeWithTag("Choose " + pin.id).assertIsSelected()
+            if (pin.id == "words") screenshot("pin-choices", menu)
+            compose.onNodeWithTag("Choose " + expected.last().id).performScrollTo().assertIsDisplayed()
+            tap(hasTestTag("Choose " + pin.id))
+            compose.waitUntil(5_000) { !exists(menu) }
+        }
+        compose.onNodeWithText("Restore Defaults").assertIsNotEnabled()
+        tap(hasTestTag("Replace " + library.pinned.last().id))
+        tap(hasTestTag("Choose saved-characters"))
+        compose.waitUntil(5_000) { !exists(menu) }
+        val replacement = compose.onNodeWithTag("Replace saved-characters")
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB)
+        replacement.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+        screenshot("pin-focus", hasTestTag("Practice editor grid"))
+        tap("Cancel")
+        waitForEditorToClose()
+    }
+
+    @Test
+    fun cancellingTheMenuPreservesTheGridAndBackCancelsTheDraft() {
+        val original = reopenedHome().quickPractice.map { it.id }
+        tap("Edit")
+        tap(hasTestTag("Replace characters"))
+        tap(hasTestTag("Choose saved-words"))
+        tap(hasTestTag("Replace words"))
+        waitFor(hasTestTag("Choose words"))
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        waitFor(hasTestTag("Replace saved-words"))
+        compose.onNodeWithTag("Choose words").assertDoesNotExist()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        waitForEditorToClose()
+        assertEquals(original, reopenedHome().quickPractice.map { it.id })
     }
 
     @Test
@@ -235,6 +322,23 @@ class LearningDashboardTest {
         assertFalse(exists(hasText("New hiragana")))
         screenshot("word")
         tap("Got it")
+        waitFor(hasTestTag("Introduction check"))
+        tap("I don't know")
+        tap("Continue")
+        // A missed ungraded check brings the same card back, without counting a review.
+        waitFor(hasText("New word"))
+        for (step in 1..48) {
+            val card = hasText("Got it")
+            val check = hasTestTag("Introduction check")
+            val practice = hasTestTag("Practice question")
+            waitFor(card or check or practice)
+            if (exists(practice)) break
+            if (exists(card)) tap("Got it") else {
+                tap("I don't know")
+                tap("Continue")
+            }
+        }
+        waitFor(hasTestTag("Practice question"))
         tap("I don't know")
         tap("Continue")
         tap(hasContentDescription("End the session"))

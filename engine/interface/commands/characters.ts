@@ -8,6 +8,7 @@ import type { CommandTable, EngineContext } from '../EngineContext.ts';
 import { presentCharacterDetail } from '../presentation.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readCardFilter, readLevel, readOptionalText, readScript, readString } from '../requests.ts';
+import { browseWords } from './wordBrowser.ts';
 import { describeKanaRows } from './kanaLessons.ts';
 
 const CARD_FILTERS = [
@@ -114,11 +115,15 @@ function toggleInMyList(context: EngineContext, request: EngineRequest): unknown
 export function browse(context: EngineContext, request: EngineRequest) {
   const learner = context.requireLearner();
   const search = readOptionalText(request, 'search').trim();
+  if (request.script === 'words') return browseWords(context, request, CARD_FILTERS);
+  const savedOnly = request.savedOnly === true;
   const filter = readCardFilter(request);
   const script = readScript(request.script, learner.settings.study.script);
   const level = readLevel(request.level, learner.settings.study.levels[0] ?? DEFAULT_LEVEL);
 
-  const symbols = listBrowsedSymbols(context, search, script, level);
+  const found = listBrowsedSymbols(context, search, script, level);
+  const symbols = savedOnly ? found.filter(symbol => learner.isSaved('character:' + symbol)
+    && (script === 'kanji' ? context.library.getLevel(symbol) === level : context.library.find(symbol)?.script === script)) : found;
   const tiles = [];
   let learnedCount = 0;
 
@@ -143,13 +148,14 @@ export function browse(context: EngineContext, request: EngineRequest) {
     return { value, label };
   });
 
-  const examKey = JSON.stringify([script, script === 'kanji' ? level : null, filter, search.toLowerCase()]);
+  const examKey = JSON.stringify([script, script === 'kanji' ? level : null, filter, search.toLowerCase(), ...savedOnly ? [true] : []]);
   const last = learner.exams.find(exam => exam.key === examKey);
   const lastExamText = last ? 'Last exam: ' + Math.round(100 * last.rightCount / last.questionCount) + '%' : '';
 
   return {
     examKey,
-    lastExamText,
+    lastExamText, savedOnly, matchedCount: tiles.length,
+    emptyText: tiles.length ? '' : savedOnly ? 'No saved characters match. Bookmark a character to find it here.' : 'No matching characters.',
     script,
     level,
     filter,

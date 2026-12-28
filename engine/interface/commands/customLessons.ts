@@ -5,6 +5,7 @@ import type { CustomDeck } from '../../core/learnerData.ts';
 import type { EngineContext } from '../EngineContext.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { ALL_SCRIPTS, readString } from '../requests.ts';
+import { dictionaryText } from './wordBrowser.ts';
 import { capitalize } from '../wording.ts';
 import type { Deck } from './decks.ts';
 
@@ -46,6 +47,7 @@ function listSymbols(context: EngineContext, script: Script, text: string): stri
 }
 
 export function customLesson(context: EngineContext, deck: CustomDeck): Deck {
+  if (deck.script === 'words') throw new EngineFailure('invalid-request', 'Use a word lesson for vocabulary.');
   const script = deck.script ?? 'kanji';
   const symbols = listSymbols(context, script, deck.symbols);
   const isKana = script !== 'kanji';
@@ -86,7 +88,7 @@ function readDeckText(request: EngineRequest, name: 'name' | 'description'): str
   return text;
 }
 
-function nextId(context: EngineContext, script: Script): string {
+function nextId(context: EngineContext, script: Script | 'words'): string {
   const takenIds = new Set(context.requireLearner().decks.map(deck => deck.id));
   // Simultaneous edits on two devices must not collapse different alphabets into one lesson.
   const prefix = `deck-${script === 'kanji' ? '' : script + '-'}${context.now.toString(36)}`;
@@ -102,15 +104,23 @@ function nextId(context: EngineContext, script: Script): string {
 /** Older clients create kanji lessons without sending a script. An edit cannot switch the alphabet. */
 export function saveCustomLesson(context: EngineContext, request: EngineRequest): string {
   const existing = request.command === 'deck.save' ? findCustomDeck(context, readString(request, 'id')) : undefined;
-  const script = request.script === undefined ? existing?.script ?? 'kanji' : readString(request, 'script') as Script;
+  const script = request.script === undefined ? existing?.script ?? 'kanji' : readString(request, 'script') as Script | 'words';
 
-  if (!ALL_SCRIPTS.includes(script) || (existing && script !== (existing.script ?? 'kanji'))) {
+  if ((script !== 'words' && !ALL_SCRIPTS.includes(script)) || (existing && script !== (existing.script ?? 'kanji'))) {
     throw new EngineFailure('invalid-request', 'Choose one script when creating a lesson and keep it when editing.');
   }
 
   const id = existing?.id ?? nextId(context, script);
   const name = existing && request.name === undefined ? existing.name : readDeckText(request, 'name');
   const description = request.description === undefined ? existing?.description ?? '' : readDeckText(request, 'description');
+  if (script === 'words') {
+    const words = request.wordIds === undefined ? existing?.wordIds : request.wordIds;
+    if (!Array.isArray(words) || !words.length || !words.every(id => typeof id === 'string' && dictionaryText(context, id))) {
+      throw new EngineFailure('invalid-request', 'Choose at least one dictionary word.');
+    }
+    context.requireLearner().saveDeck({ id, script, name, description, wordIds: [...new Set<string>(words)], symbols: '' }, context.now);
+    return id;
+  }
   const symbols = request.symbols === undefined ? existing?.symbols ?? '' : listSymbols(context, script, readString(request, 'symbols')).join('');
   context.requireLearner().saveDeck({ id, script, name, description, symbols }, context.now);
 

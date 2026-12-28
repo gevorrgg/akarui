@@ -33,12 +33,14 @@ struct MarkedTarget: Decodable, Hashable, Identifiable, Sendable {
 
 /// A page of the learner's dictionary, filtered and ordered by the engine.
 struct CardCollection: Decodable, Sendable {
-    struct Entry: Decodable, Identifiable, Sendable {
+    struct Entry: Codable, Hashable, Identifiable, Sendable {
         let text: String
         let reading: String
         let meaning: String
         let mark: CardMark
         let missText: String
+        var strength: Double? = nil
+        var isIntroduced: Bool? = nil
         var id: String { mark.id }
     }
 

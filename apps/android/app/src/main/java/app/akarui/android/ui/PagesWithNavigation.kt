@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Checklist
@@ -42,6 +43,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.sp
 import androidx.window.core.layout.WindowSizeClass
 import app.akarui.android.AppState
 import app.akarui.android.R
@@ -71,30 +73,27 @@ internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: 
     val colors = Akarui.colors
     val window = currentWindowAdaptiveInfoV2()
     val layout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(window)
-    val isPhoneWidth = !window.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    // Even a wide, short window can use a bottom bar rather than a sidebar.
-    val pageOrder = if (layout == NavigationSuiteType.NavigationBar) Page.entries else Page.sidebarPages
-    val pagesInTheBar = if (isPhoneWidth) Page.compactPages else pageOrder
+    // Landscape phones may have a wide window and still use the compact bottom bar.
+    val compactBar = layout == NavigationSuiteType.NavigationBar ||
+        !window.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val pagesInTheBar = if (compactBar) Page.compactPages else Page.sidebarPages
     // On a phone Reading and Exercises are opened from Learn, which stays chosen in the bar.
     val chosenInTheBar = if (page in pagesInTheBar) page else Page.Learn
     val itemColors = navigationItemColors()
     val suiteState = rememberNavigationSuiteScaffoldState()
-    val hidesBarOnScroll = rememberHidesBarOnScroll(suiteState, isPhoneWidth, rememberCoroutineScope())
+    val hidesBarOnScroll = rememberHidesBarOnScroll(suiteState, compactBar, rememberCoroutineScope())
     val library = rememberLibraryCache(state)
     val tabStates = rememberSaveableStateHolder()
 
-    // A fresh tab selection opens its root. System Back instead restores the page we left,
-    // including lesson details, library filters, open search and scroll position.
+    // Tab selection and system Back restore the same named destinations, including library filters.
     fun openTab(destination: Screen.OnPage) {
-        if (destination.page != page) {
-            tabStates.removeState(destination.page.name)
-            if (destination.page == Page.Cards) library.cardFilters.reset()
-        }
+        if (destination.page == page) return
+        if (destination.opensSettings || destination.opensStudyDays) tabStates.removeState(destination.page.name)
         navigate(destination)
     }
 
     // A page changed, or the window widened: the bar is shown again.
-    LaunchedEffect(page, isPhoneWidth) { suiteState.show() }
+    LaunchedEffect(page, compactBar) { suiteState.show() }
 
     NavigationSuiteScaffold(
         state = suiteState,
@@ -104,7 +103,12 @@ internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: 
                     selected = candidate == chosenInTheBar,
                     onClick = { openTab(screen.visit(candidate)) },
                     icon = { PageIcon(candidate) },
-                    label = { Text(candidate.title) },
+                    label = {
+                        // Keep whole destination names on one line at large accessibility scales.
+                        Text(candidate.title, maxLines = 1, autoSize = TextAutoSize.StepBased(
+                            minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = 0.5.sp,
+                        ))
+                    },
                     colors = itemColors,
                 )
             }
@@ -122,7 +126,7 @@ internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: 
 
         AnimatedContent(
             targetState = page,
-            transitionSpec = { slideBetween(Screen.OnPage(initialState), Screen.OnPage(targetState), usesAnimations, pageOrder) },
+            transitionSpec = { slideBetween(Screen.OnPage(initialState), Screen.OnPage(targetState), usesAnimations) },
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (page == Page.Learn) Modifier else Modifier.nestedScroll(hidesBarOnScroll))
@@ -130,7 +134,7 @@ internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: 
             label = "page",
         ) { shownPage ->
             tabStates.SaveableStateProvider(shownPage.name) {
-                PageContent(state, navigator, shownPage, isPhoneWidth, library, screen, ::openTab)
+                PageContent(state, navigator, shownPage, compactBar, library, screen, ::openTab)
             }
         }
     }
@@ -142,7 +146,7 @@ private fun PageContent(
     state: AppState,
     navigator: Navigator,
     page: Page,
-    isPhoneWidth: Boolean,
+    compactBar: Boolean,
     library: LibraryCache,
     screen: Screen.OnPage,
     navigate: (Screen.OnPage) -> Unit,
@@ -150,22 +154,22 @@ private fun PageContent(
     val backToLearn = { navigate(screen.visit(Page.Learn)) }
 
     when (page) {
-        Page.Learn -> LearnScreen(state, navigator, openStudyDays = { navigate(screen.visit(Page.Progress, opensStudyDays = true)) }) {
-            if (isPhoneWidth) {
-                IconButton(onClick = { navigate(screen.visit(Page.Reading)) }) {
-                    Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = "Reading", tint = Akarui.colors.accent)
-                }
+        Page.Learn -> LearnScreen(state, navigator, library.home, openStudyDays = { navigate(screen.visit(Page.Progress, opensStudyDays = true)) }) {
+            if (compactBar) {
                 IconButton(onClick = { navigate(screen.visit(Page.Exercises)) }) {
                     Icon(Icons.Outlined.Checklist, contentDescription = "Exercises", tint = Akarui.colors.accent)
+                }
+                IconButton(onClick = { navigate(screen.visit(Page.Reading)) }) {
+                    Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = "Reading", tint = Akarui.colors.accent)
                 }
             }
         }
         Page.Cards -> CardsScreen(state, navigator, library)
         Page.Decks -> DecksScreen(state, navigator, library)
         // On a phone these are opened from Learn, and their title line has the way back to it.
-        Page.Reading -> OpenedFromLearn(isPhoneWidth, backToLearn) { ReadingScreen(state, navigator) }
-        Page.Exercises -> OpenedFromLearn(isPhoneWidth, backToLearn) { ExercisesScreen(state, navigator, screen.opensSettings) }
-        Page.Progress -> Titled("Progress") { ProgressScreen(state, navigator, screen.opensStudyDays) }
+        Page.Reading -> OpenedFromLearn(compactBar, backToLearn) { ReadingScreen(state, navigator, library) }
+        Page.Exercises -> OpenedFromLearn(compactBar, backToLearn) { ExercisesScreen(state, navigator, library.exercises, screen.opensSettings) }
+        Page.Progress -> Titled("Progress") { ProgressScreen(state, navigator, library.statistics, screen.opensStudyDays) }
         Page.Settings -> Titled("Settings") { SettingsScreen(state) }
     }
 }
@@ -175,11 +179,11 @@ private fun PageContent(
  * the cards and decks get the whole screen. Only the learner's own scrolling counts, not flings.
  */
 @Composable
-private fun rememberHidesBarOnScroll(suiteState: NavigationSuiteScaffoldState, isPhoneWidth: Boolean, scope: CoroutineScope): NestedScrollConnection =
-    remember(isPhoneWidth) {
+private fun rememberHidesBarOnScroll(suiteState: NavigationSuiteScaffoldState, compactBar: Boolean, scope: CoroutineScope): NestedScrollConnection =
+    remember(compactBar) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!isPhoneWidth || source != NestedScrollSource.UserInput) {
+                if (!compactBar || source != NestedScrollSource.UserInput) {
                     return Offset.Zero
                 }
 
@@ -224,8 +228,8 @@ private fun navigationItemColors(): NavigationSuiteItemColors {
 
 /** A page opened from Learn on a phone: its title line shows the way back to Learn. Elsewhere, the page. */
 @Composable
-private fun OpenedFromLearn(isPhoneWidth: Boolean, back: () -> Unit, content: @Composable () -> Unit) {
-    if (!isPhoneWidth) {
+private fun OpenedFromLearn(compactBar: Boolean, back: () -> Unit, content: @Composable () -> Unit) {
+    if (!compactBar) {
         content()
         return
     }

@@ -31,11 +31,15 @@ public sealed class AppState : IDisposable
     /// <summary>The reading library and history, opened the first time Reading is shown.</summary>
     public Akarui.Shared.Reading.ReadingState Reading { get; } = new(Path.Combine(DataFolder, "reading-history.sqlite"));
     public Settings Settings { get; private set; } = null!;
-    /// <summary>Cards and Lessons share this selection until the learner changes what to study.</summary>
+    /// <summary>The category shown in Cards, independent of the Lessons browser.</summary>
     public string LibraryScript { get; set; } = "kanji";
 
     /// <summary>Return from a test to the exact Cards selection, including an active search.</summary>
     public ExamCategory? LastCardSelection { get; set; }
+    public int LastCardOffset { get; set; }
+
+    /// <summary>Keep a separate tab and scroll position when the Lessons view is recreated.</summary>
+    public LessonNavigation Lessons { get; } = new();
 
     /// <summary>Learn's gear opens the same settings as the Exercises page, with Back to Exercises.</summary>
     public bool OpensExerciseSettings { get; set; }

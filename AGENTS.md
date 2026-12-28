@@ -5,6 +5,10 @@ inside every native app: SwiftUI for iPhone, iPad and Mac (`apps/apple`), Jetpac
 (`apps/android`), GTK for Linux and WinUI for Windows (`apps/dotnet`). How the pieces fit is in
 `docs/ARCHITECTURE.md`; how to build each app is in `docs/BUILDING.md`.
 
+## PEEK MODAL
+
+**A PEEK MODAL OPENS ON LONG PRESS AND CLOSES IMMEDIATELY ON RELEASE.**
+
 ## Where logic belongs
 - Learning logic (scheduling, exercises, judging, statistics, settings rules) lives once, in the engine.
   The apps only show what the engine returns and save the changes it reports.

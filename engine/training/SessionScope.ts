@@ -167,7 +167,10 @@ export class SessionScope {
     const skills = this.getPracticedSkills(character);
     const skipsDictation = character.script !== 'kanji' && !hasUniqueSound(character);
 
-    return skipsDictation && skills.includes('listening') ? Math.max(1, skills.length - 1) : skills.length;
+    // Vocabulary is assessed on its own word row. Without unique dictation (e.g. づ)
+    // requiring it as a third character skill can block the next alphabet forever.
+    return Math.max(1, skills.filter(skill => !(skipsDictation && skill === 'listening')
+      && !(this.options.characterTurn && character.script !== 'kanji' && skill === 'vocabulary')).length);
   }
 
   /** A chosen kana lesson can include disabled groups, but never starts two rows at once. */

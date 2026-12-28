@@ -17,7 +17,7 @@ class PracticeTest {
     @Test
     fun examUsesTheExactShelfAndRetakeDoesNotSendNewCriteria() {
         val shelf = CardShelf("hiragana", 5, "unseen", "kya")
-        val query = arguments("script" to "hiragana", "level" to 5, "filter" to "unseen", "search" to "kya")
+        val query = arguments("script" to "hiragana", "level" to 5, "filter" to "unseen", "search" to "kya", "savedOnly" to false)
         assertEquals(query, shelf.request())
         for (count in listOf(0, 1, 10, 20, 50, 124)) {
             val exam = SessionFocus(exam = shelf.exam("writing", count)).request(null).getValue("exam")

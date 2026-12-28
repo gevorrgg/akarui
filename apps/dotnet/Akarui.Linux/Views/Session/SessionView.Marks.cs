@@ -1,4 +1,5 @@
 using Akarui.Linux.Controls;
+using Akarui.Shared;
 using Akarui.Shared.Protocol;
 
 namespace Akarui.Linux.Views;
@@ -7,19 +8,23 @@ public sealed partial class SessionView
 {
     /// <summary>Keep the same controls during a single-target question and its feedback.
     /// A pending save may have been submitted after the feedback request.</summary>
-    private void ShowMark(MarkState? mark)
+    private void ShowMark(MarkState? mark, bool startsStep = false)
     {
-        if (mark is not null && currentMarkId == mark.Id)
+        if (mark is not null && currentMark is not null && currentMark.Displayed.Id == mark.Id)
         {
+            if (startsStep)
+            {
+                currentMark.ApplyReview(mark);
+            }
             return;
         }
 
-        currentMarkId = mark?.Id;
+        currentMark = mark is null ? null : new MarkEditor(App.Engine, mark);
         Ui.RemoveAllChildren(markHost);
         markHost.SetVisible(mark is not null);
-        if (mark is not null)
+        if (currentMark is not null)
         {
-            markHost.Append(MarkButtons.Create(mark, App, Navigator));
+            markHost.Append(MarkButtons.Create(currentMark, App, Navigator));
         }
     }
 

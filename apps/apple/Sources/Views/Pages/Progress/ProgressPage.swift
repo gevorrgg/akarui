@@ -10,18 +10,22 @@ struct ProgressPage: View {
     @State private var choices = StatisticsChoices()
     @State private var statistics: Loaded<StatisticsState> = .loading
 
+    init(initial: StatisticsState? = nil) {
+        if let initial { _statistics = State(initialValue: .ready(initial)) }
+    }
+
     var body: some View {
         LoadedView(loaded: statistics) { loadedStatistics in
             StatisticsContent(statistics: loadedStatistics, choices: $choices)
         }
-        .task(id: "\(state.progressVersion)|\(choices.reloadKey)") {
+        .task(id: "\(state.progressVersion)|\(state.marks.difficultyRevision)|\(choices.reloadKey)") {
             await loadStatistics()
         }
     }
 
     private func loadStatistics() async {
         let request = choices.engineRequest
-        let loaded = await Loaded.run { try await state.engine.send("statistics", request, as: StatisticsState.self) }
+        let loaded = await Loaded.run { try await state.engine.statistics(request) }
 
         // A failed reload keeps the statistics already shown.
         let alreadyShowsStatistics = statistics.value != nil

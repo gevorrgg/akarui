@@ -15,6 +15,7 @@ export interface IntroductionStep {
 
 export interface WordIntroductionStep {
   kind: 'word-introduction';
+  repeatsCheck?: boolean;
   word: Word;
 }
 

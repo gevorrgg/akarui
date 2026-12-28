@@ -1,0 +1,5 @@
+{"known":0,"home":{"cold":10.24,"median":1.14,"p95":2.1},"catalogue":{"cold":7.92,"median":6.61,"p95":7.11},"search":{"cold":19.09,"median":15.43,"p95":17.93},"detail":{"cold":0.45,"median":0.02,"p95":0.03},"lessons":null}
+{"known":50,"home":{"cold":1.11,"median":0.99,"p95":1.11},"catalogue":{"cold":7.09,"median":6.35,"p95":6.61},"search":{"cold":17.45,"median":15.81,"p95":16.74},"detail":{"cold":0.07,"median":0.01,"p95":0.02},"lessons":null}
+{"known":500,"home":{"cold":2,"median":1.64,"p95":7.33},"catalogue":{"cold":6.76,"median":6.3,"p95":6.48},"search":{"cold":16.97,"median":16.17,"p95":18.41},"detail":{"cold":0.07,"median":0.01,"p95":0.02},"lessons":null}
+{"known":2000,"home":{"cold":10.55,"median":3.7,"p95":4.44},"catalogue":{"cold":6.68,"median":6.39,"p95":6.58},"search":{"cold":16.23,"median":16.15,"p95":26.55},"detail":{"cold":0.07,"median":0.01,"p95":0.01},"lessons":null}
+{"known":5000,"home":{"cold":9.25,"median":7.96,"p95":8.87},"catalogue":{"cold":6.95,"median":6.41,"p95":6.73},"search":{"cold":17.47,"median":15.62,"p95":16.72},"detail":{"cold":0.08,"median":0.01,"p95":0.01},"lessons":null}

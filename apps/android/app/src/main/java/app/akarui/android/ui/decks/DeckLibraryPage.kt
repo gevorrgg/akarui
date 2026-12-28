@@ -1,12 +1,18 @@
 package app.akarui.android.ui.decks
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.animateBounds
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
+import app.akarui.android.ui.AwaitFirstContent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import app.akarui.android.protocol.LibraryProgress
+import app.akarui.android.ui.components.MutedText
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,19 +21,17 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.unit.Constraints
-import app.akarui.android.ui.components.LibraryScripts
-import app.akarui.android.ui.components.SegmentedTrack
+import app.akarui.android.ui.components.LibraryPicker
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,13 +45,9 @@ import androidx.compose.ui.unit.dp
 import app.akarui.android.AppState
 import app.akarui.android.protocol.Choice
 import app.akarui.android.protocol.DeckDetail
-import app.akarui.android.protocol.DeckLevel
 import app.akarui.android.protocol.DeckLibrary
 import app.akarui.android.protocol.arguments
-import app.akarui.android.ui.LibraryCache
-import app.akarui.android.ui.components.CenteredMessage
-import app.akarui.android.ui.components.ChoiceMenu
-import app.akarui.android.ui.components.LearnedCountLine
+import app.akarui.android.ui.LessonPages
 import app.akarui.android.ui.components.HeaderSearch
 import app.akarui.android.ui.components.PageHeader
 import app.akarui.android.ui.components.fadingTopEdge
@@ -55,74 +55,87 @@ import app.akarui.android.ui.components.rememberClearsFocusOnScroll
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * The deck library: the title with search and a New deck button, the level picker with how much of the
- * level is learned, and the decks of the chosen level, or the search results while searching.
- */
+/** The five libraries share one centred control. The course stage comes from Learn, not the open section. */
 @Composable
 internal fun DeckLibraryPage(
     state: AppState,
     decksVersion: Int,
     script: String,
-    cache: LibraryCache,
-    chosenKanaGroups: Map<String, Int>,
-    chooseKanaGroup: (Int) -> Unit,
+    chooseScript: (String) -> Unit,
+    cache: LessonPages,
     open: (String) -> Unit,
     created: (String) -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
-    val shown = rememberLessonLibrary(state, decksVersion, cache, query.trim())
+    var searches by rememberSaveable { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val query = searches[script].orEmpty()
+    val focus = LocalFocusManager.current
+    val shown = rememberLessonLibrary(state, decksVersion, cache, script, query.trim())
     val library = shown?.library
-    var isMakingNewDeck by rememberSaveable(script) { mutableStateOf(false) }
-    val preferences = remember { state.preferences }
-    var chosenKanjiLevel by rememberSaveable { mutableIntStateOf(preferences.decksLevel) }
-    val levels = library?.levels.orEmpty()
-    val isKana = library?.isKana == true
-    val chosenLevel = if (isKana) {
-        val chosen = chosenKanaGroups[shown.script]
-        val next = levels.firstOrNull { level -> level.decks.any { it.isNext } }
-        levels.firstOrNull { it.level == chosen }?.level ?: next?.level ?: levels.firstOrNull()?.level ?: chosenKanjiLevel
-    } else {
-        chosenKanjiLevel
-    }
-    var levelSlideMovesForward by remember { mutableStateOf(true) }
-    val isSearching = query.isNotBlank()
-
-    fun chooseLevel(level: Int) {
-        if (shown?.script != state.libraryScript || isSearching) return
-        val order = levels.map { it.level }
-        levelSlideMovesForward = order.indexOf(level) >= order.indexOf(chosenLevel)
-        if (isKana) {
-            chooseKanaGroup(level)
-        } else {
-            chosenKanjiLevel = level
-            preferences.decksLevel = level
-        }
+    val tabs = remember(state) { listOf(Choice(JsonPrimitive(MY_PATH), "My Path")) + state.libraryScripts }
+    var newLessonScript by rememberSaveable { mutableStateOf<String?>(null) }
+    fun switchShelf(selected: String) {
+        if (script == selected) return
+        focus.clearFocus()
+        chooseScript(selected)
     }
 
     ClosesSearchOnTapOrScroll {
-        PageHeader("Lessons", HeaderSearch(query, { query = it }, "Search lessons")) {
-            IconButton(onClick = { isMakingNewDeck = true }) {
-                Icon(Icons.Outlined.Add, contentDescription = "New lesson", tint = Akarui.colors.ink)
-            }
+        PageHeader(
+            "Lessons",
+            HeaderSearch(query, { searches = searches + (script to it) }, "Search lessons"),
+            leading = { available -> library?.overall?.let { CourseProgressButton(it, available) } },
+        ) {
+            NewLessonButton(script, state.libraryScripts) { newLessonScript = it }
         }
 
-        LibraryPickers(script, { state.libraryScript = it }, levels, chosenLevel, isSearching, isKana, choose = ::chooseLevel)
-
-        // The decks fade out under the level above them instead of being cut off.
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("Lesson pickers"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            LibraryPicker(tabs, script, "Script", ::switchShelf, Modifier.testTag("Lesson script"))
+            if (library?.script == script) library.progress?.let { ShelfProgress(it) }
+        }
         Box(Modifier.weight(1f).fadingTopEdge(12.dp)) {
-            if (shown == null) {
-                CenteredMessage("Getting ready…")
-            } else {
-                val level = levels.firstOrNull { it.level == chosenLevel } ?: levels.firstOrNull()
-                LessonList(state, shown, level, levelSlideMovesForward, open)
+            LessonList(state, script, shown) { id ->
+                if (shown?.script == script && shown.searchResults?.search.orEmpty() == query.trim()) open(id)
             }
         }
     }
 
-    // The outgoing library can stay visible briefly during a script change. Never edit in its script.
-    if (isMakingNewDeck && library != null && library.script == script) {
-        NewDeckSheet(state, library, dismiss = { isMakingNewDeck = false }, created = created)
+    newLessonScript?.let { category ->
+        // Never borrow labels from the previous library during a quick category change.
+        var source by remember(category) { mutableStateOf(cache.lessons[category]) }
+        LaunchedEffect(category, cache) {
+            if (source == null) {
+                source = state.attempt("Opening the lesson editor") { loadLessons(state, category) }
+                val loaded = source
+                if (loaded == null) newLessonScript = null else cache.lessons[category] = loaded
+            }
+        }
+        source?.let { NewDeckSheet(state, it, dismiss = { newLessonScript = null }, created = created) }
+    }
+}
+
+/** Only the mixed path needs a type picker. Its four choices are exactly the editable libraries. */
+@Composable
+private fun NewLessonButton(script: String, categories: List<Choice>, create: (String) -> Unit) {
+    var choosing by remember(script) { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { if (script == MY_PATH) choosing = true else create(script) }) {
+            Icon(Icons.Outlined.Add, contentDescription = "New lesson", tint = Akarui.colors.ink)
+        }
+        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+            for (category in categories) {
+                DropdownMenuItem(
+                    text = { Text(category.label) },
+                    modifier = Modifier.testTag("New lesson: ${category.valueText}"),
+                    onClick = {
+                        choosing = false
+                        create(category.valueText)
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -144,92 +157,48 @@ private fun ClosesSearchOnTapOrScroll(content: @Composable ColumnScope.() -> Uni
     )
 }
 
-/**
- * The script remains available during search. Only the level or kana group picker is disabled.
- */
-@OptIn(ExperimentalSharedTransitionApi::class)
+/** A tap or keyboard activation explains the denominator without adding a permanent second label. */
 @Composable
-private fun LibraryPickers(
-    script: String,
-    chooseScript: (String) -> Unit,
-    levels: List<DeckLevel>,
-    chosenLevel: Int,
-    isSearching: Boolean,
-    isKana: Boolean,
-    choose: (Int) -> Unit,
-) {
-    val choices = levels.map { Choice(JsonPrimitive(it.level), it.name.removePrefix("JLPT ")) }
-    val chooseByValue: (String) -> Unit = { value -> value.toIntOrNull()?.let(choose) }
-    val chosen = levels.firstOrNull { it.level == chosenLevel }
-    val usesMotion = Akarui.appearance.usesAnimations
-    val gap = 12.dp
+private fun ShelfProgress(progress: LibraryProgress) {
+    var expanded by remember(progress) { mutableStateOf(false) }
+    val explain = if (progress.explanation.isBlank()) Modifier else Modifier
+        .semantics { stateDescription = progress.explanation }
+        .clickable(onClickLabel = "Explain progress") { expanded = !expanded }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.testTag("Lesson progress").then(explain).padding(vertical = 6.dp, horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        // Let the actual controls determine where the line breaks. Compose's animations also
-        // respect the device animator duration scale, including Android's Remove animations.
-        LookaheadScope {
-            val movement = if (usesMotion) Modifier.animateBounds(this, boundsTransform = { _, _ -> tween(200) }) else Modifier
-            val resize = if (usesMotion) Modifier.animateContentSize(tween(200), alignment = Alignment.TopCenter) else Modifier
-            FlowRow(
-                Modifier.fillMaxWidth().then(resize).testTag("Lesson pickers"),
-                horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(gap),
-            ) {
-                LessonPicker(LibraryScripts, script, "Script", chooseScript, movement.testTag("Lesson script"))
-                if (choices.isNotEmpty()) {
-                    LessonPicker(
-                        choices, chosenLevel.toString(), if (isKana) "Kana group" else "JLPT level",
-                        chooseByValue, movement.testTag("Lesson level"), enabled = !isSearching,
-                    )
-                }
-            }
+        Text(progress.label, color = Akarui.colors.muted, textAlign = TextAlign.Center)
+        Box(Modifier.widthIn(max = 190.dp).fillMaxWidth().height(2.5.dp).testTag("Lesson progress bar")) {
+            LinearProgressIndicator(
+                progress = { progress.fraction.toFloat().coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxSize(),
+                gapSize = 0.dp, strokeCap = StrokeCap.Round,
+                color = Akarui.colors.accent, trackColor = Akarui.colors.ghost, drawStopIndicator = {},
+            )
         }
-        if (!isSearching && chosen != null) LearnedCountLine(chosen.learnedCount, chosen.totalCount)
+        if (expanded) MutedText(progress.explanation, textAlign = TextAlign.Center)
     }
 }
 
-/**
- * A group occupies only its natural width. Use a menu only when the segments would overflow
- * even on a line of their own, for example at a large system font size.
- */
+/** Only the list waits for its first result. Previously visited shelves show the cached rows immediately. */
 @Composable
-private fun LessonPicker(
-    choices: List<Choice>,
-    selected: String,
-    label: String,
-    choose: (String) -> Unit,
-    modifier: Modifier,
-    enabled: Boolean = true,
-) {
-    SubcomposeLayout(modifier.heightIn(min = 40.dp)) { constraints ->
-        val track = subcompose("segments") {
-            SegmentedTrack(choices, selected, choose, Modifier.alpha(if (enabled) 1f else 0.5f), enabled)
-        }.single().measure(Constraints())
-        val control = if (track.width <= constraints.maxWidth) track else {
-            subcompose("menu") {
-                ChoiceMenu(choices, selected, label, choose, isEnabled = enabled)
-            }.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
-        }
-        val height = maxOf(control.height, track.height).coerceIn(constraints.minHeight, constraints.maxHeight)
-        val width = control.width.coerceIn(constraints.minWidth, constraints.maxWidth)
-        layout(width, height) {
-            control.placeRelative((width - control.width) / 2, (height - control.height) / 2)
-        }
-    }
+internal fun LoadingLessons() {
+    AwaitFirstContent()
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Akarui.colors.accent) }
 }
 
 /** The editor for a new deck of the learner's own; once the engine has made it, the deck opens. */
 @Composable
 private fun NewDeckSheet(state: AppState, library: DeckLibrary, dismiss: () -> Unit, created: (String) -> Unit) {
-    DeckEditor(title = "New lesson", fields = DeckFields(library.script), labels = library.editor, dismiss = dismiss) { fields ->
+    DeckEditor(state, title = "New lesson", fields = DeckFields(library.script), labels = library.editor, dismiss = dismiss) { fields ->
         val made = state.attempt("Making the lesson") {
             state.engine.send("deck.create", arguments(*fields.engineArguments()), DeckDetail.serializer())
         }
 
         if (made != null) {
+            dismiss()
             created(made.id)
         }
 

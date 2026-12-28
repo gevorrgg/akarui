@@ -6,7 +6,7 @@ import { updateMemory, type Memory, type Rating } from './memory.ts';
 /** What an answer to a question about a word showed. */
 export interface WordReview {
   text: string;
-  tested: 'reading' | 'meaning' | 'listening' | 'writing';
+  tested: 'reading' | 'meaning' | 'listening' | 'writing' | 'recall';
   rating: Rating;
   evidence: number;
   isUnaided: boolean;
@@ -69,7 +69,8 @@ export class LearnedWords {
     const memory = updateMemory(progress[tested] ?? undefined, { rating, reviewedAt: answeredAt, evidence, isUnaided, exerciseId });
     const today = toDayKey(answeredAt);
     // Dictation and handwriting have their own schedules. They cannot unlock reading in a sentence.
-    const countsForReading = tested === 'reading' || exerciseId === 'everyday-word-recall';
+    const recallsKanaMeaning = tested === 'meaning' && /^[ぁ-ゖァ-ヺー]+$/u.test(text);
+    const countsForReading = tested === 'reading' || exerciseId === 'everyday-word-recall' || recallsKanaMeaning;
     const isFirstUnaidedSuccessToday = countsForReading && rating !== 'again' && isUnaided && progress.lastUnaidedDay !== today;
 
     this.save({

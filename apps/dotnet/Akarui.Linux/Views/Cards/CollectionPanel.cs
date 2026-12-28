@@ -5,7 +5,7 @@ using Akarui.Shared.Protocol;
 
 namespace Akarui.Linux.Views;
 
-/// <summary>The dictionary and personal collections in Cards, or the Difficult Cards view in Exercises.</summary>
+/// <summary>Difficult Cards within Exercises, including practice for each type of material.</summary>
 internal sealed class CollectionPanel
 {
     private readonly AppState app;
@@ -195,7 +195,7 @@ internal sealed class CollectionPanel
                     return;
                 }
 
-                await ShowWordAsync(word);
+                await new WordDetailDialog(app, navigator).ShowAsync(word);
             }
             else
             {
@@ -216,27 +216,5 @@ internal sealed class CollectionPanel
         {
             openingDetail = false;
         }
-    }
-
-    private Task ShowWordAsync(WordPresentation word)
-    {
-        var closed = new TaskCompletionSource();
-        var dialog = Adw.Dialog.New();
-        var header = Adw.HeaderBar.New();
-        if (word.Mark is { } mark)
-        {
-            header.PackEnd(MarkButtons.Create(mark, app, navigator));
-        }
-
-        var toolbar = Adw.ToolbarView.New();
-        toolbar.AddTopBar(header);
-        toolbar.SetContent(Ui.Page(WordCardView.Create(word, app), 440));
-        dialog.SetChild(toolbar);
-        dialog.SetContentWidth(500);
-        dialog.SetContentHeight(460);
-        dialog.SetTitle("Word");
-        dialog.OnClosed += (_, _) => closed.TrySetResult();
-        dialog.Present(navigator.Window);
-        return closed.Task;
     }
 }

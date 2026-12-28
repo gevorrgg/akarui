@@ -22,6 +22,7 @@ public sealed partial class DrawingPad
     private readonly AppState app;
     private readonly DrawingState drawing;
     private readonly Func<JsonElement, Task>? onFinished;
+    private readonly bool deferFeedback;
     private readonly Theme theme;
     private readonly StrokeCanvas canvas;
     private readonly Gtk.Label messageText;
@@ -40,11 +41,12 @@ public sealed partial class DrawingPad
     private bool showsComparison;
     private CancellationTokenSource? hintAnimation;
 
-    public DrawingPad(AppState app, DrawingState drawing, bool isLocked, Func<JsonElement, Task>? onFinished)
+    public DrawingPad(AppState app, DrawingState drawing, bool isLocked, Func<JsonElement, Task>? onFinished, bool deferFeedback = false)
     {
         this.app = app;
         this.drawing = drawing;
         this.onFinished = onFinished;
+        this.deferFeedback = deferFeedback;
         theme = app.Theme;
         IsLocked = isLocked;
 

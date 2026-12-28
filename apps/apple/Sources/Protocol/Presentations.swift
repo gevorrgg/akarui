@@ -33,6 +33,7 @@ struct ExampleSentence: Codable, Hashable, Sendable {
 
 struct WordPresentation: Codable, Hashable, Sendable {
     var mark: CardMark? = nil
+    @DefaultList<String> var meanings: [String] = []
     let text: String
     let reading: String
     let meaning: String
@@ -43,6 +44,11 @@ struct WordPresentation: Codable, Hashable, Sendable {
         let meaning: String
     }
     @DefaultList<Part> var kanji: [Part] = []
+    struct Skill: Codable, Hashable, Sendable {
+        let name: String
+        let state: String
+    }
+    @DefaultList<Skill> var skills: [Skill] = []
 
     /// The word in pieces with their readings; as one piece when the engine sends none.
     var shownSegments: [FuriganaSegment] {
@@ -190,6 +196,7 @@ struct HomeState: Codable, Hashable, Sendable {
     let goalProgress: Double
     let streakText: String
     var quickPractice: [PracticePin]
+    var quickPracticeLibrary: PracticeMenu
     let dueCount: Int
     let newCount: Int
     let workText: String
@@ -280,6 +287,11 @@ struct KanaCardRow: Codable, Hashable, Sendable {
 }
 
 struct BrowseState: Codable, Hashable, Sendable {
+    @DefaultFalse var savedOnly: Bool = false
+    @DefaultText var emptyText: String = ""
+    @DefaultList<CardCollection.Entry> var entries: [CardCollection.Entry] = []
+    var matchedCount: Int? = nil
+    var resultCount: Int { matchedCount ?? tiles.count }
     @DefaultText var lastExamText: String = ""
     let script: String
     let level: Int

@@ -2,4 +2,5 @@
 <resources>
     <color name="page">#FBFCFF</color>
     <color name="accent">#1259E0</color>
+    <color name="launch_ink">#1259E0</color>
 </resources>

@@ -7,7 +7,10 @@ This is for looking things up, **not** a study session or a way to grade yoursel
 
 You can use **Saved Words** for bookmarks and **Difficult Words** for flags and recurring
 mistakes. A word belongs to both lists if it meets both conditions. Removing a flag never
-removes a bookmark. See the [two lists in Pixel Launcher](checks/marks/README.md#pixel-launcher-and-large-text).
+removes a bookmark. A personal word lesson is also a deck: its ordered entries are whole
+dictionary words, not strings to split into characters. A confirmed flag change, including
+[automatic recovery](WORDS.md#flags-history-and-migration), updates the next snapshot.
+Flipping, revealing or refreshing a widget supplies no recovery evidence. See the [two lists in Pixel Launcher](checks/marks/README.md#pixel-launcher-and-large-text).
 
 ## Add a deck
 
@@ -40,8 +43,15 @@ the copy to give it a new bookmark. No selection means setup, never a random car
   [Learning rules](LEARNING.md#looking-at-a-widget-is-not-practice) explain the distinction.
 - **Hiragana**, **Katakana**, their separate lesson families, **JLPT N5–N1** and
   **Advanced** use the bundled course. A sound such as きゃ or キャ is one card.
-  Answers are the course's romanisation for kana or a dictionary reading and meaning
-  for kanji. Missing fields stay absent.
+  Kana show the course's romanisation. Kanji show the dictionary meaning and, when
+  present, separate **On** (katakana) and **Kun** (hiragana with okurigana) readings.
+  Smaller cards favour one of each. The offline build orders the readings once.
+  Older character catalogues can fall back to their single pronunciation. Neither a
+  missing reading nor a hidden answer gets a placeholder or a spoken hint.
+
+The small arrows are centered vertically on the widget edges, not on the changing
+answer. Their hit areas are larger than the chevrons. Reveal the answer by tapping
+the middle of the card; its heading and position stay centered.
 
 ## Gestures, timing and storage
 
@@ -62,7 +72,7 @@ to reach any card. Optional changes use an inexact, non-waking alarm. Neither pl
 uses a running timer or promises a precise refresh time.
 
 There are two inputs: the bundled answer table and an offline
-[`widget.snapshot`](../spec/ENGINE-PROTOCOL.md) with changing memberships and answers only for words in personal collections. No review log,
+[`widget.snapshot`](../spec/ENGINE-PROTOCOL.md) with changing memberships and answers only for words in personal collections and personal lessons. No review log,
 word progress, notes or database copy is sent to the widget. Widget cursors and the
 snapshot are device-local. The actual Saved and Difficult marks are in backups and folder sync. Changes are published
 after successful saves and on reopening Akarui; time-dependent collections reflect the

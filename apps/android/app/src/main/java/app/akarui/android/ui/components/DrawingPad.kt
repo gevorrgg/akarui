@@ -49,6 +49,8 @@ import kotlinx.serialization.json.buildJsonObject
  * in free mode the whole character is judged at the end. The pad never judges by pixels.
  *
  * @param isRight Whether the drawing was judged right: it is then shown in green.
+ * @param revealOnFinish False in exams: an individual submitted part must not expose a model
+ * or stroke-level feedback before the engine has graded the whole question.
  */
 @Composable
 fun DrawingPad(
@@ -56,6 +58,7 @@ fun DrawingPad(
     drawing: DrawingState,
     isLocked: Boolean = false,
     isRight: Boolean = false,
+    revealOnFinish: Boolean = true,
     onFinished: (suspend (JsonElement) -> Unit)? = null,
 ) {
     val colors = Akarui.colors
@@ -159,7 +162,7 @@ fun DrawingPad(
         }
     }
 
-    val revealed = isLocked || isFinished
+    val revealed = isLocked || (isFinished && revealOnFinish)
     val replay = if (revealed && replays > 0) rememberStrokeOrderAnimation(paths, replays, Akarui.appearance.usesAnimations) else null
     val scene = if (replay != null) {
         StrokeScene(
@@ -234,7 +237,7 @@ fun DrawingPad(
         } else {
             DrawingTools(
                 drawing = drawing,
-                isBusy = isBusy,
+                isBusy = isDisabled,
                 hasStrokes = written.isNotEmpty(),
                 onUndo = { edit { undo() } },
                 onClear = { edit { startOver() } },
@@ -304,7 +307,7 @@ private fun createScene(
         strokes = strokes,
         ink = ink,
         inkColor = inkColor,
-        lineColors = accepted.map { if (it) colors.good else colors.missed },
+        lineColors = if (isRevealed) accepted.map { if (it) colors.good else colors.missed } else emptyList(),
         directionOf = if (showsDirection) drawing.strokes.points[nextStrokeIndex] else null,
         directionColor = colors.accent,
     )

@@ -91,8 +91,11 @@ class SessionController(private val state: AppState) {
         try {
             val milliseconds = System.currentTimeMillis() - questionShownAt
             val request = arguments("answer" to answer, "hasGivenUp" to hasGivenUp, "milliseconds" to milliseconds)
+            val marksVersion = state.marks.version
             val judged = state.engine.send("session.answer", request, Feedback.serializer())
 
+            state.marks.acceptReview(judged.mark, marksVersion)
+            for (target in judged.markedTargets) state.marks.acceptReview(target.mark, marksVersion)
             feedback = judged
             failure = null
             state.playEffect(judged.soundEffect)
@@ -115,7 +118,9 @@ class SessionController(private val state: AppState) {
         isBusy = true
 
         try {
+            val marksVersion = state.marks.version
             val nextStep = next()
+            state.marks.acceptReview(nextStep.mark, marksVersion)
             if (nextStep.isSummary) {
                 refreshCourse()
             }
