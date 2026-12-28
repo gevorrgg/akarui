@@ -62,9 +62,16 @@ includes this file for unpackaged builds, including repackaged tags.
 uninstaller for this user. Only files from the publish tree are listed for removal.
 The learner profile lives separately, in `%LOCALAPPDATA%\Akarui`.
 
+Setup and its uninstaller check the executable behind a visible Akarui window before
+changing files. They ask before requesting a normal close. Silent installation stops
+with exit code 32 instead of closing a running app. A read-only file or a lock held by
+another program is not proof that Akarui is running. If an old uninstaller reports
+that warning in error, run the current EXE over it before switching formats.
+
 Test the resulting EXE, not just the publish folder. On a disposable, matching Windows
 account with an interactive desktop, use PowerShell 7 to check silent install, startup,
-restart, repair, file hashes and removal:
+restart, cancellation with an open window, repair while a portable copy is running,
+file hashes and removal with a read-only launcher:
 
     ./packaging/windows/Test-Installer.ps1 -Installer "$build/Akarui-windows-$architecture-setup.exe" -Version $version
 

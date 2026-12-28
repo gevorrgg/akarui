@@ -17,6 +17,11 @@ the MSI, launched Learn twice, repaired a missing resource index and uninstalled
 The test profile marker and an unrelated file survived. No changes to learning,
 preferences, backups or sync.
 
+The refreshed 3.5.2 Setup EXE also replaces the previous uninstaller in place.
+Both used to interpret any failed write probe on the launcher as a running app.
+They now verify the window's executable path, ask before closing the installed
+copy and report file access errors separately. MSI and the app files are unchanged.
+
 ## Desktop installers
 
 The [release process](RELEASING.md#3-build-the-installers) packages the existing

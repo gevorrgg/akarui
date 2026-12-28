@@ -41,7 +41,10 @@ function removalCommands(directory, prefix = '$INSTDIR') {
     if (entry.isDirectory()) {
       commands.push(...removalCommands(join(directory, entry.name), target), 'RMDir "' + target + '"');
     } else if (entry.isFile()) {
-      commands.push('Delete "' + target + '"');
+      // The launcher is removed first, before touching any other installed files.
+      if (target !== '$INSTDIR\\Akarui.exe') {
+        commands.push('Push "' + target + '"', 'Call un.DeleteInstalledFile');
+      }
     } else {
       throw new Error('The publish folder must contain only files and directories: ' + target);
     }

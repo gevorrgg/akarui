@@ -317,6 +317,10 @@ repair and silent installation. Both install for your account and share the port
 Close Akarui and use the same installer format to update. To switch formats, uninstall Akarui
 in **Settings → Apps** first. This keeps your progress and settings.
 
+If an older Setup keeps asking you to close Akarui even when it is closed, download the
+current **Setup EXE** and run it over the existing installation. This replaces the uninstaller
+too. You do not need to remove the old copy first.
+
 The Windows and Mac installers are unsigned, so the system may warn about the publisher.
 The Mac build is not notarized.
 
