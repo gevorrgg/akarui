@@ -45,7 +45,8 @@ jobs:
         shell: bash
         run: |
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          git restore --source="$GITHUB_SHA" -- packaging/windows/{Installer.nsi,prepare-installer.mjs,Test-Installer.ps1}
+          git restore --source="$GITHUB_SHA" -- apps/dotnet/Akarui.Windows/Directory.Build.targets \
+            packaging/windows/{Installer.nsi,prepare-installer.mjs,Test-Installer.ps1,Test-Startup.ps1}
       - uses: actions/setup-node@v4
         with:
           node-version: 24

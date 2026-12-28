@@ -51,18 +51,28 @@ build for each CPU. To reproduce it on Windows, install NSIS 3.09 or later, run
     & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /WX /V3 "$build/Installer.nsi"
 
 The [preparation script](../packaging/windows/prepare-installer.mjs) checks the architecture,
-version and offline packs. [Setup](../packaging/windows/Installer.nsi) installs under
+version, WinUI resource index and offline packs. Keep the app's own `Akarui.pri` beside
+`Akarui.exe`: the framework indexes alone cannot load the compiled application XAML.
+The [Windows publish target](../apps/dotnet/Akarui.Windows/Directory.Build.targets)
+includes this file for unpackaged builds, including repackaged tags.
+
+[Setup](../packaging/windows/Installer.nsi) installs under
 `%LOCALAPPDATA%\Programs\Akarui`, creates a Start menu shortcut and registers an
 uninstaller for this user. Only files from the publish tree are listed for removal.
 The learner profile lives separately, in `%LOCALAPPDATA%\Akarui`.
 
 Test the resulting EXE, not just the publish folder. On a disposable, matching Windows
-account, use PowerShell 7 to check silent install, repair, file hashes and removal:
+account with an interactive desktop, use PowerShell 7 to check silent install, startup,
+restart, repair, file hashes and removal:
 
     ./packaging/windows/Test-Installer.ps1 -Installer "$build/Akarui-windows-$architecture-setup.exe" -Version $version
 
-CI checks both archives and runs the installation test on x64. Test installation on an
-Arm64 PC separately. Setup is not Authenticode-signed; disclose that in the notes.
+The [startup test](../packaging/windows/Test-Startup.ps1) uses Windows PowerShell's UI
+Automation client to wait for the enabled Start Learning button on Learn, then closes
+and reopens the app with the same temporary profile. A window that immediately closes
+or only shows a startup error fails the check. CI runs this on the published x64 app;
+the release job also tests the installed x64 copy. Test installation on an Arm64 PC
+separately. Setup is not Authenticode-signed; disclose that in the notes.
 
 ### Debian package
 

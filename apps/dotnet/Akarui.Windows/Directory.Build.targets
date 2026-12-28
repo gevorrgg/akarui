@@ -1,0 +1,12 @@
+<Project>
+  <!-- The unpackaged Windows SDK builds the app resource index but omits it from
+       publish. Release embeds App.xaml in this index; WinUI cannot start without it. -->
+  <Target Name="PublishAkaruiResources" BeforeTargets="ComputeResolvedFilesToPublishList"
+          DependsOnTargets="$(GenerateProjectPriFile)">
+    <Error Condition="!Exists('$(ProjectPriFullPath)')" Text="Missing WinUI resource index: $(ProjectPriFullPath)" />
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(ProjectPriFullPath)" RelativePath="$(ProjectPriFileName)"
+                             CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

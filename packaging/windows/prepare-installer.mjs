@@ -22,7 +22,7 @@ function checkRelease() {
   const dependencies = JSON.parse(readFileSync(join(publish, 'Akarui.deps.json'), 'utf8'));
   if (!dependencies.libraries['Akarui/' + version]) throw new Error('Publish version does not match ' + version);
 
-  const required = ['Akarui.dll', 'coreclr.dll', 'Assets/Akarui.ico', 'Engine/akarui-engine.js',
+  const required = ['Akarui.dll', 'Akarui.pri', 'coreclr.dll', 'Assets/Akarui.ico', 'Engine/akarui-engine.js',
     'Content/akarui-reading.sqlite', 'Speech/akarui-speech-female.caf', 'Speech/akarui-speech-male.caf',
     'Speech/akarui-speech-female-index.json', 'Speech/akarui-speech-male-index.json'];
   for (const file of required) {

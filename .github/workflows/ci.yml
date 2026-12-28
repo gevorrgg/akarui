@@ -49,7 +49,7 @@ jobs:
         run: dotnet test --project Akarui.Shared.Tests && dotnet build Akarui.Linux
 
   windows:
-    name: Windows app (build)
+    name: Windows app (publish and launch)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -62,9 +62,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: apps/dotnet/global.json
-      - name: Build
+      - name: Publish the self-contained Windows app
         working-directory: apps/dotnet
-        run: dotnet build Akarui.Windows
+        run: dotnet publish Akarui.Windows -c Release -r win-x64 --self-contained -o ../../build-windows/Akarui
+      - name: Open Learn on first launch and restart
+        shell: powershell
+        run: ./packaging/windows/Test-Startup.ps1 -Launcher build-windows/Akarui/Akarui.exe
 
   android:
     name: Android app (unit tests and build)

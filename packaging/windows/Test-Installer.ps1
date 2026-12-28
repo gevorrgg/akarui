@@ -34,9 +34,13 @@ if ((Get-ItemProperty $registration).DisplayVersion -ne $Version) { throw 'Incor
 $shell = New-Object -ComObject WScript.Shell
 if ($shell.CreateShortcut($shortcut).TargetPath -ne $launcher) { throw 'Broken Start menu shortcut.' }
 
+& powershell.exe -NoProfile -File "$PSScriptRoot\Test-Startup.ps1" -Launcher $launcher
+if ($LASTEXITCODE -ne 0) { throw 'The installed application failed its startup check.' }
+
 $unrelated = Join-Path $program 'not-installed-by-setup.txt'
 Set-Content -LiteralPath $unrelated -Value 'Preserve this file'
 Remove-Item -LiteralPath (Join-Path $program 'Engine\akarui-engine.js')
+Remove-Item -LiteralPath (Join-Path $program 'Akarui.pri')
 Invoke-Setup $installerPath
 foreach ($source in Get-ChildItem -LiteralPath $published -File -Recurse) {
     $relative = [IO.Path]::GetRelativePath($published, $source.FullName)
