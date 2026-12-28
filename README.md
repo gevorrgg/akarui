@@ -305,11 +305,16 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
 | Platform | File | How to install |
 | --- | --- | --- |
 | **Android** 8.0 or later | [Akarui-android.apk](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-android.apk) | Open the file on your phone and allow installing from this source when Android asks. |
-| **Mac** (macOS 15 or later, Apple silicon and Intel) | [Akarui-macOS.dmg](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-macOS.dmg) | Drag Akarui into Applications. The app is not notarized yet: on first launch open **System Settings › Privacy & Security** and choose **Open Anyway**. |
-| **Windows** 10 or 11, x64 | [Akarui-windows-x64.zip](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-windows-x64.zip) | Unzip anywhere and run `Akarui.exe`. If SmartScreen warns, choose **More info › Run anyway**. |
-| **Windows** on Arm | [Akarui-windows-arm64.zip](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-windows-arm64.zip) | As above. |
-| **Linux** x86-64 (GTK 4.14 and libadwaita 1.5 or newer) | [Akarui-linux-x86_64.AppImage](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-linux-x86_64.AppImage) | `chmod +x Akarui-linux-x86_64.AppImage` and run it. |
+| **Mac** (macOS 15 or later, Apple silicon and Intel) | [Akarui-macOS.pkg](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-macOS.pkg) | Open the package and follow Installer. Launch Akarui from Applications. |
+| **Windows** 10 (build 19041+) or 11, Intel and AMD | [Akarui-windows-x64-setup.exe](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-windows-x64-setup.exe) | Run Setup, then open Akarui from Start. No administrator account required. |
+| **Windows** on Arm | [Akarui-windows-arm64-setup.exe](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-windows-arm64-setup.exe) | Run the Arm64 installer, then open Akarui from Start. |
+| **Ubuntu 24.04+ and Debian 13+** (x86-64) | [Akarui-linux-amd64.deb](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-linux-amd64.deb) | Open in your software installer or run `sudo apt install ./Akarui-linux-amd64.deb`. |
+| **Other Linux** x86-64 (GTK 4.14+ and libadwaita 1.5+) | [Portable AppImage](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-linux-x86_64.AppImage) | Make the file executable and run it. |
 | **iPhone and iPad** (iOS 18 or later) | [Akarui-iOS-unsigned.ipa](https://github.com/gevorrgg/akarui/releases/latest/download/Akarui-iOS-unsigned.ipa) | Not in the App Store yet. Install with a sideloading tool such as AltStore or Sideloadly, which signs the app with your Apple ID, or [build it with Xcode](docs/BUILDING.md#apple). |
+
+Close Akarui before updating. The Windows installer uses the same profile as the portable app.
+You can remove it from **Settings → Apps** without deleting your progress. The Windows and Mac
+installers are unsigned, so the system may warn about the publisher. The Mac build is not notarized.
 
 Every download includes 5,000 kanji, both kana alphabets, the word catalogue and the reading library.
 Starting with 3.5.1, phones and tablets also include both recorded voices. Keep a Japanese system
@@ -387,7 +392,7 @@ library. Details per platform are in [docs/BUILDING.md](docs/BUILDING.md); makin
 | `content-packs/` | The reading library and the two voices (built or downloaded, not kept in git), with their manifests |
 | `apps/` | The native apps, and the font they share |
 | `spec/` | The engine protocol, the shared design tokens, and test vectors every platform checks |
-| `packaging/` | Flatpak, AppImage and MSIX packaging |
+| `packaging/` | Windows Setup, macOS Installer and Debian packages, plus AppImage, Flatpak and MSIX |
 | `scripts/` | Builds and starts each app |
 | `tools/` | Builds the content, the font, the voices, the engine test vectors; `tools/reading/` the reading library; `tools/simulation/` 90 days of a simulated learner; `tools/screenshots/` the README's screenshots |
 | `tests/` | Unit tests of the logic and the engine |

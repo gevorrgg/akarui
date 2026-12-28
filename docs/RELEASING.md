@@ -1,13 +1,14 @@
 # Making a release
 
-A release is a tag `v<version>` with one download per platform. The file names carry no version, so
+A release is a tag `v<version>` with installers for the desktop platforms. The file names carry no version, so
 that the README's links to `releases/latest/download/<name>` always give the newest build:
 
 | File | Built | How |
 | --- | --- | --- |
-| `Akarui-windows-x64.zip`, `Akarui-windows-arm64.zip` | GitHub Actions | `.github/workflows/release.yml`, when the tag is pushed |
-| `Akarui-linux-x86_64.AppImage` | GitHub Actions | the same workflow |
-| `Akarui-macOS.dmg` | on a Mac | below |
+| `Akarui-windows-x64-setup.exe`, `Akarui-windows-arm64-setup.exe` | GitHub Actions | [Windows Setup](#windows-setup) |
+| `Akarui-linux-amd64.deb` | GitHub Actions | [Debian package](#debian-package) |
+| `Akarui-linux-x86_64.AppImage` | GitHub Actions | portable alternative for other distributions |
+| `Akarui-macOS.pkg` | on a Mac | [macOS Installer](#macos-installer) |
 | `Akarui-iOS-unsigned.ipa` | on a Mac | below |
 | `Akarui-android.apk` | on a Mac (or any computer with the Android SDK) | below; needs the signing key |
 
@@ -34,29 +35,77 @@ Raise the version in all apps, the same everywhere:
 Run every check of [AGENTS.md](../AGENTS.md#checking-a-change), with the packs in place
 (`npm run engine && npm run packs`).
 
-## 3. Build on a Mac
+## 3. Build the installers
+
+### Windows Setup
+
+The [release workflow](../.github/workflows/release.yml) publishes a self-contained WinUI
+build for each CPU. To reproduce it on Windows, install NSIS 3.09 or later, run
+`npm run engine && npm run packs` and use a clean output folder per architecture:
+
+    $architecture = 'x64'     # or 'arm64'
+    $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+    $build = "build-windows/$architecture"
+    dotnet publish apps/dotnet/Akarui.Windows -c Release -r "win-$architecture" --self-contained -o "$build/Akarui"
+    node packaging/windows/prepare-installer.mjs $build $architecture $version
+    & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /WX /V3 "$build/Installer.nsi"
+
+The [preparation script](../packaging/windows/prepare-installer.mjs) checks the architecture,
+version and offline packs. [Setup](../packaging/windows/Installer.nsi) installs under
+`%LOCALAPPDATA%\Programs\Akarui`, creates a Start menu shortcut and registers an
+uninstaller for this user. Only files from the publish tree are listed for removal.
+The learner profile lives separately, in `%LOCALAPPDATA%\Akarui`.
+
+Test the resulting EXE, not just the publish folder. On a disposable, matching Windows
+account, use PowerShell 7 to check silent install, repair, file hashes and removal:
+
+    ./packaging/windows/Test-Installer.ps1 -Installer "$build/Akarui-windows-$architecture-setup.exe" -Version $version
+
+CI checks both archives and runs the installation test on x64. Test installation on an
+Arm64 PC separately. Setup is not Authenticode-signed; disclose that in the notes.
+
+### Debian package
+
+The Linux job builds the AppImage and packages the same AppDir for Debian and Ubuntu.
+After [building the AppDir](BUILDING.md#linux), run on Linux with binutils and dpkg:
+
+    version=$(node -p 'require("./package.json").version')
+    bash packaging/linux/build-deb.sh build-appimage/Akarui.AppDir "$version" Akarui-linux-amd64.deb
+
+On a disposable amd64 host install with `sudo apt install ./Akarui-linux-amd64.deb`.
+Check the menu entry, `/usr/bin/akarui` and both recorded voices, then remove the package
+with `sudo apt remove akarui`. The package contains only system files under `/usr`.
+
+### macOS Installer
 
     npm run engine && npm run packs
     cd apps/apple && xcodegen
 
-The Mac app, universal (Apple silicon and Intel), signed ad hoc, as a disk image:
+Build the universal app (Apple silicon and Intel), then package that signed bundle:
 
     xcodebuild build -project Akarui.xcodeproj -scheme Akarui-macOS -configuration Release \
       -destination 'generic/platform=macOS' -derivedDataPath build/mac \
       CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
-    mkdir -p build/dmg && ditto build/mac/Build/Products/Release/Akarui-macOS.app build/dmg/Akarui.app
-    ln -s /Applications build/dmg/Applications
-    hdiutil create -volname Akarui -srcfolder build/dmg -format UDZO -fs HFS+ Akarui-macOS.dmg
+    bash ../../packaging/macos/build-pkg.sh build/mac/Build/Products/Release/Akarui-macOS.app Akarui-macOS.pkg
+    installer -showChoicesXML -pkg Akarui-macOS.pkg -target /
+    pkgutil --expand-full Akarui-macOS.pkg "$(mktemp -d)/expanded"
 
-Without a Developer ID the app is not notarized, so the first launch needs **Open Anyway** in System
-Settings › Privacy & Security, as the README says. With a Developer ID, sign with it and notarize
-(`xcrun notarytool submit … --wait`, then `xcrun stapler staple`), and drop that line from the README.
+The package installs one non-relocatable `/Applications/Akarui.app` and replaces the
+whole bundle on update. Verify the expanded app with `codesign --verify --deep --strict
+--all-architectures`. Without Developer ID, the app is ad hoc signed, the package is
+unsigned and neither is notarized. Disclose this in the release notes. With Developer ID,
+sign the app and extension with Developer ID Application, set `AKARUI_INSTALLER_IDENTITY`
+to the Developer ID Installer certificate name for the packaging step, then notarize
+and staple the package.
 
 Ad-hoc Mac packages have **no App Group**. Do not advertise personal widget decks for those
 packages. For shared decks, build the app and its embedded Card Deck extension with the same
 team and verify both entitlements as described in [WIDGETS.md](WIDGETS.md#packaging-and-verification).
 
-The iPhone and iPad app, unsigned, for sideloading tools that sign it with the user's Apple ID:
+### Mobile packages
+
+From `apps/apple`, build the iPhone and iPad app unsigned for sideloading tools that
+sign it with the user's Apple ID:
 
     xcodebuild build -project Akarui.xcodeproj -scheme Akarui-iOS -configuration Release \
       -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO
@@ -68,7 +117,7 @@ App Group for both identifiers. An unsigned IPA alone does not demonstrate widge
 
 The Android app, minified and signed:
 
-    cd apps/android
+    cd ../android
     AKARUI_SIGNING=~/.akarui/release-signing.properties ./gradlew assembleRelease
     cp app/build/outputs/apk/release/app-release.apk Akarui-android.apk
 
@@ -102,11 +151,12 @@ are not in git. **Keep a copy somewhere safe**: if the key is lost, users have t
    and create a draft for the exact commit to be tagged:
 
        gh release create v3.5.1 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.5.1" --notes-file notes.md \
-         Akarui-macOS.dmg Akarui-iOS-unsigned.ipa Akarui-android.apk
+         apps/apple/Akarui-macOS.pkg apps/apple/Akarui-iOS-unsigned.ipa apps/android/Akarui-android.apk
 
 2. Tag and push: `git tag -a v3.5.1 -m "Akarui 3.5.1" && git push origin v3.5.1`. The Release workflow builds
    the Windows and Linux files and attaches them to the draft (about 15 minutes).
-3. When the release has all six files, publish it: `gh release edit v3.5.1 --draft=false --latest`.
+3. Check the seven files above and the installer links in the notes. When ready to publish,
+   run `gh release edit v3.5.1 --draft=false --latest`.
 
 The workflow can also be started by hand for a tag that exists (Actions › Release › Run workflow).
 

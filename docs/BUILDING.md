@@ -34,14 +34,15 @@ sync, protocol types). The engine runs in Jint, inside the app.
 
 ### Windows
 
-Needs Windows 10 1809 or later and the .NET 10 SDK. The Windows App SDK comes from NuGet.
+Needs Windows 10 build 19041 or later and the .NET 10 SDK. The Windows App SDK comes from NuGet.
 
     dotnet build apps/dotnet/Akarui.Windows -c Release
 
 To try the app without touching your own progress, set `AKARUI_DATA_FOLDER` to another folder before
 starting it. Everything the app saves then goes there. (On Linux, `XDG_DATA_HOME` does the same.)
 
-To make an MSIX package (signed when a certificate is given):
+For the per-user Setup executable, see [Windows Setup](RELEASING.md#windows-setup).
+To make an optional MSIX package instead (signed when a certificate is given):
 
     powershell -File packaging/windows/Package.ps1 [-CertificatePath akarui.pfx -CertificatePassword …]
 
@@ -57,6 +58,10 @@ Packages:
 
     flatpak-builder --user --install build-flatpak packaging/linux/app.akarui.Akarui.yml
     packaging/linux/build-appimage.sh          needs appimagetool on the PATH
+    bash packaging/linux/build-deb.sh build-appimage/Akarui.AppDir "$(node -p 'require("./package.json").version')" Akarui-linux-amd64.deb
+
+The [Debian installer](RELEASING.md#debian-package) reuses the AppDir. Producing just the
+AppDir and the Debian package does not require appimagetool.
 
 After changing NuGet dependencies, regenerate the offline sources the Flatpak build uses:
 

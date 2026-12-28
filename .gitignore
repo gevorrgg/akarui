@@ -31,6 +31,11 @@ DerivedData/
 xcuserdata/
 
 # Packages
+build-windows/
+build-appimage/
+Akarui-windows-*-setup.exe
+Akarui-macOS.pkg
+Akarui-linux-*.deb
 build-flatpak/
 .flatpak-builder/
 *.AppImage

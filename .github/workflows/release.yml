@@ -1,8 +1,9 @@
 # Builds the Windows and Linux downloads of a release and attaches them to it on GitHub:
 #
-#   Akarui-windows-x64.zip      WinUI 3, self-contained: unzip and run Akarui.exe
-#   Akarui-windows-arm64.zip
-#   Akarui-linux-x86_64.AppImage
+#   Akarui-windows-x64-setup.exe      Per-user install, Start menu shortcut and uninstaller
+#   Akarui-windows-arm64-setup.exe
+#   Akarui-linux-amd64.deb            System install with desktop integration
+#   Akarui-linux-x86_64.AppImage      Portable alternative
 #
 # The names carry no version, so that the README's links to releases/latest/download/<name> always
 # give the newest build.
@@ -39,6 +40,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
+      - name: Use the workflow's installer scripts when repackaging an older tag
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git restore --source="$GITHUB_SHA" -- packaging/windows/{Installer.nsi,prepare-installer.mjs,Test-Installer.ps1}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -51,24 +58,43 @@ jobs:
       - name: Publish
         working-directory: apps/dotnet
         run: dotnet publish Akarui.Windows -c Release -r win-${{ matrix.architecture }} --self-contained -o ../../build-windows/Akarui -nologo
-      - name: Zip
+      - name: Build and verify Windows Setup
         shell: pwsh
-        run: Compress-Archive -Path build-windows/Akarui -DestinationPath "Akarui-windows-${{ matrix.architecture }}.zip"
+        run: |
+          $version = $env:TAG -replace '^v', ''
+          $architecture = '${{ matrix.architecture }}'
+          $compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $compiler)) { choco install nsis --yes --no-progress }
+          node packaging/windows/prepare-installer.mjs build-windows $architecture $version
+          if ($LASTEXITCODE -ne 0) { throw 'Invalid Windows publish.' }
+          & $compiler /WX /V3 build-windows\Installer.nsi
+          if ($LASTEXITCODE -ne 0) { throw 'Setup build failed.' }
+          $installer = "build-windows\Akarui-windows-$architecture-setup.exe"
+          7z t $installer
+          if ($LASTEXITCODE -ne 0) { throw 'Setup archive verification failed.' }
+          if ($architecture -eq 'x64') {
+            ./packaging/windows/Test-Installer.ps1 -Installer $installer -Version $version
+          }
       - name: Attach to the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "Akarui ${TAG#v}" --notes "Akarui ${TAG#v}" || true
-          gh release upload "$TAG" Akarui-windows-${{ matrix.architecture }}.zip --clobber
+          gh release upload "$TAG" build-windows/Akarui-windows-${{ matrix.architecture }}-setup.exe --clobber
 
   linux:
-    name: Linux (AppImage)
-    runs-on: ubuntu-latest
+    name: Linux (Debian package and AppImage)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
+      - name: Use the workflow's Debian packager for older tags
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git restore --source="$GITHUB_SHA" -- packaging/linux/build-deb.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -92,9 +118,18 @@ jobs:
         run: |
           bash packaging/linux/build-appimage.sh
           mv build-appimage/Akarui-x86_64.AppImage Akarui-linux-x86_64.AppImage
+      - name: Build, install and remove the Debian package
+        run: |
+          bash packaging/linux/build-deb.sh build-appimage/Akarui.AppDir "${TAG#v}" Akarui-linux-amd64.deb
+          sudo apt-get install -y ./Akarui-linux-amd64.deb
+          test -x /usr/bin/akarui
+          test -f /usr/share/applications/app.akarui.Akarui.desktop
+          (cd / && md5sum --quiet --check /var/lib/dpkg/info/akarui.md5sums)
+          sudo apt-get remove -y akarui
+          test ! -e /usr/lib/akarui/Akarui
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "Akarui ${TAG#v}" --notes "Akarui ${TAG#v}" || true
-          gh release upload "$TAG" Akarui-linux-x86_64.AppImage --clobber
+          gh release upload "$TAG" Akarui-linux-amd64.deb Akarui-linux-x86_64.AppImage --clobber

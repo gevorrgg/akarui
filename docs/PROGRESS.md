@@ -3,6 +3,20 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Desktop installers
+
+The [release process](RELEASING.md#3-build-the-installers) packages the existing
+desktop builds without moving the learner profile. Windows Setup installs for the
+current account and adds Start menu and uninstall entries. macOS Installer updates
+`/Applications/Akarui.app` as one bundle. Debian and Ubuntu install the same files
+as the portable AppImage, with a system launcher and desktop entry.
+
+For 3.4.0 and 3.5.1 the installer payloads were compared with the original releases.
+An isolated Ubuntu 24.04 environment installed 3.4.0, upgraded to 3.5.1, opened the
+GTK window and removed the package without removing the test profile. On Mac,
+Installer's selection, destination and expanded app signatures were checked without
+installing over a local copy. Native Windows setup and removal still need a Windows host.
+
 ## Akarui 3.5.1 — recorded voices on phones and tablets (28 December 2026)
 
 iPhone, iPad and Android ship the same two offline voices as desktop. Choose **Natural, female**,
