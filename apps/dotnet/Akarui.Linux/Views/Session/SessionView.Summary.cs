@@ -69,11 +69,11 @@ public sealed partial class SessionView
 
         var doneButton = Ui.QuietButton("Done", () => Navigator.ShowPageNamed(sourcePage));
         continueButton = Ui.PrimaryButton("Continue learning", () => Navigator.StartSession());
-        continueButton.SetVisible(!summary.IsEmpty);
+        continueButton.SetVisible(!summary.IsEmpty && summary.CanContinue);
         var buttons = Ui.Row(10, doneButton, continueButton);
         buttons.SetHalign(Gtk.Align.Center);
 
-        if (summary.IsEmpty)
+        if (summary.IsEmpty || !summary.CanContinue)
         {
             continueButton = doneButton;
         }

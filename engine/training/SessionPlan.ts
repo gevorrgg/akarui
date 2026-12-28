@@ -18,9 +18,14 @@ import type { StudyAgenda, StudyEntry } from './StudyAgenda.ts';
 export interface SessionBlock {
   exercise: Exercise;
   questionCount: number;
+  /** Distinct available slots, including any beyond this session's budget. */
+  capacity: number;
   newWords: Word[];
   newEverydayWords: Word[];
 }
+
+/** A deliberately selected exercise may practise each target up to three times. */
+export const MOST_TIMES_IN_CHOSEN_EXERCISE = 3;
 
 export interface SessionPlanOptions {
   profile: TrainingProfile;
@@ -32,6 +37,7 @@ export interface SessionPlanOptions {
   random: RandomSource;
   favorsLiked: boolean;
   questionCount: number;
+  waitingOnly: boolean;
 }
 
 /** Beyond this many waiting questions, one kind of exercise is not more urgent than another. */
@@ -50,11 +56,46 @@ export function planSession(options: SessionPlanOptions): SessionBlock[] {
     ? planAroundExactCounts(options, exactCounts)
     : planByNeed(options, practiceBudget(options), MOST_EXERCISE_TYPES);
 
-  const blocks = orderFromEasyToHard(options, plannedCounts.filter(({ count }) => count > 0)).map(({ exercise, count }): SessionBlock => {
-    return { exercise, questionCount: count, newWords: [], newEverydayWords: [] };
+  const available = limitToAvailableQuestions(options, plannedCounts);
+  const blocks = orderFromEasyToHard(options, available.filter(({ count }) => count > 0)).map(({ exercise, count, capacity }): SessionBlock => {
+    return { exercise, capacity, questionCount: count, newWords: [], newEverydayWords: [] };
   });
 
   return placeWordCards(blocks, options.newMaterial);
+}
+
+/** A budget is a ceiling, not a promise to ask about the same sign repeatedly.
+ * Count distinct stage targets before publishing a denominator. When more than one
+ * exercise can satisfy a review, assign it once, to its first selected exercise. */
+function limitToAvailableQuestions(options: SessionPlanOptions, counts: PlannedCount[]) {
+  const { agenda, selection, newMaterial, picker, waitingOnly } = options;
+  const entries = agenda.entries.filter(entry => !waitingOnly || entry.isWaiting);
+  const exercises = counts.map(({ exercise }) => exercise);
+  const capacities = exercises.map(exercise => {
+    const scheduled = new Set(entries.filter(entry => isAskedFirstBy(entry, exercise, exercises)).map(entry => {
+      const choice = entry.choices.find(choice => choice.exerciseId === exercise.id)!;
+      return choice.wordText ?? entry.id;
+    })).size;
+    const requested = selection.exactCounts.some(choice => choice.exercise === exercise);
+    const extra = !selection.canPlan(exercise.id);
+    if (requested || extra) {
+      const repetitions = requested && !exercise.needsWords ? MOST_TIMES_IN_CHOSEN_EXERCISE : 1;
+      const limit = Math.ceil(options.questionCount / repetitions) + newMaterial.characters.length;
+      const subjects = exercise.isAboutEverydayWords ? scheduled + newMaterial.everydayWords.length
+        : picker.countEligibleTargets(exercise, newMaterial, limit);
+      // With no alternative target, consecutive repeats would just rehearse
+      // the answer on screen (and may no longer be possible at the new difficulty).
+      return subjects === 1 ? 1 : subjects * repetitions;
+    }
+    return scheduled + countExpectedQuestions(options, exercise);
+  });
+  const assigned = counts.map(({ count }, index) => Math.min(count, capacities[index]));
+  let remaining = sum(counts.map(block => block.count)) - sum(assigned);
+  return counts.map(({ exercise }, index) => {
+    const addition = Math.min(remaining, capacities[index] - assigned[index]);
+    remaining -= addition;
+    return { exercise, capacity: capacities[index], count: assigned[index] + addition };
+  });
 }
 
 /** A marked row needs one graded sound and, where scheduled, one writing question per
@@ -94,7 +135,7 @@ function planAroundExactCounts(options: SessionPlanOptions, exactCounts: Planned
 }
 
 function planByNeed(options: SessionPlanOptions, questionCount: number, mostTypes: number, excluded: Exercise[] = []): PlannedCount[] {
-  const favourite = chooseFavourite(options, excluded);
+  const favourite = options.waitingOnly ? null : chooseFavourite(options, excluded);
   const favouriteCount = favourite ? Math.max(1, Math.round(questionCount * FAVOURITE_BLOCK_SHARE)) : 0;
   const mostOtherTypes = favourite ? mostTypes - 1 : mostTypes;
   const exercises = chooseExercises(options, mostOtherTypes, favourite ? [...excluded, favourite] : excluded);
@@ -142,7 +183,7 @@ function chooseExercises(options: SessionPlanOptions, mostTypes: number, exclude
   const waitingEntries = agenda.entries.filter(entry => entry.isWaiting);
   addMostNeeded(options, chosen, [...planned, ...selection.extras.filter(isAllowed)], waitingEntries, mostTypes);
   // Few or no reviews are waiting: practise what comes next.
-  addMostNeeded(options, chosen, planned, agenda.entries, mostTypes);
+  if (!options.waitingOnly) addMostNeeded(options, chosen, planned, agenda.entries, mostTypes);
 
   return chosen;
 }
@@ -217,6 +258,11 @@ function countExpectedQuestions(options: SessionPlanOptions, exercise: Exercise)
 
   if (exercise.isAboutEverydayWords) {
     return newMaterial.everydayWords.length;
+  }
+
+  if (exercise.id === 'kana-romaji' && selection.canPlan('type-romaji')) {
+    // A voiced or half-voiced sign starts directly with recall after its card.
+    return newMaterial.characters.filter(character => !isDerivedKana(character.symbol)).length;
   }
 
   if (characterExerciseIds.includes(exercise.id) || (isExtra && !exercise.needsWords)) {
@@ -297,7 +343,7 @@ function isAskedFirstBy(entry: StudyEntry, exercise: Exercise, exercises: Exerci
 
 // Order
 
-function orderFromEasyToHard({ scope }: SessionPlanOptions, plannedCounts: PlannedCount[]): PlannedCount[] {
+function orderFromEasyToHard<Block extends PlannedCount>({ scope }: SessionPlanOptions, plannedCounts: Block[]): Block[] {
   const stageOrder = listCoreExerciseIds(scope.script);
 
   return plannedCounts.toSorted(({ exercise: first }, { exercise: second }) => {

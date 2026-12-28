@@ -103,6 +103,7 @@ public sealed partial class SessionView : AppView
 
     public override void Leave()
     {
+        App.Introduction.Cancel();
         questionView?.Stop();
         App.Speech.Stop();
     }
@@ -228,9 +229,18 @@ public sealed partial class SessionView : AppView
         var buttons = Ui.Row(10, knownButton, continueButton);
         buttons.HorizontalAlignment = HorizontalAlignment.Center;
 
+        if (step.SpeakNow is string text && step.SpeakAfterMs is int delay)
+        {
+            var play = App.Introduction.WhenShown(delay, () =>
+            {
+                var sound = App.Settings.Sound;
+                _ = App.Speech.SpeakAsync(text, sound.Speed, 1, sound.VoiceName);
+            });
+            card.Loaded += (_, _) => play();
+        }
+
         ShowStepContent(step.Label, step.Title, card, buttons);
         continueButton.Loaded += (_, _) => continueButton?.Focus(FocusState.Programmatic);
-        SayIfAsked(step.SpeakNow);
     }
 
     private async Task ContinueAsync(bool wasRight = false)
@@ -288,7 +298,10 @@ public sealed partial class SessionView : AppView
         questionView?.ShowResult(feedback);
         ShowProgress(feedback.Progress);
         ShowMark(feedback.Mark);
-        ShowCheckedTargets(feedback.MarkedTargets);
+        if (!feedback.HidesMarkedTargets)
+        {
+            ShowCheckedTargets(feedback.MarkedTargets);
+        }
         SayIfAsked(feedback.SpeakNow);
         App.PlayEffect(feedback.SoundEffect);
 
@@ -343,6 +356,11 @@ public sealed partial class SessionView : AppView
         }
 
         isWorking = true;
+        App.Introduction.Cancel();
+        if (questionView is null)
+        {
+            App.Speech.Stop();
+        }
 
         try
         {

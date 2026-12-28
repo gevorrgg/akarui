@@ -22,5 +22,7 @@ export interface TrainingOptions {
   includesExtraExercises?: boolean;
   /** Smart Learn handles new vocabulary as its own short turn. */
   characterTurn?: boolean;
+  /** Learn stops when its work is complete. Manual practice may draw on familiar cards. */
+  automatic?: boolean;
   getNow?: () => number;
 }

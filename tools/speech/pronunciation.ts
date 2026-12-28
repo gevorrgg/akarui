@@ -114,7 +114,9 @@ export function findListedAccent(phrase: SpokenPhrase, accents: AccentList): num
 
 /** The engine's analysis of the first spelling that it reads as the phrase should be read. */
 async function findMatchingAnalysis(phrase: SpokenPhrase, voice: number): Promise<AccentPhrase[] | null> {
-  const wantedSound = toSound(phrase.text);
+  // Only these greetings end in a particle. Keep the written は in the clip key.
+  const greeting = phrase.text === 'こんにちは' || phrase.text === 'こんばんは';
+  const wantedSound = toSound(greeting ? phrase.text.slice(0, -1) + 'わ' : phrase.text);
   // は and へ alone are read as particles in hiragana, and as letters in katakana.
   const spellings = [...phrase.writtenForms, phrase.text, toKatakana(phrase.text)];
 

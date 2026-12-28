@@ -136,6 +136,7 @@ data class SessionFocus(
     val exam: JsonObject? = null,
     val retake: Boolean = false,
     val examMistakes: Boolean = false,
+    val extraPractice: Boolean = false,
     val search: String? = null,
 ) {
     /** The request of "session.start": only the fields that are given. */
@@ -154,6 +155,7 @@ data class SessionFocus(
         compare?.let { put("compare", JsonArray(it.map(::JsonPrimitive))) }
         exam?.let { put("exam", it) }
         if (retake) put("retake", true)
+        if (extraPractice) put("extraPractice", true)
         if (examMistakes) put("examMistakes", true)
     }
 }

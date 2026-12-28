@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.akarui.android.TestLearner
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -49,6 +50,42 @@ class RecordedSpeechTest {
             learner.restart()
             assertEquals("male", learner.state.settings.value!!.sound.voiceName)
             assertFalse(runBlocking { learner.state.home() }.hasStarted)
+        }
+    }
+
+    @Test
+    fun cardsWordsAndRapidRequestsStayOnTheSelectedRecording() = runBlocking {
+        val speech = JapaneseSpeech(context)
+        val output = Channel<Triple<String, String, Boolean>>(Channel.UNLIMITED)
+        speech.onPlayback = { text, voice, recording -> output.trySend(Triple(text, voice, recording)) }
+        try {
+            for (voice in listOf("female", "male")) {
+                val other = if (voice == "male") "female" else "male"
+                for (key in listOf("ア", "イ", "ウ", "エ", "オ", "キャ", "アイウエア", "エア", "こんにちは", "にほん", "にっぽん", "おとな")) {
+                    speech.speak(key, 1.0, 1, voice)
+                    withTimeout(10_000) {
+                        assertEquals(Triple(key, voice, true), output.receive())
+                        while (speech.playedFrames(voice) < 512) delay(20)
+                        assertEquals(0, speech.playedFrames(other))
+                    }
+                }
+                repeat(10) {
+                    speech.speak("ねこ", 1.0, 2, other)
+                    speech.stop()
+                }
+                speech.speak("ようこそ", 1.0, 1, voice)
+                withTimeout(10_000) {
+                    // A short clip may already have started before a rapid stop.
+                    var lastRoute = output.receive()
+                    while (lastRoute.first != "ようこそ") lastRoute = output.receive()
+                    assertEquals(Triple("ようこそ", voice, true), lastRoute)
+                    while (speech.playedFrames(voice) < 1024) delay(20)
+                    assertEquals(0, speech.playedFrames(other))
+                    assertTrue(output.tryReceive().isFailure)
+                }
+            }
+        } finally {
+            speech.close()
         }
     }
 

@@ -319,6 +319,7 @@ struct CategoryResult: Decodable, Hashable, Sendable {
 
 struct SessionSummary: Decodable, Hashable, Sendable {
     var emptyText: String? = nil
+    @DefaultTrue var canContinue: Bool = true
     @DefaultText var accuracyText: String = ""
     @DefaultText var durationText: String = ""
     @DefaultList<String> var missedWords: [String] = []
@@ -354,6 +355,7 @@ struct SessionStep: Decodable, Hashable, Sendable {
     let resources: QuestionResources?
     let drawing: QuestionDrawing?
     let speakNow: String?
+    var speakAfterMs: Int? = nil
     let summary: SessionSummary?
 
     var isIntroduction: Bool { kind == "introduction" }
@@ -387,6 +389,7 @@ struct Evaluation: Decodable, Hashable, Sendable {
 /// a miss only: after a right answer nothing but the answer itself is shown.
 struct Feedback: Decodable, Hashable, Sendable {
     var mark: CardMark? = nil
+    @DefaultFalse var hidesMarkedTargets: Bool = false
     @DefaultList<MarkedTarget> var markedTargets: [MarkedTarget] = []
     let score: Double
     let isPassed: Bool

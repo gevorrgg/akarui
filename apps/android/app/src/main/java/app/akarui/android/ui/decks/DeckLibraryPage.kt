@@ -1,5 +1,6 @@
 package app.akarui.android.ui.decks
 
+import app.akarui.android.ui.components.FilteredResults
 import app.akarui.android.ui.AwaitFirstContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
@@ -88,16 +89,19 @@ internal fun DeckLibraryPage(
             NewLessonButton(script, state.libraryScripts) { newLessonScript = it }
         }
 
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("Lesson pickers"),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            LibraryPicker(tabs, script, "Script", ::switchShelf, Modifier.testTag("Lesson script"))
-            if (library?.script == script) library.progress?.let { ShelfProgress(it) }
-        }
-        Box(Modifier.weight(1f).fadingTopEdge(12.dp)) {
-            LessonList(state, script, shown) { id ->
-                if (shown?.script == script && shown.searchResults?.search.orEmpty() == query.trim()) open(id)
+        FilteredResults(selection = script to query, filters = {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("Lesson pickers"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                LibraryPicker(tabs, script, "Script", ::switchShelf, Modifier.testTag("Lesson script"))
+                if (library?.script == script) library.progress?.let { ShelfProgress(it) }
+            }
+        }) {
+            Box(Modifier.fillMaxSize().fadingTopEdge(12.dp)) {
+                LessonList(state, script, shown) { id ->
+                    if (shown?.script == script && shown.searchResults?.search.orEmpty() == query.trim()) open(id)
+                }
             }
         }
     }

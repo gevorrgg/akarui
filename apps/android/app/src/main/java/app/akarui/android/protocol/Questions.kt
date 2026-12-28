@@ -312,6 +312,7 @@ data class CategoryResult(val category: String, val name: String, val rightCount
 
 @Serializable
 data class SessionSummary(
+    val canContinue: Boolean = true,
     val isEmpty: Boolean,
     val title: String,
     val text: String,
@@ -347,6 +348,7 @@ data class SessionStep(
     val resources: QuestionResources? = null,
     val drawing: QuestionDrawing? = null,
     val speakNow: String? = null,
+    val speakAfterMs: Long? = null,
     val summary: SessionSummary? = null,
     val mark: MarkState? = null,
 ) {
@@ -382,6 +384,7 @@ data class Feedback(
     val evaluation: Evaluation,
     val progress: StepProgress,
     val mark: MarkState? = null,
+    val hidesMarkedTargets: Boolean = false,
     val markedTargets: List<MarkedTarget> = emptyList(),
 )
 

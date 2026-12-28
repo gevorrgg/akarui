@@ -1,5 +1,6 @@
 package app.akarui.android.ui.decks
 
+import app.akarui.android.ui.components.RevealFiltersAtTop
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -49,7 +50,6 @@ import app.akarui.android.protocol.DeckSummary
 import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.DeckPeekCard
 import app.akarui.android.ui.components.JapaneseText
-import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.readableListPadding
 import app.akarui.android.ui.components.sideSlide
 import app.akarui.android.ui.components.tapOrPeek
@@ -114,6 +114,7 @@ internal fun DeckColumn(
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
+    RevealFiltersAtTop(scroll)
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = scroll,

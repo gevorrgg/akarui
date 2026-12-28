@@ -13,6 +13,28 @@ final class SessionController {
 
     @ObservationIgnored private let state: AppState
     @ObservationIgnored private var questionShownAt = Date()
+    @ObservationIgnored private var pendingIntroduction: SessionStep?
+
+    /// Start from the visible card, not the engine reply. A departing view can
+    /// remain mounted while another card is entering the session.
+    func introductionAppeared(_ card: SessionStep) async {
+        guard let delay = card.speakAfterMs, let text = card.speakNow, pendingIntroduction == card else { return }
+        do {
+            try await Task.sleep(for: .milliseconds(delay))
+        } catch { return }
+        guard !Task.isCancelled, pendingIntroduction == card, let sound = state.settings?.sound else { return }
+        pendingIntroduction = nil
+        state.speech.speak(text, speed: sound.speed, repetitions: 1, voiceName: sound.voiceName)
+    }
+
+    var replayIntroduction: ((String) -> Void)? {
+        guard state.speech.isAvailable else { return nil }
+        return { [weak self] text in
+            guard let self, !isBusy else { return }
+            pendingIntroduction = nil
+            state.speak(text)
+        }
+    }
 
     init(state: AppState) {
         self.state = state
@@ -46,7 +68,7 @@ final class SessionController {
 
     /// Ends the session early; the engine answers with a summary when there is something to sum up.
     func close() async -> SessionStep? {
-        state.speech.stop()
+        stop()
         await state.marks.finishWriting()
         let closingStep = try? await state.engine.send("session.close", as: SessionStep.self)
 
@@ -61,6 +83,7 @@ final class SessionController {
     }
 
     func stop() {
+        pendingIntroduction = nil
         state.speech.stop()
     }
 
@@ -96,20 +119,21 @@ final class SessionController {
 
     private func show(_ next: @escaping () async throws -> SessionStep) async {
         guard !isBusy else { return }
+        stop()
         isBusy = true
         defer { isBusy = false }
 
         do {
             await state.marks.finishWriting()
             let nextStep = try await next()
-            state.speech.stop()
+            pendingIntroduction = nextStep.speakAfterMs == nil ? nil : nextStep
             feedback = nil
             failure = nil
             step = nextStep
             questionShownAt = Date()
             // Only the engine chooses what to pronounce. A listening prompt is required
             // even with autoplay off; rebuilding a question view must never replay it.
-            if let speech = nextStep.speakNow { state.speak(speech) }
+            if nextStep.speakAfterMs == nil, let speech = nextStep.speakNow { state.speak(speech) }
         } catch {
             failure = error.localizedDescription
         }

@@ -3,6 +3,19 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Akarui 3.5.3 — Available lessons, session counts and sound (28 December 2026)
+
+Learn and My Path distinguish an upcoming row from due reviews and explicit extra practice.
+The counter budgets real targets and introduction steps. In the five-vowel regression,
+the first two sessions end at 36/36 and 13/13, the next row waits a local day, and
+voluntary practice is separate. No FSRS migration or new profile setting is needed.
+
+New cards speak once after 500 ms on screen. Listening drawings do not replay on grading.
+Both recorded voices now cover the starter readings and all primary dictionary readings
+(12,287 clips each). Match no longer repeats the board as a mark editor. Android uses
+scroll-aware filter capsules, with menus for longer choices. The installers retain the
+Windows Setup window check and per-user MSI support.
+
 ## Akarui 3.5.2 — Windows Installer packages (28 December 2026)
 
 Windows now offers a per-user MSI alongside the existing Setup EXE on x64 and

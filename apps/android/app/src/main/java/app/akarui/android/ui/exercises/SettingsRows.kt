@@ -1,8 +1,6 @@
 package app.akarui.android.ui.exercises
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,8 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import app.akarui.android.ui.components.ChoiceDropdown
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -35,9 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -89,38 +84,17 @@ internal fun SwitchRow(title: String, detail: String, isOn: Boolean, enabled: Bo
     }
 }
 
-/** The chosen label as a link-coloured menu button, the choices in a menu, as on the Settings page. */
+/** Keep each exercise description available while choosing the setting. */
 @Composable
 internal fun ChoiceMenu(title: String, choices: List<NamedChoice>, value: String, choose: (String) -> Unit) {
-    var isOpen by remember { mutableStateOf(false) }
-    val chosenLabel = choices.firstOrNull { it.value == value }?.label ?: value
-
-    Box {
-        Text(
-            "$chosenLabel ▾",
-            color = Akarui.colors.accent,
-            modifier = Modifier
-                .widthIn(max = 220.dp)
-                .clickable(role = Role.Button) { isOpen = true }
-                .padding(8.dp)
-                .semantics { contentDescription = "$title, $chosenLabel" },
-        )
-
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            for (choice in choices) {
-                DropdownMenuItem(
-                    text = { TitleAndDetail(choice.label, choice.description, titleColor = Color.Unspecified) },
-                    onClick = {
-                        isOpen = false
-
-                        if (choice.value != value) {
-                            choose(choice.value)
-                        }
-                    },
-                )
-            }
-        }
-    }
+    ChoiceDropdown(
+        title = title,
+        label = choices.firstOrNull { it.value == value }?.label ?: value,
+        options = choices.map { it.value to it.label },
+        chosen = value,
+        choose = choose,
+        description = { id -> choices.first { it.value == id }.description },
+    )
 }
 
 /** − value +, each press saved; the buttons stop at the ends of [range]. */

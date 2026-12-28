@@ -188,6 +188,14 @@ Each app follows its platform's conventions and the same design tokens (`spec/de
 palettes, typography sizes, drawing canvas sizes and corner radii. Calm, flat surfaces; the system's
 own materials only where the platform provides them (Mica on Windows, Liquid Glass bars on Apple).
 
+Android uses [filter capsules](../apps/android/app/src/main/java/app/akarui/android/ui/components/FilterCapsules.kt)
+for short choices in Cards, Lessons, Reading and Progress. Each row scrolls horizontally
+when needed; long lists such as reading topics use an anchored Material menu.
+The [filter panel](../apps/android/app/src/main/java/app/akarui/android/ui/components/FilterPanel.kt)
+observes vertical list movement without consuming it. Scrolling down hides the panel;
+reversing direction or returning to the start restores it. Search and exam controls stay
+in the page header, and hiding the filters does not modify the query or reload results.
+
 | Concern | Windows | Linux | Android | Apple |
 | --- | --- | --- | --- | --- |
 | Engine host | `Akarui.Shared/EngineConnection.cs` | same | `engine/EngineConnection.kt` | `Core/EngineConnection.swift` |

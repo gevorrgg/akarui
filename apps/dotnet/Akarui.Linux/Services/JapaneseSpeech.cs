@@ -61,23 +61,23 @@ public sealed partial class JapaneseSpeech : IDisposable
             return;
         }
 
-        // The app's voice, unless a voice of this computer was chosen, for every phrase it has.
-        var isChosenVoiceHere = voices.Any(voice => voice.Name == voiceName);
-        var recorded = isChosenVoiceHere ? null : recordedVoices.Find(voiceName);
-        var usesRecordedVoice = recorded is not null && recorded.CanSay(text);
-        var voice = usesRecordedVoice ? null : ChooseVoice(voiceName);
-
-        if (!usesRecordedVoice && voice is null)
-        {
-            return;
-        }
-
         Stop();
         var thisPlayback = playbackNumber;
 
+        // The app's voice, unless a voice of this computer was chosen, for every phrase it has.
+        var isChosenVoiceHere = voices.Any(voice => voice.Name == voiceName);
+        var recorded = isChosenVoiceHere ? null : recordedVoices.Find(voiceName);
+
         try
         {
-            var clipPath = usesRecordedVoice ? await RenderRecordedClipAsync(recorded!, text, speed) : await RenderClipAsync(voice!, text, speed);
+            var clipPath = recorded is not null && recorded.CanSay(text) ? await RenderRecordedClipAsync(recorded, text, speed) : null;
+            if (thisPlayback != playbackNumber) return;
+            if (clipPath is null)
+            {
+                var voice = ChooseVoice(voiceName);
+                if (voice is null) return;
+                clipPath = await RenderClipAsync(voice, text, speed);
+            }
 
             for (var repetition = 0; repetition < repetitions; repetition++)
             {

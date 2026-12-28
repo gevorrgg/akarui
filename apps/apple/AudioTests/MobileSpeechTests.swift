@@ -5,6 +5,29 @@ import XCTest
 /// Hosted by the iPhone/iPad app so these checks read the resources the learner actually gets.
 @MainActor
 final class MobileSpeechTests: XCTestCase {
+    func testFastReplacementKeepsTheChosenRecordingForStarterWords() async throws {
+        let speech = JapaneseSpeech()
+        try XCTSkipIf(!speech.hasRecordedVoice && ProcessInfo.processInfo.environment["AKARUI_EXPECT_VOICES"] != "1",
+                      "Install the optional speech packs to test output selection.")
+        defer { speech.stop() }
+        for name in ["female", "male"] {
+            for key in ["ア", "キャ", "アイウエア", "エア", "こんにちは", "にほん", "にっぽん", "おとな"] {
+                let started = XCTestExpectation(description: "Only the new recording starts")
+                started.assertForOverFulfill = true
+                speech.onPlayback = { phrase, voice, isRecording in
+                    XCTAssertEqual(phrase, key)
+                    XCTAssertEqual(voice, name)
+                    XCTAssertTrue(isRecording)
+                    started.fulfill()
+                }
+                speech.speak("ねこ", speed: 1, repetitions: 2, voiceName: name == "female" ? "male" : "female")
+                speech.speak(key, speed: 1, repetitions: 1, voiceName: name)
+                let result = await XCTWaiter.fulfillment(of: [started], timeout: 8)
+                XCTAssertEqual(result, .completed)
+            }
+        }
+    }
+
     func testBothRecordingsPlayThroughTheDeviceOutput() async throws {
         let voices = RecordedSpeech.voicesInBundle()
         try XCTSkipIf(voices.isEmpty && ProcessInfo.processInfo.environment["AKARUI_EXPECT_VOICES"] != "1",

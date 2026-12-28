@@ -8,6 +8,7 @@ struct SessionScreen: View {
     @Environment(\.akarui) private var akarui
     let request: StudyRequest
     @State private var session: SessionController?
+    @Environment(\.scenePhase) private var scenePhase
 
     private static let contentWidth: CGFloat = 680
 
@@ -55,6 +56,7 @@ struct SessionScreen: View {
             await controller.start(onlySymbols: request.onlySymbols, focus: request.focus)
         }
         .onDisappear { session?.stop() }
+        .onChange(of: scenePhase) { if scenePhase == .background { session?.stop() } }
         .accessibilityAction(.escape, close)
         .onChange(of: navigator.endSessionRequests) { close() }
     }
@@ -109,6 +111,7 @@ struct SessionScreen: View {
     }
 
     private func close() {
+        session?.stop()
         Task {
             let summary = await session?.close()
 
@@ -177,7 +180,6 @@ private struct ProgressLine: View {
 }
 
 private struct StepContent: View {
-    @Environment(AppState.self) private var state
     @Environment(Navigator.self) private var navigator
     let session: SessionController
     let step: SessionStep
@@ -197,13 +199,15 @@ private struct StepContent: View {
 
     @ViewBuilder private var content: some View {
         if step.isIntroduction, let card = step.card {
-            CharacterCard(card: card, speak: state.speakIfAvailable)
+            CharacterCard(card: card, speak: session.replayIntroduction)
+                .task(id: step) { await session.introductionAppeared(step) }
         } else if step.isWordIntroduction, let word = step.word {
-            WordCard(word: word, speak: state.speakIfAvailable)
+            WordCard(word: word, speak: session.replayIntroduction)
+                .task(id: step) { await session.introductionAppeared(step) }
         } else if step.isQuestion {
             QuestionHost(step: step, session: session, feedback: feedback)
-            if let targets = feedback?.markedTargets, !targets.isEmpty {
-                ReviewedTargets(targets: targets)
+            if let feedback, !feedback.hidesMarkedTargets, !feedback.markedTargets.isEmpty {
+                ReviewedTargets(targets: feedback.markedTargets)
             }
         } else if step.isSummary, let summary = step.summary {
             SummaryView(summary: summary)
@@ -284,7 +288,9 @@ private struct SummaryView: View {
                         .buttonStyle(.bordered)
                 }
                 if !summary.isEmpty {
-                    Button("Continue Learning") { navigator.startSession() }.buttonStyle(.bordered)
+                    if summary.canContinue {
+                        Button("Continue Learning") { navigator.startSession() }.buttonStyle(.bordered)
+                    }
                     ReadingSuggestion(summary: summary)
                 }
             }

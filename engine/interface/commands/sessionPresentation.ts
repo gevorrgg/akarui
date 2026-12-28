@@ -18,6 +18,7 @@ import { markState, questionMarks } from '../markPresentation.ts';
 import { collectQuestionResources } from '../questionResources.ts';
 import { describeTrapAdvice, presentExercise } from '../wording.ts';
 import { describeQuestionDrawing } from './drawing.ts';
+import { courseFocus } from './homePreview.ts';
 
 /** Count visible steps, not just graded reviews. Feedback previews the just-completed
  * step; Continue commits it once. An introduction never changes the daily goal. */
@@ -30,6 +31,11 @@ function presentProgress({ session, step, judged, completedIntroductions }: Runn
   const share = answeredCount / Math.max(1, totalCount);
 
   return { answeredCount, totalCount, share, label: `${answeredCount} / ${totalCount}` };
+}
+
+/** The host starts this delay on first display, never while the engine is still working. */
+function introductionSpeech(enabled: boolean, speech: string | null) {
+  return enabled && speech ? { speakNow: speech, speakAfterMs: 500 } : { speakNow: null };
 }
 
 export function presentStep(context: EngineContext, running: RunningSession): unknown {
@@ -56,7 +62,7 @@ export function presentStep(context: EngineContext, running: RunningSession): un
       label: `New ${step.character.script}`,
       title: 'Take a good look',
       card,
-      speakNow: playsAutomatically && !step.repeatsCheck ? card.mainSound : null,
+      ...introductionSpeech(playsAutomatically && !step.repeatsCheck, card.mainSound),
     };
   }
 
@@ -73,7 +79,7 @@ export function presentStep(context: EngineContext, running: RunningSession): un
       label: 'New word',
       title: 'Take a good look',
       word: kanji.length ? { ...word, kanji } : word,
-      speakNow: playsAutomatically && !step.repeatsCheck ? step.word.reading : null,
+      ...introductionSpeech(playsAutomatically && !step.repeatsCheck, step.word.reading),
     };
   }
 
@@ -135,7 +141,9 @@ export function presentFeedback(context: EngineContext, running: RunningSession,
   const { evaluation } = judged;
   const hasPassed = isPassed(evaluation);
   const correctAnswer = presentCorrectAnswer(context, question, judged);
-  const pronouncesAnswer = !step.introductionCheck || (step.introductionCheck === 'independent' && hasPassed);
+  // Dictation has already played its prompt. Keep speech available for manual replay only.
+  const isDictation = question.kind === 'drawing' && question.prompt.kind === 'audio';
+  const pronouncesAnswer = !isDictation && (!step.introductionCheck || (step.introductionCheck === 'independent' && hasPassed));
 
   return {
     ...questionMarks(context, step, true),
@@ -250,6 +258,8 @@ export function presentSummary(context: EngineContext, session: PracticeFlow, ru
   const missedWords = [...new Set(missedResults.flatMap(result => result.missedWordTexts ?? result.wordText ?? []))];
   context.lastMissedWords = new Set(missedWords);
   const details = {
+    // Even a manual or extra session offers the ordinary Learn route as its next action.
+    ...(!courseFocus(context).plan.questionCount && { canContinue: false }),
     isQuick: running.isQuick,
     accuracyText: firstAttempts.length ? Math.round(100 * correctCount / firstAttempts.length) + '%' : '',
     durationText: elapsedTime(context.now - running.startedAt),
@@ -288,6 +298,11 @@ export function presentSummary(context: EngineContext, session: PracticeFlow, ru
         newSymbols: [], newWords: [], missedSymbols: [], categories: [] };
     }
     const wantsOnlyMissed = learner.activeProfile.source === 'missed';
+    if (running.automatic && !wantsOnlyMissed && learner.activeProfile.source === 'new-and-known') {
+      const { pause } = courseFocus(context);
+      return { ...details, isEmpty: true, title: 'All caught up', text: pause || 'No new material or reviews right now.',
+        newSymbols: [], newWords: [], missedSymbols: [], categories: [] };
+    }
 
     return {
       ...details, isEmpty: true,

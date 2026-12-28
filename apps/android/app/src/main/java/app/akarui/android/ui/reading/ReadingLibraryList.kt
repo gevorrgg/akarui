@@ -7,30 +7,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.reading.ReadingHistory
@@ -38,7 +31,8 @@ import app.akarui.android.reading.ReadingLevel
 import app.akarui.android.reading.ReadingScript
 import app.akarui.android.reading.ReadingState
 import app.akarui.android.reading.ReadingTextSummary
-import app.akarui.android.ui.components.MenuChip
+import app.akarui.android.ui.components.ChoiceDropdown
+import app.akarui.android.ui.components.FilterCapsules
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.Radius
@@ -54,71 +48,43 @@ internal class LibraryFilters(
     val chooseScript: (String) -> Unit,
 )
 
-/** "Library" (or "Search Results") with the number of texts, the level chips, the category and script menus. */
+/** Only the filter controls pin to the top. The title and explanation scroll with the list. */
+@Composable
+internal fun LibraryHeading(isSearching: Boolean, total: Int) {
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
+        Text(if (isSearching) "Search Results" else "Library", fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
+            color = Akarui.colors.ink, modifier = Modifier.weight(1f))
+        MutedText(if (total == 1) "1 text" else "%,d texts".format(total))
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LibraryHeader(reading: ReadingState, isSearching: Boolean, total: Int, filters: LibraryFilters) {
-    Column(Modifier.padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(if (isSearching) "Search Results" else "Library", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink, modifier = Modifier.weight(1f))
-            MutedText(if (total == 1) "1 text" else "%,d texts".format(total))
-        }
-
-        LevelChips(filters.level, filters.chooseLevel)
-
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            MenuChip(
-                label = reading.categoryName(filters.category.ifEmpty { null }) ?: "All Categories",
-                isActive = filters.category.isNotEmpty(),
-                options = listOf("" to "All Categories") + reading.categories.map { it.id to "${it.name} (${it.textCount})" },
-                chosen = filters.category,
-                choose = filters.chooseCategory,
-            )
-            MenuChip(
-                label = ReadingScript.fromRaw(filters.script).label,
-                isActive = filters.script != "any",
-                options = ReadingScript.entries.map { it.raw to it.label },
-                chosen = filters.script,
-                choose = filters.chooseScript,
-            )
-        }
-
-        MutedText(
-            "Levels are AKARUI's estimates from the kanji, words, grammar and sentence length of each text, not official JLPT classifications.",
-            fontSize = 12.sp,
+internal fun ReadingFilters(reading: ReadingState, filters: LibraryFilters) {
+    FlowRow(
+        Modifier.fillMaxWidth().background(Akarui.colors.page),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        FilterCapsules(
+            options = listOf(-1 to "All") + ReadingLevel.entries.map { it.raw to it.label },
+            selected = filters.level,
+            label = "Reading level",
+            choose = filters.chooseLevel,
+        )
+        FilterCapsules(
+            options = ReadingScript.entries.map { it.raw to it.label },
+            selected = filters.script,
+            label = "Reading script",
+            choose = filters.chooseScript,
+        )
+        ChoiceDropdown(
+            label = reading.categoryName(filters.category.ifEmpty { null }) ?: "All Categories",
+            options = listOf("" to "All Categories") + reading.categories.map { it.id to "${it.name} (${it.textCount})" },
+            chosen = filters.category,
+            choose = filters.chooseCategory,
+            dividerAfter = 1,
         )
     }
-}
-
-/** All, then every level, as chips that scroll sideways from edge to edge. */
-@Composable
-private fun LevelChips(chosenLevel: Int, choose: (Int) -> Unit) {
-    val colors = Akarui.colors
-    val levels = listOf(-1 to "All") + ReadingLevel.entries.map { it.raw to it.label }
-
-    LazyRow(
-        modifier = Modifier.edgeToEdge(16.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(levels, key = { it.first }) { (value, label) ->
-            FilterChip(
-                selected = value == chosenLevel,
-                onClick = { choose(value) },
-                label = { Text(label) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.accentSoft, selectedLabelColor = colors.accent),
-            )
-        }
-    }
-}
-
-/** Widens a row by the page's margin on both sides, so that it scrolls from edge to edge. */
-internal fun Modifier.edgeToEdge(margin: Dp): Modifier = layout { measurable, constraints ->
-    val extraWidth = margin.roundToPx() * 2
-    val widened = constraints.copy(minWidth = constraints.maxWidth + extraWidth, maxWidth = constraints.maxWidth + extraWidth)
-    val placeable = measurable.measure(widened)
-
-    layout(constraints.maxWidth, placeable.height) { placeable.place(-extraWidth / 2, 0) }
 }
 
 /**

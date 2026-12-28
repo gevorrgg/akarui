@@ -21,6 +21,8 @@ final class JapaneseSpeech {
     /// Each recorded voice is opened the first time it speaks, so that only the one in use is in memory.
     private var openedRecordedVoices: [String: RecordedSpeech] = [:]
     private var playingRecordedVoice: RecordedSpeech?
+    /// Observe the resolved route after scheduling, including cancellation and device fallback tests.
+    var onPlayback: ((_ phrase: String, _ voice: String, _ isRecording: Bool) -> Void)?
 
     /// Whether the app has a natural voice of its own; one is then the default voice.
     var hasRecordedVoice: Bool { !recordedVoiceNames.isEmpty }
@@ -53,7 +55,12 @@ final class JapaneseSpeech {
             return cachedVoices
         }
 
-        let voices = AVSpeechSynthesisVoice.speechVoices().filter { voice in voice.language.hasPrefix("ja") }
+        let voices = AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.hasPrefix("ja") }
+            .sorted { first, second in
+                if first.quality != second.quality { return first.quality.rawValue > second.quality.rawValue }
+                return first.identifier < second.identifier
+            }
         cachedVoices = voices
         return voices
     }
@@ -82,17 +89,24 @@ final class JapaneseSpeech {
     }
 
     private func play(_ text: String, speed: Double, repetitions: Int, voiceName: String) {
-        if let recorded = recordedVoice(for: voiceName),
-           recorded.say(text, speed: speed, repetitions: repetitions, pause: Self.pauseBetweenRepetitions) {
-            playingRecordedVoice = recorded
-            return
+        let recordingName = selectedRecording(for: voiceName)
+        if let name = recordingName {
+            // An interrupted audio route or failed seek can invalidate the
+            // player. Reopen the requested voice once before switching to TTS.
+            for _ in 0..<2 {
+                guard let recorded = openedRecordedVoices[name] ?? RecordedSpeech(voice: name) else { continue }
+                openedRecordedVoices[name] = recorded
+                guard recorded.canSay(text) else { break }
+                if recorded.say(text, speed: speed, repetitions: repetitions, pause: Self.pauseBetweenRepetitions) {
+                    playingRecordedVoice = recorded
+                    onPlayback?(text, name, true)
+                    return
+                }
+                openedRecordedVoices[name] = nil
+            }
         }
 
-        guard !japaneseVoices().isEmpty else {
-            return
-        }
-
-        let voice = chooseVoice(named: voiceName)
+        guard let voice = chooseVoice(named: recordingName ?? voiceName) else { return }
         let repetitionCount = max(1, repetitions)
 
         for repetition in 0..<repetitionCount {
@@ -105,34 +119,24 @@ final class JapaneseSpeech {
 
             synthesizer.speak(utterance)
         }
+        onPlayback?(text, voice.identifier, false)
     }
 
     /// The recorded voice of that name, or another one when this build does not have it.
-    private func recordedVoice(for voiceName: String) -> RecordedSpeech? {
+    private func selectedRecording(for voiceName: String) -> String? {
         // Do not enumerate installed system voices on the first tap for a bundled voice.
-        let hasChosenVoice = recordedVoiceNames.contains(voiceName)
-        if !hasChosenVoice, japaneseVoices().contains(where: { $0.name == voiceName }) {
-            return nil
-        }
-        guard let name = hasChosenVoice ? voiceName : recordedVoiceNames.first else {
-            return nil
-        }
-
-        if let opened = openedRecordedVoices[name] {
-            return opened
-        }
-
-        let opened = RecordedSpeech(voice: name)
-        openedRecordedVoices[name] = opened
-        return opened
+        if recordedVoiceNames.contains(voiceName) { return voiceName }
+        if japaneseVoices().contains(where: { $0.name == voiceName }) { return nil }
+        return recordedVoiceNames.first
     }
 
     private func chooseVoice(named voiceName: String) -> AVSpeechSynthesisVoice? {
         let voices = japaneseVoices()
-        let chosenVoice = voices.first { voice in voice.name == voiceName }
-        let bestQualityVoice = voices.max { first, second in first.quality.rawValue < second.quality.rawValue }
-
-        return chosenVoice ?? bestQualityVoice ?? AVSpeechSynthesisVoice(language: "ja-JP")
+        if let chosen = voices.first(where: { $0.name == voiceName }) { return chosen }
+        // Prefer a comparable local speaker for sentences outside the pack.
+        if voiceName == "male" { return voices.first { $0.gender == .male } ?? voices.first }
+        if voiceName == "female" { return voices.first { $0.gender == .female } ?? voices.first }
+        return voices.first
     }
 
     /// The settings speak of 1.0 as normal speed; the system's normal rate is its default.
@@ -167,5 +171,6 @@ final class JapaneseSpeech {
         #endif
         synthesizer.stopSpeaking(at: .immediate)
         playingRecordedVoice?.stop()
+        playingRecordedVoice = nil
     }
 }

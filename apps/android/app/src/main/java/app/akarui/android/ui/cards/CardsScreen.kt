@@ -1,5 +1,8 @@
 package app.akarui.android.ui.cards
 
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import app.akarui.android.ui.components.RevealFiltersAtTop
+import app.akarui.android.ui.components.FilteredResults
 import app.akarui.android.ui.AwaitFirstContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
@@ -175,60 +178,64 @@ internal fun CardsScreen(state: AppState, navigator: Navigator, cache: LibraryCa
                 (query == InitialQuery || lastOffset == query.offset)
         }
         CardsHeader(state, navigator, shelf, (current?.matchedCount ?: 0) > 0, typedSearch) { typedSearch = it }
-        CardFiltersBar(
-            state.libraryScripts, script, query, shown,
-            chooseScript = { chosen ->
-                change(state.libraryScripts, script, chosen) {
-                    savedQuery = query.forScript(chosen).copy(offset = 0)
-                    state.libraryScript = chosen
-                }
-            },
-            chooseLevel = { level ->
-                change(shown?.levels.orEmpty(), query.level.toString(), level) { savedQuery = query.copy(level = level.toInt(), offset = 0) }
-            },
-            chooseFilter = { filter ->
-                change(shown?.filters.orEmpty(), query.filter, filter) { savedQuery = query.copy(filter = filter, offset = 0) }
-            },
-            toggleSaved = { savedQuery = savedQuery.copy(savedOnly = !savedQuery.savedOnly, offset = 0) },
-        )
+        FilteredResults(selection = Triple(shelf, query.offset, shown?.matchedCount == 0), filters = {
+            // The status choices are common to every shelf. Keep them visible on a cold tab.
+            CardFiltersBar(
+                state.libraryScripts, script, query, shown ?: lastPage?.page,
+                chooseScript = { chosen ->
+                    change(state.libraryScripts, script, chosen) {
+                        savedQuery = query.forScript(chosen).copy(offset = 0)
+                        state.libraryScript = chosen
+                    }
+                },
+                chooseLevel = { level ->
+                    change(shown?.levels.orEmpty(), query.level.toString(), level) { savedQuery = query.copy(level = level.toInt(), offset = 0) }
+                },
+                chooseFilter = { filter ->
+                    change(shown?.filters.orEmpty(), query.filter, filter) { savedQuery = query.copy(filter = filter, offset = 0) }
+                },
+                toggleSaved = { savedQuery = savedQuery.copy(savedOnly = !savedQuery.savedOnly, offset = 0) },
+            )
 
-        Column(
-            Modifier.fillMaxWidth().heightIn(min = 22.dp).padding(horizontal = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (current != null) {
-                CountLine(current)
-                if (current.lastExamText.isNotEmpty()) MutedText(current.lastExamText)
-            }
-        }
-        if (browse == null) {
-            AwaitFirstContent()
-            Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                androidx.compose.material3.CircularProgressIndicator(color = Akarui.colors.accent)
-            }
-            return@Column
-        }
-        val shownBrowse = browse
-        val usesAnimations = Akarui.appearance.usesAnimations
-        val groupKey = Triple(shownBrowse.script, shownBrowse.level, shownBrowse.filter)
-
-        AnimatedContent(
-            targetState = shownBrowse,
-            contentKey = { Triple(it.script, it.level, it.filter) },
-            transitionSpec = { sideSlide(slideDirection > 0, usesAnimations, shareOfWidth = 6, slideMillis = 240, fadeInMillis = 240) },
-            label = "cards $groupKey",
-        ) { shown ->
-            val rows = shown.kanaRows
-            if (shown.matchedCount == 0) {
-                CenteredMessage(shown.emptyText.ifBlank { "No matching cards." })
-            } else if (shown.script == "words") {
-                WordCatalog(state, shown, lastOffset, open = navigator::openWord) { offset ->
-                    if (current === shown) savedQuery = query.copy(offset = offset)
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 22.dp).padding(horizontal = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (current != null) {
+                    CountLine(current)
+                    if (current.lastExamText.isNotEmpty()) MutedText(current.lastExamText)
                 }
-            } else if (rows == null) {
-                TileGrid(state, shown.tiles, onOpen = navigator::openCharacter)
-            } else {
-                KanaChart(state, rows, shown.tiles, onOpen = navigator::openCharacter)
+            }
+        }) {
+            if (browse == null) {
+                AwaitFirstContent()
+                Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    androidx.compose.material3.CircularProgressIndicator(color = Akarui.colors.accent)
+                }
+                return@FilteredResults
+            }
+            val shownBrowse = browse
+            val usesAnimations = Akarui.appearance.usesAnimations
+            val groupKey = Triple(shownBrowse.script, shownBrowse.level, shownBrowse.filter)
+
+            AnimatedContent(
+                targetState = shownBrowse,
+                contentKey = { Triple(it.script, it.level, it.filter) },
+                transitionSpec = { sideSlide(slideDirection > 0, usesAnimations, shareOfWidth = 6, slideMillis = 240, fadeInMillis = 240) },
+                label = "cards $groupKey",
+            ) { shown ->
+                val rows = shown.kanaRows
+                if (shown.matchedCount == 0) {
+                    CenteredMessage(shown.emptyText.ifBlank { "No matching cards." })
+                } else if (shown.script == "words") {
+                    WordCatalog(state, shown, lastOffset, open = navigator::openWord) { offset ->
+                        if (current === shown) savedQuery = query.copy(offset = offset)
+                    }
+                } else if (rows == null) {
+                    TileGrid(state, shown.tiles, onOpen = navigator::openCharacter)
+                } else {
+                    KanaChart(state, rows, shown.tiles, onOpen = navigator::openCharacter)
+                }
             }
         }
     }
@@ -260,7 +267,10 @@ internal val CardGap = 8.dp
 
 @Composable
 private fun TileGrid(state: AppState, tiles: List<CharacterTile>, onOpen: (String) -> Unit) {
+    val scroll = rememberLazyGridState()
+    RevealFiltersAtTop(scroll)
     LazyVerticalGrid(
+        state = scroll,
         columns = GridCells.FixedSize(CardSide),
         // The cards fade out under the choices above them instead of being cut off.
         modifier = Modifier.fillMaxSize().fadingTopEdge(14.dp),

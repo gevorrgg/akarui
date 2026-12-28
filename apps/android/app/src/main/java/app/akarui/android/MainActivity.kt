@@ -1,6 +1,9 @@
 package app.akarui.android
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -58,12 +61,27 @@ class MainActivity : ComponentActivity() {
         state.useDeviceDarkMode(isSystemDark(newConfig))
     }
 
+    private val clockChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = state.refreshStudyDay()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        registerReceiver(clockChanges, IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        })
+    }
+
     override fun onResume() {
         super.onResume()
+        state.refreshStudyDay()
         lifecycleScope.launch(Dispatchers.IO) { state.speech.refreshVoices() }
     }
 
     override fun onStop() {
+        unregisterReceiver(clockChanges)
         super.onStop()
         // Leaving the app is a natural moment to hand progress to other devices.
         lifecycleScope.launch { state.syncInBackground() }

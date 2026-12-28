@@ -60,8 +60,14 @@ struct RootView: View {
             state.useDeviceColorScheme(colorScheme)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active && state.startup == .ready { state.engine.refreshWidgetDecks() }
+            if phase == .active && state.startup == .ready {
+                state.refreshStudyDay()
+                state.engine.refreshWidgetDecks()
+            }
             syncWhenGoingToBackground(phase)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            state.refreshStudyDay()
         }
     }
 

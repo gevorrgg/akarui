@@ -145,9 +145,11 @@ public sealed record HomeState(
     string StreakText = "",
     IReadOnlyList<Practice>? QuickPractice = null,
     string? NextWordId = null,
-    PracticeLibrary? QuickPracticeLibrary = null)
+    PracticeLibrary? QuickPracticeLibrary = null,
+    bool PracticeOnly = false,
+    bool CanStartSession = true)
 {
-    public string StartLabel => HasStarted ? "Continue Learning" : "Start Learning";
+    public string StartLabel => PracticeOnly ? "Extra Practice" : HasStarted ? "Continue Learning" : "Start Learning";
 
     public double HeroSize(double maximum) =>
         Math.Clamp(260d / Math.Max(1, NextSymbol.EnumerateRunes().Count()), 22, maximum);

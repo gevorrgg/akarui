@@ -59,3 +59,48 @@ it('shares 日本 across both JMdict readings, but dictation accepts only what w
   expect(listening.question.prompt.speech).toBe('にほん');
   expect(app.call('session.answer', { answer: 'にっぽん' }).isPassed).toBe(false);
 });
+
+describe('speech on the session timeline', () => {
+  it.each(['katakana', 'kanji'])('plays %s dictation only on entry, regardless of the result', script => {
+    for (const result of ['correct', 'wrong', 'skip']) {
+      const app = new HarnessApp(SCENARIO_START);
+      app.open(true);
+      app.call('settings.change', { group: 'study', key: 'script', value: script });
+      app.call('settings.change', { group: 'sound', key: 'playsEffects', value: true });
+      const kana = script === 'katakana';
+      for (const symbol of kana ? 'アイウエオ' : '一二三四五日本人学生山川水木火月') {
+        app.call('character.mark-known', { symbol });
+      }
+      const exerciseId = kana ? 'write-kana-sound' : 'write-sound';
+      let step = app.call('session.start', { exerciseId, seed: 2 });
+      while (step.kind !== 'summary' && step.exercise?.id !== exerciseId) {
+        if (step.kind === 'question') app.call('session.answer', { answer: getPerfectAnswer(step.question) });
+        step = app.call('session.continue');
+      }
+      expect(step.question).toMatchObject({ kind: 'drawing', prompt: { kind: 'audio' } });
+      expect(step.speakNow).toBe(step.question.prompt.speech);
+      expect(step.speakAfterMs).toBeUndefined();
+      const miss = { kind: 'guided', strokeCount: 1, missCount: 4, hintCount: 1, outOfOrderCount: 0, reversedCount: 0 };
+      const answer = result === 'correct' ? getPerfectAnswer(step.question) : result === 'wrong' ? miss : null;
+      const feedback = app.call('session.answer', { answer, hasGivenUp: result === 'skip', milliseconds: 3000 });
+      expect(feedback).toMatchObject({ isPassed: result === 'correct', speakNow: null });
+      expect(feedback.soundEffect).toBeTruthy();
+      expect(feedback.correctAnswer.speech).toBeTruthy();
+    }
+  });
+
+  it('delays only the first introduction of a character or word and honours autoplay', () => {
+    for (const autoplay of [true, false]) {
+      for (const request of [{ symbols: ['あ'] }, { wordId: 'word:ありがとう' }]) {
+        const app = new HarnessApp(SCENARIO_START);
+        app.open(true);
+        app.call('settings.change', { group: 'sound', key: 'playsAutomatically', value: autoplay });
+        const step = app.call('session.start', { ...request, seed: 3 });
+        expect(step.kind).toBe('wordId' in request ? 'word-introduction' : 'introduction');
+        expect(step.speakAfterMs).toBe(autoplay ? 500 : undefined);
+        expect(Boolean(step.speakNow)).toBe(autoplay);
+        expect(app.call('session.continue').speakAfterMs).toBeUndefined();
+      }
+    }
+  });
+});

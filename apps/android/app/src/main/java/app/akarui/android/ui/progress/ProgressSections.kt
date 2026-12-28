@@ -33,9 +33,9 @@ import app.akarui.android.protocol.StatisticsTotals
 import app.akarui.android.protocol.TrapCount
 import app.akarui.android.ui.components.ActivityCalendar
 import app.akarui.android.ui.components.Heading
-import app.akarui.android.ui.components.MenuChip
+import app.akarui.android.ui.components.FilterCapsules
 import app.akarui.android.ui.components.MutedText
-import app.akarui.android.ui.components.SegmentedChoice
+import app.akarui.android.ui.components.LibraryPicker
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -105,16 +105,13 @@ internal fun CoverageSection(coverage: StatisticsCoverage) {
 /** The squares of study days, for the past year or a chosen calendar year. */
 @Composable
 internal fun StudyDaysSection(statistics: StatisticsState, squaresYear: Int?, chooseYear: (Int?) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Heading("Study Days", Modifier.weight(1f))
-        MenuChip(
-            label = squaresYear?.toString() ?: "Past Year",
-            isActive = squaresYear != null,
-            options = listOf<Pair<Int?, String>>(null to "Past Year") + statistics.activityYears.map { it to it.toString() },
-            chosen = squaresYear,
-            choose = chooseYear,
-        )
-    }
+    Heading("Study Days", Modifier.padding(top = 8.dp))
+    FilterCapsules(
+        options = listOf<Pair<Int?, String>>(null to "Past Year") + statistics.activityYears.map { it to it.toString() },
+        selected = squaresYear,
+        label = "Study year",
+        choose = chooseYear,
+    )
 
     if (statistics.streakText.isNotEmpty()) MutedText(statistics.streakText)
     ActivityCalendar(statistics.activity, squaresYear?.toString() ?: "the past year", Modifier.padding(bottom = 8.dp))
@@ -135,8 +132,8 @@ internal fun ActivitySection(
     Heading("Activity")
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SegmentedChoice(Metrics, metric, chooseMetric)
-        SegmentedChoice(Ranges, range, chooseRange)
+        LibraryPicker(Metrics, metric, "Activity metric", chooseMetric)
+        LibraryPicker(Ranges, range, "Activity range", chooseRange)
     }
 
     ChartDaysControl(range.ifEmpty { "week" }, chartDays, chooseChartDays)

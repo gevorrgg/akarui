@@ -1,3 +1,4 @@
+using Akarui.Shared;
 using Akarui.Shared.Protocol;
 using Akarui.Windows.Controls;
 using Akarui.Windows.Services;
@@ -18,23 +19,50 @@ namespace Akarui.Windows.Views;
 public sealed partial class LearnView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
     private Button? startButton;
+    private SessionFocus? startFocus;
+    private readonly LearnDay day = new();
+    private int homeRequest;
+
+    public void CheckDay() => day.Check();
+
+    public override void Leave()
+    {
+        homeRequest++;
+        day.Stop();
+    }
 
     public override async Task LoadAsync()
     {
-        isEditingPins = false;
+        day.Stop();
+        var request = ++homeRequest;
+        var requestedOn = day.Today;
         var home = await App.GetHomeAsync();
-        Content = PageStack.WithHeader(PageHeader.Create("Learn", Theme), CreatePage(CreateContent(home), 640));
+        if (request != homeRequest) return;
+        var route = Ui.Column(Theme.Gap, CreateLesson(home), CreateHero(home));
+        var today = Ui.Column(0, CreateToday(home));
+        var column = Ui.Column(Theme.Gap, route, CreateQuickPractice(home), today);
+        Content = PageStack.WithHeader(PageHeader.Create("Learn", Theme), CreatePage(column, 640));
+        day.Observe(requestedOn, () => _ = RefreshDayAsync(route, today));
     }
 
-    private StackPanel CreateContent(HomeState home)
+    /// <summary>Keep the scroller and Quick Practice (including an open editor) mounted.</summary>
+    private async Task RefreshDayAsync(StackPanel route, StackPanel today)
     {
-        var column = Ui.Column(Theme.Gap);
-        column.Children.Add(CreateLesson(home));
-        column.Children.Add(CreateHero(home));
-        column.Children.Add(CreateQuickPractice(home));
-        column.Children.Add(CreateToday(home));
-
-        return column;
+        var request = ++homeRequest;
+        try
+        {
+            var home = await App.GetHomeAsync();
+            if (request != homeRequest) return;
+            route.Children.Clear();
+            route.Children.Add(CreateLesson(home));
+            route.Children.Add(CreateHero(home));
+            today.Children.Clear();
+            today.Children.Add(CreateToday(home));
+        }
+        catch (Exception error)
+        {
+            if (request == homeRequest) await Navigator.ShowErrorAsync("Could not refresh Learn", error);
+        }
     }
 
     private StackPanel CreateLesson(HomeState home)
@@ -81,8 +109,12 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
             hero.Children.Add(limit);
         }
 
-        startButton = CreateStartButton(home);
-        hero.Children.Add(startButton);
+        startFocus = home.PracticeOnly ? new SessionFocus(ExtraPractice: true) : null;
+        startButton = home.CanStartSession ? CreateStartButton(home) : null;
+        if (startButton is not null)
+        {
+            hero.Children.Add(startButton);
+        }
 
         if (home.KanaToConfirm is KanaToConfirm kana)
         {
@@ -108,7 +140,7 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
     /// <summary>Use the saved course profile; only Exercise Settings changes it.</summary>
     private Button CreateStartButton(HomeState home)
     {
-        var button = Ui.PrimaryButton(home.StartLabel, (_, _) => Navigator.StartSession());
+        var button = Ui.PrimaryButton(home.StartLabel, (_, _) => Navigator.StartSession(focus: startFocus));
         button.FontSize = Ui.BodyLargeSize;
         button.FontWeight = FontWeights.SemiBold;
         button.HorizontalAlignment = HorizontalAlignment.Center;
@@ -141,10 +173,10 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
 
         var isEnter = args.Key == VirtualKey.Enter;
 
-        if (isEnter && !args.Handled && !IsEnterForFocusedControl(args, startButton))
+        if (isEnter && startButton is not null && !args.Handled && !IsEnterForFocusedControl(args, startButton))
         {
             args.Handled = true;
-            Navigator.StartSession();
+            Navigator.StartSession(focus: startFocus);
         }
     }
 }

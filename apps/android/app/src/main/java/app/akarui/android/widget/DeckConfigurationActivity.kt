@@ -23,8 +23,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import app.akarui.android.ui.components.ChoiceDropdown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -194,21 +193,10 @@ private fun DeckEditor(
 
 @Composable
 private fun IntervalPicker(minutes: Int, select: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
     val options = mapOf(0 to "Manual", 30 to "30 minutes", 60 to "1 hour", 180 to "3 hours", 360 to "6 hours")
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Change cards", Modifier.weight(1f))
-        Box {
-            TextButton(onClick = { expanded = true }) { Text(options.getValue(minutes)) }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                for ((interval, label) in options) {
-                    DropdownMenuItem(text = { Text(label) }, onClick = {
-                        expanded = false
-                        select(interval)
-                    })
-                }
-            }
-        }
+        ChoiceDropdown(options.getValue(minutes), options.toList(), minutes, select)
     }
     if (minutes > 0) {
         Text("Android may delay changes to save battery.", style = MaterialTheme.typography.bodySmall)

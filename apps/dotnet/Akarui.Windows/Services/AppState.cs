@@ -24,6 +24,7 @@ public sealed class AppState : IDisposable
     public EngineConnection Engine { get; }
     public ProgressDatabase Database { get; }
     public DevicePreferences Preferences { get; private set; }
+    public IntroductionSpeech Introduction { get; } = new();
     public JapaneseSpeech Speech { get; } = new();
 
     /// <summary>The reading library and history, opened the first time Reading is shown.</summary>
@@ -191,6 +192,7 @@ public sealed class AppState : IDisposable
     /// <summary>Says Japanese text with the learner's speed, repetitions and voice.</summary>
     public void Say(string text)
     {
+        Introduction.Cancel();
         var sound = Settings.Sound;
         _ = Speech.SpeakAsync(text, sound.Speed, sound.Repetitions, sound.VoiceName);
     }
@@ -198,6 +200,7 @@ public sealed class AppState : IDisposable
     /// <summary>Slower than usual, once, for "listen again slowly".</summary>
     public void SaySlowly(string text)
     {
+        Introduction.Cancel();
         var slowSpeed = Settings.Sound.Speed * 0.7;
         _ = Speech.SpeakAsync(text, slowSpeed, 1, Settings.Sound.VoiceName);
     }

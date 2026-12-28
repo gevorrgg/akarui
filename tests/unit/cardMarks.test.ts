@@ -116,7 +116,7 @@ describe('Personal flags and bookmarks', () => {
     expect(app.saved.reviews).toEqual([]);
   });
 
-  test('exams do not reveal marks; a checked board can be tagged pair by pair without altering the score', () => {
+  test('exams do not reveal marks; a checked board refreshes each mark without a duplicate list or score change', () => {
     const app = open();
     for (const mode of ['matching', 'recognition']) {
       const step = app.call('session.start', { exam: { mode, script: 'katakana', questionCount: 1 }, seed: 2 });
@@ -125,6 +125,7 @@ describe('Personal flags and bookmarks', () => {
       const feedback = app.call('session.answer', { answer: getPerfectAnswer(step.question) });
       if (mode === 'matching') {
         expect(feedback.mark).toBeUndefined();
+        expect(feedback.hidesMarkedTargets).toBe(true);
         expect(feedback.markedTargets).toEqual(step.question.pairs.map(({ symbol }: { symbol: string }) =>
           ({ text: symbol, mark: lookup(app, symbol, 'character') })));
         change(app, feedback.markedTargets[0].mark, 'saved', true);
@@ -211,6 +212,7 @@ describe('Personal flags and bookmarks', () => {
         const feedback = app.call('session.answer', { answer: getPerfectAnswer(step.question) });
         if (step.question.kind === 'pairing') {
           expect(step.mark).toBeUndefined();
+          expect(feedback.hidesMarkedTargets).toBe(true);
           expect(feedback.markedTargets).toHaveLength(2);
           for (const { text, mark } of feedback.markedTargets) expect(mark).toEqual(lookup(app, text));
           return;

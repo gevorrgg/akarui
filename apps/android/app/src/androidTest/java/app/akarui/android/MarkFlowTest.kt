@@ -28,7 +28,7 @@ class MarkFlowTest {
 
     @After fun close() = learner.close()
 
-    @Test fun examMatchExposesIndividualTogglesOnlyAfterSubmitting() {
+    @Test fun examMatchKeepsTheBoardWithoutADuplicateActionList() {
         compose.setContent { AkaruiApp(learner.state) }
         tap("Cards")
         val exam = (hasText("Start Exam") or hasContentDescription("Start Exam")) and isEnabled()
@@ -42,16 +42,11 @@ class MarkFlowTest {
         compose.onAllNodes(bookmarks).assertCountEquals(0)
         tap("I don't know")
         waitFor(hasText("Continue"))
-        val rows = compose.onAllNodes(flags)
-        val targets = rows.fetchSemanticsNodes().size
-        check(targets > 1)
-        compose.onAllNodes(bookmarks).assertCountEquals(targets)
-        rows.onFirst().performScrollTo().performClick()
-        waitFor(flags and isOn())
-        compose.onAllNodes(flags and isOn()).assertCountEquals(1)
-        compose.onAllNodes(bookmarks and isOn()).assertCountEquals(0)
-        runBlocking { learner.state.marks.awaitWrites() }
+        compose.onAllNodes(flags).assertCountEquals(0)
+        compose.onAllNodes(bookmarks).assertCountEquals(0)
+        compose.onNodeWithText("Match each kana with its sound.").assertExists()
         screenshot("marks-matching")
+        tap("Continue")
     }
 
     @Test fun searchKeepsTheCaretAfterEachLetterAndFindsTheSavedWord() {

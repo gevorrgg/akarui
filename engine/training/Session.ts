@@ -15,7 +15,7 @@ import { IntroductionRound, type IntroductionStage } from './IntroductionRound.t
 import { chooseNewMaterial, type NewMaterial } from './NewMaterial.ts';
 import { remainingIntroductions } from './progress.ts';
 import { QuestionPicker, type ChosenQuestion, type RetryRequest } from './QuestionPicker.ts';
-import { planSession, type SessionBlock } from './SessionPlan.ts';
+import { MOST_TIMES_IN_CHOSEN_EXERCISE, planSession, type SessionBlock } from './SessionPlan.ts';
 import { SessionScope } from './SessionScope.ts';
 import { StudyAgenda } from './StudyAgenda.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
@@ -53,9 +53,6 @@ interface PendingRetry extends RetryRequest {
   afterAnswerCount: number;
 }
 
-/** In an exercise the learner started on its own, one character may come up this often. */
-const MOST_TIMES_IN_CHOSEN_EXERCISE = 3;
-
 export class Session {
   readonly results: SessionResult[] = [];
   private readonly options: TrainingOptions;
@@ -63,6 +60,7 @@ export class Session {
   private readonly selection: ExerciseSelection;
   private readonly agenda: StudyAgenda;
   private readonly picker: QuestionPicker;
+  private readonly waitingOnly: boolean;
   private readonly blocks: SessionBlock[];
   private readonly plannedCount: number;
   /** The dashboard can inspect this plan without confirming cards or recording a review. */
@@ -70,6 +68,7 @@ export class Session {
   private readonly retryLimit: number;
   private readonly cards: CardsToShow;
   private readonly introductions: IntroductionRound;
+  private readonly wordIntroductions = new Map<SessionBlock, WordIntroductionRound>();
   private wordRound?: WordIntroductionRound;
   /** A guide can be omitted later in this session. This is not a saved review or proof of recall. */
   private readonly writtenIndependently = new Set<string>();
@@ -105,9 +104,18 @@ export class Session {
     const { scope, selection, agenda, picker } = this;
     const newMaterial = chooseNewMaterial({ library, learner, characterTurn: options.characterTurn, scope, selection, agenda, questionCount, now: this.now });
     this.newMaterial = newMaterial;
+    this.waitingOnly = Boolean(options.automatic && profile.source === 'new-and-known'
+      && !selection.exactCounts.length && !newMaterial.characters.length && !newMaterial.words.length && !newMaterial.everydayWords.length);
     const { favorsLiked } = learner.settings.exercises;
-    this.blocks = planSession({ profile, scope, selection, agenda, picker, newMaterial, random, favorsLiked, questionCount });
+    this.blocks = planSession({ profile, scope, selection, agenda, picker, newMaterial, random, favorsLiked, questionCount,
+      waitingOnly: this.waitingOnly });
     this.introductions = new IntroductionRound(options, this.cards, this.blocks.length ? newMaterial.characters : []);
+    for (const block of this.blocks) {
+      const vocabulary = [...block.newWords, ...block.newEverydayWords];
+      if (!vocabulary.length) continue;
+      const targets = vocabulary.flatMap(word => asPracticeWord(library, learner, word, true) ?? []);
+      this.wordIntroductions.set(block, new WordIntroductionRound(options, targets));
+    }
     this.plannedCount = sum(this.blocks.map(block => block.questionCount));
     // Dropping redundant practice on a marked row must not also drop its error correction.
     this.retryLimit = Math.ceil(questionCount / 2);
@@ -127,10 +135,7 @@ export class Session {
   /** Cards and checks are visible work, but not part of the graded question budget. */
   get pendingIntroductions(): number {
     const futureBlocks = this.blocks.slice(this.blockIndex + 1);
-    const wordCards = sum(futureBlocks.map(block => {
-      const count = block.newWords.length + block.newEverydayWords.length;
-      return count * 2 + (count > 1 ? 1 : 0);
-    }));
+    const wordCards = sum(futureBlocks.map(block => this.wordIntroductions.get(block)?.pending ?? 0));
     const unconfirmed = this.cards.unconfirmed.filter(card => !this.wordRound || card.kind !== 'word-introduction');
     return unconfirmed.length + this.introductions.pendingChecks + wordCards + (this.wordRound?.pending ?? 0);
   }
@@ -138,6 +143,14 @@ export class Session {
   /** The kinds of exercise in this session, easiest first. */
   get exercises(): Exercise[] {
     return this.blocks.map(({ exercise }) => exercise);
+  }
+
+  /** The actual practice targets for a session without new material, in block order. */
+  get reviewSymbols(): string[] {
+    const entries = this.agenda.entries.filter(entry => !this.waitingOnly || entry.isWaiting);
+    return [...new Set(this.exercises.flatMap(exercise => entries
+      .filter(entry => entry.choices.some(choice => choice.exerciseId === exercise.id))
+      .map(entry => entry.character.symbol)))];
   }
 
   get introducedCharacters(): Character[] {
@@ -229,6 +242,7 @@ export class Session {
         if (card) {
           return card;
         }
+        if (!this.remainingInBlock) continue;
       }
 
       const chosen = this.pickForBlock(this.blocks[this.blockIndex].exercise);
@@ -249,15 +263,17 @@ export class Session {
     this.blockIndex += 1;
     const block = this.blocks[this.blockIndex];
     this.remainingInBlock += block.questionCount;
-    const vocabulary = [...block.newWords, ...block.newEverydayWords];
-    if (vocabulary.length) {
-      const { library, learner } = this.options;
-      const targets = vocabulary.flatMap(word => asPracticeWord(library, learner, word, true) ?? []);
-      this.wordRound = new WordIntroductionRound(this.options, targets);
+    this.wordRound = this.wordIntroductions.get(block);
+    if (!this.wordRound && this.selection.canPlan(block.exercise.id) && !this.selection.exactCounts.length) {
+      // Earlier blocks can also test this skill or consume a slot via a retry.
+      // Retire unavailable slots before showing the block, not on the summary.
+      const available = this.picker.remainingStageTargets(block.exercise, this.waitingOnly, this.remainingInBlock);
+      this.skippedCount += this.remainingInBlock - available;
+      this.remainingInBlock = available;
     }
   }
 
-  /** The block has nothing more to ask, so the next one gets its questions. After the last one, extra practice does. */
+  /** Offer spare slots to the next block. Unused final slots never become filler practice. */
   private passRemainingOn(): void {
     const nextBlock = this.blocks[this.blockIndex + 1];
 
@@ -271,6 +287,7 @@ export class Session {
   }
 
   private pickForBlock(exercise: Exercise): ChosenQuestion | null {
+    if (this.waitingOnly) return this.picker.pickByStage(exercise, true);
     const isPlanned = this.selection.canPlan(exercise.id);
     const isChosenByLearner = this.selection.exactCounts.some(exact => exact.exercise === exercise);
     const isLastBlock = this.blockIndex === this.blocks.length - 1;
@@ -426,16 +443,24 @@ export class Session {
   markAsKnown(character: Character): void {
     const { learner, library } = this.options;
     learner.markAsKnown(character.symbol, library.getSkills(character), this.now);
-    if (character.script === 'kanji') {
-      this.scope.skipCharacter(character.symbol);
-      // A reminder card may already have a question queued behind it. Discard that
-      // question, not a separate word check that happens to use the same kanji.
-      const waiting = this.waitingQuestion?.question;
-      if (waiting?.symbol === character.symbol && waiting.wordText === undefined) {
-        this.waitingQuestion = null;
-        this.skippedCount++;
+    this.scope.skipCharacter(character.symbol);
+    // A reminder card may already have a question queued behind it. Discard that
+    // question, not a separate word check that happens to use the same kanji.
+    const waiting = this.waitingQuestion?.question;
+    if (waiting?.symbol === character.symbol && waiting.wordText === undefined) {
+      this.waitingQuestion = null;
+      this.skippedCount++;
+    }
+    this.pendingRetries = this.pendingRetries.filter(retry => retry.symbol !== character.symbol || retry.wordText !== undefined);
+    if (this.newMaterial.characters.includes(character)) {
+      for (const block of this.blocks) {
+        if (block.exercise.needsWords || block.exercise.isAboutEverydayWords) continue;
+        const explicit = this.selection.exactCounts.some(choice => choice.exercise === block.exercise);
+        block.capacity = Math.max(0, block.capacity - (explicit ? MOST_TIMES_IN_CHOSEN_EXERCISE : 1));
+        const removed = Math.max(0, block.questionCount - block.capacity);
+        block.questionCount -= removed;
+        this.skippedCount += removed;
       }
-      this.pendingRetries = this.pendingRetries.filter(retry => retry.symbol !== character.symbol || retry.wordText !== undefined);
     }
     this.agenda.refresh([character.symbol]);
   }

@@ -32,7 +32,7 @@ public sealed partial class JapaneseSpeech
     }
 
     /// <summary>The recorded phrase, decoded and at the chosen pace, as a WAV file.</summary>
-    private async Task<string> RenderRecordedClipAsync(RecordedSpeech speech, string text, double speed)
+    private async Task<string?> RenderRecordedClipAsync(RecordedSpeech speech, string text, double speed)
     {
         var clipPath = ClipPath($"akarui-recorded-{speech.Name}", text, speed);
 
@@ -41,13 +41,17 @@ public sealed partial class JapaneseSpeech
             return clipPath;
         }
 
-        var temporaryPath = clipPath + ".part";
-        await Task.Run(() =>
+        // A second request for this clip can arrive while the first is decoding.
+        var temporaryPath = clipPath + $".{Guid.NewGuid():N}.part";
+        var decoded = await Task.Run(() =>
         {
-            var samples = speech.Samples(text) ?? throw new InvalidOperationException("The phrase is not in the speech pack.");
+            var samples = speech.Samples(text);
+            if (samples is null) return false;
             var paced = SpeechAudio.ChangePace(samples, speech.SampleRate, Math.Clamp(speed, 0.25, 4));
             SpeechAudio.WriteWav(temporaryPath, paced, speech.SampleRate);
+            return true;
         });
+        if (!decoded) return null;
         File.Move(temporaryPath, clipPath, overwrite: true);
         TrimCache();
 
@@ -63,7 +67,7 @@ public sealed partial class JapaneseSpeech
             return clipPath;
         }
 
-        var temporaryPath = clipPath + ".part";
+        var temporaryPath = clipPath + $".{Guid.NewGuid():N}.part";
 
         if (voice.Engine == "open-jtalk")
         {

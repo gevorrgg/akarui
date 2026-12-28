@@ -39,6 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -83,10 +86,12 @@ fun SessionScreen(state: AppState, navigator: Navigator, onlySymbols: List<Strin
 
     LaunchedEffect(Unit) { session.start(onlySymbols, focus) }
     DisposableEffect(Unit) { onDispose { session.stop() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { session.stop() }
 
     fun close(returnToSource: Boolean = false) {
         if (closing) return
         closing = true
+        session.stop()
         scope.launch {
             // Let any in-flight answer finish saving; a quick Back during loading must not be lost.
             snapshotFlow { session.isBusy }.first { busy -> !busy }
@@ -211,7 +216,16 @@ private fun StepContent(state: AppState, navigator: Navigator, session: SessionC
     val step = frame.step
     val label = step.label.orEmpty()
     val title = step.title.orEmpty()
-    val speak: ((String) -> Unit)? = if (state.speech.isAvailable) state::speak else null
+    val speak: ((String) -> Unit)? = if (state.speech.isAvailable) {
+        { text -> session.replayIntroduction(step, text) }
+    } else null
+
+    if (step.speakAfterMs != null) {
+        LaunchedEffect(step) {
+            withFrameNanos { }
+            session.introductionAppeared(step)
+        }
+    }
 
     if (label.isNotEmpty()) {
         MutedText(label, Modifier.fillMaxWidth(), fontSize = 13.sp, textAlign = TextAlign.Center)
@@ -247,10 +261,12 @@ private fun AnswerBar(state: AppState, navigator: Navigator, session: SessionCon
 
     when {
         feedback != null -> {
-            for (target in feedback.markedTargets) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    JapaneseText(target.text, fontSize = 22.sp, modifier = Modifier.weight(1f))
-                    MarkButtons(state, target.mark, visibleName = target.text)
+            if (!feedback.hidesMarkedTargets) {
+                for (target in feedback.markedTargets) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        JapaneseText(target.text, fontSize = 22.sp, modifier = Modifier.weight(1f))
+                        MarkButtons(state, target.mark, visibleName = target.text)
+                    }
                 }
             }
             FeedbackPanel(

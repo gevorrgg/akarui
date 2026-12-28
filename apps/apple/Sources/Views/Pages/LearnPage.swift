@@ -156,8 +156,10 @@ private struct HomeContent: View {
             if home.hasReachedLimit {
                 MutedText(home.limitText, size: 13).multilineTextAlignment(.center)
             }
-            LearningButton(hasStarted: home.hasStarted)
-                .padding(.top, 4)
+            if home.canStartSession {
+                LearningButton(hasStarted: home.hasStarted, practiceOnly: home.practiceOnly)
+                    .padding(.top, 4)
+            }
             if let kana = home.kanaToConfirm {
                 KnownAlphabetButton(kana: kana)
             }
@@ -224,10 +226,11 @@ private struct LearningButton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
     let hasStarted: Bool
+    let practiceOnly: Bool
 
     var body: some View {
-        Button(hasStarted ? "Continue Learning" : "Start Learning") {
-            navigator.startSession()
+        Button(practiceOnly ? "Extra Practice" : (hasStarted ? "Continue Learning" : "Start Learning")) {
+            navigator.startSession(focus: practiceOnly ? SessionFocus(extraPractice: true) : nil)
         }
         .buttonStyle(.primary)
         .multilineTextAlignment(.center)

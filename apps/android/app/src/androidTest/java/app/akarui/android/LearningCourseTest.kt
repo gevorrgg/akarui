@@ -166,11 +166,7 @@ class LearningCourseTest {
     }
 
     private fun chooseOtherScript(label: String) {
-        val menu = hasContentDescription("Script")
-        val compact = compose.onAllNodes(menu).fetchSemanticsNodes().isNotEmpty()
-        if (compact) compose.onNode(menu).performClick()
-        val matches = compose.onAllNodes(hasText(label) and hasClickAction())
-        (if (compact) matches.onLast() else matches.onFirst()).performClick()
+        compose.onNode(filterCapsule(label)).performScrollTo().performClick()
     }
 
     @Test

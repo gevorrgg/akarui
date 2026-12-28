@@ -18,18 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import app.akarui.android.ui.components.ChoiceDropdown
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -123,25 +118,15 @@ private fun SettingControlView(setting: SettingDescription, value: JsonElement, 
     }
 }
 
-/** The chosen label as a link-coloured menu button, the choices in a menu. */
 @Composable
 private fun ChoiceMenuControl(control: SettingControl, value: JsonElement, change: (JsonElement) -> Unit) {
-    var isOpen by remember { mutableStateOf(false) }
     val choices = control.choices.orEmpty()
-    val chosenLabel = choices.firstOrNull { it.value == value }?.label ?: value.toString()
-
-    Box {
-        MenuButtonText(chosenLabel, open = { isOpen = true })
-
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            for (choice in choices) {
-                DropdownMenuItem(text = { Text(choice.label) }, onClick = {
-                    isOpen = false
-                    change(choice.value)
-                })
-            }
-        }
-    }
+    ChoiceDropdown(
+        label = choices.firstOrNull { it.value == value }?.label ?: value.toString(),
+        options = choices.map { it.value to it.label },
+        chosen = value,
+        choose = change,
+    )
 }
 
 /** Check boxes; at least one stays checked where the setting needs one (levels, kana groups). */
@@ -234,7 +219,6 @@ private fun VoiceMenu(state: AppState, recordedVoices: List<Choice>, value: Json
         return
     }
 
-    var isOpen by remember { mutableStateOf(false) }
     val chosenName = state.speech.selectedVoice(value.jsonPrimitive.content)
     val recordedVoicesInThisBuild = recordedVoices.filter { voice -> voice.value.jsonPrimitive.content in state.speech.recordedVoiceNames }
     // Without the speech pack, the default value means the phone's best voice.
@@ -245,35 +229,13 @@ private fun VoiceMenu(state: AppState, recordedVoices: List<Choice>, value: Json
     val chosenLabel = defaultChoices.firstOrNull { voice -> voice.value.jsonPrimitive.content == chosenName }?.label
         ?: chosenName ?: "Best on this device"
 
-    Box {
-        MenuButtonText(chosenLabel, open = { isOpen = true })
-
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            for (voice in defaultChoices) {
-                DropdownMenuItem(text = { Text(voice.label) }, onClick = {
-                    isOpen = false
-                    change(voice.value)
-                })
-            }
-
-            if (defaultChoices.isNotEmpty() && installedVoices.isNotEmpty()) {
-                HorizontalDivider()
-            }
-
-            for (name in installedVoices) {
-                DropdownMenuItem(text = { Text(name) }, onClick = {
-                    isOpen = false
-                    change(JsonPrimitive(name))
-                })
-            }
-        }
-    }
-}
-
-/** "Label ▾" in the accent colour, opening its menu when tapped. */
-@Composable
-private fun MenuButtonText(label: String, open: () -> Unit) {
-    Text("$label ▾", color = Akarui.colors.accent, modifier = Modifier.clickable(onClick = open).padding(8.dp))
+    ChoiceDropdown(
+        label = chosenLabel,
+        options = defaultChoices.map { it.value to it.label } + installedVoices.map { JsonPrimitive(it) to it },
+        chosen = chosenName?.let { JsonPrimitive(it) } ?: value,
+        choose = change,
+        dividerAfter = defaultChoices.size,
+    )
 }
 
 /** A round swatch of each palette's accent, in the current light or dark look; the chosen one is ringed. */

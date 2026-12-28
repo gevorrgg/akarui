@@ -8,6 +8,7 @@ import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.media.PlaybackParams
+import android.os.SystemClock
 import android.util.Log
 import android.util.LruCache
 import org.json.JSONObject
@@ -56,7 +57,9 @@ class RecordedSpeech private constructor(
     internal fun say(text: String, speed: Double, repetitions: Int, pauseMillis: Long, stillRequested: () -> Boolean): Boolean {
         val clip = clips[text] ?: return false
         return try {
-            val samples = decoded[text] ?: decode(clip[0], clip[1]).also { decoded.put(text, it) }
+            val samples = decoded[text] ?: decode(clip[0], clip[1], stillRequested).also {
+                if (it.isNotEmpty()) decoded.put(text, it)
+            }
             if (samples.isEmpty() || !stillRequested()) return false
             play(samples, speed, repetitions.coerceAtLeast(1), pauseMillis)
             true
@@ -72,13 +75,24 @@ class RecordedSpeech private constructor(
 
     override fun close() {
         stop()
-        runCatching { channel.close() }
-        runCatching { recordingFile.close() }
+        releaseResource { channel.close() }
+        releaseResource { recordingFile.close() }
+    }
+
+    /** A device may have already invalidated a track, decoder or descriptor. Continue cleanup. */
+    private inline fun releaseResource(release: () -> Unit) {
+        try {
+            release()
+        } catch (error: Exception) {
+            Log.w(LOG_TAG, "Speech resource already unavailable", error)
+        }
     }
 
     fun stop() {
         track?.let { old ->
-            runCatching { old.release() }
+            // Pause before release; otherwise buffered audio can overlap the next clip.
+            releaseResource { old.pause() }
+            releaseResource { old.release() }
         }
         track = null
     }
@@ -102,12 +116,16 @@ class RecordedSpeech private constructor(
         stop()
         track = newTrack
         check(newTrack.write(total, 0, total.size) == total.size)
-        runCatching { newTrack.playbackParams = PlaybackParams().setSpeed(speed.toFloat().coerceIn(0.25f, 4f)).setPitch(1f) }
+        try {
+            newTrack.playbackParams = PlaybackParams().setSpeed(speed.toFloat().coerceIn(0.25f, 4f)).setPitch(1f)
+        } catch (error: RuntimeException) {
+            Log.w(LOG_TAG, "Unsupported playback speed; keeping the same voice at its original speed", error)
+        }
         newTrack.play()
     }
 
     /** The clip's samples, at the rate the decoder gives: start and length count samples of the recording. */
-    private fun decode(start: Int, length: Int): ShortArray {
+    private fun decode(start: Int, length: Int, stillRequested: () -> Boolean = { true }): ShortArray {
         // Frames of the stream as encoded: the encoder put priming frames before the recording.
         val firstFrame = start.toLong() + primingFrames
         val endFrame = firstFrame + length
@@ -131,11 +149,15 @@ class RecordedSpeech private constructor(
             var packet = firstPacket
             var isInputDone = false
             var isOutputDone = false
+            var lastProgress = SystemClock.elapsedRealtime()
 
             while (!isOutputDone) {
+                if (!stillRequested()) return ShortArray(0)
+                check(SystemClock.elapsedRealtime() - lastProgress < 2_000) { "Opus decoder stalled" }
                 if (!isInputDone) {
                     val inputIndex = codec.dequeueInputBuffer(10_000)
                     if (inputIndex >= 0) {
+                        lastProgress = SystemClock.elapsedRealtime()
                         val buffer = codec.getInputBuffer(inputIndex)!!
                         if (packet >= endPacket) {
                             codec.queueInputBuffer(inputIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
@@ -144,7 +166,7 @@ class RecordedSpeech private constructor(
                             val size = (packetOffsets[packet + 1] - packetOffsets[packet]).toInt()
                             buffer.clear()
                             buffer.limit(size)
-                            channel.read(buffer, dataStart + packetOffsets[packet])
+                            channel.readFully(buffer, dataStart + packetOffsets[packet])
                             val time = packet.toLong() * framesPerPacket * 1_000_000 / sampleRate
                             codec.queueInputBuffer(inputIndex, 0, size, time, 0)
                             packet += 1
@@ -156,6 +178,7 @@ class RecordedSpeech private constructor(
                 when {
                     outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> outputRate = codec.outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                     outputIndex >= 0 -> {
+                        lastProgress = SystemClock.elapsedRealtime()
                         val buffer = codec.getOutputBuffer(outputIndex)!!
                         buffer.position(info.offset)
                         buffer.limit(info.offset + info.size)
@@ -168,8 +191,8 @@ class RecordedSpeech private constructor(
                 }
             }
         } finally {
-            runCatching { codec.stop() }
-            codec.release()
+            releaseResource { codec.stop() }
+            releaseResource { codec.release() }
         }
 
         decodedRate = outputRate
@@ -218,6 +241,25 @@ class RecordedSpeech private constructor(
          */
         fun open(context: Context, voice: String): RecordedSpeech? = runCatching {
             val file = context.assets.openFd(recordingPath(voice))
+            try {
+                readVoice(context, voice, file)
+            } catch (error: Exception) {
+                file.close()
+                throw error
+            }
+        }.onFailure { Log.w(LOG_TAG, "Could not open recorded voice $voice", it) }.getOrNull()
+
+        /** A positional read may return less than the requested packet or table. */
+        private fun FileChannel.readFully(buffer: ByteBuffer, offset: Long) {
+            var position = offset
+            while (buffer.hasRemaining()) {
+                val count = read(buffer, position)
+                check(count > 0) { "Incomplete Opus recording" }
+                position += count
+            }
+        }
+
+        private fun readVoice(context: Context, voice: String, file: AssetFileDescriptor): RecordedSpeech {
             val channel = FileInputStream(file.fileDescriptor).channel
             val base = file.startOffset
             var position = base + 8
@@ -231,7 +273,7 @@ class RecordedSpeech private constructor(
 
             while (position + 12 <= end) {
                 val header = ByteBuffer.allocate(12)
-                channel.read(header, position)
+                channel.readFully(header, position)
                 header.flip()
                 val type = String(ByteArray(4).also { header.get(it) }, Charsets.US_ASCII)
                 val size = header.long
@@ -240,7 +282,7 @@ class RecordedSpeech private constructor(
                 when (type) {
                     "desc" -> {
                         val description = ByteBuffer.allocate(32)
-                        channel.read(description, body)
+                        channel.readFully(description, body)
                         description.flip()
                         sampleRate = description.double.toInt()
                         description.position(20)
@@ -248,7 +290,7 @@ class RecordedSpeech private constructor(
                     }
                     "pakt" -> {
                         val table = ByteBuffer.allocate(size.toInt())
-                        channel.read(table, body)
+                        channel.readFully(table, body)
                         table.flip()
                         packetCount = table.long
                         table.long // valid frames
@@ -264,8 +306,8 @@ class RecordedSpeech private constructor(
                 position = body + size
             }
 
-            val table = packetTable ?: return@runCatching null
-            if (dataStart < 0 || framesPerPacket <= 0 || sampleRate <= 0) return@runCatching null
+            val table = checkNotNull(packetTable)
+            check(dataStart >= 0 && framesPerPacket > 0 && sampleRate > 0)
 
             // Each packet's size, as a variable-length number: high bit set while more bytes follow.
             val offsets = LongArray(packetCount.toInt() + 1)
@@ -289,8 +331,8 @@ class RecordedSpeech private constructor(
                 if (place.length() == 2) clips[phrase] = intArrayOf((place.getLong(0) * scale).toInt(), (place.getLong(1) * scale).toInt())
             }
 
-            RecordedSpeech(file, channel, dataStart, offsets, framesPerPacket, primingFrames, sampleRate, clips)
-        }.getOrNull()
+            return RecordedSpeech(file, channel, dataStart, offsets, framesPerPacket, primingFrames, sampleRate, clips)
+        }
 
         /** The identification header Android's Opus decoder expects (RFC 7845): mono, no pre-skip. */
         private fun opusHead(inputRate: Int): ByteBuffer {

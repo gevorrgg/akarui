@@ -475,19 +475,32 @@ Neither the two drawings nor the checks measure durable recall: the model was ju
 Neither a success nor a miss updates FSRS, changes due dates, opens a skill, schedules a normal retry
 or contributes to accuracy, daily questions or the summary. The **session** counter and bar do
 count each card, drawing, choice and matching board. Five drawable characters with a board and
-20 scheduled questions start at `0 / 41`: the first trace reads `1 / 41`, freehand `2 / 41`, the
-choice `3 / 41`, and the first scheduled question `21 / 41`. Feedback advances the count once;
+15 available graded questions start at `0 / 36`: the first trace reads `1 / 36`, freehand `2 / 36`, the
+choice `3 / 36`, and the first scheduled question `21 / 36`, even with a budget of 28. Feedback advances the count once;
 Continue does not count it again. Skips, reminders and retries can change the total. The
 new-character allowance is charged when the card is confirmed.
 
-With autoplay on, pronounce the new card on its first appearance and after a successful
-independent drawing. Tracing, failed attempts, the immediate choice, reminder and mixed board
+With autoplay on, pronounce a new character or word once, 500 ms after it becomes visible.
+Manual play, leaving the card or ending the session cancels that pending sound. A successful
+independent introduction drawing still speaks. An audio drawing prompt plays immediately;
+checking it, missing it or skipping it does not repeat the prompt. Tracing, failed attempts, the immediate choice, reminder and mixed board
 are silent. Manual playback is separate. In graded reading tasks, accepted alternative readings
 are spoken as entered (for example, `yon` for 四 gives よん), not as the first dictionary reading.
 
 If the session ends here, the next session can still give the normal reminder before testing that character.
 
 ### Scheduled practice
+
+The question budget is an upper bound. Before publishing a total, the planner counts eligible
+targets, allocates overlapping reviews once and removes unusable slots. An explicit exercise can
+repeat a target with spacing; ordinary Learn does not pad a completed row with random practice.
+The planner counts word checks and mixed boards using the same rounds that will present them.
+
+Learn and My Path use the same course projection as an automatic start. A row held until the
+next local day is an upcoming lesson, not current work. Due reviews can still launch. With no
+work left, Learn explains the hold and offers Extra Practice only when eligible known material
+exists. An explicit start from the library is independent of this hold. Neither preview records
+a review or changes the active profile.
 
 About 20 questions of at most 3 kinds, in blocks from easy to hard.
 
@@ -533,7 +546,9 @@ The engine chooses the target. A dictionary word such as 美しい is separate f
 other word containing it, even when word and character have the same spelling. A cue for a single
 missing sign is not itself the target. The learner can flag or save a single target on the card,
 while writing or answering, and during feedback. For a board, the engine returns individual
-targets **after** checking. Exams never show marks before checking and marks never affect scoring.
+targets **after** checking to refresh saved state. Match leaves the pairs and feedback in place
+without repeating the targets as a second set of controls. Exams never show marks before
+checking and marks never affect scoring.
 
 The books control in Cards filters the current script or Words to Saved, including during search.
 The Difficult flag is retired only after [stable post-flag practice](WORDS.md#flags-history-and-migration).

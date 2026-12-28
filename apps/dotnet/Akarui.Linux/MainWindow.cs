@@ -71,6 +71,13 @@ public sealed partial class MainWindow : INavigator
 
         BuildLayout();
         ListenToKeys();
+        window.OnNotify += (_, args) =>
+        {
+            if (args.Pspec.GetName() == "is-active" && window.IsActive && currentView is LearnView learn)
+            {
+                learn.CheckDay();
+            }
+        };
         window.OnCloseRequest += (_, _) =>
         {
             SaveWindowSizeAndClose();

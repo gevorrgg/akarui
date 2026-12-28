@@ -11,7 +11,7 @@ import { suggestRating } from '../../training/answerReviews.ts';
 import { focusedExercises } from '../../training/focusedExercises.ts';
 import { DifficultPractice } from '../../training/DifficultPractice.ts';
 import { Exam } from '../../training/Exam.ts';
-import { createAutomaticSession } from '../../training/automaticCourse.ts';
+import { createAutomaticSession, extraPractice } from '../../training/automaticCourse.ts';
 import { dictionaryText } from './wordBrowser.ts';
 import { lessonPractice } from './wordLessons.ts';
 import { WordPractice } from '../../training/WordPractice.ts';
@@ -52,14 +52,14 @@ function startSession(context: EngineContext, original: EngineRequest): unknown 
   const session = isExam ? startExam(context, request, seed) : startPractice(context, request, seed);
   context.lastMissedWords.clear();
   const learnedBefore = new Set(learner.introducedSymbols.filter(symbol => learner.getProgress(symbol)?.learnedAt != null));
-  const automatic = !isExam && !request.quickId && !request.symbols && !request.words && !request.compare
+  const automatic = !isExam && !request.extraPractice && !request.quickId && !request.symbols && !request.words && !request.compare
     && !request.examMistakes && !request.category && !request.exerciseId && request.level === undefined;
 
   context.drawing = null;
   context.running = {
     emptyText: readOptionalText(request, 'emptyText'),
     session, step: session.getNextStep(), completedIntroductions: 0, judged: null, startedAt: context.now, learnedBefore, automatic,
-    isQuick: Boolean(request.quickId || request.words || request.compare || request.examMistakes),
+    isQuick: Boolean(request.extraPractice || request.quickId || request.words || request.compare || request.examMistakes),
   };
   return presentStep(context, context.running);
 }
@@ -123,7 +123,9 @@ function startPractice(context: EngineContext, request: EngineRequest, seed?: nu
   if ((request.quickId && symbols) || request.examMistakes) {
     return new DifficultPractice(options, questionCount);
   }
-  if (!direct && !symbols && onlyLevel === undefined) return createAutomaticSession(options, questionCount);
+  if (!direct && !symbols && onlyLevel === undefined) {
+    return request.extraPractice === true ? extraPractice(options) : createAutomaticSession(options, questionCount);
+  }
   return new Session(options, compare ? 6 : questionCount);
 }
 

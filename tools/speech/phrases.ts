@@ -5,6 +5,7 @@
  * every word. Sentences and the reading library's texts are left to the device's voice.
  */
 import { readFileSync } from 'node:fs';
+import { FIRST_WORDS } from '../../engine/content/firstWords.ts';
 import { toKatakana, withoutOkuriganaDot } from '../../engine/core/kana.ts';
 import type { KanjiLevelFile } from '../../engine/content/types.ts';
 
@@ -26,7 +27,7 @@ function writeWithOkurigana(kanji: string, reading: string): string {
   return kanji + okurigana;
 }
 
-export function listSpokenPhrases(): SpokenPhrase[] {
+export function listSpokenPhrases(includeStarterWords = true): SpokenPhrase[] {
   const wordForms = new Map<string, Set<string>>();
   const characterForms = new Map<string, Set<string>>();
   const phrases = new Set<string>();
@@ -57,6 +58,14 @@ export function listSpokenPhrases(): SpokenPhrase[] {
 
     for (const word of file.words) {
       addPhrase(word.reading, word.text, wordForms);
+    }
+  }
+
+  if (includeStarterWords) {
+    for (const word of FIRST_WORDS) {
+      for (const reading of [word.reading, ...word.otherReadings ?? []]) {
+        addPhrase(reading, word.text, wordForms);
+      }
     }
   }
 

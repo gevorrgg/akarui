@@ -33,6 +33,7 @@ import app.akarui.android.AppState
 import app.akarui.android.protocol.ActivitySquares
 import app.akarui.android.protocol.HomeState
 import app.akarui.android.protocol.KanaToConfirm
+import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.WordPreview
@@ -145,12 +146,16 @@ private fun Course(state: AppState, navigator: Navigator, home: HomeState, compa
         if (home.lessonName.isNotEmpty()) ProgressLine(home.lessonProgress)
         MutedText(home.sessionText.ifEmpty { home.workText }, textAlign = TextAlign.Center)
         if (home.hasReachedLimit) MutedText(home.limitText, textAlign = TextAlign.Center)
-        Button(onClick = { navigator.startSession() }) {
-            Text(
-                if (home.hasStarted) "Continue Learning" else "Start Learning",
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-            )
+        if (home.canStartSession) {
+            val focus = if (home.practiceOnly) SessionFocus(extraPractice = true) else null
+            val action = when {
+                home.practiceOnly -> "Extra Practice"
+                home.hasStarted -> "Continue Learning"
+                else -> "Start Learning"
+            }
+            Button(onClick = { navigator.startSession(focus = focus) }) {
+                Text(action, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            }
         }
         home.kanaToConfirm?.let { kana -> KnownAlphabetButton(state, kana) }
     }

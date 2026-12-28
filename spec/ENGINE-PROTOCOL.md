@@ -57,6 +57,13 @@ transition. Only if `general` is absent or null and characters, words and saved 
 does the engine start the beginner course. An existing plan without `study.followsKanaCourse`
 is manual. This optional boolean is persisted in settings, not exposed as a writable control.
 
+Read `home.sessionText` even when no session is available: it distinguishes a daily limit or
+a similar-row wait from reviews and from optional practice. When `canStartSession` is false,
+omit the primary start action. When `practiceOnly` is true, label it **Extra Practice** and send
+`session.start {extraPractice: true}` to opt into known targets without changing the active profile.
+Never send that flag on an ordinary start. A summary with `canContinue: false` offers Done but
+no automatic continuation. Refresh this projection on a local day change.
+
 All home results include `automaticRoute`: either null or `{ description }` for the
 automatic Hiragana → Katakana → Kanji course. The only confirmation action is
 `kanaToConfirm`. Confirming the active alphabet through `kana.mark-known` also advances
@@ -120,7 +127,8 @@ advances do not call the training or grading commands.
 `MarkState` is `{id, difficult, saved}`. Use the ID unchanged; never speak it to the learner or
 infer a target from a prompt, a chosen option, or a word's first kanji. An introduction, question
 or feedback can carry a single `mark`. Boards instead carry `markedTargets: [{text, mark}]` only on
-feedback. Exams return neither field before checking. Omit controls if there is no identified target.
+feedback. When `hidesMarkedTargets` is true (Match), reconcile those states without rendering a
+second list or reserving space below the board. Exams return neither field before checking. Omit controls if there is no identified target.
 The `character` detail, its individual `words` and the `repeats` character entries also carry marks.
 
 | Command | Arguments | Result |
@@ -227,7 +235,11 @@ introductions and can adjust for skips and retries. These UI counts are not grad
 A confirmation still saves the character as introduced. The checks do not change memories,
 review history or answer statistics.
 
-Use `speakNow` as the sole automatic pronunciation request. With autoplay enabled only the first
+Use `speakNow` as the sole automatic pronunciation request. When `speakAfterMs` is present on
+a character or word introduction, start that one-shot delay (500 ms) on first display of this step.
+Cancel on manual playback, navigation, backgrounding or close. Repainting or changing a mark
+does not rearm it. An audio drawing question plays immediately and returns silent speech feedback,
+including on a miss or skip. Answer sounds remain independent. With autoplay enabled only the first
 card presentation and successful independent feedback speak during character introductions.
 For accepted alternative readings, feedback uses the matched kana in `correctAnswer.reading`,
 `correctAnswer.speech` and, if enabled, `speakNow`.

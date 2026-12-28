@@ -82,7 +82,7 @@ export function describeHome(context: EngineContext, learner = context.requireLe
   const { now } = context;
   const { script, questionsPerDay, followsKanaCourse } = learner.settings.study;
   const profile = learner.activeProfile;
-  const { work, plan, nextSymbol } = courseFocus(context, learner);
+  const { work, plan, nextSymbol, pause } = courseFocus(context, learner);
   const { turn } = plan;
   const topic = turn?.lesson && sharedTopic(turn.lesson);
   const membership = topic?.texts ?? turn?.lesson?.texts;
@@ -91,14 +91,20 @@ export function describeHome(context: EngineContext, learner = context.requireLe
   const today = learner.getDay(now);
   const hasReachedLimit = today.answerCount >= questionsPerDay;
   const isReviewOnly = profile.source === 'known' || profile.source === 'missed';
-  const newCount = isReviewOnly ? 0 : work.newSymbols.length;
   const sessionNew = plan.symbols.length;
   const questions = plan.questionCount;
   const newLabel = plan.wordCount ? plan.wordCount + (plan.wordCount === 1 ? ' new word' : ' new words') : sessionNew + ' new';
-  const reviews = turn?.reviews ?? Math.min(dueCount, questions);
+  const reviews = turn?.reviews ?? Math.min(plan.reviewSymbols.length || dueCount, questions);
   const secondsPerAnswer = today.activeMilliseconds && today.answerCount
     ? Math.min(45, Math.max(4, today.activeMilliseconds / today.answerCount / 1000)) : 9;
   const minutes = Math.max(1, Math.round((questions * secondsPerAnswer + sessionNew * 36 + plan.wordCount * (8 + secondsPerAnswer)) / 60));
+  const lesson = turn ? undefined : homeLesson(context, nextSymbol, script, learner);
+  if (lesson && !questions && pause) lesson.lessonName = 'Next: ' + lesson.lessonName;
+  if (lesson && script !== 'kanji' && sessionNew) lesson.lessonPreview = plan.symbols.join(' ');
+  const reviewLabel = reviews + (reviews === 1 ? ' review' : ' reviews');
+  const sessionText = questions
+    ? [sessionNew || plan.wordCount ? newLabel : '', reviews ? reviewLabel : '', '~' + minutes + ' min', pause].filter(Boolean).join(' · ')
+    : pause || (plan.practiceOnly ? 'All caught up. Extra practice is optional.' : 'No matching practice right now.');
 
   return {
     script,
@@ -108,8 +114,10 @@ export function describeHome(context: EngineContext, learner = context.requireLe
       lessonName: turn.lesson ? 'Words · ' + (topic?.name ?? courseTitle(turn.lesson)) : 'Words · Review',
       lessonPreview: (turn.newCount ? turn.texts.slice(0, turn.newCount) : turn.texts.slice(0, 5)).join(' '),
       lessonProgress: membership ? membership.filter(text => learner.isWordShown(text) && isWordKnown(learner.getWordProgress(text)!)).length / membership.length : 0,
-    } : homeLesson(context, nextSymbol, script, learner)),
-    sessionText: newLabel + ' · ' + reviews + (reviews === 1 ? ' review' : ' reviews') + ' · ~' + minutes + ' min',
+    } : lesson),
+    practiceOnly: plan.practiceOnly,
+    canStartSession: questions > 0 || plan.practiceOnly,
+    sessionText,
     goalProgress: Math.min(1, today.answerCount / Math.max(1, questionsPerDay)),
     goalText: today.answerCount + ' / ' + questionsPerDay + ' questions',
     streakText: describeStreak(learner.days, now),
@@ -118,9 +126,9 @@ export function describeHome(context: EngineContext, learner = context.requireLe
     scripts: [...ALL_SCRIPTS, 'words'].map(value => ({ value, label: capitalize(value) })),
     nextSymbol,
     dueCount: turn?.reviews ?? dueCount,
-    newCount: turn?.newCount ?? newCount,
-    workText: turn ? newLabel + ' · ' + reviews + (reviews === 1 ? ' review' : ' reviews')
-      : describeWork(dueCount, work.newSymbols.length, isReviewOnly),
+    newCount: turn?.newCount ?? sessionNew,
+    workText: !questions ? sessionText : turn ? newLabel + ' · ' + reviewLabel
+      : describeWork(dueCount, sessionNew, isReviewOnly),
     profile: { id: profile.id, name: profile.name, description: profile.description },
     hasReachedLimit,
     limitText: describeLimit(hasReachedLimit, questionsPerDay),

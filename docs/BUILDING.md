@@ -25,6 +25,13 @@ in **Settings → Sound → Voice** and uses Japanese system speech for missing 
 build without the recordings can use an installed Japanese voice. The reading library needs its
 own pack. To produce the packs from source, see `npm run speech` (needs VOICEVOX) and [READING.md](READING.md).
 
+`npm run packs` extends the original `voices-1` files with [11 starter readings per voice](../tools/speech/starter)
+before packaging, including both readings of 日本. It checks the original and combined files and can
+upgrade an existing download offline. The addendum was recorded with VOICEVOX 0.26.2, speakers
+VOICEVOX:四国めたん and VOICEVOX:青山龍星. To regenerate it with the same models and encoder, run
+`npm run speech -- --starter-only`. After intentionally changing the clips, update the combined
+hashes in [downloadPacks.ts](../tools/downloadPacks.ts) and the [manifest](../content-packs/speech/manifest.json).
+
 ## Windows and Linux
 
 Both are .NET 10 apps that share `apps/dotnet/Akarui.Shared` (engine connection, SQLite progress,

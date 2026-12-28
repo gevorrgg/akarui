@@ -48,7 +48,8 @@ import app.akarui.android.reading.ReadingLevel
 import app.akarui.android.reading.ReadingLibrary
 import app.akarui.android.reading.ReadingScript
 import app.akarui.android.reading.ReadingState
-import app.akarui.android.ui.components.MenuChip
+import app.akarui.android.ui.components.ChoiceDropdown
+import app.akarui.android.ui.components.FilterCapsules
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.Radius
@@ -133,7 +134,18 @@ internal fun QuickReadingPanel(state: AppState, reading: ReadingState, open: (St
         QuickReadingHeading()
         FindTextButton(hasChoice = choice != null, isChoosing = isChoosing, enabled = reading.library != null && !isChoosing, find = ::findText)
 
-        QuickReadingSettingsMenus(
+        val shownChoice = choice
+
+        if (shownChoice != null) {
+            HorizontalDivider(color = colors.ghost)
+            // While the next text is being chosen, the current one is veiled.
+            val veil = if (isChoosing) Modifier.background(colors.surface.copy(alpha = 0.5f)) else Modifier
+            QuickReadingResult(shownChoice, reading.categoryName(shownChoice.text.primaryCategory), veil) { open(shownChoice.text.uid) }
+        } else if (foundNothing) {
+            MutedText("No text in the library fits these settings. Try Any Topic or Automatic.")
+        }
+
+        QuickReadingFilters(
             reading = reading,
             category = category,
             level = level,
@@ -156,17 +168,6 @@ internal fun QuickReadingPanel(state: AppState, reading: ReadingState, open: (St
                 preferences.script = chosen
             },
         )
-
-        val shownChoice = choice
-
-        if (shownChoice != null) {
-            HorizontalDivider(color = colors.ghost)
-            // While the next text is being chosen, the current one is veiled.
-            val veil = if (isChoosing) Modifier.background(colors.surface.copy(alpha = 0.5f)) else Modifier
-            QuickReadingResult(shownChoice, reading.categoryName(shownChoice.text.primaryCategory), veil) { open(shownChoice.text.uid) }
-        } else if (foundNothing) {
-            MutedText("No text in the library fits these settings. Try Any Topic or Automatic.")
-        }
     }
 }
 
@@ -221,10 +222,10 @@ private fun FindTextButton(hasChoice: Boolean, isChoosing: Boolean, enabled: Boo
     }
 }
 
-/** The optional settings as menu chips: topic, difficulty, length and script; a chip is tinted when it is set. */
+/** Only the long list of topics warrants opening a menu. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QuickReadingSettingsMenus(
+private fun QuickReadingFilters(
     reading: ReadingState,
     category: String,
     level: Int,
@@ -235,36 +236,32 @@ private fun QuickReadingSettingsMenus(
     chooseLength: (String) -> Unit,
     chooseScript: (String) -> Unit,
 ) {
-    val chosenLength = QuickReadingLength.fromRaw(length)
-    val chosenScript = ReadingScript.fromRaw(script)
-
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MenuChip(
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ChoiceDropdown(
             label = reading.categoryName(category.ifEmpty { null }) ?: "Any Topic",
-            isActive = category.isNotEmpty(),
             options = listOf("" to "Any Topic") + reading.categories.map { it.id to it.name },
             chosen = category,
             choose = chooseCategory,
+            dividerAfter = 1,
         )
-        MenuChip(
-            label = ReadingLevel.fromRaw(level)?.label ?: "Automatic difficulty",
-            isActive = level != -1,
-            options = listOf(-1 to "Automatic") + ReadingLevel.entries.map { it.raw to it.label },
-            chosen = level,
+        FilterCapsules(
+            options = listOf(-1 to "Auto level") + ReadingLevel.entries.map { it.raw to it.label },
+            selected = level,
+            label = "Quick reading level",
             choose = chooseLevel,
         )
-        MenuChip(
-            label = if (chosenLength == QuickReadingLength.Automatic) "Automatic length" else chosenLength.label,
-            isActive = length != "automatic",
-            options = QuickReadingLength.entries.map { it.raw to it.label },
-            chosen = length,
+        FilterCapsules(
+            options = QuickReadingLength.entries.map {
+                it.raw to if (it == QuickReadingLength.Automatic) "Auto length" else it.label
+            },
+            selected = length,
+            label = "Quick reading length",
             choose = chooseLength,
         )
-        MenuChip(
-            label = if (chosenScript == ReadingScript.Any) "Any script" else chosenScript.label,
-            isActive = script != "any",
-            options = ReadingScript.entries.map { it.raw to if (it == ReadingScript.Any) "Any" else it.label },
-            chosen = script,
+        FilterCapsules(
+            options = ReadingScript.entries.map { it.raw to it.label },
+            selected = script,
+            label = "Quick reading script",
             choose = chooseScript,
         )
     }

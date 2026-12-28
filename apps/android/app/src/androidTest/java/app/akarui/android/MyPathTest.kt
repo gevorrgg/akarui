@@ -362,13 +362,9 @@ class MyPathTest {
     }
 
     private fun choose(title: String) {
-        val menu = hasContentDescription("Script")
-        if (exists(menu)) {
-            tap(menu)
-            tap(hasText(title) and hasClickAction())
-        } else {
-            tap(hasText(title) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
-        }
+        val choice = filterCapsule(title)
+        waitFor(choice)
+        compose.onNode(choice).performScrollTo().performClick()
     }
 
     private fun tap(matcher: SemanticsMatcher) {

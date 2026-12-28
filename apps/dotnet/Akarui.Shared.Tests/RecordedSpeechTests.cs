@@ -55,6 +55,24 @@ public sealed class RecordedSpeechTests
         Assert.True(samples.Max(sample => Math.Abs((int)sample)) > 10000);
     }
 
+    [Theory]
+    [InlineData("female")]
+    [InlineData("male")]
+    public void TheSameRecordingDecodesKanaAndEveryStarterSupplement(string name)
+    {
+        using var speech = OpenPackOrSkip(name);
+        var phrases = new[] { "ア", "キャ", "おとな", "おはよう", "おめでとう", "こんにちは", "こんばんは",
+            "さようなら", "にっぽん", "にほん", "ようこそ", "アイウエア", "エア" };
+        foreach (var phrase in phrases)
+        {
+            var samples = speech.Samples(phrase);
+            Assert.NotNull(samples);
+            Assert.True(samples.Length > speech.SampleRate / 10);
+            Assert.True(samples.Max(sample => Math.Abs((int)sample)) > 1000, $"Silent clip: {name} {phrase}");
+        }
+        Assert.Null(speech.Samples("今日は学校の図書館で本を読みます。"));
+    }
+
     [Fact]
     public void ThePackHasEveryPhraseOfItsIndex()
     {

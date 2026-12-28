@@ -65,7 +65,7 @@ internal fun SessionResults(state: AppState, summary: SessionSummary, navigator:
             }
         }
         if (summary.newWords.isNotEmpty() || summary.newSymbols.isNotEmpty()) ReadingSuggestion(state, summary, navigator)
-        QuietButton("Continue Learning", onClick = { navigator.startSession() })
+        if (summary.canContinue) QuietButton("Continue Learning", onClick = { navigator.startSession() })
     }
 }
 

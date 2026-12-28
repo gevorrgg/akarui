@@ -1,5 +1,7 @@
 package app.akarui.android.ui.cards
 
+import app.akarui.android.ui.components.RevealFiltersAtTop
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,7 +44,10 @@ internal fun KanaChart(state: AppState, rows: List<KanaRow>, tiles: List<Charact
                 val remaining = constraints.maxWidth - CardGap.roundToPx() * (FULL_ROW - 1)
                 minOf(CardSide, (remaining / FULL_ROW).coerceAtLeast(1).toDp())
             }
+            val scroll = rememberLazyListState()
+            RevealFiltersAtTop(scroll)
             LazyColumn(
+                state = scroll,
                 modifier = Modifier.fillMaxSize().testTag("Kana chart").fadingTopEdge(14.dp),
                 contentPadding = PaddingValues(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),

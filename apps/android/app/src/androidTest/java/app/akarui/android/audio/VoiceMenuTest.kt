@@ -25,7 +25,7 @@ class VoiceMenuTest {
             state.launchPage = "Settings"
             compose.setContent { AkaruiApp(state) }
             for ((before, after) in listOf("female" to "male", "male" to "female")) {
-                val selection = compose.onNodeWithText("Natural, $before ▾").performScrollTo()
+                val selection = compose.onNodeWithText("Natural, $before").performScrollTo()
                 compose.waitForIdle()
                 val bounds = if (before == "female") learningWindowBounds() else null
                 selection.performClick()
@@ -36,7 +36,7 @@ class VoiceMenuTest {
                 }
                 replacement.performClick()
                 compose.waitUntil(timeoutMillis = 5_000) { state.settings.value?.sound?.voiceName == after }
-                compose.onNodeWithText("Natural, $after ▾").assertExists()
+                compose.onNodeWithText("Natural, $after").assertExists()
             }
         }
     }

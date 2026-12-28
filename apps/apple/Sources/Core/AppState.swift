@@ -31,6 +31,16 @@ final class AppState {
 
     /// Goes up whenever progress has changed (a session, an import, sync, an erase), so pages reload.
     private(set) var progressVersion = 0
+    @ObservationIgnored private var dashboardDay = Calendar.current.startOfDay(for: Date())
+
+    /// A suspended window may miss midnight. Expire both Learn and My Path on return.
+    func refreshStudyDay() {
+        let today = Calendar.current.startOfDay(for: Date())
+        guard today != dashboardDay else { return }
+        dashboardDay = today
+        engine.libraryPages.invalidateAll()
+        progressVersion += 1
+    }
     /// Word details can add to a lesson without going through the library view.
     var wordLessonsVersion = 0
     /// Counts changes of session types, so that Learn and Exercises show the one in use.

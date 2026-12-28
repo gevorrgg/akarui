@@ -31,7 +31,7 @@ export class WordPractice {
   readonly isKanaLessonBlockedByLimit = false;
   private activeScript: Script;
   private readonly options: TrainingOptions;
-  private readonly count: number;
+  private count: number;
   private readonly focus: 'general' | 'listening' | 'collection' | 'course' | 'lesson';
   private readonly cards: CardsToShow;
   private readonly pool: PracticeWord[];
@@ -187,7 +187,13 @@ export class WordPractice {
     this.options.learner.markWordAsKnown(word.text, this.now);
     this.introductions.skip();
     const index = this.pool.findIndex(target => target.word.text === word.text);
-    if (index >= 0) this.pool.splice(index, 1);
+    if (index < 0) return;
+    this.pool.splice(index, 1);
+    // The other words keep their retrievals, not the skipped word's share.
+    if (this.focus === 'course') this.count = Math.min(this.count, this.pool.length);
+    if (this.focus === 'lesson' || this.focus === 'collection') {
+      this.count = Math.min(this.count, this.pool.length === 1 ? 1 : this.pool.length * 3);
+    }
   }
 
   markAsKnown(): never {

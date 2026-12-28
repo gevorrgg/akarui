@@ -168,11 +168,7 @@ class StudyFlowTest {
 
         fun tile(symbol: String) = hasContentDescription("$symbol, ", substring = true)
 
-        fun scriptControl() = if (exists(hasContentDescription("Script"))) {
-            hasContentDescription("Script")
-        } else {
-            hasText("Kanji") and hasClickAction()
-        }
+        fun scriptControl() = filterCapsule("Kanji")
 
         try {
             openPage("Cards")
@@ -404,19 +400,11 @@ class StudyFlowTest {
         assertFalse(exists(hasText("Study it now")))
     }
 
-    /** The selector has joined buttons on tablets, or a dropdown above the list on a phone. */
     private fun chooseLibraryScript(label: String) {
         compose.waitForIdle()
-        val menu = hasContentDescription("Script")
-        waitFor(menu or (hasText("Kanji") and hasClickAction()), STEP_TIMEOUT)
-        if (exists(menu and hasText(label))) return
-        val compact = exists(menu)
-        if (compact) tap(menu)
-        val option = hasText(label) and hasClickAction()
+        val option = filterCapsule(label)
         waitFor(option, STEP_TIMEOUT)
-        // A collapsed path section can have the same name as a dropdown entry.
-        val matches = compose.onAllNodes(option)
-        (if (compact) matches.onLast() else matches.onFirst()).performClick()
+        compose.onNode(option).performScrollTo().performClick()
     }
 
     /**

@@ -1,5 +1,6 @@
 using Akarui.Linux.Controls;
 using Akarui.Linux.Services;
+using Akarui.Shared;
 using Akarui.Shared.Protocol;
 
 namespace Akarui.Linux.Views;
@@ -13,24 +14,51 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
     public override string Title => "Learn";
 
     private Gtk.Button? startButton;
+    private SessionFocus? startFocus;
+    private readonly LearnDay day = new();
+    private int homeRequest;
+
+    public void CheckDay() => day.Check();
+
+    public override void Leave()
+    {
+        homeRequest++;
+        day.Stop();
+    }
 
     public override async Task LoadAsync()
     {
-        isEditingPins = false;
+        day.Stop();
+        var request = ++homeRequest;
+        var requestedOn = day.Today;
         var home = await App.GetHomeAsync();
-        SetContent(Ui.Page(CreateContent(home), 640));
+        if (request != homeRequest) return;
+        var route = Ui.Column(Theme.Gap, CreateLesson(home), CreateHero(home));
+        var today = Ui.Column(0, CreateToday(home));
+        var column = Ui.Column(Theme.Gap, route, CreateQuickPractice(home), today);
+        SetContent(Ui.Page(column, 640));
         startButton?.GrabFocus();
+        day.Observe(requestedOn, () => _ = RefreshDayAsync(route, today));
     }
 
-    private Gtk.Box CreateContent(HomeState home)
+    /// <summary>Keep the scroller and Quick Practice (including an open editor) mounted.</summary>
+    private async Task RefreshDayAsync(Gtk.Box route, Gtk.Box today)
     {
-        var column = Ui.Column(Theme.Gap);
-        column.Append(CreateLesson(home));
-        column.Append(CreateHero(home));
-        column.Append(CreateQuickPractice(home));
-        column.Append(CreateToday(home));
-
-        return column;
+        var request = ++homeRequest;
+        try
+        {
+            var home = await App.GetHomeAsync();
+            if (request != homeRequest) return;
+            Ui.RemoveAllChildren(route);
+            route.Append(CreateLesson(home));
+            route.Append(CreateHero(home));
+            Ui.RemoveAllChildren(today);
+            today.Append(CreateToday(home));
+        }
+        catch (Exception error)
+        {
+            if (request == homeRequest) await Navigator.ShowErrorAsync("Could not refresh Learn", error);
+        }
     }
 
     private Gtk.Box CreateLesson(HomeState home)
@@ -67,8 +95,12 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
             hero.Append(Ui.Centered(Ui.Muted(home.LimitText)));
         }
 
-        startButton = CreateStartButton(home);
-        hero.Append(startButton);
+        startFocus = home.PracticeOnly ? new SessionFocus(ExtraPractice: true) : null;
+        startButton = home.CanStartSession ? CreateStartButton(home) : null;
+        if (startButton is not null)
+        {
+            hero.Append(startButton);
+        }
 
         if (home.KanaToConfirm is KanaToConfirm kana)
         {
@@ -95,7 +127,7 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
     /// <summary>Use the saved course profile; only Exercise Settings changes it.</summary>
     private Gtk.Button CreateStartButton(HomeState home)
     {
-        var button = Ui.PrimaryButton(home.StartLabel, () => Navigator.StartSession());
+        var button = Ui.PrimaryButton(home.StartLabel, () => Navigator.StartSession(focus: startFocus));
         button.SetHalign(Gtk.Align.Center);
         button.AddCssClass("start-button");
         button.SetTooltipText($"{home.StartLabel} (Enter)");
@@ -122,9 +154,9 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
 
         var isEnter = key is Gdk.Constants.KEY_Return or Gdk.Constants.KEY_KP_Enter;
 
-        if (isEnter && !IsEnterForFocusedControl(startButton))
+        if (isEnter && startButton is not null && !IsEnterForFocusedControl(startButton))
         {
-            Navigator.StartSession();
+            Navigator.StartSession(focus: startFocus);
 
             return true;
         }

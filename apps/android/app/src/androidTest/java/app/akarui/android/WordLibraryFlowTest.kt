@@ -381,18 +381,14 @@ class WordLibraryFlowTest {
         state.engine.send("marks.set", arguments("id" to mark.id, "field" to field, "value" to true))
     }
 
-    private fun chooseStatus(label: String) {
-        val menu = hasContentDescription("Show")
-        if (exists(menu)) tap(menu)
-        tap(label)
-        compose.waitForIdle()
-    }
+    private fun chooseStatus(label: String) = chooseCapsule(label)
 
-    private fun chooseScript(label: String) {
-        val menu = hasContentDescription("Script")
-        waitFor(menu or (hasText("Kanji") and hasClickAction()))
-        if (exists(menu)) tap(menu)
-        tap(label)
+    private fun chooseScript(label: String) = chooseCapsule(label)
+
+    private fun chooseCapsule(label: String) {
+        val choice = filterCapsule(label)
+        waitFor(choice)
+        compose.onNode(choice).performScrollTo().performClick()
         compose.waitForIdle()
     }
 

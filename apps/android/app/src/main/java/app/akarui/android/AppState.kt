@@ -1,6 +1,7 @@
 package app.akarui.android
 
 import android.content.Context
+import java.time.LocalDate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -84,6 +85,16 @@ class AppState(
     /** A ready-to-use schema from startup. Controls update its values without re-reading every section. */
     internal var settingsPage by mutableStateOf<SettingsState?>(null)
         private set
+    private var dashboardDay = LocalDate.now()
+
+    /** Invalidate the same projections used by Learn and My Path, without changing progress. */
+    fun refreshStudyDay(today: LocalDate = LocalDate.now()) {
+        if (dashboardDay == today) return
+        dashboardDay = today
+        openingHome = null
+        progressVersionFlow.value += 1
+    }
+
     private var openedAt = 0L
     @Volatile private var openingHome: HomeState? = null
     internal val firstDashboard: HomeState?

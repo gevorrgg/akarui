@@ -195,7 +195,7 @@ public sealed class RecordedSpeech : IDisposable
         file.ReadExactly(buffer);
     }
 
-    /// <summary>The phrase's samples, mono at <see cref="SampleRate"/>; null when it is not in the pack.</summary>
+    /// <summary>Mono samples, or null when the clip is absent or unreadable. Never cache a failed decode.</summary>
     public short[]? Samples(string text)
     {
         if (!clips.TryGetValue(text, out var clip))
@@ -213,7 +213,18 @@ public sealed class RecordedSpeech : IDisposable
                 return cached;
             }
 
-            var samples = Decode(clip.Start, clip.Length);
+            short[] samples;
+            try
+            {
+                samples = Decode(clip.Start, clip.Length);
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or OpusException or ObjectDisposedException)
+            {
+                Console.Error.WriteLine($"Cannot decode the {Name} recording: {error.Message}");
+                return null;
+            }
+
+            if (samples.Length == 0) return null;
             decoded[text] = samples;
             decodedOrder.AddFirst(text);
             cachedSamples += samples.Length;

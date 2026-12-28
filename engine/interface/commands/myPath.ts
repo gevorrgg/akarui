@@ -1,6 +1,7 @@
 /** One read-only projection of the Learn plan, not a separately persisted curriculum. */
 import { getStudyKanaRows } from '../../content/kanaRows.ts';
 import type { Learner } from '../../core/Learner.ts';
+import { toDayKey } from '../../core/dates.ts';
 import { placementAfter } from '../../training/coursePlacement.ts';
 import { listStudiedKanji } from '../../training/progress.ts';
 import { listChosenSymbols } from '../../training/studyList.ts';
@@ -52,7 +53,7 @@ function placeWords(context: EngineContext, index: CourseIndex, course: Cohort[]
 function projectPath(context: EngineContext) {
   const learner = context.requireLearner();
   const index = courseIndex(context);
-  const { plan, character } = courseFocus(context);
+  const { plan, character, upcoming, pause } = courseFocus(context);
   const course = courseLessons(context, plan.turn?.lesson).map(lesson =>
     lesson.cohort && lesson.id === plan.turn?.lesson?.id ? wordTurnDetail(context, lesson.cohort, plan.turn) : lesson);
   const following = placeWords(context, index, course);
@@ -82,7 +83,9 @@ function projectPath(context: EngineContext) {
       totalCount += lesson.symbols.length;
       learnedCount += lesson.symbols.filter(sign => learner.getProgress(sign)?.learnedAt != null).length;
       const subject = index.headings.get(lesson.id);
-      append({ ...presentSummary(context, lesson, study), isCurrent: lesson.id === currentId }, subject);
+      const summary = presentSummary(context, lesson, study);
+      if (pause && lesson.symbols.includes(upcoming)) summary.description = pause;
+      append({ ...summary, isCurrent: lesson.id === currentId }, subject);
       if (anchor === lesson && turn && topic) {
         append({ ...presentWords(turn), id: topic.id, pathTurnId: turn.id, isCurrent: true }, index.headings.get(topic.id));
       }
@@ -113,7 +116,7 @@ const paths = new WeakMap<Learner, { key: string; projection: Projection }>();
 /** Reuse summaries while typing, navigating and saving bookmarks. The minute bucket matches Learn. */
 function currentProjection(context: EngineContext) {
   const learner = context.requireLearner();
-  const key = [learner.courseVersion, context.hasAudio, Math.floor(context.now / 60_000)].join('|');
+  const key = [learner.courseVersion, context.hasAudio, toDayKey(context.now), Math.floor(context.now / 60_000)].join('|');
   const cached = paths.get(learner);
   if (cached?.key === key) return cached.projection;
   const projection = projectPath(context);

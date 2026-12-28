@@ -68,6 +68,13 @@ public sealed partial class MainWindow : Window, INavigator
         RestoreWindowSize();
 
         root.Loaded += async (_, _) => await StartAsync();
+        Activated += (_, args) =>
+        {
+            if (args.WindowActivationState != WindowActivationState.Deactivated && currentView is LearnView learn)
+            {
+                learn.CheckDay();
+            }
+        };
         Closed += (_, _) => SaveWindowSizeAndClose();
     }
 

@@ -18,6 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +49,8 @@ import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.HeaderSearch
 import app.akarui.android.ui.components.PageHeader
 import app.akarui.android.ui.components.fadingTopEdge
+import app.akarui.android.ui.components.rememberFilterPanel
+import app.akarui.android.ui.components.collapsingFilters
 import app.akarui.android.ui.components.readableListPadding
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.delay
@@ -53,6 +59,9 @@ import kotlinx.coroutines.flow.filter
 
 /** How many texts one page of the library holds. */
 private const val TEXTS_PER_PAGE = 60
+
+/** Quick Reading, history and Continue Reading precede the library outside search. */
+private const val LIBRARY_HEADING_INDEX = 3
 
 /** The next page loads when the list comes this many rows from its end. */
 private const val ROWS_LEFT_BEFORE_NEXT_PAGE = 6
@@ -191,9 +200,13 @@ internal fun ReadingLibraryPage(state: AppState, reading: ReadingState, cache: L
     LaunchedEffect(filter, library, pages) {
         val opened = library ?: return@LaunchedEffect
         if (pages.loadedFilter == filter) return@LaunchedEffect
-        val changed = pages.loadedFilter != null
+        val previous = pages.loadedFilter
         pages.loadFirstPage(opened, filter)
-        if (changed) listState.scrollToItem(0)
+        if (previous != null) {
+            // Choosing another level must not jump back above the library to Quick Reading.
+            val changingFilters = previous.search.isEmpty() && search.isEmpty()
+            listState.scrollToItem(if (changingFilters) LIBRARY_HEADING_INDEX else 0)
+        }
         pages.measureKnownKanji(pages.texts)
     }
 
@@ -254,11 +267,12 @@ private fun LibraryList(
     open: (String) -> Unit,
 ) {
     val isSearching = search.isNotEmpty()
+    val panel = rememberFilterPanel(pages.loadedFilter ?: Unit)
 
     LazyColumn(
         state = listState,
         // The texts fade out under the bar instead of being cut off at it.
-        modifier = Modifier.fillMaxSize().fadingTopEdge(12.dp),
+        modifier = Modifier.fillMaxSize().testTag("Reading list").nestedScroll(panel).fadingTopEdge(12.dp),
         contentPadding = readableListPadding(top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -268,7 +282,22 @@ private fun LibraryList(
             item(key = "continue") { ContinueReadingSection(reading, open) }
         }
 
-        item(key = "header") { LibraryHeader(reading, isSearching, pages.total, filters) }
+        item(key = "header") { LibraryHeading(isSearching, pages.total) }
+        stickyHeader(key = "filters") { position ->
+            // Do not hide filters while their own slot is still in view below Quick Reading.
+            val pinned by remember(listState, position) {
+                derivedStateOf { listState.firstVisibleItemIndex > position }
+            }
+            Box(Modifier.collapsingFilters(!pinned || panel.visible, pinned = true)) {
+                ReadingFilters(reading, filters)
+            }
+        }
+        item(key = "estimates") {
+            MutedText(
+                "Levels are AKARUI's estimates from the kanji, words, grammar and sentence length of each text, not official JLPT classifications.",
+                fontSize = 12.sp,
+            )
+        }
 
         if (pages.texts.isEmpty() && !pages.isLoading && pages.hasLoaded) {
             item(key = "empty") { NoTextsMessage(isSearching) }

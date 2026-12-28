@@ -19,7 +19,6 @@ public sealed class JapaneseSpeech : IDisposable
     private const int MaximumCachedClips = 300;
     private static readonly TimeSpan PauseBetweenRepetitions = TimeSpan.FromMilliseconds(450);
 
-    private readonly SpeechSynthesizer synthesizer = new();
     private readonly RecordedVoices recordedVoices = new();
     private readonly MediaPlayer player = new();
     private readonly Dictionary<string, byte[]> cachedClips = [];
@@ -61,7 +60,7 @@ public sealed class JapaneseSpeech : IDisposable
             return isNatural ? 0 : 1;
         });
 
-        return voicesInOrder.ToList();
+        return voicesInOrder.ThenBy(voice => voice.Id, StringComparer.Ordinal).ToList();
     }
 
     /// <summary>Speaks the text, stopping whatever was playing.</summary>
@@ -84,14 +83,13 @@ public sealed class JapaneseSpeech : IDisposable
             // The app's voice, unless a voice of Windows was chosen, for every phrase it has.
             var isChosenVoiceHere = Voices.Any(voice => voice.DisplayName == voiceName);
             var recorded = isChosenVoiceHere ? null : recordedVoices.Find(voiceName);
-            var usesRecordedVoice = recorded is not null && recorded.CanSay(text);
-
-            if (!usesRecordedVoice && Voices.Count == 0)
+            var clip = recorded is not null && recorded.CanSay(text) ? await GetRecordedClipAsync(recorded, text, speed) : null;
+            playback.Token.ThrowIfCancellationRequested();
+            if (clip is null)
             {
-                return;
+                if (Voices.Count == 0) return;
+                clip = await GetClipAsync(text, speed, ChooseVoice(recorded?.Name ?? voiceName));
             }
-
-            var clip = usesRecordedVoice ? await GetRecordedClipAsync(recorded!, text, speed) : await GetClipAsync(text, speed, ChooseVoice(voiceName));
 
             for (var repetition = 0; repetition < Math.Max(1, repetitions); repetition++)
             {
@@ -107,6 +105,11 @@ public sealed class JapaneseSpeech : IDisposable
         {
             // Something else started speaking.
         }
+        finally
+        {
+            if (currentPlayback == playback) currentPlayback = null;
+            playback.Dispose();
+        }
     }
 
     public void Stop()
@@ -120,11 +123,19 @@ public sealed class JapaneseSpeech : IDisposable
     {
         var chosenVoice = Voices.FirstOrDefault(voice => voice.DisplayName == voiceName);
 
-        return chosenVoice ?? Voices[0];
+        if (chosenVoice is not null) return chosenVoice;
+
+        var matchingVoice = voiceName switch
+        {
+            "male" => Voices.FirstOrDefault(voice => voice.Gender == VoiceGender.Male),
+            "female" => Voices.FirstOrDefault(voice => voice.Gender == VoiceGender.Female),
+            _ => null,
+        };
+        return matchingVoice ?? Voices[0];
     }
 
     /// <summary>The recorded phrase, decoded and at the chosen pace, as WAV bytes.</summary>
-    private async Task<byte[]> GetRecordedClipAsync(RecordedSpeech speech, string text, double speed)
+    private async Task<byte[]?> GetRecordedClipAsync(RecordedSpeech speech, string text, double speed)
     {
         var cacheKey = $"recorded-{speech.Name}|{speed:0.00}|{text}";
 
@@ -135,12 +146,13 @@ public sealed class JapaneseSpeech : IDisposable
 
         var clip = await Task.Run(() =>
         {
-            var samples = speech.Samples(text) ?? [];
+            var samples = speech.Samples(text);
+            if (samples is null) return null;
             var paced = SpeechAudio.ChangePace(samples, speech.SampleRate, Math.Clamp(speed, 0.25, 4));
 
             return SpeechAudio.ToWav(paced, speech.SampleRate);
         });
-        RememberClip(cacheKey, clip);
+        if (clip is not null) RememberClip(cacheKey, clip);
 
         return clip;
     }
@@ -154,6 +166,8 @@ public sealed class JapaneseSpeech : IDisposable
             return cachedClip;
         }
 
+        // An in-flight synthesis must keep its own voice and rate across rapid taps.
+        using var synthesizer = new SpeechSynthesizer();
         synthesizer.Voice = voice;
         synthesizer.Options.SpeakingRate = Math.Clamp(speed, 0.5, 2);
         using var stream = await synthesizer.SynthesizeTextToStreamAsync(text);
@@ -193,8 +207,11 @@ public sealed class JapaneseSpeech : IDisposable
         void OnEnded(MediaPlayer sender, object args) => finished.TrySetResult();
         void OnFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args) => finished.TrySetResult();
 
-        var stream = new InMemoryRandomAccessStream();
+        cancellation.ThrowIfCancellationRequested();
+        using var stream = new InMemoryRandomAccessStream();
         await stream.WriteAsync(clip.AsBuffer());
+        // Another question can take the player while this stream is being filled.
+        cancellation.ThrowIfCancellationRequested();
         stream.Seek(0);
 
         player.MediaEnded += OnEnded;
@@ -219,7 +236,6 @@ public sealed class JapaneseSpeech : IDisposable
     {
         Stop();
         player.Dispose();
-        synthesizer.Dispose();
         recordedVoices.Dispose();
     }
 }

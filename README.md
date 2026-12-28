@@ -187,10 +187,15 @@ release to return to the same spot.
   Back up to a file or sync through a folder you already share with Syncthing, iCloud Drive,
   Dropbox or Nextcloud.
 - **Japanese pronunciation.** Type **yon** for 四 and hear よん, not し. In **Settings → Sound → Voice**,
-  choose one of [two offline voices](docs/screenshots/mac-settings-sound.png) with 12,276 clips each
+  choose one of [two offline voices](docs/screenshots/mac-settings-sound.png) with 12,287 clips each
   or an installed Japanese voice. See the voice menu on [iPhone](docs/screenshots/iphone-voices.png),
   [iPad](docs/screenshots/ipad-voices.png), [Android phones](docs/screenshots/android-voices.png)
   and [Android tablets](docs/screenshots/android-tablet-voices.png).
+- **Your next lesson.** Learn distinguishes due reviews from the next row. If similar kana
+  need a day apart, choose [Extra Practice](docs/screenshots/android-next-row.png) or come back tomorrow.
+  When the [next row is ready](docs/screenshots/android-row-ready.png), Continue Learning opens
+  [its first new card](docs/screenshots/android-row-start.png). The counter includes the cards
+  and checks you actually see, not unused space in the question budget.
 - **Your study streak.** Tap the flame at the top left of Learn on a phone or tablet to open
   the full calendar in Progress. Learn keeps just the daily goal below your shortcuts.
 - **Native controls.** Use a pen, finger, mouse or keyboard. Choose a light or [dark appearance](docs/screenshots/mac-progress-dark.png)
@@ -201,7 +206,7 @@ release to return to the same spot.
 
 Tap the **flag** during practice to mark the current word or character as difficult. Tap the
 **bookmark** to save it without changing review dates. You can use both. Flagging 美しい
-does not flag 美. In matching exercises, choose individual cards after checking your answer.
+does not flag 美. Match keeps the checked pairs on screen without repeating them as a second list.
 
 <table>
   <tr>
@@ -214,12 +219,12 @@ does not flag 美. In matching exercises, choose individual cards after checking
       <br><sub>Flag it mid-answer</sub>
     </td>
     <td width="25%" align="center">
-      <img src="docs/screenshots/android-saved-words.png" alt="Five Saved words on Android with only 美しい flagged">
+      <img src="docs/screenshots/android-saved-words.png" alt="Android filter capsules with 美しい both saved and marked difficult">
       <br><sub>Filter Words to your bookmarks</sub>
     </td>
     <td width="25%" align="center">
-      <img src="docs/screenshots/android-matching.png" alt="A checked matching board on Android with a flag on め alone">
-      <br><sub>Mark just one match</sub>
+      <img src="docs/screenshots/android-matching.png" alt="A checked matching board on Android with the result and Continue">
+      <br><sub>Review the pairs together</sub>
     </td>
   </tr>
 </table>

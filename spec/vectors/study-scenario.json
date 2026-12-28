@@ -33,7 +33,9 @@
      "lessonName": "Hiragana · A",
      "lessonPreview": "あ い う え お",
      "lessonProgress": 0,
-     "sessionText": "5 new · 0 reviews · ~6 min",
+     "practiceOnly": false,
+     "canStartSession": true,
+     "sessionText": "5 new · ~5 min",
      "goalProgress": 0,
      "goalText": "0 / 200 questions",
      "streakText": "0 in a row · Best: 0 · 0 active days",
@@ -2226,9 +2228,9 @@
      },
      "progress": {
       "answeredCount": 0,
-      "totalCount": 41,
+      "totalCount": 36,
       "share": 0,
-      "label": "0 / 41"
+      "label": "0 / 36"
      },
      "label": "New hiragana",
      "title": "Take a good look",
@@ -2358,7 +2360,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "ア"
+     "speakNow": "ア",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -2744,7 +2747,9 @@
      "lessonName": "Kanji · Count 1 to 5",
      "lessonPreview": "一 二 三 四 五",
      "lessonProgress": 0,
-     "sessionText": "5 new · 0 reviews · ~6 min",
+     "practiceOnly": false,
+     "canStartSession": true,
+     "sessionText": "5 new · ~5 min",
      "goalProgress": 0,
      "goalText": "0 / 200 questions",
      "streakText": "0 in a row · Best: 0 · 0 active days",
@@ -3163,8 +3168,8 @@
      ],
      "nextSymbol": "一",
      "dueCount": 0,
-     "newCount": 10,
-     "workText": "10 new",
+     "newCount": 5,
+     "workText": "5 new",
      "profile": {
       "id": "smart",
       "name": "Smart session",
@@ -3984,9 +3989,9 @@
      },
      "progress": {
       "answeredCount": 0,
-      "totalCount": 41,
+      "totalCount": 36,
       "share": 0,
-      "label": "0 / 41"
+      "label": "0 / 36"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -4187,7 +4192,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "イチ"
+     "speakNow": "イチ",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -4208,9 +4214,9 @@
      },
      "progress": {
       "answeredCount": 1,
-      "totalCount": 41,
-      "share": 0.024390243902439025,
-      "label": "1 / 41"
+      "totalCount": 36,
+      "share": 0.027777777777777776,
+      "label": "1 / 36"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -5331,9 +5337,9 @@
      },
      "progress": {
       "answeredCount": 2,
-      "totalCount": 41,
-      "share": 0.04878048780487805,
-      "label": "2 / 41"
+      "totalCount": 36,
+      "share": 0.05555555555555555,
+      "label": "2 / 36"
      }
     },
     "changes": []
@@ -5355,9 +5361,9 @@
      },
      "progress": {
       "answeredCount": 2,
-      "totalCount": 41,
-      "share": 0.04878048780487805,
-      "label": "2 / 41"
+      "totalCount": 36,
+      "share": 0.05555555555555555,
+      "label": "2 / 36"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -6194,9 +6200,9 @@
      },
      "progress": {
       "answeredCount": 3,
-      "totalCount": 41,
-      "share": 0.07317073170731707,
-      "label": "3 / 41"
+      "totalCount": 36,
+      "share": 0.08333333333333333,
+      "label": "3 / 36"
      }
     },
     "changes": []
@@ -6218,9 +6224,9 @@
      },
      "progress": {
       "answeredCount": 3,
-      "totalCount": 41,
-      "share": 0.07317073170731707,
-      "label": "3 / 41"
+      "totalCount": 36,
+      "share": 0.08333333333333333,
+      "label": "3 / 36"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -6522,9 +6528,9 @@
      },
      "progress": {
       "answeredCount": 4,
-      "totalCount": 41,
-      "share": 0.0975609756097561,
-      "label": "4 / 41"
+      "totalCount": 36,
+      "share": 0.1111111111111111,
+      "label": "4 / 36"
      }
     },
     "changes": []
@@ -6546,9 +6552,9 @@
      },
      "progress": {
       "answeredCount": 4,
-      "totalCount": 41,
-      "share": 0.0975609756097561,
-      "label": "4 / 41"
+      "totalCount": 36,
+      "share": 0.1111111111111111,
+      "label": "4 / 36"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -6739,7 +6745,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "ニ"
+     "speakNow": "ニ",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -6760,9 +6767,9 @@
      },
      "progress": {
       "answeredCount": 5,
-      "totalCount": 41,
-      "share": 0.12195121951219512,
-      "label": "5 / 41"
+      "totalCount": 36,
+      "share": 0.1388888888888889,
+      "label": "5 / 36"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -7656,9 +7663,9 @@
      },
      "progress": {
       "answeredCount": 6,
-      "totalCount": 41,
-      "share": 0.14634146341463414,
-      "label": "6 / 41"
+      "totalCount": 36,
+      "share": 0.16666666666666666,
+      "label": "6 / 36"
      }
     },
     "changes": []
@@ -7680,9 +7687,9 @@
      },
      "progress": {
       "answeredCount": 6,
-      "totalCount": 41,
-      "share": 0.14634146341463414,
-      "label": "6 / 41"
+      "totalCount": 36,
+      "share": 0.16666666666666666,
+      "label": "6 / 36"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -8981,9 +8988,9 @@
      },
      "progress": {
       "answeredCount": 7,
-      "totalCount": 41,
-      "share": 0.17073170731707318,
-      "label": "7 / 41"
+      "totalCount": 36,
+      "share": 0.19444444444444445,
+      "label": "7 / 36"
      }
     },
     "changes": []
@@ -9005,9 +9012,9 @@
      },
      "progress": {
       "answeredCount": 7,
-      "totalCount": 41,
-      "share": 0.17073170731707318,
-      "label": "7 / 41"
+      "totalCount": 36,
+      "share": 0.19444444444444445,
+      "label": "7 / 36"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -9498,9 +9505,9 @@
      },
      "progress": {
       "answeredCount": 8,
-      "totalCount": 41,
-      "share": 0.1951219512195122,
-      "label": "8 / 41"
+      "totalCount": 36,
+      "share": 0.2222222222222222,
+      "label": "8 / 36"
      }
     },
     "changes": []
@@ -9522,9 +9529,9 @@
      },
      "progress": {
       "answeredCount": 8,
-      "totalCount": 41,
-      "share": 0.1951219512195122,
-      "label": "8 / 41"
+      "totalCount": 36,
+      "share": 0.2222222222222222,
+      "label": "8 / 36"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -9752,7 +9759,8 @@
        "explanation": "Four walls with a pair of legs inside: a room for four."
       }
      },
-     "speakNow": "よん"
+     "speakNow": "よん",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -9773,9 +9781,9 @@
      },
      "progress": {
       "answeredCount": 9,
-      "totalCount": 41,
-      "share": 0.21951219512195122,
-      "label": "9 / 41"
+      "totalCount": 36,
+      "share": 0.25,
+      "label": "9 / 36"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -12691,9 +12699,9 @@
      },
      "progress": {
       "answeredCount": 10,
-      "totalCount": 41,
-      "share": 0.24390243902439024,
-      "label": "10 / 41"
+      "totalCount": 36,
+      "share": 0.2777777777777778,
+      "label": "10 / 36"
      }
     },
     "changes": []
@@ -12715,9 +12723,9 @@
      },
      "progress": {
       "answeredCount": 10,
-      "totalCount": 41,
-      "share": 0.24390243902439024,
-      "label": "10 / 41"
+      "totalCount": 36,
+      "share": 0.2777777777777778,
+      "label": "10 / 36"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -13751,9 +13759,9 @@
      },
      "progress": {
       "answeredCount": 11,
-      "totalCount": 41,
-      "share": 0.2682926829268293,
-      "label": "11 / 41"
+      "totalCount": 36,
+      "share": 0.3055555555555556,
+      "label": "11 / 36"
      }
     },
     "changes": []
@@ -13775,9 +13783,9 @@
      },
      "progress": {
       "answeredCount": 11,
-      "totalCount": 41,
-      "share": 0.2682926829268293,
-      "label": "11 / 41"
+      "totalCount": 36,
+      "share": 0.3055555555555556,
+      "label": "11 / 36"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -14482,9 +14490,9 @@
      },
      "progress": {
       "answeredCount": 12,
-      "totalCount": 41,
-      "share": 0.2926829268292683,
-      "label": "12 / 41"
+      "totalCount": 36,
+      "share": 0.3333333333333333,
+      "label": "12 / 36"
      }
     },
     "changes": []
@@ -14506,9 +14514,9 @@
      },
      "progress": {
       "answeredCount": 12,
-      "totalCount": 41,
-      "share": 0.2926829268292683,
-      "label": "12 / 41"
+      "totalCount": 36,
+      "share": 0.3333333333333333,
+      "label": "12 / 36"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -14668,7 +14676,8 @@
        "explanation": "Put a lid on eight and fewer fit inside: six."
       }
      },
-     "speakNow": "ロク"
+     "speakNow": "ロク",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -14689,9 +14698,9 @@
      },
      "progress": {
       "answeredCount": 13,
-      "totalCount": 41,
-      "share": 0.3170731707317073,
-      "label": "13 / 41"
+      "totalCount": 36,
+      "share": 0.3611111111111111,
+      "label": "13 / 36"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -16626,9 +16635,9 @@
      },
      "progress": {
       "answeredCount": 14,
-      "totalCount": 41,
-      "share": 0.34146341463414637,
-      "label": "14 / 41"
+      "totalCount": 36,
+      "share": 0.3888888888888889,
+      "label": "14 / 36"
      }
     },
     "changes": []
@@ -16650,9 +16659,9 @@
      },
      "progress": {
       "answeredCount": 14,
-      "totalCount": 41,
-      "share": 0.34146341463414637,
-      "label": "14 / 41"
+      "totalCount": 36,
+      "share": 0.3888888888888889,
+      "label": "14 / 36"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -18276,9 +18285,9 @@
      },
      "progress": {
       "answeredCount": 15,
-      "totalCount": 41,
-      "share": 0.36585365853658536,
-      "label": "15 / 41"
+      "totalCount": 36,
+      "share": 0.4166666666666667,
+      "label": "15 / 36"
      }
     },
     "changes": []
@@ -18300,9 +18309,9 @@
      },
      "progress": {
       "answeredCount": 15,
-      "totalCount": 41,
-      "share": 0.36585365853658536,
-      "label": "15 / 41"
+      "totalCount": 36,
+      "share": 0.4166666666666667,
+      "label": "15 / 36"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -19153,9 +19162,9 @@
      },
      "progress": {
       "answeredCount": 16,
-      "totalCount": 41,
-      "share": 0.3902439024390244,
-      "label": "16 / 41"
+      "totalCount": 36,
+      "share": 0.4444444444444444,
+      "label": "16 / 36"
      }
     },
     "changes": []
@@ -19177,9 +19186,9 @@
      },
      "progress": {
       "answeredCount": 16,
-      "totalCount": 43,
-      "share": 0.37209302325581395,
-      "label": "16 / 43"
+      "totalCount": 38,
+      "share": 0.42105263157894735,
+      "label": "16 / 38"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -19360,9 +19369,9 @@
      },
      "progress": {
       "answeredCount": 17,
-      "totalCount": 42,
-      "share": 0.40476190476190477,
-      "label": "17 / 42"
+      "totalCount": 34,
+      "share": 0.5,
+      "label": "17 / 34"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -19480,7 +19489,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "キュウ"
+     "speakNow": "キュウ",
+     "speakAfterMs": 500
     },
     "changes": [
      {
@@ -19875,9 +19885,9 @@
      },
      "progress": {
       "answeredCount": 18,
-      "totalCount": 42,
-      "share": 0.42857142857142855,
-      "label": "18 / 42"
+      "totalCount": 34,
+      "share": 0.5294117647058824,
+      "label": "18 / 34"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -21684,9 +21694,9 @@
      },
      "progress": {
       "answeredCount": 19,
-      "totalCount": 42,
-      "share": 0.4523809523809524,
-      "label": "19 / 42"
+      "totalCount": 34,
+      "share": 0.5588235294117647,
+      "label": "19 / 34"
      }
     },
     "changes": []
@@ -21708,9 +21718,9 @@
      },
      "progress": {
       "answeredCount": 19,
-      "totalCount": 42,
-      "share": 0.4523809523809524,
-      "label": "19 / 42"
+      "totalCount": 34,
+      "share": 0.5588235294117647,
+      "label": "19 / 34"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -23224,9 +23234,9 @@
      },
      "progress": {
       "answeredCount": 20,
-      "totalCount": 42,
-      "share": 0.47619047619047616,
-      "label": "20 / 42"
+      "totalCount": 34,
+      "share": 0.5882352941176471,
+      "label": "20 / 34"
      }
     },
     "changes": []
@@ -23248,9 +23258,9 @@
      },
      "progress": {
       "answeredCount": 20,
-      "totalCount": 42,
-      "share": 0.47619047619047616,
-      "label": "20 / 42"
+      "totalCount": 34,
+      "share": 0.5882352941176471,
+      "label": "20 / 34"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -24018,9 +24028,9 @@
      },
      "progress": {
       "answeredCount": 21,
-      "totalCount": 42,
-      "share": 0.5,
-      "label": "21 / 42"
+      "totalCount": 34,
+      "share": 0.6176470588235294,
+      "label": "21 / 34"
      }
     },
     "changes": []
@@ -24037,9 +24047,9 @@
      "kind": "question",
      "progress": {
       "answeredCount": 21,
-      "totalCount": 42,
-      "share": 0.5,
-      "label": "21 / 42"
+      "totalCount": 34,
+      "share": 0.6176470588235294,
+      "label": "21 / 34"
      },
      "title": "Match each kanji with its meaning.",
      "exercise": {
@@ -24870,6 +24880,7 @@
        }
       }
      ],
+     "hidesMarkedTargets": true,
      "score": 0,
      "isPassed": false,
      "correctAnswer": {
@@ -24891,9 +24902,9 @@
      },
      "progress": {
       "answeredCount": 22,
-      "totalCount": 42,
-      "share": 0.5238095238095238,
-      "label": "22 / 42"
+      "totalCount": 34,
+      "share": 0.6470588235294118,
+      "label": "22 / 34"
      }
     },
     "changes": []
@@ -24915,9 +24926,9 @@
      },
      "progress": {
       "answeredCount": 22,
-      "totalCount": 42,
-      "share": 0.5238095238095238,
-      "label": "22 / 42"
+      "totalCount": 34,
+      "share": 0.6470588235294118,
+      "label": "22 / 34"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -25674,9 +25685,9 @@
      },
      "progress": {
       "answeredCount": 23,
-      "totalCount": 42,
-      "share": 0.5476190476190477,
-      "label": "23 / 42"
+      "totalCount": 34,
+      "share": 0.6764705882352942,
+      "label": "23 / 34"
      }
     },
     "changes": []
@@ -25698,9 +25709,9 @@
      },
      "progress": {
       "answeredCount": 23,
-      "totalCount": 42,
-      "share": 0.5476190476190477,
-      "label": "23 / 42"
+      "totalCount": 34,
+      "share": 0.6764705882352942,
+      "label": "23 / 34"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -26889,9 +26900,9 @@
      },
      "progress": {
       "answeredCount": 24,
-      "totalCount": 42,
-      "share": 0.5714285714285714,
-      "label": "24 / 42"
+      "totalCount": 34,
+      "share": 0.7058823529411765,
+      "label": "24 / 34"
      }
     },
     "changes": []
@@ -26913,9 +26924,9 @@
      },
      "progress": {
       "answeredCount": 24,
-      "totalCount": 42,
-      "share": 0.5714285714285714,
-      "label": "24 / 42"
+      "totalCount": 34,
+      "share": 0.7058823529411765,
+      "label": "24 / 34"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -28074,9 +28085,9 @@
      },
      "progress": {
       "answeredCount": 25,
-      "totalCount": 42,
-      "share": 0.5952380952380952,
-      "label": "25 / 42"
+      "totalCount": 34,
+      "share": 0.7352941176470589,
+      "label": "25 / 34"
      }
     },
     "changes": []
@@ -28098,9 +28109,9 @@
      },
      "progress": {
       "answeredCount": 25,
-      "totalCount": 42,
-      "share": 0.5952380952380952,
-      "label": "25 / 42"
+      "totalCount": 34,
+      "share": 0.7352941176470589,
+      "label": "25 / 34"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -29216,9 +29227,9 @@
      },
      "progress": {
       "answeredCount": 26,
-      "totalCount": 42,
-      "share": 0.6190476190476191,
-      "label": "26 / 42"
+      "totalCount": 34,
+      "share": 0.7647058823529411,
+      "label": "26 / 34"
      }
     },
     "changes": []
@@ -29240,9 +29251,9 @@
      },
      "progress": {
       "answeredCount": 26,
-      "totalCount": 43,
-      "share": 0.6046511627906976,
-      "label": "26 / 43"
+      "totalCount": 35,
+      "share": 0.7428571428571429,
+      "label": "26 / 35"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -30394,9 +30405,9 @@
      },
      "progress": {
       "answeredCount": 27,
-      "totalCount": 43,
-      "share": 0.627906976744186,
-      "label": "27 / 43"
+      "totalCount": 35,
+      "share": 0.7714285714285715,
+      "label": "27 / 35"
      }
     },
     "changes": []
@@ -30418,9 +30429,9 @@
      },
      "progress": {
       "answeredCount": 27,
-      "totalCount": 43,
-      "share": 0.627906976744186,
-      "label": "27 / 43"
+      "totalCount": 35,
+      "share": 0.7714285714285715,
+      "label": "27 / 35"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -33396,9 +33407,9 @@
      },
      "progress": {
       "answeredCount": 28,
-      "totalCount": 43,
-      "share": 0.6511627906976745,
-      "label": "28 / 43"
+      "totalCount": 35,
+      "share": 0.8,
+      "label": "28 / 35"
      }
     },
     "changes": []
@@ -33420,9 +33431,9 @@
      },
      "progress": {
       "answeredCount": 28,
-      "totalCount": 43,
-      "share": 0.6511627906976745,
-      "label": "28 / 43"
+      "totalCount": 35,
+      "share": 0.8,
+      "label": "28 / 35"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -35285,9 +35296,9 @@
      },
      "progress": {
       "answeredCount": 29,
-      "totalCount": 43,
-      "share": 0.6744186046511628,
-      "label": "29 / 43"
+      "totalCount": 35,
+      "share": 0.8285714285714286,
+      "label": "29 / 35"
      }
     },
     "changes": []
@@ -35309,9 +35320,9 @@
      },
      "progress": {
       "answeredCount": 29,
-      "totalCount": 43,
-      "share": 0.6744186046511628,
-      "label": "29 / 43"
+      "totalCount": 35,
+      "share": 0.8285714285714286,
+      "label": "29 / 35"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -36463,9 +36474,9 @@
      },
      "progress": {
       "answeredCount": 30,
-      "totalCount": 43,
-      "share": 0.6976744186046512,
-      "label": "30 / 43"
+      "totalCount": 35,
+      "share": 0.8571428571428571,
+      "label": "30 / 35"
      }
     },
     "changes": []
@@ -36487,9 +36498,9 @@
      },
      "progress": {
       "answeredCount": 30,
-      "totalCount": 44,
-      "share": 0.6818181818181818,
-      "label": "30 / 44"
+      "totalCount": 36,
+      "share": 0.8333333333333334,
+      "label": "30 / 36"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -38137,9 +38148,9 @@
      },
      "progress": {
       "answeredCount": 31,
-      "totalCount": 44,
-      "share": 0.7045454545454546,
-      "label": "31 / 44"
+      "totalCount": 36,
+      "share": 0.8611111111111112,
+      "label": "31 / 36"
      }
     },
     "changes": []
@@ -38161,9 +38172,9 @@
      },
      "progress": {
       "answeredCount": 31,
-      "totalCount": 44,
-      "share": 0.7045454545454546,
-      "label": "31 / 44"
+      "totalCount": 35,
+      "share": 0.8857142857142857,
+      "label": "31 / 35"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -38816,9 +38827,9 @@
      },
      "progress": {
       "answeredCount": 32,
-      "totalCount": 44,
-      "share": 0.7272727272727273,
-      "label": "32 / 44"
+      "totalCount": 35,
+      "share": 0.9142857142857143,
+      "label": "32 / 35"
      }
     },
     "changes": []
@@ -38840,9 +38851,9 @@
      },
      "progress": {
       "answeredCount": 32,
-      "totalCount": 44,
-      "share": 0.7272727272727273,
-      "label": "32 / 44"
+      "totalCount": 35,
+      "share": 0.9142857142857143,
+      "label": "32 / 35"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -39419,9 +39430,9 @@
      },
      "progress": {
       "answeredCount": 33,
-      "totalCount": 44,
-      "share": 0.75,
-      "label": "33 / 44"
+      "totalCount": 35,
+      "share": 0.9428571428571428,
+      "label": "33 / 35"
      }
     },
     "changes": []
@@ -39443,9 +39454,9 @@
      },
      "progress": {
       "answeredCount": 33,
-      "totalCount": 44,
-      "share": 0.75,
-      "label": "33 / 44"
+      "totalCount": 35,
+      "share": 0.9428571428571428,
+      "label": "33 / 35"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -40604,9 +40615,9 @@
      },
      "progress": {
       "answeredCount": 34,
-      "totalCount": 44,
-      "share": 0.7727272727272727,
-      "label": "34 / 44"
+      "totalCount": 35,
+      "share": 0.9714285714285714,
+      "label": "34 / 35"
      }
     },
     "changes": []
@@ -40628,9 +40639,9 @@
      },
      "progress": {
       "answeredCount": 34,
-      "totalCount": 45,
-      "share": 0.7555555555555555,
-      "label": "34 / 45"
+      "totalCount": 36,
+      "share": 0.9444444444444444,
+      "label": "34 / 36"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -41269,9 +41280,9 @@
      },
      "progress": {
       "answeredCount": 35,
-      "totalCount": 45,
-      "share": 0.7777777777777778,
-      "label": "35 / 45"
+      "totalCount": 36,
+      "share": 0.9722222222222222,
+      "label": "35 / 36"
      }
     },
     "changes": []
@@ -41293,9 +41304,9 @@
      },
      "progress": {
       "answeredCount": 35,
-      "totalCount": 45,
-      "share": 0.7777777777777778,
-      "label": "35 / 45"
+      "totalCount": 37,
+      "share": 0.9459459459459459,
+      "label": "35 / 37"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -41970,9 +41981,9 @@
      },
      "progress": {
       "answeredCount": 36,
-      "totalCount": 45,
-      "share": 0.8,
-      "label": "36 / 45"
+      "totalCount": 37,
+      "share": 0.972972972972973,
+      "label": "36 / 37"
      }
     },
     "changes": []
@@ -42424,7 +42435,9 @@
      "lessonName": "Words · Measuring and calculating · 九九",
      "lessonPreview": "九九 一二",
      "lessonProgress": 0,
-     "sessionText": "2 new words · 0 reviews · ~1 min",
+     "practiceOnly": false,
+     "canStartSession": true,
+     "sessionText": "2 new words · ~1 min",
      "goalProgress": 0,
      "goalText": "0 / 200 questions",
      "streakText": "1 in a row · Best: 1 · 1 active day",
@@ -43700,7 +43713,8 @@
        }
       ]
      },
-     "speakNow": "くく"
+     "speakNow": "くく",
+     "speakAfterMs": 500
     },
     "changes": [
      {
@@ -44548,7 +44562,8 @@
        }
       ]
      },
-     "speakNow": "いちに"
+     "speakNow": "いちに",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -45128,6 +45143,7 @@
        }
       }
      ],
+     "hidesMarkedTargets": true,
      "score": 1,
      "isPassed": true,
      "correctAnswer": {
@@ -46173,7 +46189,9 @@
      "lessonName": "Kanji · Count 1 to 5",
      "lessonPreview": "一 二 三 四 五",
      "lessonProgress": 0.6,
-     "sessionText": "0 new · 4 reviews · ~3 min",
+     "practiceOnly": false,
+     "canStartSession": true,
+     "sessionText": "4 reviews · ~2 min",
      "goalProgress": 0,
      "goalText": "0 / 200 questions",
      "streakText": "2 in a row · Best: 2 · 2 active days",
@@ -46592,8 +46610,8 @@
      ],
      "nextSymbol": "一",
      "dueCount": 4,
-     "newCount": 10,
-     "workText": "4 to review · 10 new",
+     "newCount": 0,
+     "workText": "4 to review",
      "profile": {
       "id": "smart",
       "name": "Smart session",
@@ -47425,9 +47443,9 @@
      },
      "progress": {
       "answeredCount": 0,
-      "totalCount": 20,
+      "totalCount": 16,
       "share": 0,
-      "label": "0 / 20"
+      "label": "0 / 16"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -47710,9 +47728,9 @@
      },
      "progress": {
       "answeredCount": 1,
-      "totalCount": 20,
-      "share": 0.05,
-      "label": "1 / 20"
+      "totalCount": 16,
+      "share": 0.0625,
+      "label": "1 / 16"
      }
     },
     "changes": []
@@ -47734,9 +47752,9 @@
      },
      "progress": {
       "answeredCount": 1,
-      "totalCount": 20,
-      "share": 0.05,
-      "label": "1 / 20"
+      "totalCount": 16,
+      "share": 0.0625,
+      "label": "1 / 16"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -48445,9 +48463,9 @@
      },
      "progress": {
       "answeredCount": 2,
-      "totalCount": 20,
-      "share": 0.1,
-      "label": "2 / 20"
+      "totalCount": 16,
+      "share": 0.125,
+      "label": "2 / 16"
      }
     },
     "changes": []
@@ -48469,9 +48487,9 @@
      },
      "progress": {
       "answeredCount": 2,
-      "totalCount": 20,
-      "share": 0.1,
-      "label": "2 / 20"
+      "totalCount": 16,
+      "share": 0.125,
+      "label": "2 / 16"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -49082,9 +49100,9 @@
      },
      "progress": {
       "answeredCount": 3,
-      "totalCount": 20,
-      "share": 0.15,
-      "label": "3 / 20"
+      "totalCount": 16,
+      "share": 0.1875,
+      "label": "3 / 16"
      }
     },
     "changes": []
@@ -49106,9 +49124,9 @@
      },
      "progress": {
       "answeredCount": 3,
-      "totalCount": 20,
-      "share": 0.15,
-      "label": "3 / 20"
+      "totalCount": 16,
+      "share": 0.1875,
+      "label": "3 / 16"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -49792,9 +49810,9 @@
      },
      "progress": {
       "answeredCount": 4,
-      "totalCount": 20,
-      "share": 0.2,
-      "label": "4 / 20"
+      "totalCount": 16,
+      "share": 0.25,
+      "label": "4 / 16"
      }
     },
     "changes": []
@@ -49816,9 +49834,9 @@
      },
      "progress": {
       "answeredCount": 4,
-      "totalCount": 22,
-      "share": 0.18181818181818182,
-      "label": "4 / 22"
+      "totalCount": 18,
+      "share": 0.2222222222222222,
+      "label": "4 / 18"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -50019,7 +50037,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "イチ"
+     "speakNow": "イチ",
+     "speakAfterMs": 500
     },
     "changes": [
      {
@@ -50451,9 +50470,9 @@
      },
      "progress": {
       "answeredCount": 5,
-      "totalCount": 22,
-      "share": 0.22727272727272727,
-      "label": "5 / 22"
+      "totalCount": 18,
+      "share": 0.2777777777777778,
+      "label": "5 / 18"
      },
      "title": "Type a kun'yomi of this kanji.",
      "exercise": {
@@ -50745,9 +50764,9 @@
      },
      "progress": {
       "answeredCount": 6,
-      "totalCount": 22,
-      "share": 0.2727272727272727,
-      "label": "6 / 22"
+      "totalCount": 18,
+      "share": 0.3333333333333333,
+      "label": "6 / 18"
      }
     },
     "changes": []
@@ -50769,9 +50788,9 @@
      },
      "progress": {
       "answeredCount": 6,
-      "totalCount": 23,
-      "share": 0.2608695652173913,
-      "label": "6 / 23"
+      "totalCount": 19,
+      "share": 0.3157894736842105,
+      "label": "6 / 19"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -50999,7 +51018,8 @@
        "explanation": "Four walls with a pair of legs inside: a room for four."
       }
      },
-     "speakNow": "よん"
+     "speakNow": "よん",
+     "speakAfterMs": 500
     },
     "changes": [
      {
@@ -51449,9 +51469,9 @@
      },
      "progress": {
       "answeredCount": 7,
-      "totalCount": 23,
-      "share": 0.30434782608695654,
-      "label": "7 / 23"
+      "totalCount": 19,
+      "share": 0.3684210526315789,
+      "label": "7 / 19"
      },
      "title": "Type a kun'yomi of this kanji.",
      "exercise": {
@@ -51761,9 +51781,9 @@
      },
      "progress": {
       "answeredCount": 8,
-      "totalCount": 23,
-      "share": 0.34782608695652173,
-      "label": "8 / 23"
+      "totalCount": 19,
+      "share": 0.42105263157894735,
+      "label": "8 / 19"
      }
     },
     "changes": []
@@ -51785,9 +51805,9 @@
      },
      "progress": {
       "answeredCount": 8,
-      "totalCount": 24,
-      "share": 0.3333333333333333,
-      "label": "8 / 24"
+      "totalCount": 20,
+      "share": 0.4,
+      "label": "8 / 20"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -51905,7 +51925,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "キュウ"
+     "speakNow": "キュウ",
+     "speakAfterMs": 500
     },
     "changes": [
      {
@@ -52355,9 +52376,9 @@
      },
      "progress": {
       "answeredCount": 9,
-      "totalCount": 24,
-      "share": 0.375,
-      "label": "9 / 24"
+      "totalCount": 20,
+      "share": 0.45,
+      "label": "9 / 20"
      },
      "title": "Type an on'yomi of this kanji.",
      "exercise": {
@@ -52567,9 +52588,9 @@
      },
      "progress": {
       "answeredCount": 10,
-      "totalCount": 24,
-      "share": 0.4166666666666667,
-      "label": "10 / 24"
+      "totalCount": 20,
+      "share": 0.5,
+      "label": "10 / 20"
      }
     },
     "changes": []
@@ -52591,9 +52612,9 @@
      },
      "progress": {
       "answeredCount": 10,
-      "totalCount": 24,
-      "share": 0.4166666666666667,
-      "label": "10 / 24"
+      "totalCount": 20,
+      "share": 0.5,
+      "label": "10 / 20"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -53295,9 +53316,9 @@
      },
      "progress": {
       "answeredCount": 11,
-      "totalCount": 24,
-      "share": 0.4583333333333333,
-      "label": "11 / 24"
+      "totalCount": 20,
+      "share": 0.55,
+      "label": "11 / 20"
      }
     },
     "changes": []
@@ -53319,9 +53340,9 @@
      },
      "progress": {
       "answeredCount": 11,
-      "totalCount": 25,
-      "share": 0.44,
-      "label": "11 / 25"
+      "totalCount": 21,
+      "share": 0.5238095238095238,
+      "label": "11 / 21"
      },
      "title": "Type an on'yomi of this kanji.",
      "exercise": {
@@ -54032,9 +54053,9 @@
      },
      "progress": {
       "answeredCount": 12,
-      "totalCount": 25,
-      "share": 0.48,
-      "label": "12 / 25"
+      "totalCount": 21,
+      "share": 0.5714285714285714,
+      "label": "12 / 21"
      }
     },
     "changes": []
@@ -54056,9 +54077,9 @@
      },
      "progress": {
       "answeredCount": 12,
-      "totalCount": 25,
-      "share": 0.48,
-      "label": "12 / 25"
+      "totalCount": 21,
+      "share": 0.5714285714285714,
+      "label": "12 / 21"
      },
      "title": "Type an on'yomi of this kanji.",
      "exercise": {
@@ -54808,9 +54829,9 @@
      },
      "progress": {
       "answeredCount": 13,
-      "totalCount": 25,
-      "share": 0.52,
-      "label": "13 / 25"
+      "totalCount": 21,
+      "share": 0.6190476190476191,
+      "label": "13 / 21"
      }
     },
     "changes": []
@@ -54832,9 +54853,9 @@
      },
      "progress": {
       "answeredCount": 13,
-      "totalCount": 25,
-      "share": 0.52,
-      "label": "13 / 25"
+      "totalCount": 21,
+      "share": 0.6190476190476191,
+      "label": "13 / 21"
      },
      "title": "Type a kun'yomi of this kanji.",
      "exercise": {
@@ -55483,9 +55504,9 @@
      },
      "progress": {
       "answeredCount": 14,
-      "totalCount": 25,
-      "share": 0.56,
-      "label": "14 / 25"
+      "totalCount": 21,
+      "share": 0.6666666666666666,
+      "label": "14 / 21"
      }
     },
     "changes": []
@@ -55507,9 +55528,9 @@
      },
      "progress": {
       "answeredCount": 14,
-      "totalCount": 25,
-      "share": 0.56,
-      "label": "14 / 25"
+      "totalCount": 21,
+      "share": 0.6666666666666666,
+      "label": "14 / 21"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -56222,9 +56243,9 @@
      },
      "progress": {
       "answeredCount": 15,
-      "totalCount": 25,
-      "share": 0.6,
-      "label": "15 / 25"
+      "totalCount": 21,
+      "share": 0.7142857142857143,
+      "label": "15 / 21"
      }
     },
     "changes": []
@@ -56246,9 +56267,9 @@
      },
      "progress": {
       "answeredCount": 15,
-      "totalCount": 27,
-      "share": 0.5555555555555556,
-      "label": "15 / 27"
+      "totalCount": 23,
+      "share": 0.6521739130434783,
+      "label": "15 / 23"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -56439,7 +56460,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "ニ"
+     "speakNow": "ニ",
+     "speakAfterMs": 500
     },
     "changes": [
      {
@@ -56878,9 +56900,9 @@
      },
      "progress": {
       "answeredCount": 16,
-      "totalCount": 27,
-      "share": 0.5925925925925926,
-      "label": "16 / 27"
+      "totalCount": 23,
+      "share": 0.6956521739130435,
+      "label": "16 / 23"
      },
      "title": "Type a kun'yomi of this kanji.",
      "exercise": {
@@ -57164,9 +57186,9 @@
      },
      "progress": {
       "answeredCount": 17,
-      "totalCount": 27,
-      "share": 0.6296296296296297,
-      "label": "17 / 27"
+      "totalCount": 23,
+      "share": 0.7391304347826086,
+      "label": "17 / 23"
      }
     },
     "changes": []
@@ -57188,9 +57210,9 @@
      },
      "progress": {
       "answeredCount": 17,
-      "totalCount": 27,
-      "share": 0.6296296296296297,
-      "label": "17 / 27"
+      "totalCount": 23,
+      "share": 0.7391304347826086,
+      "label": "17 / 23"
      },
      "title": "Type an on'yomi of this kanji.",
      "exercise": {
@@ -57904,9 +57926,9 @@
      },
      "progress": {
       "answeredCount": 18,
-      "totalCount": 27,
-      "share": 0.6666666666666666,
-      "label": "18 / 27"
+      "totalCount": 23,
+      "share": 0.782608695652174,
+      "label": "18 / 23"
      }
     },
     "changes": []
@@ -57928,9 +57950,9 @@
      },
      "progress": {
       "answeredCount": 18,
-      "totalCount": 27,
-      "share": 0.6666666666666666,
-      "label": "18 / 27"
+      "totalCount": 23,
+      "share": 0.782608695652174,
+      "label": "18 / 23"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -60983,9 +61005,9 @@
      },
      "progress": {
       "answeredCount": 19,
-      "totalCount": 27,
-      "share": 0.7037037037037037,
-      "label": "19 / 27"
+      "totalCount": 23,
+      "share": 0.8260869565217391,
+      "label": "19 / 23"
      }
     },
     "changes": []
@@ -61007,9 +61029,9 @@
      },
      "progress": {
       "answeredCount": 19,
-      "totalCount": 27,
-      "share": 0.7037037037037037,
-      "label": "19 / 27"
+      "totalCount": 23,
+      "share": 0.8260869565217391,
+      "label": "19 / 23"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -61722,9 +61744,9 @@
      },
      "progress": {
       "answeredCount": 20,
-      "totalCount": 27,
-      "share": 0.7407407407407407,
-      "label": "20 / 27"
+      "totalCount": 23,
+      "share": 0.8695652173913043,
+      "label": "20 / 23"
      }
     },
     "changes": []
@@ -61746,9 +61768,9 @@
      },
      "progress": {
       "answeredCount": 20,
-      "totalCount": 28,
-      "share": 0.7142857142857143,
-      "label": "20 / 28"
+      "totalCount": 24,
+      "share": 0.8333333333333334,
+      "label": "20 / 24"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -63692,9 +63714,9 @@
      },
      "progress": {
       "answeredCount": 21,
-      "totalCount": 28,
-      "share": 0.75,
-      "label": "21 / 28"
+      "totalCount": 24,
+      "share": 0.875,
+      "label": "21 / 24"
      }
     },
     "changes": []
@@ -63716,9 +63738,9 @@
      },
      "progress": {
       "answeredCount": 21,
-      "totalCount": 28,
-      "share": 0.75,
-      "label": "21 / 28"
+      "totalCount": 24,
+      "share": 0.875,
+      "label": "21 / 24"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -64976,9 +64998,9 @@
      },
      "progress": {
       "answeredCount": 22,
-      "totalCount": 28,
-      "share": 0.7857142857142857,
-      "label": "22 / 28"
+      "totalCount": 24,
+      "share": 0.9166666666666666,
+      "label": "22 / 24"
      }
     },
     "changes": []
@@ -65000,9 +65022,9 @@
      },
      "progress": {
       "answeredCount": 22,
-      "totalCount": 28,
-      "share": 0.7857142857142857,
-      "label": "22 / 28"
+      "totalCount": 24,
+      "share": 0.9166666666666666,
+      "label": "22 / 24"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -66731,9 +66753,9 @@
      },
      "progress": {
       "answeredCount": 23,
-      "totalCount": 28,
-      "share": 0.8214285714285714,
-      "label": "23 / 28"
+      "totalCount": 24,
+      "share": 0.9583333333333334,
+      "label": "23 / 24"
      }
     },
     "changes": []
@@ -66755,9 +66777,9 @@
      },
      "progress": {
       "answeredCount": 23,
-      "totalCount": 28,
-      "share": 0.8214285714285714,
-      "label": "23 / 28"
+      "totalCount": 24,
+      "share": 0.9583333333333334,
+      "label": "23 / 24"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -67470,9 +67492,9 @@
      },
      "progress": {
       "answeredCount": 24,
-      "totalCount": 28,
-      "share": 0.8571428571428571,
-      "label": "24 / 28"
+      "totalCount": 24,
+      "share": 1,
+      "label": "24 / 24"
      }
     },
     "changes": []
@@ -67980,7 +68002,9 @@
      "lessonName": "Kanji · Count 1 to 5",
      "lessonPreview": "一 二 三 四 五",
      "lessonProgress": 0.6,
-     "sessionText": "3 new · 4 reviews · ~5 min",
+     "practiceOnly": false,
+     "canStartSession": true,
+     "sessionText": "3 new · 4 reviews · ~4 min",
      "goalProgress": 0,
      "goalText": "0 / 200 questions",
      "streakText": "3 in a row · Best: 3 · 3 active days",
@@ -68399,8 +68423,8 @@
      ],
      "nextSymbol": "三",
      "dueCount": 4,
-     "newCount": 10,
-     "workText": "4 to review · 10 new",
+     "newCount": 3,
+     "workText": "4 to review · 3 new",
      "profile": {
       "id": "smart",
       "name": "Smart session",
@@ -69238,9 +69262,9 @@
      },
      "progress": {
       "answeredCount": 0,
-      "totalCount": 33,
+      "totalCount": 26,
       "share": 0,
-      "label": "0 / 33"
+      "label": "0 / 26"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -69457,7 +69481,8 @@
        "explanation": "Three lines: three."
       }
      },
-     "speakNow": "サン"
+     "speakNow": "サン",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -69478,9 +69503,9 @@
      },
      "progress": {
       "answeredCount": 1,
-      "totalCount": 33,
-      "share": 0.030303030303030304,
-      "label": "1 / 33"
+      "totalCount": 26,
+      "share": 0.038461538461538464,
+      "label": "1 / 26"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -71641,9 +71666,9 @@
      },
      "progress": {
       "answeredCount": 2,
-      "totalCount": 33,
-      "share": 0.06060606060606061,
-      "label": "2 / 33"
+      "totalCount": 26,
+      "share": 0.07692307692307693,
+      "label": "2 / 26"
      }
     },
     "changes": []
@@ -71665,9 +71690,9 @@
      },
      "progress": {
       "answeredCount": 2,
-      "totalCount": 33,
-      "share": 0.06060606060606061,
-      "label": "2 / 33"
+      "totalCount": 26,
+      "share": 0.07692307692307693,
+      "label": "2 / 26"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -73448,9 +73473,9 @@
      },
      "progress": {
       "answeredCount": 3,
-      "totalCount": 33,
-      "share": 0.09090909090909091,
-      "label": "3 / 33"
+      "totalCount": 26,
+      "share": 0.11538461538461539,
+      "label": "3 / 26"
      }
     },
     "changes": []
@@ -73472,9 +73497,9 @@
      },
      "progress": {
       "answeredCount": 3,
-      "totalCount": 33,
-      "share": 0.09090909090909091,
-      "label": "3 / 33"
+      "totalCount": 26,
+      "share": 0.11538461538461539,
+      "label": "3 / 26"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -74378,9 +74403,9 @@
      },
      "progress": {
       "answeredCount": 4,
-      "totalCount": 33,
-      "share": 0.12121212121212122,
-      "label": "4 / 33"
+      "totalCount": 26,
+      "share": 0.15384615384615385,
+      "label": "4 / 26"
      }
     },
     "changes": []
@@ -74402,9 +74427,9 @@
      },
      "progress": {
       "answeredCount": 4,
-      "totalCount": 33,
-      "share": 0.12121212121212122,
-      "label": "4 / 33"
+      "totalCount": 26,
+      "share": 0.15384615384615385,
+      "label": "4 / 26"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -74620,7 +74645,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "ハチ"
+     "speakNow": "ハチ",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -74641,9 +74667,9 @@
      },
      "progress": {
       "answeredCount": 5,
-      "totalCount": 33,
-      "share": 0.15151515151515152,
-      "label": "5 / 33"
+      "totalCount": 26,
+      "share": 0.19230769230769232,
+      "label": "5 / 26"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -75544,9 +75570,9 @@
      },
      "progress": {
       "answeredCount": 6,
-      "totalCount": 33,
-      "share": 0.18181818181818182,
-      "label": "6 / 33"
+      "totalCount": 26,
+      "share": 0.23076923076923078,
+      "label": "6 / 26"
      }
     },
     "changes": []
@@ -75568,9 +75594,9 @@
      },
      "progress": {
       "answeredCount": 6,
-      "totalCount": 33,
-      "share": 0.18181818181818182,
-      "label": "6 / 33"
+      "totalCount": 26,
+      "share": 0.23076923076923078,
+      "label": "6 / 26"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -76606,9 +76632,9 @@
      },
      "progress": {
       "answeredCount": 7,
-      "totalCount": 33,
-      "share": 0.21212121212121213,
-      "label": "7 / 33"
+      "totalCount": 26,
+      "share": 0.2692307692307692,
+      "label": "7 / 26"
      }
     },
     "changes": []
@@ -76630,9 +76656,9 @@
      },
      "progress": {
       "answeredCount": 7,
-      "totalCount": 33,
-      "share": 0.21212121212121213,
-      "label": "7 / 33"
+      "totalCount": 26,
+      "share": 0.2692307692307692,
+      "label": "7 / 26"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -77410,9 +77436,9 @@
      },
      "progress": {
       "answeredCount": 8,
-      "totalCount": 33,
-      "share": 0.24242424242424243,
-      "label": "8 / 33"
+      "totalCount": 26,
+      "share": 0.3076923076923077,
+      "label": "8 / 26"
      }
     },
     "changes": []
@@ -77434,9 +77460,9 @@
      },
      "progress": {
       "answeredCount": 8,
-      "totalCount": 33,
-      "share": 0.24242424242424243,
-      "label": "8 / 33"
+      "totalCount": 26,
+      "share": 0.3076923076923077,
+      "label": "8 / 26"
      },
      "label": "New kanji",
      "title": "Take a good look",
@@ -77682,7 +77708,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "ジュウ"
+     "speakNow": "ジュウ",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -77703,9 +77730,9 @@
      },
      "progress": {
       "answeredCount": 9,
-      "totalCount": 33,
-      "share": 0.2727272727272727,
-      "label": "9 / 33"
+      "totalCount": 26,
+      "share": 0.34615384615384615,
+      "label": "9 / 26"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -79430,9 +79457,9 @@
      },
      "progress": {
       "answeredCount": 10,
-      "totalCount": 33,
-      "share": 0.30303030303030304,
-      "label": "10 / 33"
+      "totalCount": 26,
+      "share": 0.38461538461538464,
+      "label": "10 / 26"
      }
     },
     "changes": []
@@ -79454,9 +79481,9 @@
      },
      "progress": {
       "answeredCount": 10,
-      "totalCount": 33,
-      "share": 0.30303030303030304,
-      "label": "10 / 33"
+      "totalCount": 26,
+      "share": 0.38461538461538464,
+      "label": "10 / 26"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -80103,9 +80130,9 @@
      },
      "progress": {
       "answeredCount": 11,
-      "totalCount": 33,
-      "share": 0.3333333333333333,
-      "label": "11 / 33"
+      "totalCount": 26,
+      "share": 0.4230769230769231,
+      "label": "11 / 26"
      }
     },
     "changes": []
@@ -80127,9 +80154,9 @@
      },
      "progress": {
       "answeredCount": 11,
-      "totalCount": 33,
-      "share": 0.3333333333333333,
-      "label": "11 / 33"
+      "totalCount": 26,
+      "share": 0.4230769230769231,
+      "label": "11 / 26"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -80952,9 +80979,9 @@
      },
      "progress": {
       "answeredCount": 12,
-      "totalCount": 33,
-      "share": 0.36363636363636365,
-      "label": "12 / 33"
+      "totalCount": 26,
+      "share": 0.46153846153846156,
+      "label": "12 / 26"
      }
     },
     "changes": []
@@ -80971,9 +80998,9 @@
      "kind": "question",
      "progress": {
       "answeredCount": 12,
-      "totalCount": 33,
-      "share": 0.36363636363636365,
-      "label": "12 / 33"
+      "totalCount": 26,
+      "share": 0.46153846153846156,
+      "label": "12 / 26"
      },
      "title": "Match each kanji with its meaning.",
      "exercise": {
@@ -81731,6 +81758,7 @@
        }
       }
      ],
+     "hidesMarkedTargets": true,
      "score": 1,
      "isPassed": true,
      "correctAnswer": {
@@ -81768,9 +81796,9 @@
      },
      "progress": {
       "answeredCount": 13,
-      "totalCount": 33,
-      "share": 0.3939393939393939,
-      "label": "13 / 33"
+      "totalCount": 26,
+      "share": 0.5,
+      "label": "13 / 26"
      }
     },
     "changes": []
@@ -81792,9 +81820,9 @@
      },
      "progress": {
       "answeredCount": 13,
-      "totalCount": 33,
-      "share": 0.3939393939393939,
-      "label": "13 / 33"
+      "totalCount": 26,
+      "share": 0.5,
+      "label": "13 / 26"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -82576,9 +82604,9 @@
      },
      "progress": {
       "answeredCount": 14,
-      "totalCount": 33,
-      "share": 0.42424242424242425,
-      "label": "14 / 33"
+      "totalCount": 26,
+      "share": 0.5384615384615384,
+      "label": "14 / 26"
      }
     },
     "changes": []
@@ -82600,9 +82628,9 @@
      },
      "progress": {
       "answeredCount": 14,
-      "totalCount": 33,
-      "share": 0.42424242424242425,
-      "label": "14 / 33"
+      "totalCount": 26,
+      "share": 0.5384615384615384,
+      "label": "14 / 26"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -83886,9 +83914,9 @@
      },
      "progress": {
       "answeredCount": 15,
-      "totalCount": 33,
-      "share": 0.45454545454545453,
-      "label": "15 / 33"
+      "totalCount": 26,
+      "share": 0.5769230769230769,
+      "label": "15 / 26"
      }
     },
     "changes": []
@@ -83910,9 +83938,9 @@
      },
      "progress": {
       "answeredCount": 15,
-      "totalCount": 34,
-      "share": 0.4411764705882353,
-      "label": "15 / 34"
+      "totalCount": 27,
+      "share": 0.5555555555555556,
+      "label": "15 / 27"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -85239,9 +85267,9 @@
      },
      "progress": {
       "answeredCount": 16,
-      "totalCount": 34,
-      "share": 0.47058823529411764,
-      "label": "16 / 34"
+      "totalCount": 27,
+      "share": 0.5925925925925926,
+      "label": "16 / 27"
      }
     },
     "changes": []
@@ -85263,9 +85291,9 @@
      },
      "progress": {
       "answeredCount": 16,
-      "totalCount": 34,
-      "share": 0.47058823529411764,
-      "label": "16 / 34"
+      "totalCount": 27,
+      "share": 0.5925925925925926,
+      "label": "16 / 27"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -86695,9 +86723,9 @@
      },
      "progress": {
       "answeredCount": 17,
-      "totalCount": 34,
-      "share": 0.5,
-      "label": "17 / 34"
+      "totalCount": 27,
+      "share": 0.6296296296296297,
+      "label": "17 / 27"
      }
     },
     "changes": []
@@ -86719,9 +86747,9 @@
      },
      "progress": {
       "answeredCount": 17,
-      "totalCount": 34,
-      "share": 0.5,
-      "label": "17 / 34"
+      "totalCount": 27,
+      "share": 0.6296296296296297,
+      "label": "17 / 27"
      },
      "title": "Write this kanji from memory.",
      "exercise": {
@@ -88927,9 +88955,9 @@
      },
      "progress": {
       "answeredCount": 18,
-      "totalCount": 34,
-      "share": 0.5294117647058824,
-      "label": "18 / 34"
+      "totalCount": 27,
+      "share": 0.6666666666666666,
+      "label": "18 / 27"
      }
     },
     "changes": []
@@ -88951,9 +88979,9 @@
      },
      "progress": {
       "answeredCount": 18,
-      "totalCount": 34,
-      "share": 0.5294117647058824,
-      "label": "18 / 34"
+      "totalCount": 27,
+      "share": 0.6666666666666666,
+      "label": "18 / 27"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -90264,9 +90292,9 @@
      },
      "progress": {
       "answeredCount": 19,
-      "totalCount": 34,
-      "share": 0.5588235294117647,
-      "label": "19 / 34"
+      "totalCount": 27,
+      "share": 0.7037037037037037,
+      "label": "19 / 27"
      }
     },
     "changes": []
@@ -90288,9 +90316,9 @@
      },
      "progress": {
       "answeredCount": 19,
-      "totalCount": 35,
-      "share": 0.5428571428571428,
-      "label": "19 / 35"
+      "totalCount": 28,
+      "share": 0.6785714285714286,
+      "label": "19 / 28"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -92038,9 +92066,9 @@
      },
      "progress": {
       "answeredCount": 20,
-      "totalCount": 35,
-      "share": 0.5714285714285714,
-      "label": "20 / 35"
+      "totalCount": 28,
+      "share": 0.7142857142857143,
+      "label": "20 / 28"
      }
     },
     "changes": []
@@ -92062,9 +92090,9 @@
      },
      "progress": {
       "answeredCount": 20,
-      "totalCount": 35,
-      "share": 0.5714285714285714,
-      "label": "20 / 35"
+      "totalCount": 28,
+      "share": 0.7142857142857143,
+      "label": "20 / 28"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -92777,9 +92805,9 @@
      },
      "progress": {
       "answeredCount": 21,
-      "totalCount": 35,
-      "share": 0.6,
-      "label": "21 / 35"
+      "totalCount": 28,
+      "share": 0.75,
+      "label": "21 / 28"
      }
     },
     "changes": []
@@ -92801,9 +92829,9 @@
      },
      "progress": {
       "answeredCount": 21,
-      "totalCount": 35,
-      "share": 0.6,
-      "label": "21 / 35"
+      "totalCount": 28,
+      "share": 0.75,
+      "label": "21 / 28"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -93502,9 +93530,9 @@
      },
      "progress": {
       "answeredCount": 22,
-      "totalCount": 35,
-      "share": 0.6285714285714286,
-      "label": "22 / 35"
+      "totalCount": 28,
+      "share": 0.7857142857142857,
+      "label": "22 / 28"
      }
     },
     "changes": []
@@ -93526,9 +93554,9 @@
      },
      "progress": {
       "answeredCount": 22,
-      "totalCount": 35,
-      "share": 0.6285714285714286,
-      "label": "22 / 35"
+      "totalCount": 28,
+      "share": 0.7857142857142857,
+      "label": "22 / 28"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -94929,9 +94957,9 @@
      },
      "progress": {
       "answeredCount": 23,
-      "totalCount": 35,
-      "share": 0.6571428571428571,
-      "label": "23 / 35"
+      "totalCount": 28,
+      "share": 0.8214285714285714,
+      "label": "23 / 28"
      }
     },
     "changes": []
@@ -94953,9 +94981,9 @@
      },
      "progress": {
       "answeredCount": 23,
-      "totalCount": 36,
-      "share": 0.6388888888888888,
-      "label": "23 / 36"
+      "totalCount": 29,
+      "share": 0.7931034482758621,
+      "label": "23 / 29"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -95653,9 +95681,9 @@
      },
      "progress": {
       "answeredCount": 24,
-      "totalCount": 36,
-      "share": 0.6666666666666666,
-      "label": "24 / 36"
+      "totalCount": 29,
+      "share": 0.8275862068965517,
+      "label": "24 / 29"
      }
     },
     "changes": []
@@ -95677,9 +95705,9 @@
      },
      "progress": {
       "answeredCount": 24,
-      "totalCount": 36,
-      "share": 0.6666666666666666,
-      "label": "24 / 36"
+      "totalCount": 29,
+      "share": 0.8275862068965517,
+      "label": "24 / 29"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -96410,9 +96438,9 @@
      },
      "progress": {
       "answeredCount": 25,
-      "totalCount": 36,
-      "share": 0.6944444444444444,
-      "label": "25 / 36"
+      "totalCount": 29,
+      "share": 0.8620689655172413,
+      "label": "25 / 29"
      }
     },
     "changes": []
@@ -96434,9 +96462,9 @@
      },
      "progress": {
       "answeredCount": 25,
-      "totalCount": 36,
-      "share": 0.6944444444444444,
-      "label": "25 / 36"
+      "totalCount": 29,
+      "share": 0.8620689655172413,
+      "label": "25 / 29"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -97160,9 +97188,9 @@
      },
      "progress": {
       "answeredCount": 26,
-      "totalCount": 36,
-      "share": 0.7222222222222222,
-      "label": "26 / 36"
+      "totalCount": 29,
+      "share": 0.896551724137931,
+      "label": "26 / 29"
      }
     },
     "changes": []
@@ -97184,9 +97212,9 @@
      },
      "progress": {
       "answeredCount": 26,
-      "totalCount": 36,
-      "share": 0.7222222222222222,
-      "label": "26 / 36"
+      "totalCount": 29,
+      "share": 0.896551724137931,
+      "label": "26 / 29"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -98489,9 +98517,9 @@
      },
      "progress": {
       "answeredCount": 27,
-      "totalCount": 36,
-      "share": 0.75,
-      "label": "27 / 36"
+      "totalCount": 29,
+      "share": 0.9310344827586207,
+      "label": "27 / 29"
      }
     },
     "changes": []
@@ -98513,9 +98541,9 @@
      },
      "progress": {
       "answeredCount": 27,
-      "totalCount": 37,
-      "share": 0.7297297297297297,
-      "label": "27 / 37"
+      "totalCount": 30,
+      "share": 0.9,
+      "label": "27 / 30"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -99130,9 +99158,9 @@
      },
      "progress": {
       "answeredCount": 28,
-      "totalCount": 37,
-      "share": 0.7567567567567568,
-      "label": "28 / 37"
+      "totalCount": 30,
+      "share": 0.9333333333333333,
+      "label": "28 / 30"
      }
     },
     "changes": []
@@ -99154,9 +99182,9 @@
      },
      "progress": {
       "answeredCount": 28,
-      "totalCount": 37,
-      "share": 0.7567567567567568,
-      "label": "28 / 37"
+      "totalCount": 30,
+      "share": 0.9333333333333333,
+      "label": "28 / 30"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -99932,9 +99960,9 @@
      },
      "progress": {
       "answeredCount": 29,
-      "totalCount": 37,
-      "share": 0.7837837837837838,
-      "label": "29 / 37"
+      "totalCount": 30,
+      "share": 0.9666666666666667,
+      "label": "29 / 30"
      }
     },
     "changes": []
@@ -99956,9 +99984,9 @@
      },
      "progress": {
       "answeredCount": 29,
-      "totalCount": 37,
-      "share": 0.7837837837837838,
-      "label": "29 / 37"
+      "totalCount": 31,
+      "share": 0.9354838709677419,
+      "label": "29 / 31"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -101141,9 +101169,9 @@
      },
      "progress": {
       "answeredCount": 30,
-      "totalCount": 37,
-      "share": 0.8108108108108109,
-      "label": "30 / 37"
+      "totalCount": 31,
+      "share": 0.967741935483871,
+      "label": "30 / 31"
      }
     },
     "changes": []
@@ -101165,9 +101193,9 @@
      },
      "progress": {
       "answeredCount": 30,
-      "totalCount": 37,
-      "share": 0.8108108108108109,
-      "label": "30 / 37"
+      "totalCount": 31,
+      "share": 0.967741935483871,
+      "label": "30 / 31"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -102485,9 +102513,9 @@
      },
      "progress": {
       "answeredCount": 31,
-      "totalCount": 37,
-      "share": 0.8378378378378378,
-      "label": "31 / 37"
+      "totalCount": 31,
+      "share": 1,
+      "label": "31 / 31"
      }
     },
     "changes": []
@@ -102509,9 +102537,9 @@
      },
      "progress": {
       "answeredCount": 31,
-      "totalCount": 38,
-      "share": 0.8157894736842105,
-      "label": "31 / 38"
+      "totalCount": 33,
+      "share": 0.9393939393939394,
+      "label": "31 / 33"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -103802,9 +103830,9 @@
      },
      "progress": {
       "answeredCount": 32,
-      "totalCount": 38,
-      "share": 0.8421052631578947,
-      "label": "32 / 38"
+      "totalCount": 33,
+      "share": 0.9696969696969697,
+      "label": "32 / 33"
      }
     },
     "changes": []
@@ -103826,9 +103854,9 @@
      },
      "progress": {
       "answeredCount": 32,
-      "totalCount": 38,
-      "share": 0.8421052631578947,
-      "label": "32 / 38"
+      "totalCount": 34,
+      "share": 0.9411764705882353,
+      "label": "32 / 34"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -105141,9 +105169,9 @@
      },
      "progress": {
       "answeredCount": 33,
-      "totalCount": 38,
-      "share": 0.868421052631579,
-      "label": "33 / 38"
+      "totalCount": 34,
+      "share": 0.9705882352941176,
+      "label": "33 / 34"
      }
     },
     "changes": []
@@ -105165,9 +105193,9 @@
      },
      "progress": {
       "answeredCount": 33,
-      "totalCount": 38,
-      "share": 0.868421052631579,
-      "label": "33 / 38"
+      "totalCount": 35,
+      "share": 0.9428571428571428,
+      "label": "33 / 35"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -106495,9 +106523,9 @@
      },
      "progress": {
       "answeredCount": 34,
-      "totalCount": 38,
-      "share": 0.8947368421052632,
-      "label": "34 / 38"
+      "totalCount": 35,
+      "share": 0.9714285714285714,
+      "label": "34 / 35"
      }
     },
     "changes": []
@@ -106519,9 +106547,9 @@
      },
      "progress": {
       "answeredCount": 34,
-      "totalCount": 38,
-      "share": 0.8947368421052632,
-      "label": "34 / 38"
+      "totalCount": 35,
+      "share": 0.9714285714285714,
+      "label": "34 / 35"
      },
      "title": "What does this kanji mean?",
      "exercise": {
@@ -107849,9 +107877,9 @@
      },
      "progress": {
       "answeredCount": 35,
-      "totalCount": 38,
-      "share": 0.9210526315789473,
-      "label": "35 / 38"
+      "totalCount": 35,
+      "share": 1,
+      "label": "35 / 35"
      }
     },
     "changes": []
@@ -108350,6 +108378,8 @@
      "lessonName": "Words · Words with 十",
      "lessonPreview": "十一 十九 十八 十六 十四",
      "lessonProgress": 0,
+     "practiceOnly": false,
+     "canStartSession": true,
      "sessionText": "5 new words · 2 reviews · ~2 min",
      "goalProgress": 0,
      "goalText": "0 / 200 questions",
@@ -109648,7 +109678,8 @@
        }
       ]
      },
-     "speakNow": "じゅういち"
+     "speakNow": "じゅういち",
+     "speakAfterMs": 500
     },
     "changes": [
      {
@@ -110605,7 +110636,8 @@
        }
       ]
      },
-     "speakNow": "じゅうきゅう"
+     "speakNow": "じゅうきゅう",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -111179,7 +111211,8 @@
        }
       ]
      },
-     "speakNow": "じゅうはち"
+     "speakNow": "じゅうはち",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -111753,7 +111786,8 @@
        }
       ]
      },
-     "speakNow": "じゅうろく"
+     "speakNow": "じゅうろく",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -112523,7 +112557,8 @@
        }
       ]
      },
-     "speakNow": "じゅうし"
+     "speakNow": "じゅうし",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -113197,6 +113232,7 @@
        }
       }
      ],
+     "hidesMarkedTargets": true,
      "score": 1,
      "isPassed": true,
      "correctAnswer": {
@@ -128956,7 +128992,8 @@
        "explanation": "Three lines: three."
       }
      },
-     "speakNow": "サン"
+     "speakNow": "サン",
+     "speakAfterMs": 500
     },
     "changes": [
      {
@@ -131725,7 +131762,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "ジュウ"
+     "speakNow": "ジュウ",
+     "speakAfterMs": 500
     },
     "changes": [
      {
@@ -148725,7 +148763,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "ハチ"
+     "speakNow": "ハチ",
+     "speakAfterMs": 500
     },
     "changes": [
      {
@@ -154109,9 +154148,9 @@
      },
      "progress": {
       "answeredCount": 0,
-      "totalCount": 31,
+      "totalCount": 22,
       "share": 0,
-      "label": "0 / 31"
+      "label": "0 / 22"
      },
      "label": "New hiragana",
      "title": "Take a good look",
@@ -154133,7 +154172,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "キャ"
+     "speakNow": "キャ",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -154154,9 +154194,9 @@
      },
      "progress": {
       "answeredCount": 1,
-      "totalCount": 31,
-      "share": 0.03225806451612903,
-      "label": "1 / 31"
+      "totalCount": 22,
+      "share": 0.045454545454545456,
+      "label": "1 / 22"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -157816,9 +157856,9 @@
      },
      "progress": {
       "answeredCount": 2,
-      "totalCount": 31,
-      "share": 0.06451612903225806,
-      "label": "2 / 31"
+      "totalCount": 22,
+      "share": 0.09090909090909091,
+      "label": "2 / 22"
      }
     },
     "changes": []
@@ -157840,9 +157880,9 @@
      },
      "progress": {
       "answeredCount": 2,
-      "totalCount": 31,
-      "share": 0.06451612903225806,
-      "label": "2 / 31"
+      "totalCount": 22,
+      "share": 0.09090909090909091,
+      "label": "2 / 22"
      },
      "title": "Write this hiragana character from memory.",
      "exercise": {
@@ -161043,9 +161083,9 @@
      },
      "progress": {
       "answeredCount": 3,
-      "totalCount": 31,
-      "share": 0.0967741935483871,
-      "label": "3 / 31"
+      "totalCount": 22,
+      "share": 0.13636363636363635,
+      "label": "3 / 22"
      }
     },
     "changes": []
@@ -161067,9 +161107,9 @@
      },
      "progress": {
       "answeredCount": 3,
-      "totalCount": 31,
-      "share": 0.0967741935483871,
-      "label": "3 / 31"
+      "totalCount": 22,
+      "share": 0.13636363636363635,
+      "label": "3 / 22"
      },
      "title": "Which sound is this?",
      "exercise": {
@@ -161191,9 +161231,9 @@
      },
      "progress": {
       "answeredCount": 4,
-      "totalCount": 31,
-      "share": 0.12903225806451613,
-      "label": "4 / 31"
+      "totalCount": 22,
+      "share": 0.18181818181818182,
+      "label": "4 / 22"
      }
     },
     "changes": []
@@ -161215,9 +161255,9 @@
      },
      "progress": {
       "answeredCount": 4,
-      "totalCount": 33,
-      "share": 0.12121212121212122,
-      "label": "4 / 33"
+      "totalCount": 24,
+      "share": 0.16666666666666666,
+      "label": "4 / 24"
      },
      "label": "New hiragana",
      "title": "Take a good look",
@@ -161260,9 +161300,9 @@
      },
      "progress": {
       "answeredCount": 5,
-      "totalCount": 33,
-      "share": 0.15151515151515152,
-      "label": "5 / 33"
+      "totalCount": 24,
+      "share": 0.20833333333333334,
+      "label": "5 / 24"
      },
      "title": "Which sound is this?",
      "exercise": {
@@ -161384,9 +161424,9 @@
      },
      "progress": {
       "answeredCount": 6,
-      "totalCount": 33,
-      "share": 0.18181818181818182,
-      "label": "6 / 33"
+      "totalCount": 24,
+      "share": 0.25,
+      "label": "6 / 24"
      }
     },
     "changes": []
@@ -161408,9 +161448,9 @@
      },
      "progress": {
       "answeredCount": 6,
-      "totalCount": 33,
-      "share": 0.18181818181818182,
-      "label": "6 / 33"
+      "totalCount": 24,
+      "share": 0.25,
+      "label": "6 / 24"
      },
      "label": "New hiragana",
      "title": "Take a good look",
@@ -161446,7 +161486,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "キュ"
+     "speakNow": "キュ",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -161467,9 +161508,9 @@
      },
      "progress": {
       "answeredCount": 7,
-      "totalCount": 33,
-      "share": 0.21212121212121213,
-      "label": "7 / 33"
+      "totalCount": 24,
+      "share": 0.2916666666666667,
+      "label": "7 / 24"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -165094,9 +165135,9 @@
      },
      "progress": {
       "answeredCount": 8,
-      "totalCount": 33,
-      "share": 0.24242424242424243,
-      "label": "8 / 33"
+      "totalCount": 24,
+      "share": 0.3333333333333333,
+      "label": "8 / 24"
      }
     },
     "changes": []
@@ -165118,9 +165159,9 @@
      },
      "progress": {
       "answeredCount": 8,
-      "totalCount": 33,
-      "share": 0.24242424242424243,
-      "label": "8 / 33"
+      "totalCount": 24,
+      "share": 0.3333333333333333,
+      "label": "8 / 24"
      },
      "title": "Write this hiragana character from memory.",
      "exercise": {
@@ -168295,9 +168336,9 @@
      },
      "progress": {
       "answeredCount": 9,
-      "totalCount": 33,
-      "share": 0.2727272727272727,
-      "label": "9 / 33"
+      "totalCount": 24,
+      "share": 0.375,
+      "label": "9 / 24"
      }
     },
     "changes": []
@@ -168319,9 +168360,9 @@
      },
      "progress": {
       "answeredCount": 9,
-      "totalCount": 33,
-      "share": 0.2727272727272727,
-      "label": "9 / 33"
+      "totalCount": 24,
+      "share": 0.375,
+      "label": "9 / 24"
      },
      "title": "Which sound is this?",
      "exercise": {
@@ -168477,9 +168518,9 @@
      },
      "progress": {
       "answeredCount": 10,
-      "totalCount": 33,
-      "share": 0.30303030303030304,
-      "label": "10 / 33"
+      "totalCount": 24,
+      "share": 0.4166666666666667,
+      "label": "10 / 24"
      }
     },
     "changes": []
@@ -168501,9 +168542,9 @@
      },
      "progress": {
       "answeredCount": 10,
-      "totalCount": 33,
-      "share": 0.30303030303030304,
-      "label": "10 / 33"
+      "totalCount": 24,
+      "share": 0.4166666666666667,
+      "label": "10 / 24"
      },
      "label": "New hiragana",
      "title": "Take a good look",
@@ -168525,7 +168566,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "キョ"
+     "speakNow": "キョ",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -168546,9 +168588,9 @@
      },
      "progress": {
       "answeredCount": 11,
-      "totalCount": 33,
-      "share": 0.3333333333333333,
-      "label": "11 / 33"
+      "totalCount": 24,
+      "share": 0.4583333333333333,
+      "label": "11 / 24"
      },
      "title": "Trace the strokes in order.",
      "exercise": {
@@ -171871,9 +171913,9 @@
      },
      "progress": {
       "answeredCount": 12,
-      "totalCount": 33,
-      "share": 0.36363636363636365,
-      "label": "12 / 33"
+      "totalCount": 24,
+      "share": 0.5,
+      "label": "12 / 24"
      }
     },
     "changes": []
@@ -171895,9 +171937,9 @@
      },
      "progress": {
       "answeredCount": 12,
-      "totalCount": 33,
-      "share": 0.36363636363636365,
-      "label": "12 / 33"
+      "totalCount": 24,
+      "share": 0.5,
+      "label": "12 / 24"
      },
      "title": "Write this hiragana character from memory.",
      "exercise": {
@@ -174770,9 +174812,9 @@
      },
      "progress": {
       "answeredCount": 13,
-      "totalCount": 33,
-      "share": 0.3939393939393939,
-      "label": "13 / 33"
+      "totalCount": 24,
+      "share": 0.5416666666666666,
+      "label": "13 / 24"
      }
     },
     "changes": []
@@ -174794,9 +174836,9 @@
      },
      "progress": {
       "answeredCount": 13,
-      "totalCount": 33,
-      "share": 0.3939393939393939,
-      "label": "13 / 33"
+      "totalCount": 24,
+      "share": 0.5416666666666666,
+      "label": "13 / 24"
      },
      "title": "Which sound is this?",
      "exercise": {
@@ -174972,9 +175014,9 @@
      },
      "progress": {
       "answeredCount": 14,
-      "totalCount": 33,
-      "share": 0.42424242424242425,
-      "label": "14 / 33"
+      "totalCount": 24,
+      "share": 0.5833333333333334,
+      "label": "14 / 24"
      }
     },
     "changes": []
@@ -174991,9 +175033,9 @@
      "kind": "question",
      "progress": {
       "answeredCount": 14,
-      "totalCount": 33,
-      "share": 0.42424242424242425,
-      "label": "14 / 33"
+      "totalCount": 24,
+      "share": 0.5833333333333334,
+      "label": "14 / 24"
      },
      "title": "Match each kana with its sound.",
      "exercise": {
@@ -175167,6 +175209,7 @@
        }
       }
      ],
+     "hidesMarkedTargets": true,
      "score": 1,
      "isPassed": true,
      "correctAnswer": {
@@ -175204,9 +175247,9 @@
      },
      "progress": {
       "answeredCount": 15,
-      "totalCount": 33,
-      "share": 0.45454545454545453,
-      "label": "15 / 33"
+      "totalCount": 24,
+      "share": 0.625,
+      "label": "15 / 24"
      }
     },
     "changes": []
@@ -175228,9 +175271,9 @@
      },
      "progress": {
       "answeredCount": 15,
-      "totalCount": 33,
-      "share": 0.45454545454545453,
-      "label": "15 / 33"
+      "totalCount": 24,
+      "share": 0.625,
+      "label": "15 / 24"
      },
      "title": "Which sound is this?",
      "exercise": {
@@ -175646,7 +175689,8 @@
       "picture": null,
       "breakdown": null
      },
-     "speakNow": "ギャ"
+     "speakNow": "ギャ",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -176416,7 +176460,8 @@
        }
       ]
      },
-     "speakNow": "うつくしい"
+     "speakNow": "うつくしい",
+     "speakAfterMs": 500
     },
     "changes": []
    }
@@ -181013,7 +181058,8 @@
        }
       ]
      },
-     "speakNow": "にほん"
+     "speakNow": "にほん",
+     "speakAfterMs": 500
     },
     "changes": []
    }

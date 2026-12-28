@@ -32,7 +32,7 @@ private val Kinds = listOf(Choice(JsonPrimitive("character"), "Characters"), Cho
 
 @Composable
 internal fun CollectionKind(kind: String, choose: (String) -> Unit) {
-    SegmentedChoice(Kinds, kind, choose)
+    LibraryPicker(Kinds, kind, "Collection", choose)
 }
 
 /** The search and pagination belong to the engine. Removing the last card on a later page

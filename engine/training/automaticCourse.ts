@@ -180,12 +180,23 @@ export function hasPendingWordWork(options: TrainingOptions): boolean {
   return Boolean(vocabularyTurn(options, options.profile.questionCount));
 }
 
+/** The same planner for Learn, My Path and launch. A preview never persists a cohort. */
+export function planCourse(options: TrainingOptions, count: number) {
+  return vocabularyTurn(options, count) ?? new Session({
+    ...options, automatic: true, characterTurn: options.profile.id === DEFAULT_PROFILE_ID,
+  }, count);
+}
+
+/** Voluntary practice cannot admit the next row or change the saved session type. */
+export function extraPractice(options: TrainingOptions) {
+  const profile = { ...options.profile, source: 'known' as const };
+  return new Session({ ...options, profile }, profile.questionCount);
+}
+
 /** Preview and launch share this plan. Only dispatch or explicit lesson creation freezes membership. */
 export function createAutomaticSession(options: TrainingOptions, count: number) {
-  const turn = vocabularyTurn(options, count);
-  if (turn) {
-    if (turn.lesson) options.learner.addWordLesson(turn.lesson);
-    return new WordPractice(options, turn.questions, turn.texts, 'course');
-  }
-  return new Session({ ...options, characterTurn: options.profile.id === DEFAULT_PROFILE_ID }, count);
+  const turn = planCourse(options, count);
+  if (turn instanceof Session) return turn;
+  if (turn.lesson) options.learner.addWordLesson(turn.lesson);
+  return new WordPractice(options, turn.questions, turn.texts, 'course');
 }

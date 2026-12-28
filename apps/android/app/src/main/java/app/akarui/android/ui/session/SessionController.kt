@@ -9,6 +9,7 @@ import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.protocol.SessionStep
 import app.akarui.android.protocol.arguments
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 
@@ -31,6 +32,24 @@ class SessionController(private val state: AppState) {
         private set
 
     private var questionShownAt = 0L
+    private var pendingIntroduction: SessionStep? = null
+
+    /** Called from the card's first composed frame, never from a loading screen.
+     * The outgoing frame can stay composed during a slide, so also check ownership. */
+    suspend fun introductionAppeared(card: SessionStep) {
+        if (pendingIntroduction !== card) return
+        delay(card.speakAfterMs ?: return)
+        if (pendingIntroduction !== card) return
+        pendingIntroduction = null
+        val sound = state.settings.value?.sound ?: return
+        state.speech.speak(card.speakNow ?: return, sound.speed, 1, sound.voiceName)
+    }
+
+    fun replayIntroduction(card: SessionStep, text: String) {
+        if (step !== card || isBusy) return
+        pendingIntroduction = null
+        state.speak(text)
+    }
 
     suspend fun start(onlySymbols: List<String>?, focus: SessionFocus? = null) = show {
         state.marks.awaitWrites()
@@ -55,7 +74,7 @@ class SessionController(private val state: AppState) {
      */
     suspend fun close(showSummary: Boolean = true): SessionStep? {
         isBusy = true
-        state.speech.stop()
+        stop()
 
         val closingStep = try {
             state.engine.send("session.close", arguments(), SessionStep.serializer())
@@ -78,6 +97,7 @@ class SessionController(private val state: AppState) {
     }
 
     fun stop() {
+        pendingIntroduction = null
         state.speech.stop()
     }
 
@@ -116,6 +136,7 @@ class SessionController(private val state: AppState) {
         }
 
         isBusy = true
+        stop()
 
         try {
             val marksVersion = state.marks.version
@@ -124,13 +145,13 @@ class SessionController(private val state: AppState) {
             if (nextStep.isSummary) {
                 refreshCourse()
             }
-            state.speech.stop()
+            pendingIntroduction = nextStep.takeIf { it.speakAfterMs != null }
             feedback = null
             failure = null
             step = nextStep
             questionShownAt = System.currentTimeMillis()
             // The engine already applies autoplay preferences, except when audio is the question.
-            nextStep.speakNow?.let(state::speak)
+            if (nextStep.speakAfterMs == null) nextStep.speakNow?.let(state::speak)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {

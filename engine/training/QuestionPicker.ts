@@ -7,6 +7,7 @@ import type { Skill } from '../core/skills.ts';
 import type { Exercise, ExerciseContext } from '../exercises/types.ts';
 import type { Question } from '../questions/types.ts';
 import { isOnlyTraced, MOST_MARKED_SHARE, MOST_TRACES } from './learningPlan.ts';
+import type { NewMaterial } from './NewMaterial.ts';
 import type { SessionScope } from './SessionScope.ts';
 import { getReviewNeed, type StudyAgenda, type StudyChoice, type StudyEntry } from './StudyAgenda.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
@@ -77,10 +78,25 @@ export class QuestionPicker {
 
   // Picking
 
+  /** A retry can already have used a later block's question. Multiple kanji in
+   * the same listening word still make just one distinct prompt. */
+  remainingStageTargets(exercise: Exercise, waitingOnly: boolean, limit: number): number {
+    const targets = new Set<string>();
+    for (const entry of this.agenda.entries) {
+      if (waitingOnly && !entry.isWaiting) continue;
+      const choice = entry.choices.find(choice => choice.exerciseId === exercise.id);
+      if (!choice || this.countAskedByStage(exercise, entry.character.symbol, choice)) continue;
+      targets.add(choice.wordText ?? entry.id);
+      if (targets.size >= limit) break;
+    }
+    return targets.size;
+  }
+
   /** A question from the learning plan, about something that is at the stage of this exercise. */
-  pickByStage(exercise: Exercise): ChosenQuestion | null {
+  pickByStage(exercise: Exercise, waitingOnly = false): ChosenQuestion | null {
     const mostTimes = exercise.id === 'trace' ? MOST_TRACES : 1;
     const candidates = this.agenda.entries.flatMap((entry): Candidate[] => {
+      if (waitingOnly && !entry.isWaiting) return [];
       const choice = entry.choices.find(({ exerciseId }) => exerciseId === exercise.id);
 
       if (!choice || this.countAskedByStage(exercise, entry.character.symbol, choice) >= mostTimes) {
@@ -154,6 +170,27 @@ export class QuestionPicker {
     });
   }
 
+  /** A direct exercise can require a stroke count, a suitable compound or
+   * enough different pairs. Probe the same generator with the planned cards
+   * visible, without spending the learner's random draws or saving any card. */
+  countEligibleTargets(exercise: Exercise, material: NewMaterial, limit: number): number {
+    const context = this.createContext();
+    context.random = context.random.fork();
+    for (const character of material.characters) context.knownSymbols.add(character.symbol);
+    for (const word of material.words) context.shownWordTexts.add(word.text);
+    const candidates = this.listNeedyCharacters(exercise, material.characters);
+    const targets = new Set<string>();
+    for (const { character, skill } of candidates) {
+      const target = { character, symbols: [character.symbol], skill, suitability: 1 };
+      const question = this.generate(exercise, target, context);
+      if (!question) continue;
+      // A compound can be generated from several of its component kanji.
+      targets.add(question.wordText ?? character.symbol);
+      if (targets.size >= limit) break;
+    }
+    return targets.size;
+  }
+
   /** How urgent the questions are that this exercise could ask, whatever their stage. */
   listNeeds(exercise: Exercise): number[] {
     return this.listNeedyCharacters(exercise).map(({ need }) => need).filter(need => need >= 1);
@@ -180,9 +217,9 @@ export class QuestionPicker {
   }
 
   /** The skill of each known character that this exercise trains and that needs it most. */
-  private listNeedyCharacters(exercise: Exercise): { character: Character; skill: Skill; need: number }[] {
+  private listNeedyCharacters(exercise: Exercise, upcoming: Character[] = []): { character: Character; skill: Skill; need: number }[] {
     const isWritingPaused = this.agenda.isNewWritingPaused && exercise.answerMode === 'recall';
-    const characters = [...this.scope.pool].flatMap(character => {
+    const characters = [...this.scope.pool, ...upcoming].flatMap(character => {
       const isPaused = (skill: Skill) => isWritingPaused && skill === 'writing' && isOnlyTraced(this.options.learner.getMemory(character.symbol, skill));
       const skills = this.scope.getPracticedSkills(character).filter(skill => {
         return exercise.targetSkills.includes(skill) && !isPaused(skill)

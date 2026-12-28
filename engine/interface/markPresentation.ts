@@ -47,7 +47,8 @@ export function questionMarks(context: EngineContext, step: QuestionStep, afterA
     if (!afterAnswer) return {};
     const markedTargets = [...new Set(board.texts)].filter(text => exists(board.kind, text))
       .map(text => ({ text, mark: markState(learner, board.kind, text) }));
-    return { markedTargets };
+    // Match already shows each pair. Retain reviewed marks for cache updates, not a second list.
+    return question.kind === 'pairing' ? { markedTargets, hidesMarkedTargets: true } : { markedTargets };
   }
 
   const asksCharacter = question.kind === 'drawing' || ['missing-kanji', 'reading-in-word'].includes(exercise.id);

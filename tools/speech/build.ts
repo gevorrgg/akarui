@@ -10,6 +10,7 @@
  *
  *   npm run speech             both voices; needs VOICEVOX running (https://voicevox.hiroshiba.jp/) and the .NET SDK
  *   npm run speech -- male     one voice
+ *   npm run speech -- --starter-only   reproduce the small addendum to the voices-1 release
  *   npm run packs              downloads the finished voices from the GitHub release instead
  *
  * The clips already spoken are kept in tools/.cache/speech, so a build that stops goes on where it was,
@@ -28,7 +29,8 @@ import { readEngineVersion, speak } from './voicevox.ts';
 
 const CACHE = 'tools/.cache/speech';
 const CLIPS = join(CACHE, 'voicevox-clips');
-const PACK = 'content-packs/speech';
+const starterOnly = process.argv.includes('--starter-only');
+const PACK = starterOnly ? 'tools/speech/starter' : 'content-packs/speech';
 interface RecordedVoice {
   /** The voice's value in the settings, and the middle of its file names. */
   name: string;
@@ -101,7 +103,10 @@ async function buildVoice(voice: RecordedVoice, phrases: SpokenPhrase[], accents
   const recording: Uint8Array[] = [];
   const clips: Record<string, [start: number, length: number]> = {};
   const skipped: string[] = [];
-  let position = 0;
+  // Leave six Opus packets before the first new clip, so seeking across the
+  // boundary never decodes the last syllable of the original voice.
+  let position = starterOnly ? SAMPLE_RATE * 0.12 : 0;
+  if (position) recording.push(new Uint8Array(position * 2));
 
   for (const [index, phrase] of phrases.entries()) {
     const clip = await recordPhrase(phrase, accents, voice);
@@ -155,7 +160,7 @@ function readManifest(file: string): { voices?: Record<string, object> } {
 }
 
 async function main(): Promise<void> {
-  const requestedNames = process.argv.slice(2);
+  const requestedNames = process.argv.slice(2).filter(argument => argument !== '--starter-only');
   const voices = requestedNames.length === 0 ? VOICES : VOICES.filter(voice => requestedNames.includes(voice.name));
 
   if (voices.length === 0) {
@@ -166,7 +171,11 @@ async function main(): Promise<void> {
   mkdirSync(CLIPS, { recursive: true });
   mkdirSync(PACK, { recursive: true });
 
-  const phrases = listSpokenPhrases();
+  let phrases = listSpokenPhrases();
+  if (starterOnly) {
+    const originalKeys = new Set(listSpokenPhrases(false).map(phrase => phrase.text));
+    phrases = phrases.filter(phrase => !originalKeys.has(phrase.text));
+  }
   const accents = await loadAccents(join(CACHE, 'kanjium-accents.txt'));
   console.log(`${phrases.length} phrases`);
 
@@ -177,6 +186,7 @@ async function main(): Promise<void> {
     builtVoices[voice.name] = await buildVoice(voice, phrases, accents, engineVersion);
   }
 
+  if (starterOnly) return;
   const manifest = {
     builtAt: new Date().toISOString(),
     pronunciation: 'Pitch accents from Kanjium (CC BY-SA 4.0), otherwise from the engine; see tools/speech/pronunciation.ts.',
