@@ -44,9 +44,11 @@ enum ThemeCrossfade {
 
         applyNewTheme()
 
-        // AppKit gives the windows their shadows back when the theme changes.
+        // Capturing a large display and Settings can take longer than the
+        // redraw interval. Start counting only after applying the new theme.
+        let appliedAt = Date()
         for fade in runningFades.values {
-            fade.keepLiveShadowHidden()
+            fade.themeApplied(at: appliedAt)
         }
     }
 
@@ -87,7 +89,8 @@ enum ThemeCrossfade {
 
     /// Only the app's ordinary visible windows fade; not panels, menus or the covers themselves.
     private static func shouldFade(_ window: NSWindow) -> Bool {
-        window.isVisible && window.level == .normal && !(window is ThemeCoverWindow)
+        window.isVisible && window.level == .normal && window.parent == nil
+            && (window.canBecomeKey || window.canBecomeMain) && !(window is ThemeCoverWindow)
     }
 
     /// The fallback when no screenshot can be taken: Core Animation cross-fades the window's own

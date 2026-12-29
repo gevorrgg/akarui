@@ -14,15 +14,25 @@ enum WindowScreenshot {
     /// its border and its shadow (measured at up to 41 points).
     static let marginAroundWindow: CGFloat = 48
 
+    /// Full-screen windows have no external shadow. A larger child window would
+    /// be constrained to the screen and shift the picture down by the margin.
+    static func captureFrame(of window: NSWindow) -> CGRect {
+        if window.styleMask.contains(.fullScreen) { return window.frame }
+        return window.frame.insetBy(dx: -marginAroundWindow, dy: -marginAroundWindow)
+    }
+
     /// The window with its border and shadow, as wide as `marginAroundWindow` around it, at the
     /// screen's full resolution.
     static func withShadow(of window: NSWindow) -> CGImage? {
+        if window.styleMask.contains(.fullScreen) {
+            return withoutShadow(of: window)
+        }
         guard let createImage = WindowServer.createImage, window.windowNumber > 0, let mainScreen = NSScreen.screens.first else {
             return nil
         }
 
         // The window server counts from the top left of the main screen, AppKit from the bottom left.
-        let frame = window.frame.insetBy(dx: -marginAroundWindow, dy: -marginAroundWindow)
+        let frame = captureFrame(of: window)
         let areaFromTopLeft = CGRect(x: frame.minX, y: mainScreen.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
         let image = createImage(areaFromTopLeft, WindowServer.onlyThisWindow, CGWindowID(window.windowNumber),
                                 WindowServer.fullResolution)?.takeRetainedValue()
@@ -42,6 +52,16 @@ enum WindowScreenshot {
     private static func withoutShadow(of window: NSWindow, resolution: UInt32) -> CGImage? {
         guard let createImage = WindowServer.createImage, window.windowNumber > 0 else {
             return nil
+        }
+        if let panel = window.fullScreenToolbarPanel {
+            // Capture both layers in one pass: separately rendered glass has no
+            // backdrop and would darken as soon as the old picture appears.
+            guard let composite = WindowServer.createComposite, panel.windowNumber > 0,
+                  let identifiers = CFArrayCreateMutable(nil, 2, nil) else { return nil }
+            // Core Graphics takes raw window IDs, frontmost first, not CFNumbers.
+            CFArrayAppendValue(identifiers, UnsafeRawPointer(bitPattern: panel.windowNumber))
+            CFArrayAppendValue(identifiers, UnsafeRawPointer(bitPattern: window.windowNumber))
+            return validated(composite(.null, identifiers, WindowServer.withoutFrame | resolution)?.takeRetainedValue())
         }
         let image = createImage(.null, WindowServer.onlyThisWindow, CGWindowID(window.windowNumber),
                                 WindowServer.withoutFrame | resolution)?.takeRetainedValue()
@@ -99,6 +119,17 @@ private enum WindowServer {
             return nil
         }
         return unsafeBitCast(symbol, to: CreateImage.self)
+    }()
+
+    typealias CreateComposite = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
+
+    /// The multiple-window counterpart used only for a detached full-screen toolbar.
+    static let createComposite: CreateComposite? = {
+        let searchAllLoadedLibraries = UnsafeMutableRawPointer(bitPattern: -2)
+        guard let symbol = dlsym(searchAllLoadedLibraries, "CGWindowListCreateImageFromArray") else {
+            return nil
+        }
+        return unsafeBitCast(symbol, to: CreateComposite.self)
     }()
 
     /// `kCGWindowListOptionIncludingWindow`: only the given window.

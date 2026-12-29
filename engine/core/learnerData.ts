@@ -6,6 +6,7 @@ import { createBuiltInProfiles, createProfile, DEFAULT_PROFILE_ID, isBuiltInProf
 import { completeSettings, type Settings } from './settings.ts';
 import type { ExamEntry, ExamPreferences } from './exams.ts';
 import type { Skill } from './skills.ts';
+import type { LearnerIdentity } from './identity.ts';
 
 export const DATA_VERSION = 4;
 const OLDEST_EXPORT_VERSION = 2;
@@ -86,6 +87,8 @@ export interface ReviewRecord {
 /** Small data that is saved as one record. */
 export interface GeneralData {
   version: typeof DATA_VERSION;
+  /** Optional for pre-Profile saves. The home command installs the default once at open. */
+  identity?: LearnerIdentity;
   days: Record<string, DayActivity>;
   exercises: Record<string, ExerciseStatistics>;
   traps: Record<string, number>;

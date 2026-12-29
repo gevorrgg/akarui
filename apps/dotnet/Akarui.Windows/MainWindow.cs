@@ -34,6 +34,7 @@ public sealed partial class MainWindow : Window, INavigator
 
     /// <summary>The menu with the pages on the left; the page itself is its content.</summary>
     private readonly NavigationView navigation = new();
+    private readonly Microsoft.UI.Xaml.Controls.Primitives.ToggleButton profileButton = new();
 
     /// <summary>The page area with its rounded top corner, in the page colour.</summary>
     private readonly Border contentArea = new();
@@ -98,27 +99,52 @@ public sealed partial class MainWindow : Window, INavigator
         pageHost.Children.Add(CreateLoadingMessage("Getting ready…"));
         // Before the focused control, so that Enter and Esc mean the same on every page.
         root.PreviewKeyDown += OnKeyDown;
+        // A library's own PageStack consumes Back first. The outer gesture returns to Profile.
+        pageHost.PointerPressed += (_, args) =>
+        {
+            if (currentView is ExercisesView or SettingsView && args.GetCurrentPoint(pageHost).Properties.IsXButton1Pressed)
+            {
+                ShowPageNamed("profile");
+                args.Handled = true;
+            }
+        };
     }
 
     /// <summary>
-    /// The menu with the pages, with Settings at its foot. It folds to icons in a narrow window and
+    /// The menu with the pages, with the learner’s identity at its foot. It folds to icons in a narrow window and
     /// stays off until the app has started.
     /// </summary>
     private void SetUpPageMenu()
     {
         navigation.PaneDisplayMode = NavigationViewPaneDisplayMode.Auto;
         navigation.IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed;
-        navigation.IsSettingsVisible = true;
+        navigation.IsSettingsVisible = false;
         navigation.OpenPaneLength = 220;
         navigation.CompactModeThresholdWidth = 640;
         _ = new PaneOpensAfterResizing(navigation, widthForOpenPane: 1100);
         foreach (var (name, title) in DesktopPages.Ordered)
         {
-            if (name != "settings") // NavigationView already provides its native Settings row.
+            if (name != "profile")
             {
                 navigation.MenuItems.Add(CreateNavigationItem(title, name));
             }
         }
+        profileButton.HorizontalAlignment = HorizontalAlignment.Stretch;
+        profileButton.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        profileButton.Padding = new Thickness(7, 8, 7, 8);
+        profileButton.Margin = new Thickness(4, 4, 4, 10);
+        profileButton.CornerRadius = new CornerRadius(8);
+        profileButton.BorderThickness = new Thickness(0);
+        profileButton.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        profileButton.Click += (_, _) =>
+        {
+            profileButton.IsChecked = true;
+            if (currentPage != "profile") ShowPageNamed("profile");
+            if (navigation.DisplayMode != NavigationViewDisplayMode.Expanded) navigation.IsPaneOpen = false;
+        };
+        navigation.PaneFooter = profileButton;
+        navigation.PaneOpening += (_, _) => SetProfileLabelVisible(true);
+        navigation.PaneClosed += (_, _) => SetProfileLabelVisible(false);
         navigation.SelectionChanged += OnNavigationChanged;
         navigation.Content = contentArea;
         navigation.IsEnabled = false;
@@ -142,12 +168,39 @@ public sealed partial class MainWindow : Window, INavigator
             "learn" => new FontIcon { Glyph = Glyphs.Learn },
             "decks" => new FontIcon { Glyph = Glyphs.Decks },
             "cards" => new FontIcon { Glyph = "字", FontFamily = Theme.GothicFont, FontSize = 17 },
-            "exercises" => new FontIcon { Glyph = Glyphs.Exercises },
             "reading" => new FontIcon { Glyph = Glyphs.Reading },
-            "progress" => new FontIcon { Glyph = Glyphs.Progress },
             _ => throw new ArgumentOutOfRangeException(nameof(page)),
         };
         return new NavigationViewItem { Content = label, Icon = icon, Tag = page };
+    }
+
+    private TextBlock? profileLabel;
+
+    private void ShowIdentity(LearnerIdentity identity)
+    {
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.Children.Add(app!.Avatar.Create(identity.Name, identity.Picture, 26));
+        profileLabel = new TextBlock
+        {
+            Text = identity.Name,
+            Margin = new Thickness(10, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        SetProfileLabelVisible(navigation.IsPaneOpen);
+        Grid.SetColumn(profileLabel, 1);
+        row.Children.Add(profileLabel);
+        profileButton.Content = row;
+        Ui.Named(profileButton, $"Profile · {identity.Name}");
+        ToolTipService.SetToolTip(profileButton, $"Profile · {identity.Name}");
+    }
+
+    private void SetProfileLabelVisible(bool visible)
+    {
+        if (profileLabel is not null) profileLabel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static UIElement CreateLoadingMessage(string text)
@@ -165,6 +218,8 @@ public sealed partial class MainWindow : Window, INavigator
         {
             var deviceIsDark = IsDeviceDark();
             app = await AppState.StartAsync(deviceIsDark);
+            ShowIdentity(app.Identity.Current);
+            app.Identity.Changed += ShowIdentity;
             app.AppearanceChanged += ApplyTheme;
             app.ProgressReplaced += () => ShowPage(currentPage);
             systemSettings.ColorValuesChanged += (_, _) => DispatcherQueue.TryEnqueue(() => app.UseDeviceColorMode(IsDeviceDark()));
@@ -205,7 +260,7 @@ public sealed partial class MainWindow : Window, INavigator
 
     private void OnKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        // Ctrl+1…7 go to the pages in the menu's order, as on the Mac.
+        // Ctrl+1…5 follow the menu order.
         var isControlDown = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down);
         var pageNumber = args.Key - VirtualKey.Number1;
 
@@ -218,6 +273,11 @@ public sealed partial class MainWindow : Window, INavigator
         }
 
         currentView?.HandleKey(args);
+        if (!args.Handled && currentView is ExercisesView or SettingsView && PageStack.IsBack(args))
+        {
+            ShowPageNamed("profile");
+            args.Handled = true;
+        }
     }
 
     // Window size

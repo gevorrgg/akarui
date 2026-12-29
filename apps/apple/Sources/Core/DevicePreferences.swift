@@ -5,37 +5,46 @@ import Foundation
 final class DevicePreferences: @unchecked Sendable {
     private let defaults: UserDefaults
 
-    private enum Key {
-        static let deviceId = "deviceId"
-        static let syncFolderBookmark = "syncFolderBookmark"
-        static let lastSyncedAt = "lastSyncedAt"
-    }
+    private let prefix: String
 
-    init(defaults: UserDefaults = .standard) {
+    /// A scratch database must never restore or publish to the learner's actual sync folder.
+    /// Give named UI test profiles their own bookmark so relaunch tests can still exercise sync.
+    init(defaults: UserDefaults = .standard, arguments: [String] = ProcessInfo.processInfo.arguments) {
         self.defaults = defaults
+        #if DEBUG
+        if let index = arguments.firstIndex(of: "-AkaruiTestProgress"), arguments.indices.contains(index + 1) {
+            prefix = "test.\(arguments[index + 1])."
+            return
+        }
+        if arguments.contains("-AkaruiFreshProgress") {
+            prefix = "test.\(UUID().uuidString)."
+            return
+        }
+        #endif
+        prefix = ""
     }
 
     var deviceId: String {
-        if let savedId = defaults.string(forKey: Key.deviceId) {
+        if let savedId = defaults.string(forKey: prefix + "deviceId") {
             return savedId
         }
 
         let shortId = UUID().uuidString.prefix(8).lowercased()
         let newId = "\(Self.platformName)-\(shortId)"
-        defaults.set(newId, forKey: Key.deviceId)
+        defaults.set(newId, forKey: prefix + "deviceId")
 
         return newId
     }
 
     /// The chosen folder, kept as a security-scoped bookmark so the sandbox lets the app back in.
     var syncFolderBookmark: Data? {
-        get { defaults.data(forKey: Key.syncFolderBookmark) }
-        set { defaults.set(newValue, forKey: Key.syncFolderBookmark) }
+        get { defaults.data(forKey: prefix + "syncFolderBookmark") }
+        set { defaults.set(newValue, forKey: prefix + "syncFolderBookmark") }
     }
 
     var lastSyncedAt: Date? {
-        get { defaults.object(forKey: Key.lastSyncedAt) as? Date }
-        set { defaults.set(newValue, forKey: Key.lastSyncedAt) }
+        get { defaults.object(forKey: prefix + "lastSyncedAt") as? Date }
+        set { defaults.set(newValue, forKey: prefix + "lastSyncedAt") }
     }
 
     var hasSyncFolder: Bool { syncFolderBookmark != nil }

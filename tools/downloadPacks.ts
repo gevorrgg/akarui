@@ -6,7 +6,7 @@
  *   npm run packs -- --reading-only   (for work on the reading library alone)
  *
  *   content-packs/speech    both natural voices, voices-1 plus the recorded starter words from tools/speech/starter
- *   content-packs/reading   the reading library, from the GitHub release reading-1 (made by npm run reading)
+ *   content-packs/reading   a verified local source build, otherwise the published reading-1 library
  *
  * Each file is checked against its SHA-256 before it is kept; files already in place and intact are
  * not downloaded again.
@@ -62,10 +62,33 @@ async function fetchPack(release: string, name: string): Promise<Buffer> {
   return Buffer.from(await response.arrayBuffer());
 }
 
+/** Only trust a local build when both its report and the pack are intact. */
+function verifiedReadingBuild(folder: string, localHash: string | null): boolean {
+  const report = join(folder, 'build-report.json');
+  if (!localHash || !existsSync(report)) return false;
+  try {
+    const build: { packSha256?: string } = JSON.parse(readFileSync(report, 'utf8'));
+    return build.packSha256 === localHash;
+  } catch {
+    console.warn('Could not verify the local reading build report.');
+    return false;
+  }
+}
+
 async function download({ release, folder, name, sha256: expectedHash, withStarterWords }: PackFile): Promise<void> {
   const file = join(folder, name);
   const local = existsSync(file) ? readFileSync(file) : null;
   const localHash = local && sha256(local);
+  if (release === 'reading-1') {
+    if (verifiedReadingBuild(folder, localHash)) {
+      console.log(`${name}: verified local reading build`);
+      return;
+    }
+    console.warn(
+      'WARNING: using the legacy reading-1 library. It lacks the new passage translations, contextual forms, ' +
+      'inline hiragana editions and long beginner texts. To include them, run npm run reading:acquire once, then npm run reading before packaging.',
+    );
+  }
   if (localHash === (withStarterWords ?? expectedHash)) {
     console.log(`${name}: already here`);
     return;

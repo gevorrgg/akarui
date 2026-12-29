@@ -25,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,7 +45,6 @@ import app.akarui.android.reading.QuickReadingChoice
 import app.akarui.android.reading.QuickReadingLength
 import app.akarui.android.reading.QuickReadingSettings
 import app.akarui.android.reading.ReadingLevel
-import app.akarui.android.reading.ReadingLibrary
 import app.akarui.android.reading.ReadingScript
 import app.akarui.android.reading.ReadingState
 import app.akarui.android.ui.components.ChoiceDropdown
@@ -53,6 +52,7 @@ import app.akarui.android.ui.components.FilterCapsules
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.Radius
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /** Quick Reading's settings, kept between visits. "Any topic" is "", "automatic difficulty" is -1. */
@@ -76,54 +76,42 @@ private class QuickReadingPreferences(private val preferences: SharedPreferences
 
 /**
  * Quick Reading: Find a Text picks the text of the library that suits the learner best now; each further
- * press picks the next one, never one already shown, until the settings change.
+ * press skips previous suggestions until all matching texts have been shown.
  */
 @Composable
-internal fun QuickReadingPanel(state: AppState, reading: ReadingState, open: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun QuickReadingPanel(
+    state: AppState,
+    reading: ReadingState,
+    suggestions: QuickReadingSession,
+    open: (String, ReadingScript) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val preferences = remember { QuickReadingPreferences(readingPreferences(context)) }
     var category by rememberSaveable { mutableStateOf(preferences.category) }
     var level by rememberSaveable { mutableStateOf(preferences.level) }
     var length by rememberSaveable { mutableStateOf(preferences.length) }
     var script by rememberSaveable { mutableStateOf(preferences.script) }
-    var choice by remember { mutableStateOf<QuickReadingChoice?>(null) }
-    /** The texts already offered with these settings, which the next press skips. */
-    var offeredTextIds by remember { mutableStateOf(emptySet<Int>()) }
-    var isChoosing by remember { mutableStateOf(false) }
-    var foundNothing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val colors = Akarui.colors
-
-    LaunchedEffect(category, level, length, script) {
-        // New settings: start again from the best text for them.
-        offeredTextIds = emptySet()
-        choice = null
-        foundNothing = false
-    }
+    val isChoosing = suggestions.isChoosing
+    val choice = suggestions.choice
 
     fun findText() {
         val library = reading.library ?: return
-
-        scope.launch {
-            isChoosing = true
-
-            if (reading.profile.strengths.isEmpty()) {
-                reading.reloadProfile(state.engine)
+        val settings = QuickReadingSettings(
+            category = category.ifEmpty { null },
+            level = ReadingLevel.fromRaw(level),
+            length = QuickReadingLength.fromRaw(length),
+            script = ReadingScript.fromRaw(script),
+        )
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            state.attempt("Choosing a text") {
+                suggestions.find { skipped ->
+                    reading.reloadProfile(state.engine, state.progressVersion.value)
+                    QuickReading.choose(library, reading.profile, reading.historySnapshot, settings, skipped)
+                }
             }
-
-            choice?.let { offeredTextIds = offeredTextIds + it.text.id }
-
-            val settings = QuickReadingSettings(
-                category = category.ifEmpty { null },
-                level = ReadingLevel.fromRaw(level),
-                length = QuickReadingLength.fromRaw(length),
-                script = ReadingScript.fromRaw(script),
-            )
-            val chosen = chooseNextText(state, reading, library, settings, offeredTextIds, startOverWith = { offeredTextIds = it })
-
-            choice = chosen
-            foundNothing = chosen == null
-            isChoosing = false
         }
     }
 
@@ -134,15 +122,15 @@ internal fun QuickReadingPanel(state: AppState, reading: ReadingState, open: (St
         QuickReadingHeading()
         FindTextButton(hasChoice = choice != null, isChoosing = isChoosing, enabled = reading.library != null && !isChoosing, find = ::findText)
 
-        val shownChoice = choice
-
-        if (shownChoice != null) {
+        if (choice != null) {
             HorizontalDivider(color = colors.ghost)
             // While the next text is being chosen, the current one is veiled.
             val veil = if (isChoosing) Modifier.background(colors.surface.copy(alpha = 0.5f)) else Modifier
-            QuickReadingResult(shownChoice, reading.categoryName(shownChoice.text.primaryCategory), veil) { open(shownChoice.text.uid) }
-        } else if (foundNothing) {
-            MutedText("No text in the library fits these settings. Try Any Topic or Automatic.")
+            QuickReadingResult(choice, reading.categoryName(choice.text.primaryCategory), veil, enabled = !isChoosing) {
+                open(choice.text.uid, ReadingScript.fromRaw(script))
+            }
+        } else if (suggestions.foundNothing) {
+            MutedText("No text matches all these filters. Try Any Topic, a different level or Automatic length.")
         }
 
         QuickReadingFilters(
@@ -152,51 +140,41 @@ internal fun QuickReadingPanel(state: AppState, reading: ReadingState, open: (St
             length = length,
             script = script,
             chooseCategory = { chosen ->
-                category = chosen
-                preferences.category = chosen
+                if (category != chosen) {
+                    suggestions.reset()
+                    category = chosen
+                    preferences.category = chosen
+                }
             },
             chooseLevel = { chosen ->
-                level = chosen
-                preferences.level = chosen
+                if (level != chosen) {
+                    suggestions.reset()
+                    level = chosen
+                    preferences.level = chosen
+                }
             },
             chooseLength = { chosen ->
-                length = chosen
-                preferences.length = chosen
+                if (length != chosen) {
+                    suggestions.reset()
+                    length = chosen
+                    preferences.length = chosen
+                }
             },
             chooseScript = { chosen ->
-                script = chosen
-                preferences.script = chosen
+                if (script != chosen) {
+                    suggestions.reset()
+                    script = chosen
+                    preferences.script = chosen
+                }
             },
         )
     }
 }
 
-/**
- * Chooses the best text not offered yet. When every fitting text has been offered, starts over from the
- * best one, telling [startOverWith] that nothing has been offered any more.
- */
-private suspend fun chooseNextText(
-    state: AppState,
-    reading: ReadingState,
-    library: ReadingLibrary,
-    settings: QuickReadingSettings,
-    offeredTextIds: Set<Int>,
-    startOverWith: (Set<Int>) -> Unit,
-): QuickReadingChoice? {
-    val next = state.attempt("Choosing a text") { QuickReading.choose(library, reading.profile, reading.historySnapshot, settings, offeredTextIds) }
-
-    if (next != null || offeredTextIds.isEmpty()) {
-        return next
-    }
-
-    startOverWith(emptySet())
-    return state.attempt("Choosing a text") { QuickReading.choose(library, reading.profile, reading.historySnapshot, settings, emptySet()) }
-}
-
 @Composable
 private fun QuickReadingHeading() {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Quick Reading", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
+        Text("Quick Reading", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
         MutedText("Picks a text from the library that suits what you know now.")
     }
 }
@@ -269,22 +247,23 @@ private fun QuickReadingFilters(
 
 /**
  * The chosen text: its title and level, author and length, the start of the text, why it was chosen,
- * which settings had to be widened, a warning when it is harder than wanted, and Read.
+ * a warning when it is harder than wanted, and Read.
  */
 @Composable
-private fun QuickReadingResult(choice: QuickReadingChoice, categoryName: String?, modifier: Modifier, read: () -> Unit) {
+private fun QuickReadingResult(choice: QuickReadingChoice, categoryName: String?, modifier: Modifier, enabled: Boolean, read: () -> Unit) {
     val colors = Akarui.colors
     val font = Akarui.appearance.characterFont
     val text = choice.text
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.testTag("Quick Reading: ${text.uid}"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(text.title, fontFamily = font, fontSize = 24.sp, color = colors.ink, modifier = Modifier.weight(1f, fill = false))
                 LevelBadge(text.level)
             }
 
-            MutedText(listOfNotNull(text.author, categoryName, "${text.readingMinutes} min").joinToString(" · "))
+            val author = text.author.takeIf { it.isNotBlank() && text.hiraganaLevel == null }
+            MutedText(listOfNotNull(author, categoryName, "${text.readingMinutes} min").joinToString(" · "))
         }
 
         Text(text.excerpt, fontFamily = font, fontSize = 15.sp, color = colors.ink.copy(alpha = 0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -292,10 +271,6 @@ private fun QuickReadingResult(choice: QuickReadingChoice, categoryName: String?
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             for (reason in choice.reasons) {
                 MutedText(reason, fontSize = 13.sp)
-            }
-
-            if (choice.relaxed.isNotEmpty()) {
-                MutedText("Different from your preferences: ${choice.relaxed.joinToString(", ")}.", fontSize = 13.sp)
             }
         }
 
@@ -306,6 +281,6 @@ private fun QuickReadingResult(choice: QuickReadingChoice, categoryName: String?
             }
         }
 
-        OutlinedButton(onClick = read) { Text("Read") }
+        OutlinedButton(onClick = read, enabled = enabled) { Text("Read") }
     }
 }

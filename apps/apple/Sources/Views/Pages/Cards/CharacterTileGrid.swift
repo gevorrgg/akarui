@@ -11,7 +11,7 @@ struct CharacterTileGrid: View {
     let transition: AnyTransition
     let chosenSymbol: String?
     let open: (String) -> Void
-    @Binding var scrollPosition: ScrollPosition
+    let viewport: PageViewport
     private let sideMargin: CGFloat = 16
 
     var body: some View {
@@ -33,11 +33,11 @@ struct CharacterTileGrid: View {
             }
             .accessibilityIdentifier("cards.grid")
             .contentMargins(.horizontal, sideMargin, for: .scrollContent)
-            .scrollPosition($scrollPosition)
+            .pageViewport(viewport)
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.immediately)
             .onChange(of: groupKey) {
-                scrollPosition.scrollTo(edge: .top)
+                viewport.reset()
             }
         }
     }
@@ -115,7 +115,13 @@ private struct CharacterTileButton: View {
     let open: (String) -> Void
     var size = CharacterTile.size
 
+    #if os(iOS)
+    private let cornerRadius: CGFloat = 18
+    private let unstudiedOpacity = 0.68
+    #else
     private let cornerRadius: CGFloat = 16
+    private let unstudiedOpacity = 0.55
+    #endif
 
     var body: some View {
         Button {
@@ -129,7 +135,7 @@ private struct CharacterTileButton: View {
                 JapaneseText(tile.symbol, size: min(32, size * 0.45))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                    .opacity(tile.isIntroduced ? 1 : 0.55)
+                    .opacity(tile.isIntroduced ? 1 : unstudiedOpacity)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if tile.isIntroduced {
@@ -139,7 +145,11 @@ private struct CharacterTileButton: View {
             .frame(width: size, height: size)
             .background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(akarui.colors.surface))
             .hoverHighlight(radius: cornerRadius, isChosen: isChosen)
+            #if os(iOS)
+            .overlay { if isChosen { border } }
+            #else
             .overlay(border)
+            #endif
             .iPadPointerHighlight(radius: cornerRadius)
         }
         .buttonStyle(PeekButtonStyle(symbol: tile.symbol))
@@ -171,10 +181,22 @@ private struct FamiliarityLine: View {
 
     var body: some View {
         let shownStrength = min(1, max(0.08, strength))
+        #if os(iOS)
+        Capsule()
+            .fill(akarui.colors.ghost.opacity(0.6))
+            .frame(width: tileSize * 0.6, height: 3)
+            .overlay(alignment: .leading) {
+                Capsule().fill(akarui.colors.good)
+                    .frame(width: tileSize * 0.6 * shownStrength)
+            }
+            .frame(width: tileSize)
+            .padding(.bottom, tileSize / 9)
+        #else
         Capsule()
             .fill(akarui.colors.good)
             .frame(width: tileSize * 2 / 3 * shownStrength, height: 4)
             .padding(.leading, tileSize / 6)
             .padding(.bottom, tileSize / 9)
+        #endif
     }
 }

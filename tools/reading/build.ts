@@ -15,12 +15,15 @@
  * Texts keep their uid from build to build, so reading history survives a rebuild; the manifest
  * says which texts were added, changed or removed since the last build.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { toRomaji } from '../../engine/core/kana.ts';
 import { loadAkaruiContent, type AkaruiContent } from './pipeline/akaruiContent.ts';
 import { ANALYZER_VERSION, TextAnalyzer, hashBody } from './pipeline/analyzer.ts';
 import { assignCategories, CATEGORIES, type CategoryAssignment } from './pipeline/categories.ts';
 import { DIFFICULTY_VERSION, estimateDifficulty, estimateReadingMinutes, type DifficultyEstimate } from './pipeline/difficulty.ts';
+import { hiraganaEdition, type HiraganaEdition } from './pipeline/hiragana.ts';
 import { Jmdict } from './pipeline/jmdict.ts';
 import { compress, createPack, PACK_FORMAT_VERSION, VarintWriter } from './pipeline/pack.ts';
 import { LEVEL_NAMES, type AnalyzedText, type FuriganaConfidence, type SourceText } from './pipeline/types.ts';
@@ -71,6 +74,9 @@ interface FormRecord {
   surface: string;
   ruby: string | null;
   confidence: number | null;
+  pronunciation?: string;
+  meaning?: string;
+  romaji?: string;
   occurrences: number;
 }
 
@@ -84,6 +90,7 @@ interface PreparedText {
   difficulty: DifficultyEstimate;
   categories: CategoryAssignment[];
   readingMinutes: number;
+  hiragana?: HiraganaEdition;
 }
 
 function readJson<Value>(path: string, fallback: Value): Value {
@@ -374,13 +381,13 @@ async function build(): Promise<void> {
         const surface = analysis.body.slice(token.start, token.start + token.length);
         const ruby = token.ruby ? token.ruby.map(part => `${part.offset},${part.length},${part.reading}`).join(';') : null;
         const confidence = token.rubyConfidence ? CONFIDENCE_CODES[token.rubyConfidence] : null;
-        const formKey = `${vocabularyNumber}\u0000${surface}\u0000${ruby ?? ''}\u0000${confidence ?? ''}`;
+        const formKey = `${vocabularyNumber}\u0000${surface}\u0000${ruby ?? ''}\u0000${confidence ?? ''}\u0000${token.pronunciation ?? ''}\u0000${token.meaning ?? ''}`;
         formNumber = formIndex.get(formKey) ?? -1;
 
         if (formNumber < 0) {
           formNumber = forms.length;
           formIndex.set(formKey, formNumber);
-          forms.push({ vocabulary: vocabularyNumber, surface, ruby, confidence, occurrences: 0 });
+          forms.push({ vocabulary: vocabularyNumber, surface, ruby, confidence, pronunciation: token.pronunciation, meaning: token.meaning, romaji: token.romaji, occurrences: 0 });
         }
 
         forms[formNumber].occurrences += 1;
@@ -398,8 +405,13 @@ async function build(): Promise<void> {
     const difficulty = estimateDifficulty(analysis, content);
     const categories = assignCategories(source.statedCategories, source.sourceClassification, analysis);
     const { tokens: _, ...rest } = analysis;
-    const readingMinutes = estimateReadingMinutes(analysis.statistics.characters, difficulty.level);
-    prepared.push({ source, analysis: rest, tokens, vocabularyCounts, difficulty, categories, readingMinutes });
+    // Spaces separate words in graded kana prose; they must not turn a short story into a Long.
+    const gradedKana = source.origin === 'original' && source.assignedLevel === 6;
+    const readingMinutes = estimateReadingMinutes(
+      gradedKana ? analysis.statistics.japaneseCharacters : analysis.statistics.characters, difficulty.level,
+    );
+    const hiragana = hiraganaEdition(source, analysis, difficulty, analyzer);
+    prepared.push({ source, analysis: rest, tokens, vocabularyCounts, difficulty, categories, readingMinutes, hiragana });
 
     if ((position + 1) % 500 === 0) {
       console.log(`  ${position + 1} of ${kept.length}`);
@@ -450,7 +462,7 @@ async function build(): Promise<void> {
     insertWord.run(
       id, word.lemma, word.reading, word.partOfSpeech, word.contentVotes * 2 > word.occurrences ? 1 : 0,
       KANA_ONLY.test(word.lemma) ? 1 : 0, KATAKANA_ONLY.test(word.lemma) ? 1 : 0, content.wordTexts.has(word.lemma) ? 1 : 0,
-      [...new Set(kanji)].join(''), kanjiStep, entry?.isCommon ? 1 : 0, entry?.rarity ?? 99, entry ? entry.glosses.join('; ') : null,
+      [...new Set(kanji)].join(''), kanjiStep, entry?.isCommon ? 1 : 0, entry?.rarity ?? 99, jmdict.glossFor(word.lemma, word.reading, word.partOfSpeech),
       word.textCount, word.occurrences,
     );
   }
@@ -458,11 +470,12 @@ async function build(): Promise<void> {
   const formOrder = forms.map((_, index) => index).sort((first, second) => forms[second].occurrences - forms[first].occurrences);
   const formIds = new Int32Array(forms.length);
   formOrder.forEach((index, rank) => (formIds[index] = rank));
-  const insertForm = database.prepare('INSERT INTO forms (id, vocabulary_id, surface, ruby, confidence) VALUES (?, ?, ?, ?, ?)');
+  const insertForm = database.prepare('INSERT INTO forms (id, vocabulary_id, surface, ruby, confidence, pronunciation, romaji, meaning) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
 
   for (const index of formOrder) {
     const form = forms[index];
-    insertForm.run(formIds[index], vocabularyIds[form.vocabulary], form.surface, form.ruby, form.confidence);
+    insertForm.run(formIds[index], vocabularyIds[form.vocabulary], form.surface, form.ruby, form.confidence,
+      form.pronunciation ?? null, form.romaji ?? (form.pronunciation ? toRomaji(form.pronunciation) : null), form.meaning ?? null);
   }
 
   const insertSource = database.prepare('INSERT INTO sources (id, name, url, licence, licence_url, attribution, notes, text_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
@@ -484,7 +497,8 @@ async function build(): Promise<void> {
   const insertProfile = database.prepare('INSERT INTO text_profiles (text_id, kanji, vocabulary) VALUES (?, ?, ?)');
   const kanjiPostings = new Map<number, number[]>();
   const vocabularyPostings = new Map<number, number[]>();
-  const insertContent = database.prepare('INSERT INTO text_content (text_id, body, body_bytes, structure, structure_bytes, readings, readings_bytes, translation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  const insertHiragana = database.prepare('INSERT INTO hiragana_readings (text_id, level, minutes, title, excerpt, projection) VALUES (?, ?, ?, ?, ?, ?)');
+  const insertContent = database.prepare('INSERT INTO text_content (text_id, body, body_bytes, structure, structure_bytes, readings, readings_bytes, translation, alignments) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
   const manifest: Record<string, string> = {};
 
   // Easiest first, so that ids follow difficulty and a plain scan is already in a useful order.
@@ -530,7 +544,9 @@ async function build(): Promise<void> {
     const body = Buffer.from(analysis.body, 'utf-8');
     const { structure, readings } = encodeStructure(text, formIds);
     const readingBytes = Buffer.from(readings, 'utf-8');
-    insertContent.run(id, compress(body), body.length, compress(structure), structure.length, compress(readingBytes), readingBytes.length, source.translation ?? null);
+    insertContent.run(id, compress(body), body.length, compress(structure), structure.length, compress(readingBytes), readingBytes.length, source.translation ?? null, source.alignments ? JSON.stringify(source.alignments) : null);
+    const edition = text.hiragana;
+    if (edition) insertHiragana.run(id, edition.level, edition.minutes, edition.title, edition.excerpt, JSON.stringify(edition.projection));
     manifest[source.uid] = analysis.contentHash;
   });
 
@@ -598,6 +614,7 @@ async function build(): Promise<void> {
 
   const report = {
     packVersion,
+    packSha256: createHash('sha256').update(readFileSync(PACK_FILE)).digest('hex'),
     builtAt: meta.built_at,
     seconds: Math.round((Date.now() - startedAt) / 1000),
     texts: prepared.length,
@@ -609,6 +626,9 @@ async function build(): Promise<void> {
     byCategory: Object.fromEntries(Object.entries(categoryCounts).map(([category, count]) => [CATEGORIES[category], count])),
     categoryEvidence: countBy(prepared.flatMap(text => text.categories), ({ evidence }) => [evidence]),
     characters: prepared.reduce((total, text) => total + text.analysis.statistics.characters, 0),
+    hiraganaEditions: prepared.filter(text => text.hiragana).length,
+    beginnerLongHiragana: prepared.filter(({ hiragana }) => hiragana?.level === 6 && hiragana.minutes >= 15 && hiragana.minutes <= 45).length,
+    translatedTexts: prepared.filter(text => text.source.alignments).length,
     vocabularyItems: vocabulary.length,
     kanji: kanjiSymbols.length,
     kanjiOutsideAkarui: kanjiSymbols.filter(symbol => !content.kanjiLevels.has(symbol)).length,

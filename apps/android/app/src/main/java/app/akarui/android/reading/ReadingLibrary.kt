@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.zip.ZipFile
 
 /**
  * The reading library: the bundled pack (content-packs/reading/akarui-reading.sqlite, built by
@@ -16,7 +17,7 @@ import java.io.File
  * searches read only the small indexed tables; a text's body is read and decoded when it is opened.
  *
  * SQLite cannot open a file inside the APK, so the pack is copied once into the app's files (kept out
- * of backups: it comes with the app). A new pack, of another size, replaces the copy.
+ * of backups: it comes with the app). The asset CRC also detects edits that fit in the same SQLite pages.
  */
 class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
     private val kanjiSymbols = HashMap<Int, String>()
@@ -24,6 +25,10 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
     private val akaruiKanjiLevels = HashMap<String, Int>()
     private var vocabularyFacts: Map<Int, VocabularyFacts>? = null
     private var cachedCategories: List<ReadingCategory>? = null
+    private val hasHiraganaReadings by lazy {
+        database.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hiragana_readings'", null)
+            .use { it.moveToFirst() }
+    }
 
     internal suspend fun close() = withContext(thread) { database.close() }
 
@@ -45,14 +50,17 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
         suspend fun openBundled(context: Context): ReadingLibrary = withContext(thread) {
             val size = context.assets.openFd(ASSET).use { it.length }
             val folder = File(context.noBackupFilesDir, "reading")
-            val file = File(folder, "akarui-reading-$size.sqlite")
+            val apk = File(context.applicationInfo.sourceDir)
+            val revision = ZipFile(apk).use { it.getEntry("assets/$ASSET")?.crc } ?: apk.lastModified()
+            val file = File(folder, "akarui-reading-$size-$revision.sqlite")
 
             if (!file.exists() || file.length() != size) {
                 folder.mkdirs()
-                folder.listFiles()?.forEach { it.delete() }
                 val partial = File(folder, "copying.part")
                 context.assets.open(ASSET).use { input -> partial.outputStream().use { output -> input.copyTo(output, 1 shl 20) } }
-                check(partial.renameTo(file)) { "The reading library could not be prepared." }
+                check(partial.length() == size && partial.renameTo(file)) { "The reading library could not be prepared." }
+                folder.listFiles()?.filter { it != file && it.name.startsWith("akarui-reading-") && it.extension == "sqlite" }
+                    ?.forEach { it.delete() }
             }
 
             ReadingLibrary(SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS))
@@ -60,6 +68,8 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
 
         private const val SUMMARY_COLUMNS = "id, uid, title, subtitle, title_english, author, origin, estimated_level, assigned_level, difficulty, " +
             "characters, reading_minutes, unique_kanji, primary_category, excerpt"
+        private const val HIRAGANA_COLUMNS = "id, uid, h.title, NULL, title_english, author, origin, estimated_level, assigned_level, difficulty, " +
+            "characters, h.minutes, unique_kanji, primary_category, h.excerpt, h.level"
 
         private fun readSummary(row: Cursor) = ReadingTextSummary(
             id = row.getInt(0),
@@ -77,6 +87,7 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
             uniqueKanji = row.getInt(12),
             primaryCategory = row.optionalText(13),
             excerpt = row.getString(14) ?: "",
+            hiraganaLevel = if (row.columnCount > 15) ReadingLevel.fromRaw(row.getInt(15)) else null,
         )
 
         private fun Cursor.optionalText(column: Int): String? = if (isNull(column)) null else getString(column)
@@ -123,49 +134,62 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
 
     // Lists
 
-    private fun conditions(level: ReadingLevel?, category: String?, script: ReadingScript): Pair<List<String>, List<Any>> {
+    /** Reading-1 has no alternate forms. Newer packs include one row per fully covered text,
+     * including naturally hiragana stories. Do not load the projection JSON in list queries. */
+    private inner class Selection(script: ReadingScript) {
+        val projected = script == ReadingScript.Hiragana && hasHiraganaReadings
+        val source = if (projected) "texts JOIN hiragana_readings h ON h.text_id = texts.id" else "texts"
+        val columns = if (projected) HIRAGANA_COLUMNS else SUMMARY_COLUMNS
+        val minutes = if (projected) "h.minutes" else "reading_minutes"
         val conditions = mutableListOf<String>()
         val values = mutableListOf<Any>()
-        if (level != null) {
-            conditions += "estimated_level = ?"
-            values += level.raw
+        val whereClause get() = if (conditions.isEmpty()) "" else "WHERE " + conditions.joinToString(" AND ")
+
+        init {
+            if (!projected) script.condition?.let { conditions += it }
         }
-        if (category != null) {
-            conditions += "id IN (SELECT text_id FROM text_categories WHERE category = ?)"
-            values += category
+
+        fun restrict(levels: Collection<ReadingLevel>, category: String?) {
+            if (levels.isNotEmpty()) {
+                val allowed = levels.joinToString(",") { it.raw.toString() }
+                conditions += if (projected) "(h.level IN ($allowed) OR estimated_level IN ($allowed))" else "estimated_level IN ($allowed)"
+            }
+            if (category != null) {
+                conditions += "id IN (SELECT text_id FROM text_categories WHERE category = ?)"
+                values += category
+            }
         }
-        script.condition?.let { conditions += it }
-        return conditions to values
     }
 
     /** One page of the library, easiest first, or of search results, best first. */
     suspend fun page(filter: ReadingFilter, offset: Int, limit: Int): Page = withContext(thread) {
         val search = filter.search.trim()
+        val selection = Selection(filter.script)
+        selection.restrict(listOfNotNull(filter.level), filter.category)
 
         if (search.isNotEmpty()) {
-            val ranked = searchTextIds(search)
-            val allowed = filteredIds(filter.level, filter.category, filter.script, ranked)
+            val ranked = searchTextIds(search, selection)
+            val allowed = filteredIds(selection, ranked)
             val pageIds = allowed.drop(offset).take(limit)
-            val summaries = summariesNow(pageIds)
+            val summaries = summariesNow(pageIds, selection)
             return@withContext Page(pageIds.mapNotNull { summaries[it] }, allowed.size)
         }
 
-        val (conditions, values) = conditions(filter.level, filter.category, filter.script)
-        val whereClause = if (conditions.isEmpty()) "" else "WHERE " + conditions.joinToString(" AND ")
+        val from = "FROM ${selection.source} ${selection.whereClause}"
         var total = 0
-        query("SELECT COUNT(*) FROM texts $whereClause", values) { total = it.getInt(0) }
+        query("SELECT COUNT(*) $from", selection.values) { total = it.getInt(0) }
 
         val texts = mutableListOf<ReadingTextSummary>()
         // Ids follow difficulty, easiest first (see the build).
-        query("SELECT $SUMMARY_COLUMNS FROM texts $whereClause ORDER BY id LIMIT ? OFFSET ?", values + listOf(limit, offset)) { texts += readSummary(it) }
+        query("SELECT ${selection.columns} $from ORDER BY id LIMIT ? OFFSET ?", selection.values + listOf(limit, offset)) { texts += readSummary(it) }
         Page(texts, total)
     }
 
-    private fun summariesNow(ids: List<Int>): Map<Int, ReadingTextSummary> {
+    private fun summariesNow(ids: List<Int>, selection: Selection): Map<Int, ReadingTextSummary> {
         val found = HashMap<Int, ReadingTextSummary>()
         for (chunk in ids.chunked(500)) {
             val marks = chunk.joinToString(",") { "?" }
-            query("SELECT $SUMMARY_COLUMNS FROM texts WHERE id IN ($marks)", chunk) { row ->
+            query("SELECT ${selection.columns} FROM ${selection.source} WHERE id IN ($marks)", chunk) { row ->
                 val summary = readSummary(row)
                 found[summary.id] = summary
             }
@@ -181,11 +205,10 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
 
     suspend fun summary(uid: String): ReadingTextSummary? = withContext(thread) { summaryNow(uid) }
 
-    private fun filteredIds(level: ReadingLevel?, category: String?, script: ReadingScript, ranked: List<Int>): List<Int> {
-        if (level == null && category == null && script == ReadingScript.Any) return ranked
-        val (conditions, values) = conditions(level, category, script)
+    private fun filteredIds(selection: Selection, ranked: List<Int>): List<Int> {
+        if (selection.conditions.isEmpty() && !selection.projected) return ranked
         val allowed = HashSet<Int>()
-        query("SELECT id FROM texts WHERE " + conditions.joinToString(" AND "), values) { allowed += it.getInt(0) }
+        query("SELECT id FROM ${selection.source} ${selection.whereClause}", selection.values) { allowed += it.getInt(0) }
         return ranked.filter { it in allowed }
     }
 
@@ -195,7 +218,7 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
      * Texts that match every part of the search (parts are separated by spaces), best first: a match
      * in the title or author first, then by how often the words or kanji occur.
      */
-    private fun searchTextIds(search: String): List<Int> {
+    private fun searchTextIds(search: String, selection: Selection): List<Int> {
         loadKanji()
         val parts = search.split(Regex("\\s+")).filter { it.isNotEmpty() }
         var scores = HashMap<Int, Double>()
@@ -205,8 +228,15 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
             val partScores = HashMap<Int, Double>()
             val pattern = "%$part%"
 
-            query("SELECT id FROM texts WHERE title LIKE ? OR author LIKE ? OR title_english LIKE ? OR subtitle LIKE ? OR author_reading LIKE ?", List(5) { pattern }) { row ->
+            val titleFields = listOfNotNull("texts.title", "author", "title_english", "subtitle", "author_reading", if (selection.projected) "h.title" else null)
+            val matches = titleFields.joinToString(" OR ") { "$it LIKE ?" }
+            query("SELECT id FROM ${selection.source} WHERE $matches", List(titleFields.size) { pattern }) { row ->
                 partScores.merge(row.getInt(0), 1_000_000.0, Double::plus)
+            }
+            if (selection.projected) {
+                query("SELECT text_id FROM hiragana_readings WHERE excerpt LIKE ?", listOf(pattern)) { row ->
+                    partScores.merge(row.getInt(0), 1.0, Double::plus)
+                }
             }
 
             for (vocabularyId in matchingVocabulary(part)) {
@@ -299,21 +329,19 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
         targetDifficulty: Double,
         limit: Int,
     ): List<ReadingTextSummary> = withContext(thread) {
-        val conditions = mutableListOf("estimated_level IN (${levels.joinToString(",") { it.raw.toString() }})")
-        val values = mutableListOf<Any>()
+        if (levels.isEmpty()) return@withContext emptyList()
+        val selection = Selection(script)
+        selection.restrict(levels, category)
         if (minutes != null) {
-            conditions += "reading_minutes BETWEEN ? AND ?"
-            values.add(minutes.first); values.add(minutes.last)
+            selection.conditions += "${selection.minutes} BETWEEN ? AND ?"
+            selection.values.add(minutes.first)
+            selection.values.add(minutes.last)
         }
-        if (category != null) {
-            conditions += "id IN (SELECT text_id FROM text_categories WHERE category = ?)"
-            values += category
-        }
-        script.condition?.let { conditions += it }
-
         val texts = mutableListOf<ReadingTextSummary>()
-        val sql = "SELECT $SUMMARY_COLUMNS FROM texts WHERE ${conditions.joinToString(" AND ")} ORDER BY ABS(difficulty - ?), id LIMIT ?"
-        query(sql, values + listOf(targetDifficulty, limit)) { texts += readSummary(it) }
+        val order = if (selection.projected) "difficulty, id" else "ABS(difficulty - ?), id"
+        if (!selection.projected) selection.values += targetDifficulty
+        val sql = "SELECT ${selection.columns} FROM ${selection.source} ${selection.whereClause} ORDER BY $order LIMIT ?"
+        query(sql, selection.values + limit) { texts += readSummary(it) }
         texts
     }
 
@@ -352,18 +380,20 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
         found
     }
 
-    suspend fun document(uid: String): ReadingDocument = withContext(thread) {
+    suspend fun document(uid: String, hiraganaOnly: Boolean = false): ReadingDocument = withContext(thread) {
         val summary = summaryNow(uid) ?: error("This text is no longer in the library.")
         var body = ByteArray(0)
         var structure = ByteArray(0)
         var readings = ByteArray(0)
         var translation: String? = null
+        var alignments: String? = null
 
-        query("SELECT body, structure, readings, translation FROM text_content WHERE text_id = ?", listOf(summary.id)) { row ->
-            body = PackDecoding.inflate(row.getBlob(0))
-            structure = PackDecoding.inflate(row.getBlob(1))
-            readings = PackDecoding.inflate(row.getBlob(2))
-            translation = row.optionalText(3)
+        query("SELECT * FROM text_content WHERE text_id = ?", listOf(summary.id)) { row ->
+            body = PackDecoding.inflate(row.getBlob(row.getColumnIndexOrThrow("body")))
+            structure = PackDecoding.inflate(row.getBlob(row.getColumnIndexOrThrow("structure")))
+            readings = PackDecoding.inflate(row.getBlob(row.getColumnIndexOrThrow("readings")))
+            translation = row.optionalText(row.getColumnIndexOrThrow("translation"))
+            alignments = row.getColumnIndex("alignments").takeIf { it >= 0 }?.let { row.optionalText(it) }
         }
 
         val bodyText = String(body, Charsets.UTF_8)
@@ -373,7 +403,7 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
         val forms = loadForms(decoded.words.filter { it.hasForm }.map { it.formId }.toSet())
         val paragraphs = ReadingParagraphBuilder(bodyText, decoded, sourceReadings, forms).build()
 
-        ReadingDocument(
+        val original = ReadingDocument(
             summary = summary,
             paragraphs = paragraphs,
             sentenceCount = decoded.sentenceCount,
@@ -381,7 +411,30 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
             keywords = keywords(summary.id),
             categories = categoriesNow(summary.id),
             translation = translation,
+            passages = ReadingPassages(bodyText, decoded.sentences, decodeTranslations(alignments)),
         )
+        if (!hiraganaOnly) return@withContext original
+        if (!hasHiraganaReadings) {
+            var naturallyHiragana = false
+            query("SELECT 1 FROM texts WHERE id = ? AND script = 'hiragana'", listOf(summary.id)) { naturallyHiragana = true }
+            check(naturallyHiragana) { "This text needs a newer reading library for Hiragana Only." }
+            return@withContext original
+        }
+        var projected: ReadingDocument? = null
+        query("SELECT title, excerpt, minutes, projection, level FROM hiragana_readings WHERE text_id = ?", listOf(summary.id)) { row ->
+            val display = original.inHiragana(row.getString(0), row.getString(1), row.getInt(2), row.getString(3))
+            projected = display.copy(summary = display.summary.copy(hiraganaLevel = ReadingLevel.fromRaw(row.getInt(4))))
+        }
+        projected ?: error("This text is not available in Hiragana Only.")
+    }
+
+    private fun decodeTranslations(encoded: String?): List<PassageTranslation> {
+        if (encoded == null) return emptyList()
+        val entries = JSONArray(encoded)
+        return List(entries.length()) { index ->
+            val entry = entries.getJSONObject(index)
+            PassageTranslation(entry.getInt("start") until entry.getInt("end"), entry.getString("translation"), entry.getBoolean("sentence"))
+        }
     }
 
     private fun keywords(id: Int): List<String> {
@@ -426,7 +479,7 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
         val forms = HashMap<Int, ReadingForm>()
         for (chunk in ids.toList().chunked(500)) {
             val marks = chunk.joinToString(",") { "?" }
-            query("SELECT id, vocabulary_id, surface, ruby, confidence FROM forms WHERE id IN ($marks)", chunk) { row ->
+            query("SELECT * FROM forms WHERE id IN ($marks)", chunk) { row ->
                 val ruby = (row.optionalText(3) ?: "").split(';').mapNotNull { part ->
                     val fields = part.split(',', limit = 3)
                     val offset = fields.getOrNull(0)?.toIntOrNull()
@@ -438,6 +491,9 @@ class ReadingLibrary private constructor(private val database: SQLiteDatabase) {
                     surface = row.getString(2) ?: "",
                     ruby = ruby,
                     confidence = if (row.isNull(4)) null else row.getInt(4),
+                    pronunciation = if (row.columnCount > 5) row.optionalText(5) else null,
+                    romaji = if (row.columnCount > 6) row.optionalText(6) else null,
+                    meaning = if (row.columnCount > 7) row.optionalText(7) else null,
                 )
             }
         }

@@ -1,6 +1,7 @@
 package app.akarui.android.ui.reading
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.akarui.android.reading.PassageSelection
 import app.akarui.android.reading.ReaderProfile
 import app.akarui.android.reading.ReadingParagraph
 import app.akarui.android.reading.ReadingPiece
@@ -47,6 +50,9 @@ internal fun ReaderParagraph(
     profile: ReaderProfile,
     openWord: (ReadingPiece) -> Unit,
     modifier: Modifier,
+    selection: PassageSelection? = null,
+    openedWordId: Int? = null,
+    select: (ReadingPiece) -> Unit = {},
 ) {
     if (paragraph.isBlank) {
         Spacer(modifier.height((size.value * 0.4f).dp))
@@ -74,8 +80,9 @@ internal fun ReaderParagraph(
                         piece = piece,
                         size = wordSize,
                         furigana = furigana[index],
-                        hasFuriganaBefore = index > 0 && endsWithFurigana(pieces[index - 1], furigana[index - 1]),
-                        hasFuriganaAfter = index + 1 < pieces.size && startsWithFurigana(furigana[index + 1]),
+                        selected = openedWordId == piece.id || selection?.includes(piece) == true,
+                        selecting = selection != null,
+                        select = { select(piece) },
                         open = { openWord(piece) },
                     )
                 }
@@ -132,10 +139,6 @@ private fun coversKanjiNotYetStrong(piece: ReadingPiece, ruby: Ruby, profile: Re
     return ReaderProfile.kanjiIn(coveredText).any { !profile.isStrong(it) }
 }
 
-private fun endsWithFurigana(piece: ReadingPiece, furigana: List<Ruby>): Boolean = furigana.any { it.offset + it.length == piece.text.length }
-
-private fun startsWithFurigana(furigana: List<Ruby>): Boolean = furigana.any { it.offset == 0 }
-
 /** A part of a word: its text, and the reading above it, if it has one. */
 private data class WordPart(val text: String, val reading: String?)
 
@@ -168,7 +171,15 @@ private fun wordParts(piece: ReadingPiece, furigana: List<Ruby>): List<WordPart>
 
 /** A word with its furigana. Words with kanji, or known to the dictionary, open their sheet when tapped. */
 @Composable
-private fun FuriganaWord(piece: ReadingPiece, size: TextUnit, furigana: List<Ruby>, hasFuriganaBefore: Boolean, hasFuriganaAfter: Boolean, open: () -> Unit) {
+private fun FuriganaWord(
+    piece: ReadingPiece,
+    size: TextUnit,
+    furigana: List<Ruby>,
+    selected: Boolean,
+    selecting: Boolean,
+    select: () -> Unit,
+    open: () -> Unit,
+) {
     val colors = Akarui.colors
     val font = Akarui.appearance.characterFont
     val density = LocalDensity.current
@@ -179,18 +190,26 @@ private fun FuriganaWord(piece: ReadingPiece, size: TextUnit, furigana: List<Rub
     val parts = remember(piece, furigana) { wordParts(piece, furigana) }
     val spokenLabel = if (furigana.isEmpty()) piece.text else "${piece.text}, ${furigana.joinToString("") { it.reading }}"
 
-    val tapModifier = if (opensASheet) {
+    val tapModifier = if (opensASheet || selecting) {
         Modifier
-            .clickable(role = Role.Button, onClickLabel = "Show the word and its kanji", onClick = open)
+            .testTag("Reading word: ${piece.start}")
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = if (selecting) "Set selection boundary" else "Show the word and its kanji",
+                onClick = open, onLongClickLabel = "Select sentence", onLongClick = select,
+            )
             .semantics(mergeDescendants = true) { contentDescription = spokenLabel }
     } else {
         Modifier
     }
 
-    Row(modifier = tapModifier, verticalAlignment = Alignment.Bottom) {
+    val highlight = if (selected) Modifier.background(colors.accent.copy(alpha = 0.22f)) else Modifier
+    Row(modifier = tapModifier.then(highlight), verticalAlignment = Alignment.Bottom) {
         parts.forEachIndexed { index, part ->
-            val neighbourBeforeHasNoFurigana = if (index == 0) !hasFuriganaBefore else parts[index - 1].reading == null
-            val neighbourAfterHasNoFurigana = if (index == parts.lastIndex) !hasFuriganaAfter else parts[index + 1].reading == null
+            // Ruby may overhang okurigana inside this target, never the neighbouring word's
+            // hit box. Otherwise tapping the final kana selects the following punctuation.
+            val neighbourBeforeHasNoFurigana = index > 0 && parts[index - 1].reading == null
+            val neighbourAfterHasNoFurigana = index < parts.lastIndex && parts[index + 1].reading == null
             val roomBefore = if (neighbourBeforeHasNoFurigana) characterWidth * FURIGANA_OVERHANG else 0.dp
             val roomAfter = if (neighbourAfterHasNoFurigana) characterWidth * FURIGANA_OVERHANG else 0.dp
             val layout = part.reading?.let { FuriganaLayout.of(part.text, it, characterWidth, furiganaCharacterWidth, roomBefore, roomAfter) }
@@ -206,7 +225,9 @@ private fun FuriganaWord(piece: ReadingPiece, size: TextUnit, furigana: List<Rub
                     softWrap = false,
                     modifier = Modifier.wrapContentWidth(unbounded = true).then(if (layout != null) Modifier.offset(x = layout.furiganaShift) else Modifier),
                 )
-                Text(part.text, fontFamily = font, fontSize = size, lineHeight = size * 1.2f, color = colors.ink, maxLines = 1, softWrap = false)
+                // A kana-only expression can exceed the entire column with large system type.
+                // Wrap it inside the same hit target; never crop the tail or create another word.
+                Text(part.text, fontFamily = font, fontSize = size, lineHeight = size * 1.2f, color = colors.ink)
             }
         }
     }

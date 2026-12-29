@@ -1,23 +1,30 @@
 import SwiftUI
 
+/// Retain the last valid home while the other sections are visible.
+@MainActor @Observable
+final class LearnBrowser {
+    let viewport = PageViewport()
+    var home: Loaded<HomeState>
+    @ObservationIgnored var lastLoad = PageFreshness()
+
+    init(initial: HomeState?) {
+        home = initial.map(Loaded.ready) ?? .loading
+    }
+}
+
 /// Continue the course or start a favourite exercise without changing the study plan.
 struct LearnPage: View {
     @Environment(AppState.self) private var state
-    @State private var home: Loaded<HomeState> = .loading
-    @State private var lastLoad = PageFreshness()
-
-    init(initial: HomeState? = nil) {
-        if let initial { _home = State(initialValue: .ready(initial)) }
-    }
+    let browser: LearnBrowser
 
     var body: some View {
-        LoadedView(loaded: home) { shownHome in
-            HomeContent(home: shownHome, didSavePractice: updatePractice)
+        LoadedView(loaded: browser.home) { shownHome in
+            HomeContent(home: shownHome, viewport: browser.viewport, didSavePractice: updatePractice)
                 .task(id: reloadKey, priority: .background) { await prepareFirstVisits() }
         }
         #if os(iOS)
         .toolbar {
-            if let activity = home.value?.activity {
+            if let activity = browser.home.value?.activity {
                 ToolbarItem(placement: .topBarLeading) {
                     StudyStreakButton(activity: activity)
                 }
@@ -26,11 +33,11 @@ struct LearnPage: View {
         #endif
         .task(id: reloadKey) {
             let requested = reloadKey
-            guard !lastLoad.contains(requested) else { return }
+            guard !browser.lastLoad.contains(requested) else { return }
             let updated = await Loaded.run { try await state.home() }
             guard !Task.isCancelled, requested == reloadKey else { return }
-            if updated.value != nil { lastLoad.confirm(requested) }
-            home = updated
+            if updated.value != nil { browser.lastLoad.confirm(requested) }
+            browser.home = updated
         }
     }
 
@@ -55,10 +62,10 @@ struct LearnPage: View {
     /// Saving shortcuts already returns the new tiles. Do not reload the course,
     /// exercise settings and session types just to redraw these four buttons.
     private func updatePractice(_ menu: PracticeMenu) {
-        guard var refreshed = home.value else { return }
+        guard var refreshed = browser.home.value else { return }
         refreshed.quickPractice = menu.pinned
         refreshed.quickPracticeLibrary = menu
-        home = .ready(refreshed)
+        browser.home = .ready(refreshed)
     }
 
     /// The home reloads when progress or settings change.
@@ -91,15 +98,17 @@ private struct StudyStreakButton: View {
         }
         .accessibilityIdentifier("Study streak")
         .accessibilityLabel(activity.streakText)
-        .accessibilityHint("Show the study calendar in Progress")
+        .accessibilityHint("Show the study calendar in Profile")
     }
 }
 #endif
 
 /// Keep the course and personal practice independent, even on opposite sides of a fold.
 private struct HomeContent: View {
+    @Environment(Navigator.self) private var navigator
     @Environment(\.akarui) private var akarui
     let home: HomeState
+    let viewport: PageViewport
     let didSavePractice: (PracticeMenu) -> Void
     @State private var editing = false
 
@@ -128,6 +137,7 @@ private struct HomeContent: View {
                         .frame(maxWidth: sideBySide ? 900 : 554)
                         .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .center)
                     }
+                    .pageViewport(viewport)
                     .scrollBounceBehavior(.basedOnSize)
                 }
             }
@@ -170,7 +180,7 @@ private struct HomeContent: View {
     private func practice(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? 8 : 12) {
             HStack {
-                Text("Quick Practice").font(.headline)
+                Text("Quick Practice").font(.studySection)
                 Spacer()
                 Button("Edit") { editing = true }.buttonStyle(.textAction)
                     .accessibilityIdentifier("Edit Quick Practice")
@@ -178,13 +188,18 @@ private struct HomeContent: View {
             QuickPracticeGrid(pins: home.quickPractice)
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Today").font(.headline)
+                    Text("Today").font(.studySection)
                     Spacer()
                     Text(home.goalText).monospacedDigit().foregroundStyle(.secondary).multilineTextAlignment(.trailing)
                 }
                 ProgressView(value: home.goalProgress).accessibilityLabel("Today's goal")
                 #if os(macOS)
-                MutedText(home.today.text + " · " + home.activity.streakText, size: 13)
+                Button(action: navigator.showStudyDays) {
+                    MutedText(home.today.text + " · " + home.activity.streakText, size: 13)
+                }
+                .buttonStyle(.plain)
+                .help("Show the study calendar in Profile")
+                .accessibilityIdentifier("Study streak")
                 #endif
             }
             .padding(.top, compact ? 2 : 8)
@@ -228,9 +243,17 @@ private struct LearningButton: View {
     let hasStarted: Bool
     let practiceOnly: Bool
 
+    private var firstLesson: Bool { !hasStarted && !practiceOnly }
+
     var body: some View {
-        Button(practiceOnly ? "Extra Practice" : (hasStarted ? "Continue Learning" : "Start Learning")) {
+        Button {
             navigator.startSession(focus: practiceOnly ? SessionFocus(extraPractice: true) : nil)
+        } label: {
+            Text(practiceOnly ? "Extra Practice" : (hasStarted ? "Continue Learning" : "Start Learning"))
+                #if os(iOS)
+                .scaledFont(firstLesson ? 16 : 18, weight: .semibold)
+                .frame(maxWidth: firstLesson ? 184 : 248, minHeight: firstLesson ? 20 : 28)
+                #endif
         }
         .buttonStyle(.primary)
         .multilineTextAlignment(.center)

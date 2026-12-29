@@ -8,28 +8,15 @@ enum AppPage: Int, CaseIterable, Identifiable, Hashable {
     case cards = 1
     case decks = 2
     case reading = 3
-    case exercises = 4
-    case progress = 5
-    case settings = 6
+    case profile = 7
 
     var id: Int { rawValue }
 
-    /// The pages in the app's navigation. On the Mac, Settings is a window of its own instead.
-    static let shownPages: [AppPage] = {
-        let mainPages: [AppPage] = [.learn, .decks, .cards, .exercises, .reading, .progress]
-        #if os(macOS)
-        return mainPages
-        #else
-        return mainPages + [.settings]
-        #endif
-    }()
-
-    /// The tabs of a narrow screen (iPhone, iPhone Duo folded), which has room for five. Reading and
-    /// Exercises open from Learn there; the sidebar of a wide screen has every page.
-    static let compactPages: [AppPage] = [.learn, .decks, .cards, .progress, .settings]
-
-    /// The pages that a narrow screen opens from Learn, over it, instead of as tabs.
-    static let pagesOpenedFromLearn: [AppPage] = [.exercises, .reading]
+    /// Keep the same five destinations when iPad changes presentation. Only the sidebar's
+    /// visual order differs: its profile lives in the header above the four study rows.
+    static let studyPages: [AppPage] = [.learn, .decks, .reading, .cards]
+    static let shownPages = studyPages + [.profile]
+    static let sidebarPages: [AppPage] = [.profile] + studyPages
 
     var title: String {
         switch self {
@@ -37,9 +24,7 @@ enum AppPage: Int, CaseIterable, Identifiable, Hashable {
         case .cards: return "Cards"
         case .decks: return "Lessons"
         case .reading: return "Reading"
-        case .exercises: return "Exercises"
-        case .progress: return "Progress"
-        case .settings: return "Settings"
+        case .profile: return "Profile"
         }
     }
 
@@ -49,9 +34,7 @@ enum AppPage: Int, CaseIterable, Identifiable, Hashable {
         case .cards: return nil
         case .decks: return "rectangle.stack"
         case .reading: return "book"
-        case .exercises: return "checklist"
-        case .progress: return "chart.line.uptrend.xyaxis"
-        case .settings: return "gearshape"
+        case .profile: return "person.crop.circle"
         }
     }
 }
@@ -117,6 +100,7 @@ final class Navigator {
     private static var startPage: AppPage {
         #if DEBUG
         let defaults = UserDefaults.standard.string(forKey: "AkaruiStartPage")?.lowercased()
+        if ["progress", "exercises", "settings"].contains(defaults ?? "") { return .profile }
         return AppPage.allCases.first { page in page.title.lowercased() == defaults } ?? .learn
         #else
         return .learn
@@ -145,41 +129,64 @@ final class Navigator {
         #endif
     }
 
-    /// Reading or Exercises opened from Learn, on a screen too narrow for them to be tabs.
-    var pageOverLearn: AppPage?
+    #if os(macOS)
+    var openSearchFields: Set<AppPage> = []
+    private(set) var sidebarContext = 0
+    #endif
+    var cardsPath: [PageRoute] = []
+    var lessonsPath: [PageRoute] = []
+    var readingPath: [PageRoute] = []
 
-    /// Fits the page shown to the pages there are. When the screen becomes narrow (iPhone Duo folded)
-    /// on a page that is not a tab there, Learn is shown with that page over it, as it is opened on a
-    /// narrow screen; when it becomes wide again, the page over Learn becomes the page shown.
-    func fitPages(_ pages: [AppPage]) {
-        guard visiblePages != pages else { return }
-        visiblePages = pages
-        fittingLayout = true
-        defer { fittingLayout = false }
-        if let pageOverLearn, pages.contains(pageOverLearn) {
-            page = pageOverLearn
-            self.pageOverLearn = nil
-            return
-        }
+    /// A disappearing stack can write its old path after selection changed.
+    /// Capture the owner, and reject late writes rather than re-pushing views.
+    func history(for owner: AppPage) -> Binding<[PageRoute]> {
+        guard let key = historyKey(for: owner) else { return .constant([]) }
+        return Binding(get: { self[keyPath: key] }, set: { routes, transaction in
+            guard self.page == owner else { return }
+            withTransaction(transaction) { self[keyPath: key] = routes }
+        })
+    }
 
-        guard !pages.contains(page) else { return }
+    func push(_ route: PageRoute, in owner: AppPage) {
+        guard page == owner, let key = historyKey(for: owner) else { return }
+        self[keyPath: key].append(route)
+    }
 
-        let hiddenPage = page
-        page = .learn
-        if AppPage.pagesOpenedFromLearn.contains(hiddenPage) {
-            pageOverLearn = hiddenPage
+    func hasHistory(in page: AppPage) -> Bool {
+        guard let key = historyKey(for: page) else { return false }
+        return !self[keyPath: key].isEmpty
+    }
+
+    private func historyKey(for page: AppPage) -> ReferenceWritableKeyPath<Navigator, [PageRoute]>? {
+        switch page {
+        case .learn: nil
+        case .cards: \.cardsPath
+        case .decks: \.lessonsPath
+        case .reading: \.readingPath
+        case .profile: \.profilePath
         }
     }
 
-    /// Phone tabs and sidebar rows contain different pages; transitions follow the visible one.
-    private var visiblePages = AppPage.shownPages
+    /// This path lives above both representations of the tab. A sidebar change must never
+    /// pop exercise settings or turn an open reading page into a sheet over Learn.
+    var profilePath: [PageRoute] = {
+        #if DEBUG
+        switch UserDefaults.standard.string(forKey: "AkaruiStartPage")?.lowercased() {
+        case "exercises": return [.practice(.home)]
+        #if os(iOS)
+        case "settings": return [.generalSettings]
+        #endif
+        default: break
+        }
+        #endif
+        return []
+    }()
 
     /// Only a confirmed change of selection can start a transition. A tab may be mounted
     /// after selection or reused by the system, so observe a visit, not a view lifetime.
     private(set) var visit = 0
     private(set) var movedForward = true
     @ObservationIgnored private var pendingEntrance: AppPage?
-    @ObservationIgnored private var fittingLayout = false
 
     func takeEntrance(for destination: AppPage) -> Bool {
         guard page == destination, pendingEntrance == destination else { return false }
@@ -192,20 +199,17 @@ final class Navigator {
         page = .learn
     }
 
-    #if os(iOS)
     /// A direct visit from the streak should scroll only once, after statistics have loaded.
     var pendingStudyDays = false
 
     func showStudyDays() {
         pendingStudyDays = true
-        page = .progress
+        profilePath = []
+        page = .profile
     }
-    #endif
 
     func startSession(onlySymbols: [String]? = nil, focus: SessionFocus? = nil) {
         openCharacter = nil
-        // The session covers the whole screen; a page over Learn would stay above it.
-        pageOverLearn = nil
         study = StudyRequest(onlySymbols: onlySymbols, focus: focus)
     }
 
@@ -226,14 +230,15 @@ final class Navigator {
     }
 
     private func remember(movingFrom previousPage: AppPage) {
-        #if os(iOS)
-        if page != .progress { pendingStudyDays = false }
-        #endif
+        if page != .profile { pendingStudyDays = false }
         guard page != previousPage else { return }
+        #if os(macOS)
+        if hasHistory(in: previousPage) || hasHistory(in: page) { sidebarContext += 1 }
+        #endif
         pendingEntrance = nil
-        guard !fittingLayout, study == nil,
-              let origin = visiblePages.firstIndex(of: previousPage),
-              let destination = visiblePages.firstIndex(of: page) else { return }
+        guard study == nil,
+              let origin = AppPage.shownPages.firstIndex(of: previousPage),
+              let destination = AppPage.shownPages.firstIndex(of: page) else { return }
 
         movedForward = destination > origin
         pendingEntrance = page
@@ -244,112 +249,7 @@ final class Navigator {
 extension EnvironmentValues {
     /// Whether the page is the one shown, rather than one kept in the sidebar's other tabs.
     @Entry var isShownPage = true
-    /// Whether the page is shown over Learn (on a narrow screen), and so has a close button.
-    @Entry var isOverLearn = false
     /// Whether a study session covers the pages: then their toolbar controls (the Mac's sidebar
     /// button and page title) are taken away, as they would have nothing to act on.
     @Entry var isCoveredBySession = false
-}
-
-extension View {
-    /// A close button at the top of a page shown over Learn; elsewhere nothing.
-    func closesOverLearn() -> some View {
-        modifier(ClosesOverLearn())
-    }
-}
-
-private struct ClosesOverLearn: ViewModifier {
-    @Environment(\.isOverLearn) private var isOverLearn
-    @Environment(Navigator.self) private var navigator
-
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        content.toolbar {
-            if isOverLearn {
-                ToolbarItem(placement: .topBarLeading) {
-                    CloseButton { navigator.pageOverLearn = nil }
-                }
-            }
-        }
-        #else
-        content
-        #endif
-    }
-}
-
-/// A page's navigation stack, there only while the page is shown. The Mac's sidebar keeps every page
-/// it has shown, but its pages share one column for navigation: with a stack in each, a page pushed
-/// in one was looked for among the destinations of another (it showed a warning sign or nothing),
-/// and stacks of different kinds of routes crashed SwiftUI. The path is the page's own state, kept
-/// above the stack, so what was open comes back when the page is shown again.
-struct PageNavigationStack<Route: Hashable, Root: View>: View {
-    @Environment(\.isShownPage) private var isShown
-    @Binding var path: [Route]
-    @ViewBuilder let root: () -> Root
-
-    init(path: Binding<[Route]>, @ViewBuilder root: @escaping () -> Root) {
-        _path = path
-        self.root = root
-    }
-
-    @State private var visibility = Visibility()
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    #endif
-
-    /// A bottom tab has a private stack. Keep its scroll views and search fields mounted;
-    /// only a shared sidebar column needs the route-detachment workaround below.
-    private var hasPrivateStack: Bool {
-        #if os(iOS)
-        sizeClass == .compact
-        #else
-        false
-        #endif
-    }
-
-    var body: some View {
-        let _ = visibility.isShown = isShown || hasPrivateStack
-
-        Group {
-            if isShown || hasPrivateStack {
-                NavigationStack(path: keptPath, root: root)
-            } else {
-                Color.clear
-            }
-        }
-        .onChange(of: isShown) { _, isShown in
-            guard !hasPrivateStack, isShown, !path.isEmpty else {
-                return
-            }
-
-            // A new stack starts empty and says so: what was open is put back once it has.
-            let kept = path
-            DispatchQueue.main.async {
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                guard visibility.isShown, path.isEmpty || path == kept else { return }
-                withTransaction(transaction) {
-                    path = kept
-                }
-            }
-        }
-    }
-
-    /// The stack empties its path as it is taken away; that is not the learner going back, so the
-    /// path is kept for when the page is shown again.
-    private var keptPath: Binding<[Route]> {
-        let visibility = visibility
-        let path = $path
-        return Binding {
-            path.wrappedValue
-        } set: { newPath, transaction in
-            if visibility.isShown {
-                path.transaction(transaction).wrappedValue = newPath
-            }
-        }
-    }
-
-    private final class Visibility {
-        var isShown = true
-    }
 }

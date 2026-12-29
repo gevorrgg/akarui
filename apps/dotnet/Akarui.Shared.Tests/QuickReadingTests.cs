@@ -15,10 +15,10 @@ public sealed class QuickReadingTests
         using var command = connection.CreateCommand();
         command.CommandText = """
             CREATE TABLE samples (id INTEGER PRIMARY KEY, estimated_level INTEGER, script TEXT);
-            INSERT INTO samples VALUES (1, 6, 'hiragana'), (2, 6, 'hiragana'), (3, 5, 'hiragana'), (4, 6, NULL);
+            INSERT INTO samples VALUES (1, 6, 'hiragana'), (2, 6, 'hiragana'), (3, 5, 'hiragana'), (4, 6, NULL), (5, 6, NULL);
             CREATE VIEW texts AS SELECT id, CAST(id AS TEXT) AS uid, 'Example' AS title, NULL AS subtitle,
                 NULL AS title_english, '' AS author, '' AS origin, estimated_level, NULL AS assigned_level,
-                6.0 AS difficulty, 40 AS characters, 2 AS reading_minutes, 0 AS unique_kanji,
+                6.0 AS difficulty, 40 AS characters, CASE WHEN id = 5 THEN 23 ELSE 2 END AS reading_minutes, 0 AS unique_kanji,
                 'food' AS primary_category, CASE WHEN id <= 2 THEN 'きゃく' WHEN id = 4 THEN 'あいうえお、かきくけこ。' ELSE '' END AS excerpt, script FROM samples;
             CREATE VIEW text_categories AS SELECT id AS text_id, primary_category AS category FROM texts;
             -- Uncompressed DEFLATE block: two kanji, first occurring 17 times and the second 3 times.
@@ -34,23 +34,46 @@ public sealed class QuickReadingTests
     }
 
     [Fact]
-    public async Task OnlyExhaustedFiltersAreRelaxedAndScriptIsNeverDropped()
+    public async Task NoExplicitFilterIsDroppedToFindAnotherText()
     {
         using var scratch = new ScratchDirectory();
         using var library = await MakeLibraryAsync(scratch);
         var settings = new QuickReadingSettings("food", ReadingLevel.Beginner, QuickReadingLength.Short, ReadingScript.Hiragana);
-        Task<QuickReadingChoice?> ChooseAsync(HashSet<int> skipped) =>
+        Task<QuickReadingChoice?> ChooseAsync(HashSet<string> skipped) =>
             QuickReading.ChooseAsync(library, ReaderProfile.Empty, new ReadingHistory.Snapshot([]), settings, skipped);
 
-        var lastMatch = await ChooseAsync([1]);
-        Assert.NotNull(lastMatch);
-        Assert.Equal(2, lastMatch.Text.Id);
-        Assert.Empty(lastMatch.Relaxed);
-        var fallback = await ChooseAsync([1, 2]);
-        Assert.NotNull(fallback);
-        Assert.Equal(3, fallback.Text.Id);
-        Assert.Equal("level", Assert.Single(fallback.Relaxed));
-        Assert.Null(await ChooseAsync([1, 2, 3]));
+        var lastMatch = await ChooseAsync(["1"]);
+        Assert.Equal("2", lastMatch?.Text.Uid);
+        Assert.Null(await ChooseAsync(["1", "2"]));
+        settings = settings with { Length = QuickReadingLength.Long };
+        Assert.Null(await ChooseAsync([]));
+        settings = settings with { Script = ReadingScript.Any };
+        Assert.Equal(23, (await ChooseAsync([]))?.Text.ReadingMinutes);
+        settings = settings with { Category = "other" };
+        Assert.Null(await ChooseAsync([]));
+    }
+
+    [Fact]
+    public async Task RestoringThePanelKeepsTheExactUidAndRejectsResultsForPreviousFilters()
+    {
+        using var scratch = new ScratchDirectory();
+        using var library = await MakeLibraryAsync(scratch);
+        var session = new QuickReadingSession();
+        var filters = new ReadingPreferences { QuickLevel = 6, QuickLength = "short", QuickScript = "hiragana" };
+        session.Restore(filters);
+        Assert.True(await session.FindAsync((settings, skipped) =>
+            QuickReading.ChooseAsync(library, ReaderProfile.Empty, new ReadingHistory.Snapshot([]), settings, skipped)));
+        session.Restore(filters);
+        Assert.Equal("1", session.Choice?.Text.Uid);
+        Assert.False(await session.FindAsync((settings, skipped) =>
+        {
+            Assert.Equal("1", Assert.Single(skipped));
+            session.Restore(filters with { QuickLength = "long" });
+            session.Restore(filters);
+            return QuickReading.ChooseAsync(library, ReaderProfile.Empty, new ReadingHistory.Snapshot([]), settings, skipped);
+        }));
+        Assert.Null(session.Choice);
+        Assert.False(session.HasResult);
     }
 
     [Fact]
@@ -122,7 +145,7 @@ public sealed class QuickReadingTests
         Assert.NotNull(snapshot.ByUid["1"].FinishedAt);
         using var library = await MakeLibraryAsync(scratch);
         var settings = new QuickReadingSettings(Level: ReadingLevel.Beginner, Script: ReadingScript.Hiragana);
-        var choice = await QuickReading.ChooseAsync(library, ReaderProfile.Empty, snapshot, settings, new HashSet<int>());
+        var choice = await QuickReading.ChooseAsync(library, ReaderProfile.Empty, snapshot, settings, new HashSet<string>());
         Assert.NotNull(choice);
         Assert.Equal(2, choice.Text.Id);
     }

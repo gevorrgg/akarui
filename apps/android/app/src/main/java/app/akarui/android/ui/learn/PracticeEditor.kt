@@ -29,6 +29,7 @@ import app.akarui.android.AppState
 import app.akarui.android.protocol.Practice
 import app.akarui.android.protocol.PracticeLibrary
 import app.akarui.android.protocol.arguments
+import app.akarui.android.ui.exercises.exerciseGlyph
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.rememberEditorSheetState
@@ -173,6 +174,7 @@ private fun ReplacementMenu(
             if (!current && (!choice.available || choice.id in pinned)) continue
             DropdownMenuItem(
                 text = { Text(choice.name) },
+                leadingIcon = { Icon(exerciseGlyph(choice.id), null, Modifier.size(19.dp), tint = Akarui.colors.accent) },
                 trailingIcon = { if (current) Icon(Icons.Filled.Check, null) },
                 modifier = Modifier.testTag("Choose ${choice.id}").semantics { this.selected = current },
                 onClick = { if (current) dismiss() else choose(choice.id) },

@@ -1,125 +1,117 @@
 import SwiftUI
+#if os(iOS)
+import Observation
+import UIKit
+#endif
 
-/// The app's pages as tabs: a sidebar on the Mac and iPad, a tab bar at the bottom on iPhone.
-/// On iPhone, Reading and Exercises are not tabs; they open over Learn from its bar.
+/// Both tab presentations share the same selection and navigation stacks. Only the
+/// sidebar substitutes a personal header for the last tab's regular label.
 struct PagesTabView: View {
     @State private var detailWidth: CGFloat?
+    @Environment(AppState.self) private var state
     @Environment(Navigator.self) private var navigator
     @Environment(\.akarui) private var akarui
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    #if os(macOS)
+    @Environment(\.isCoveredBySession) private var studying
     #else
-    @Environment(\.isCoveredBySession) private var isCoveredBySession
+    @State private var sidebar = TabletSidebar()
     #endif
 
-    private var shownPages: [AppPage] {
-        #if os(iOS)
-        sizeClass == .compact ? AppPage.compactPages : AppPage.shownPages
-        #else
-        AppPage.shownPages
-        #endif
+    @State private var browsers: PageBrowsers
+
+    init(state: AppState) {
+        _browsers = State(initialValue: PageBrowsers(state: state))
     }
 
     var body: some View {
-        @Bindable var navigator = navigator
+        navigation
+            .exerciseCatalogue(browsers: browsers, active: navigator.page == .profile)
+            .readingLibrary(browser: browsers.reading, active: navigator.page == .reading)
+            .characterPeekWindow(columnWidth: detailWidth)
+            .onChange(of: state.libraryScript) { previous, current in
+                browsers.cards.changeScript(in: state, from: previous, to: current)
+                navigator.cardsPath = []
+            }
+    }
 
+    @ViewBuilder private var navigation: some View {
+        #if os(macOS)
+        // A hidden macOS Tab cannot be selected, even programmatically. A real split view
+        // lets the Profile header select its own destination without a duplicate list row.
+        NavigationSplitView {
+            // Keep the personal row in the same scroll view: AppKit reserves the
+            // toolbar inset once, above the avatar, never a second time above Learn.
+            List(selection: sidebarSelection) {
+                ProfileSidebarButton(state: state, navigator: navigator, appearance: akarui)
+                    .background(MacSidebarInset())
+                    .tag(AppPage.profile)
+                ForEach(AppPage.studyPages) { page in
+                    PageLabel(page: page).tag(page)
+                }
+            }
+            .listStyle(.sidebar)
+            .toolbar(removing: studying ? .sidebarToggle : nil)
+            // Changing a List selection implicitly pops the detail stack. Bind a
+            // fresh selection context when restoring a workspace with a history.
+            .id(navigator.sidebarContext)
+            .navigationSplitViewColumnWidth(min: MacSidebarWidth.initialWidth, ideal: MacSidebarWidth.initialWidth, max: 440)
+        } detail: {
+            PageNavigation(page: navigator.page, browsers: browsers)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                    if width > 0 { detailWidth = width }
+                }
+        }
+        .background(MacWindowBridge(visit: navigator.visit))
+        #else
+        @Bindable var navigator = navigator
+        let profileHeader = ProfileSidebarButton(state: state, navigator: navigator, appearance: akarui,
+                                                 onSelection: sidebar.closeIfOverlapping)
         TabView(selection: $navigator.page) {
-            ForEach(shownPages) { page in
+            ForEach(AppPage.studyPages) { page in
                 Tab(value: page) {
-                    PageContent(page: page)
-                        .modifier(PageEntrance(page: page))
-                        .titledOnTheMac(page)
-                        .environment(\.isShownPage, navigator.page == page)
-                        .background(akarui.colors.page)
-                        .softWindowTop()
-                        #if os(macOS)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                            if navigator.page == page, width > 0 { detailWidth = width }
-                        }
-                        #endif
+                    content(for: page)
                 } label: {
                     PageLabel(page: page)
                 }
             }
+            Tab(value: AppPage.profile) {
+                content(for: .profile)
+            } label: {
+                PageLabel(page: .profile)
+            }
+            .customizationID("profile")
+            .defaultVisibility(sidebar.showingHeader ? .hidden : .visible, for: .sidebar)
         }
         .minimizesTabBarOnScroll()
         .tabViewStyle(.sidebarAdaptable)
-        .characterPeekWindow(columnWidth: detailWidth)
-        #if os(macOS)
-        .background(MacSidebarWidth(width: 200))
-        .background(MacFullScreenToolbarFix())
-        .background(MacSidebarButtonHider(isHidden: isCoveredBySession))
-        #else
-        .onChange(of: shownPages) { _, pages in navigator.fitPages(pages) }
-        .onAppear { navigator.fitPages(shownPages) }
-        .sheet(item: $navigator.pageOverLearn) { page in
-            PageContent(page: page)
-                .environment(\.isOverLearn, true)
-                .background(akarui.colors.page)
-                .softWindowTop()
-                // A compact Exercises sheet sits above the tab window's preview layer.
-                .characterPeekWindow()
+        .tabViewSidebarHeader {
+            // A tab permanently hidden in the sidebar is *also* removed from iPad's
+            // top bar. Substitute the profile row only while its header is on screen.
+            profileHeader
+                .onAppear { sidebar.showingHeader = true }
+                .onDisappear { sidebar.showingHeader = false }
         }
         #endif
     }
-}
 
-/// What each page shows.
-private struct PageContent: View {
-    @Environment(AppState.self) private var state
-    let page: AppPage
-
-    var body: some View {
-        switch page {
-        case .learn:
-            #if os(macOS)
-            LearnPage(initial: state.engine.libraryPages.preparedHome)
-            #else
-            LearnPageWithMorePages(initial: state.engine.libraryPages.preparedHome)
-            #endif
-        case .cards:
-            CardsPage(initialCards: state.engine.libraryPages.preparedCards(CardQuery().browseRequest(script: state.libraryScript)))
-        case .decks:
-            DeckLibraryPage(initialLibrary: state.engine.libraryPages.preparedLessons(["script": "path", "search": ""]))
-        case .reading:
-            ReadingPage()
-        case .exercises:
-            ExercisesPage()
-        case .progress:
-            #if os(macOS)
-            ProgressPage(initial: state.engine.libraryPages.preparedStatistics(StatisticsChoices().engineRequest))
-            #else
-            NavigationStack {
-                ProgressPage(initial: state.engine.libraryPages.preparedStatistics(StatisticsChoices().engineRequest))
-                    .modifier(TabBodyMotion())
-                    .navigationTitle("Progress")
-                    .toolbarTitleDisplayMode(.inline)
-            }
-            #endif
-        case .settings:
-            SettingsPage()
-        }
+    #if os(macOS)
+    /// All five rows use the same native selection. Ignore transient deselection
+    /// when AppKit moves the sidebar between the window and full screen.
+    private var sidebarSelection: Binding<AppPage?> {
+        Binding(get: { navigator.page }, set: { page in
+            if let page { navigator.page = page }
+        })
     }
+    #else
+    private func content(for page: AppPage) -> some View {
+        PageNavigation(page: page, browsers: browsers)
+            .modifier(PageEntrance(page: page))
+            .background(TabControllerReader(sidebar: sidebar))
+    }
+    #endif
 }
 
 private extension View {
-    /// On the Mac the page's name is centred at the top of the window. Exercises and Reading name
-    /// their own pages, as they open further pages inside themselves.
-    @ViewBuilder
-    func titledOnTheMac(_ page: AppPage) -> some View {
-        #if os(macOS)
-        if page == .exercises || page == .reading {
-            self
-        } else {
-            pageTitle(page.title)
-        }
-        #else
-        self
-        #endif
-    }
-
-    /// On iPhone the tab bar shrinks to the shown tab while the page is scrolled down, and comes
-    /// back when it is scrolled up: the cards and decks get the whole screen.
     @ViewBuilder
     func minimizesTabBarOnScroll() -> some View {
         #if os(iOS)
@@ -135,30 +127,67 @@ private extension View {
 }
 
 #if os(iOS)
-/// Learn in a navigation stack of its own. On a narrow screen its bar holds buttons for the pages
-/// that are not tabs there, Reading and Exercises, which open over it.
-private struct LearnPageWithMorePages: View {
-    @Environment(Navigator.self) private var navigator
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    let initial: HomeState?
+/// The custom sidebar header is a button, not a UITab. Unlike a system row it must
+/// dismiss a transient overlay itself, without collapsing a pinned wide sidebar.
+@MainActor @Observable
+private final class TabletSidebar {
+    @ObservationIgnored weak var controller: UITabBarController? {
+        didSet { updateProfileTab() }
+    }
 
-    var body: some View {
-        NavigationStack {
-            LearnPage(initial: initial)
-                .modifier(TabBodyMotion())
-                .navigationTitle("Learn")
-                .toolbarTitleDisplayMode(.inline)
-                .toolbar {
-                    if sizeClass == .compact {
-                        ToolbarItemGroup(placement: .topBarTrailing) {
-                            ForEach(AppPage.pagesOpenedFromLearn) { page in
-                                Button(page.title, systemImage: page.systemImage ?? "book") {
-                                    navigator.pageOverLearn = page
-                                }
-                            }
-                        }
-                    }
-                }
+    var showingHeader = false {
+        didSet { updateProfileTab() }
+    }
+
+    /// SwiftUI's customization is a default preference rather than a live presentation
+    /// switch. Change visibility on the existing UITab, retaining its controller and stack.
+    private func updateProfileTab() {
+        guard let controller,
+              let profile = controller.tabs.first(where: { $0.identifier == "profile" || $0.title == AppPage.profile.title }),
+              profile.isHidden != showingHeader else { return }
+        profile.isHidden = showingHeader
+    }
+
+    func closeIfOverlapping() {
+        guard let controller, !controller.sidebar.isHidden else { return }
+        let visibleWidth: CGFloat
+        if #available(iOS 26, *) {
+            visibleWidth = controller.contentLayoutGuide.layoutFrame.width
+        } else if let selected = controller.selectedViewController?.view {
+            visibleWidth = selected.safeAreaLayoutGuide.layoutFrame.width
+        } else {
+            return
+        }
+        if visibleWidth >= controller.view.safeAreaLayoutGuide.layoutFrame.width - 1 {
+            controller.sidebar.isHidden = true
+        }
+    }
+}
+
+/// UIKit exposes the enclosing tab controller directly to a child controller; no
+/// view-hierarchy search, gesture recognizer or interception of the system delegate.
+private struct TabControllerReader: UIViewControllerRepresentable {
+    let sidebar: TabletSidebar
+
+    func makeUIViewController(context: Context) -> Reader {
+        let reader = Reader()
+        reader.sidebar = sidebar
+        return reader
+    }
+
+    func updateUIViewController(_ controller: Reader, context: Context) {}
+
+    final class Reader: UIViewController {
+        weak var sidebar: TabletSidebar?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            if let tabBarController { sidebar?.controller = tabBarController }
+        }
+
+        override func viewSafeAreaInsetsDidChange() {
+            super.viewSafeAreaInsetsDidChange()
+            if let tabBarController { sidebar?.controller = tabBarController }
         }
     }
 }

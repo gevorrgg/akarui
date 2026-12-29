@@ -31,7 +31,7 @@ public sealed class FuriganaParagraph
     private readonly double size;
     private readonly bool showsReadings;
     private readonly Dictionary<int, Border> pieceBorders = [];
-    private int chosenPiece = -1;
+    private ReadingRange? highlight;
 
     public FuriganaParagraph(ReadingParagraph paragraph, Theme theme, double size, FuriganaMode mode, ReaderProfile profile)
     {
@@ -60,14 +60,12 @@ public sealed class FuriganaParagraph
     public FrameworkElement Element { get; }
 
     /// <summary>Raised when the learner clicks a word that has something to show.</summary>
-    public event Action<ReadingPiece, FrameworkElement>? PieceChosen;
+    public event Action<ReadingPiece, bool>? PieceChosen;
 
     private double RubySize => Math.Round(size * 0.5);
 
     /// <summary>The room above each line for its readings; without furigana, none.</summary>
     private double RubyRoom => showsReadings ? Math.Ceiling(RubySize * 1.3) : 0;
-
-    private static bool IsChoosable(ReadingPiece piece) => piece.VocabularyId is not null || piece.Kanji.Count > 0;
 
     private static UIElement Detach(StackPanel row)
     {
@@ -77,19 +75,24 @@ public sealed class FuriganaParagraph
         return only;
     }
 
-    public void ShowChosen(ReadingPiece? piece)
+    /// <summary>Highlight every piece touched by the original body range, even over a line break.</summary>
+    public void ShowSelection(ReadingRange? range)
     {
-        if (chosenPiece >= 0 && pieceBorders.TryGetValue(chosenPiece, out var previous))
-        {
-            previous.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        }
+        if (paragraph.Pieces.Count == 0) return;
+        var paragraphRange = paragraph.Pieces[0].Range.Through(paragraph.Pieces[^1].Range);
+        var next = range?.Overlaps(paragraphRange) == true ? range : null;
+        if (highlight == next) return;
 
-        chosenPiece = piece is null ? -1 : paragraph.Pieces.ToList().FindIndex(other => other.Id == piece.Id);
-
-        if (chosenPiece >= 0 && pieceBorders.TryGetValue(chosenPiece, out var chosen))
+        foreach (var (index, border) in pieceBorders)
         {
-            chosen.Background = new SolidColorBrush(theme.AccentSoft);
+            var piece = paragraph.Pieces[index].Range;
+            var selected = next?.Overlaps(piece) == true;
+            if (selected != (highlight?.Overlaps(piece) == true))
+            {
+                border.Background = new SolidColorBrush(selected ? theme.AccentSoft : Microsoft.UI.Colors.Transparent);
+            }
         }
+        highlight = next;
     }
 
     /// <summary>
@@ -151,15 +154,20 @@ public sealed class FuriganaParagraph
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
         };
 
-        if (IsChoosable(piece))
+        pieceBorders[index] = border;
+        if (piece.IsWord)
         {
-            pieceBorders[index] = border;
             var readings = string.Concat(piece.Ruby.Select(ruby => ruby.Reading));
             AutomationProperties.SetName(border, readings.Length > 0 ? $"{piece.Text}, {readings}" : piece.Text);
             border.Tapped += (_, args) =>
             {
                 args.Handled = true;
-                PieceChosen?.Invoke(piece, border);
+                PieceChosen?.Invoke(piece, false);
+            };
+            border.RightTapped += (_, args) =>
+            {
+                args.Handled = true;
+                PieceChosen?.Invoke(piece, true);
             };
         }
 

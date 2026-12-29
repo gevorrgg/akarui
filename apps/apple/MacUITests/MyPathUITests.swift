@@ -257,7 +257,7 @@ final class MyPathUITests: XCTestCase {
         let one = window.buttons.matching(NSPredicate(format: "label BEGINSWITH '一,'")).firstMatch
         preview(one, outside: true)
         back.click()
-        window.typeKey("3", modifierFlags: .command)
+        window.typeKey("4", modifierFlags: .command)
         window.buttons["Kanji"].click()
         preview(one)
         window.buttons["Words"].click()
@@ -266,7 +266,7 @@ final class MyPathUITests: XCTestCase {
         let flag = window.buttons["Mark as difficult"].firstMatch
         if (flag.value as? String) != "On" { flag.click() }
         XCTAssertEqual(flag.value as? String, "On")
-        window.typeKey("4", modifierFlags: .command)
+        app.openPracticeFromProfile()
         let difficult = window.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Difficult cards'")).firstMatch
         XCTAssertTrue(difficult.waitForExistence(timeout: 8))
         difficult.click()

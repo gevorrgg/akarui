@@ -57,7 +57,6 @@ internal fun LearnScreen(
     navigator: Navigator,
     projection: PageProjection<HomeState>,
     openStudyDays: () -> Unit,
-    actions: @Composable RowScope.() -> Unit,
 ) {
     val marks = state.marks.version
     val home = rememberProjection(projection, marks, initial = state.firstDashboard?.takeIf { marks == 0 }) { state.home() }
@@ -66,7 +65,6 @@ internal fun LearnScreen(
         PageHeader(
             title = "Learn",
             leading = { (home as? Loaded.Ready<HomeState>)?.value?.let { StreakButton(it.activity, openStudyDays) } },
-            actions = actions,
         )
         Box(Modifier.weight(1f)) {
             ShowLoaded(home) { shownHome -> Home(state, navigator, shownHome) }
@@ -104,9 +102,13 @@ private fun Home(state: AppState, navigator: Navigator, home: HomeState) {
         val content = Modifier.widthIn(max = if (sideBySide) 900.dp else 554.dp)
             .fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = spacing)
         if (sideBySide) {
-            Row(content, horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Course(state, navigator, home, compact) }
-                Box(Modifier.weight(1f)) { Practice(state, navigator, home, compact) }
+            // Centre each column in the viewport, not in the taller neighbour's scrollable
+            // height. Otherwise an extra course action pushes Today behind the bottom bar.
+            val visibleHeight = (maxHeight - spacing * 2).coerceAtLeast(0.dp)
+            Row(content, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                val column = Modifier.weight(1f).heightIn(min = visibleHeight)
+                Box(column, contentAlignment = Alignment.Center) { Course(state, navigator, home, compact) }
+                Box(column, contentAlignment = Alignment.Center) { Practice(state, navigator, home, compact) }
             }
         } else {
             Column(content, verticalArrangement = Arrangement.spacedBy(spacing)) {
@@ -148,13 +150,19 @@ private fun Course(state: AppState, navigator: Navigator, home: HomeState, compa
         if (home.hasReachedLimit) MutedText(home.limitText, textAlign = TextAlign.Center)
         if (home.canStartSession) {
             val focus = if (home.practiceOnly) SessionFocus(extraPractice = true) else null
+            val firstLesson = !home.hasStarted && !home.practiceOnly
             val action = when {
                 home.practiceOnly -> "Extra Practice"
                 home.hasStarted -> "Continue Learning"
                 else -> "Start Learning"
             }
-            Button(onClick = { navigator.startSession(focus = focus) }) {
-                Text(action, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Button(
+                onClick = { navigator.startSession(focus = focus) },
+                modifier = Modifier.widthIn(max = if (firstLesson) 240.dp else 304.dp)
+                    .fillMaxWidth().heightIn(min = if (firstLesson) 48.dp else 56.dp),
+            ) {
+                Text(action, fontSize = if (firstLesson) 16.sp else 18.sp,
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             }
         }
         home.kanaToConfirm?.let { kana -> KnownAlphabetButton(state, kana) }

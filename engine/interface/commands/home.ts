@@ -5,6 +5,7 @@ import { isWordKnown } from '../../training/learningPlan.ts';
 import type { BreakdownsFile, EverydayWordsFile, IndexFile, KanaFile, Script, PicturesFile } from '../../content/types.ts';
 import { formatDuration } from '../../core/dates.ts';
 import { Learner } from '../../core/Learner.ts';
+import { suggestIdentity } from '../../core/identity.ts';
 import {
   completeCharacterProgress, completeGeneralData, completeWordProgress, createGeneralData, DATA_VERSION, type CharacterProgress,
   type SavedGeneralData, type WordProgress,
@@ -46,6 +47,8 @@ function open(context: EngineContext, request: EngineRequest): unknown {
   context.library.addBasics(kana, index, everydayWords, pictures, breakdowns);
 
   const general = savedGeneral ? completeGeneralData(savedGeneral) : createGeneralData();
+  const needsIdentity = !general.identity;
+  general.identity ??= suggestIdentity(context.now);
   // A missing general row alone is not proof of a new learner. Only check the review
   // history when the other tables are empty, never on an ordinary launch.
   const isEmptyStore = savedGeneral === null && savedCharacters.length === 0 && savedWords.length === 0
@@ -62,7 +65,7 @@ function open(context: EngineContext, request: EngineRequest): unknown {
   const isFirstStart = savedGeneral === null;
   const isFromEarlierVersion = savedGeneral !== null && savedGeneral.version !== DATA_VERSION;
 
-  if (isFirstStart || isFromEarlierVersion) {
+  if (isFirstStart || isFromEarlierVersion || needsIdentity) {
     context.storage.saveGeneralData(general);
   }
 

@@ -55,7 +55,7 @@ public sealed partial class LearnView
             var title = Ui.Text(practice.Name, Theme);
             title.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(title, 1);
-            label.Children.Add(ExerciseIcons.Category(practice.IconCategory));
+            label.Children.Add(ExerciseIcons.Shortcut(Theme, practice.Id));
             label.Children.Add(title);
             var tile = Ui.QuietButton(practice.Name, (_, _) =>
             {

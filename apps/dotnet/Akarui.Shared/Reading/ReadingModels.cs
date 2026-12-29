@@ -50,7 +50,12 @@ public sealed record ReadingTextSummary(
     int ReadingMinutes,
     int UniqueKanji,
     string? PrimaryCategory,
-    string Excerpt);
+    string Excerpt,
+    ReadingLevel? HiraganaLevel = null)
+{
+    /// <summary>The source level and kanji counts stay intact even when a reading is projected.</summary>
+    public bool IsHiraganaMode => HiraganaLevel is not null;
+}
 
 /// <summary>Which writing a text may use: any, hiragana alone, or hiragana and katakana without kanji.</summary>
 public enum ReadingScript
@@ -108,7 +113,9 @@ public sealed record ReadingProvenance(
 public sealed record Ruby(int Offset, int Length, string Reading, bool IsFromSource = false);
 
 /// <summary>A word as it is written in one place, with its own furigana.</summary>
-public sealed record ReadingForm(int? VocabularyId, string Surface, IReadOnlyList<Ruby> Ruby, int? Confidence);
+public sealed record ReadingForm(
+    int? VocabularyId, string Surface, IReadOnlyList<Ruby> Ruby, int? Confidence,
+    string? Pronunciation = null, string? Romaji = null, string? Meaning = null);
 
 public sealed record ReadingVocabulary(
     int Id,
@@ -121,7 +128,15 @@ public sealed record ReadingVocabulary(
     IReadOnlyList<string> Kanji);
 
 /// <summary>One piece of a paragraph as the reader draws it: a word (or punctuation) and its furigana.</summary>
-public sealed record ReadingPiece(int Id, string Text, IReadOnlyList<Ruby> Ruby, int? VocabularyId, IReadOnlyList<string> Kanji);
+public sealed record ReadingPiece(
+    int Id, string Text, IReadOnlyList<Ruby> Ruby, int? VocabularyId, IReadOnlyList<string> Kanji,
+    int Start, string? Pronunciation, string? Romaji, string? Meaning, string? OriginalText = null)
+{
+    /// <summary>The displayed form can be much longer than the original spelling in the pack.</summary>
+    public ReadingRange Range => new(Start, Start + (OriginalText ?? Text).Length);
+    public string Speech => string.IsNullOrWhiteSpace(Pronunciation) ? Text : Pronunciation;
+    public bool IsWord => VocabularyId is not null || Kanji.Count > 0 || Pronunciation is not null || Meaning is not null || Text.Any(char.IsLetterOrDigit);
+}
 
 public sealed record ReadingParagraph(int Id, bool IsHeading, IReadOnlyList<ReadingPiece> Pieces)
 {
@@ -136,7 +151,8 @@ public sealed record ReadingDocument(
     ReadingProvenance Provenance,
     IReadOnlyList<string> Keywords,
     IReadOnlyList<string> Categories,
-    string? Translation);
+    string? Translation,
+    ReadingPassages Passages);
 
 /// <summary>What the learner knows, from the engine (reading.profile).</summary>
 public sealed class ReaderProfile(IReadOnlyDictionary<string, double> strengths, double strongStrength, IReadOnlyList<string>? knownWords = null)

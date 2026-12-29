@@ -53,10 +53,8 @@ public sealed partial class MainWindow : INavigator
         "learn" => Ui.Icons.Learn,
         "decks" => Ui.Icons.Decks,
         "cards" => Ui.Icons.Cards,
-        "exercises" => Ui.Icons.Exercises,
+        "profile" => "avatar-default-symbolic",
         "reading" => Ui.Icons.Reading,
-        "progress" => Ui.Icons.Progress,
-        "settings" => Ui.Icons.Settings,
         _ => throw new ArgumentOutOfRangeException(nameof(page)),
     };
 
@@ -113,6 +111,9 @@ public sealed partial class MainWindow : INavigator
             AddPageHost(page.Name);
         }
 
+        // Child routes have ordinary slide destinations, but no independent sidebar row.
+        AddPageHost("exercises");
+        AddPageHost("settings");
         sidebar.PageChosen += OnPageChosen;
 
         pageSlides.SetTransitionDuration(Motion.SlideMilliseconds);
@@ -202,6 +203,8 @@ public sealed partial class MainWindow : INavigator
             var styleManager = Adw.StyleManager.GetDefault();
             var deviceIsDark = styleManager.GetDark();
             app = await AppState.StartAsync(deviceIsDark);
+            sidebar.ShowIdentity(app.Identity.Current, app.Avatar);
+            app.Identity.Changed += identity => sidebar.ShowIdentity(identity, app.Avatar);
             app.AppearanceChanged += ApplyTheme;
             app.ProgressReplaced += () => ShowPage(currentPage);
             styleManager.OnNotify += (_, args) => OnStyleManagerChanged(args.Pspec.GetName());
@@ -293,7 +296,7 @@ public sealed partial class MainWindow : INavigator
                 return false;
             }
 
-            // Ctrl+1 to Ctrl+7 open the pages in the sidebar's order, as Command+1 to 7 on the Mac.
+            // Ctrl+1 to Ctrl+5 open the pages in the sidebar's order.
             var isControl = (args.State & Gdk.ModifierType.ControlMask) != 0;
             var pageNumber = (int)args.Keyval - (int)Gdk.Constants.KEY_1;
             var isPageKey = isControl && pageNumber >= 0 && pageNumber < PageList.Count;

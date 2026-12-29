@@ -26,7 +26,7 @@ struct CollectionRows: View {
     let filter: String
     var search = ""
     let title: String
-    @Binding var selected: CardCollection.Entry?
+    let open: (CardCollection.Entry) -> Void
     @State private var rows: [CardCollection.Entry] = []
     @State private var page: CardCollection?
     @State private var loaded: Query?
@@ -71,7 +71,7 @@ struct CollectionRows: View {
                         .disabled(loaded != query)
                     }
                     ForEach(rows) { entry in
-                        CollectionRow(entry: entry) { selected = entry }
+                        CollectionRow(entry: entry) { open(entry) }
                     }
                     if rows.count < page.total {
                         Button("Load More · \(rows.count) of \(page.total)") {

@@ -9,9 +9,9 @@ public sealed class WordLibraryTests
     [Fact]
     public void SidebarAndShortcutsUseTheSameRouteKeysWithoutAddingAWordTab()
     {
-        Assert.Equal(new[] { "learn", "decks", "cards", "exercises", "reading", "progress", "settings" },
+        Assert.Equal(new[] { "learn", "decks", "reading", "cards", "profile" },
             DesktopPages.Ordered.Select(page => page.Name));
-        Assert.Equal(new[] { "Learn", "Lessons", "Cards", "Exercises", "Reading", "Progress", "Settings" },
+        Assert.Equal(new[] { "Learn", "Lessons", "Reading", "Cards", "Profile" },
             DesktopPages.Ordered.Select(page => page.Title));
     }
 

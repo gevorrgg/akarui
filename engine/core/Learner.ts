@@ -1,5 +1,6 @@
 /** One learner's progress and preferences. Changes are kept in memory and handed to storage as they happen. */
 import type { ExamEntry, ExamPreferences } from './exams.ts';
+import type { LearnerIdentity } from './identity.ts';
 import { afterPractice } from './flagRecovery.ts';
 import type { WordLesson } from './wordCourse.ts';
 import { clamp, sum } from './numbers.ts';
@@ -122,6 +123,16 @@ export class Learner {
   }
 
   // Preferences
+
+  get identity(): LearnerIdentity | undefined { return this.general.identity; }
+
+  /** Save only personal presentation. Neither statistics nor the course depend on this edit. */
+  saveIdentity(identity: LearnerIdentity): () => void {
+    const previous = this.general;
+    this.general = { ...previous, identity };
+    this.storage.saveGeneralData(this.general);
+    return () => { this.general = previous; };
+  }
 
   get settings(): Settings {
     return this.general.settings;
@@ -745,7 +756,7 @@ export class Learner {
       characters: [],
       words: [],
       general: { ...createGeneralData(), settings, profiles, activeProfileId, profileChangedAt, listChanges,
-        practicePins: this.practicePins, examPreferences: this.general.examPreferences },
+        practicePins: this.practicePins, examPreferences: this.general.examPreferences, identity: this.identity },
       reviews: [],
     };
   }

@@ -16,6 +16,7 @@ public sealed class AppState : IDisposable
     private AppState(EngineConnection engine, ProgressDatabase database, string preferencesPath, DevicePreferences preferences)
     {
         Engine = engine;
+        Identity = new LearnerIdentityStore(engine);
         Database = database;
         this.preferencesPath = preferencesPath;
         Preferences = preferences;
@@ -41,8 +42,10 @@ public sealed class AppState : IDisposable
     /// <summary>Keep a separate tab and scroll position when the Lessons view is recreated.</summary>
     public LessonNavigation Lessons { get; } = new();
 
-    /// <summary>Learn's gear opens the same settings as the Exercises page, with Back to Exercises.</summary>
-    public bool OpensExerciseSettings { get; set; }
+    public LearnerIdentityStore Identity { get; }
+    public AvatarImage Avatar { get; } = new();
+    public double ProfileScrollOffset { get; set; }
+    public bool ShowStudyDays { get; set; }
     public Theme Theme { get; private set; } = null!;
 
     /// <summary>Raised after a change of colours, fonts or sizes, so that views can redraw.</summary>
@@ -116,6 +119,7 @@ public sealed class AppState : IDisposable
 
         preferences.Save(preferencesPath);
         await state.ReloadSettingsAsync();
+        await state.Identity.ReloadAsync();
 
         return state;
     }
@@ -235,6 +239,7 @@ public sealed class AppState : IDisposable
 
         var result = await FolderSync.SyncAsync(Engine, Preferences.SyncFolder, Preferences.DeviceId, async () =>
         {
+            await Identity.ReloadAsync();
             await ReloadSettingsAsync();
             AnnounceReplacedProgress();
         });

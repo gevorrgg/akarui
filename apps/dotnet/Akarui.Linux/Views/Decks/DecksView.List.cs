@@ -53,7 +53,7 @@ public sealed partial class DecksView
             var widget = entry.Deck is { } deck
                 ? LessonRow(deck, page.Results is not null, index == 0 || rows[index - 1].Deck is null,
                     index == rows.Count - 1 || rows[index + 1].Deck is null)
-                : Heading(page, entry, ToggleSection);
+                : Heading(page, entry, CanChangeSection, ApplySection);
             bound[listItem] = (entry, widget);
             listItem.SetChild(widget);
         };
@@ -83,13 +83,15 @@ public sealed partial class DecksView
         PositionBeforeDisplay(scroller, list, viewport);
         Motion.CrossfadeTo(scriptHost, clamp, AnimateChanges);
 
-        void ToggleSection(LessonListRow heading)
+        bool CanChangeSection() => !browser.IsLoading && scroller == visibleList && SearchText.Length == 0;
+
+        void ApplySection(LessonListRow heading)
         {
-            if (browser.IsLoading || scroller != visibleList || SearchText.Length > 0) return;
-            var (first, count) = heading.Toggle(rows);
+            if (scroller != visibleList) return;
+            var (first, count) = heading.ApplyDisclosure(rows);
+            if (count == 0) return;
             var additions = heading.IsExpanded ? rows.Skip(first).Take(count).Select(row => row.Id).ToArray() : [];
             model.Splice((uint)first, heading.IsExpanded ? 0 : (uint)count, additions);
-            App.SavePreferences(App.Lessons.SaveExpansion(page, heading, App.Preferences));
         }
     }
 
@@ -141,14 +143,9 @@ public sealed partial class DecksView
         return box;
     }
 
-    private Gtk.Widget Heading(DeckLibrary page, LessonListRow entry, Action<LessonListRow> toggle)
+    private Gtk.Widget Heading(DeckLibrary page, LessonListRow entry, Func<bool> canChange, Action<LessonListRow> apply)
     {
-        if (entry.IsTopic)
-        {
-            var caption = Ui.Text(entry.Title, "lesson-topic");
-            caption.SetMarginStart(12);
-            return Ui.WithMargins(caption, 18, 6);
-        }
+        if (entry.IsTopic) return TopicLabel(entry.Title);
 
         if (page.Results is { Count: 0 })
         {
@@ -171,15 +168,19 @@ public sealed partial class DecksView
         button.AddCssClass("flat");
         button.AddCssClass("lesson-section");
         button.SetChild(Ui.Row(10, disclosure, title, progress));
+        var (body, animate) = DisclosureBody(button, page, entry, apply);
         button.OnClicked += (_, _) =>
         {
             if (AnimateChanges) disclosure.AddCssClass("animated");
             else disclosure.RemoveCssClass("animated");
-            toggle(entry);
+            if (!canChange()) return;
+            entry.ChangeDisclosure();
+            App.SavePreferences(App.Lessons.SaveExpansion(page, entry, App.Preferences));
+            animate();
             UpdateDisclosure();
         };
         UpdateDisclosure();
-        return Ui.WithMargins(button, 20, 8);
+        return body;
 
         void UpdateDisclosure()
         {

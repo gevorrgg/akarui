@@ -15,6 +15,7 @@ public sealed class ReadingState(string historyPath) : IDisposable
     private readonly SemaphoreSlim opening = new(1, 1);
     private ReadingHistory? history;
 
+    public QuickReadingSession Suggestions { get; } = new();
     public ReadingLibrary? Library { get; private set; }
     public ReaderProfile Profile { get; private set; } = ReaderProfile.Empty;
     public ReadingHistory.Snapshot HistorySnapshot { get; private set; } = new([]);

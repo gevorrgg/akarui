@@ -115,6 +115,9 @@ struct DeckRow: View {
     /// "12/20": learned of all.
     private var learnedFraction: some View {
         Text("\(deck.learnedCount)/\(deck.count)")
+            #if os(iOS)
+            .font(.footnote)
+            #endif
             .monospacedDigit()
             .fixedSize()
             .foregroundStyle(.secondary)

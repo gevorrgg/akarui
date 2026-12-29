@@ -1,5 +1,7 @@
 package app.akarui.android.reading
 
+import org.json.JSONObject
+
 /**
  * AKARUI's reading levels, the same numbers as kanji levels with 6 for kana only. These are AKARUI's
  * estimates (or the level a text was written for), never an official JLPT classification.
@@ -23,6 +25,7 @@ enum class ReadingLevel(val raw: Int, val label: String) {
 }
 
 /** One text in a list: everything shown without opening it. */
+@kotlinx.serialization.Serializable
 data class ReadingTextSummary(
     val id: Int,
     val uid: String,
@@ -39,6 +42,8 @@ data class ReadingTextSummary(
     val uniqueKanji: Int,
     val primaryCategory: String?,
     val excerpt: String,
+    /** Level of the optional reading aid. The original level and profile never change. */
+    val hiraganaLevel: ReadingLevel? = null,
 )
 
 /** Which writing a text may use: any, hiragana alone, or hiragana and katakana without kanji. */
@@ -80,7 +85,9 @@ data class ReadingProvenance(
 data class Ruby(val offset: Int, val length: Int, val reading: String, val isFromSource: Boolean = false)
 
 /** A word as it is written in one place, with its own furigana. */
-data class ReadingForm(val vocabularyId: Int?, val surface: String, val ruby: List<Ruby>, val confidence: Int?)
+data class ReadingForm(val vocabularyId: Int?, val surface: String, val ruby: List<Ruby>, val confidence: Int?,
+    val pronunciation: String? = null, val romaji: String? = null, val meaning: String? = null,
+)
 
 data class ReadingVocabulary(
     val id: Int,
@@ -100,7 +107,13 @@ data class ReadingPiece(
     val ruby: List<Ruby>,
     val vocabularyId: Int?,
     val kanji: List<String>,
-)
+    val start: Int = 0,
+    val form: ReadingForm? = null,
+    /** Selection, practice and marks remain in the coordinates and spelling of the source. */
+    val originalText: String = text,
+) {
+    val end: Int get() = start + originalText.length
+}
 
 data class ReadingParagraph(val id: Int, val isHeading: Boolean, val pieces: List<ReadingPiece>) {
     val isBlank: Boolean get() = pieces.isEmpty()
@@ -115,7 +128,35 @@ data class ReadingDocument(
     val keywords: List<String>,
     val categories: List<String>,
     val translation: String?,
-)
+    val passages: ReadingPassages = ReadingPassages(),
+    val originalSummary: ReadingTextSummary = summary,
+) {
+    /** Apply the shared builder's words, never substitute kanji locally. Original spans
+     * remain intact even when a two-character word expands to five kana. */
+    fun inHiragana(title: String, excerpt: String, minutes: Int, projection: String): ReadingDocument {
+        val spellings = JSONObject(projection)
+        val replacements = mutableListOf<ReadingPiece>()
+        val displayed = paragraphs.map { paragraph ->
+            paragraph.copy(pieces = paragraph.pieces.map { piece ->
+                val replacement = spellings.optJSONObject(piece.start.toString())
+                if (replacement == null) {
+                    piece.copy(ruby = emptyList())
+                } else {
+                    val spelling = replacement.getString("text")
+                    val original = piece.form ?: ReadingForm(piece.vocabularyId, piece.text, emptyList(), null)
+                    val form = original.copy(pronunciation = spelling, romaji = replacement.getString("romaji"))
+                    piece.copy(text = spelling, form = form, ruby = emptyList()).also { replacements.add(it) }
+                }
+            })
+        }
+        check(replacements.size == spellings.length()) { "The hiragana edition does not match this text." }
+        return copy(
+            summary = summary.copy(title = title, subtitle = null, excerpt = excerpt, readingMinutes = minutes),
+            paragraphs = displayed,
+            passages = passages.displaying(replacements),
+        )
+    }
+}
 
 /** What the learner knows, from the engine (`reading.profile`). */
 data class ReaderProfile(val strengths: Map<String, Double>, val strongStrength: Double, val knownWords: Set<String> = emptySet()) {

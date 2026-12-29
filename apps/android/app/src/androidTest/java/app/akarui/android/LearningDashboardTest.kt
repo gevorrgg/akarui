@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.akarui.android.protocol.*
@@ -122,7 +124,8 @@ class LearningDashboardTest {
             state.engine.send("profile.activate", arguments("id" to initial.id))
             SessionType(saved.profile)
         }
-        if (exists(hasContentDescription("Exercises"))) tap(hasContentDescription("Exercises")) else tap("Exercises")
+        tap("Profile")
+        tap("Exercises")
         tap(hasContentDescription("Exercise Settings"))
         tap(hasContentDescription("Start Learning uses, " + initial.name))
         tap(custom.name)
@@ -235,6 +238,9 @@ class LearningDashboardTest {
 
     @Test
     fun guidedThenBlankWritingKeepsHelpOutOfTheBlankAttempt() {
+        val start = compose.onNodeWithText("Start Learning").getBoundsInRoot()
+        assertTrue(start.width.value <= 241f)
+        assertTrue(start.height.value >= 47.5f)
         tap("Start Learning")
         waitFor(hasText("New hiragana"))
         waitFor(hasText("0 / ", substring = true))
@@ -269,6 +275,10 @@ class LearningDashboardTest {
         tap(hasContentDescription("End the session"))
         // Introduction checks do not count as graded answers and need no completion summary.
         waitFor(hasText("Continue Learning"))
+        val resume = compose.onNodeWithText("Continue Learning").getBoundsInRoot()
+        assertTrue(resume.width > start.width)
+        assertTrue(resume.height.value >= 55.5f)
+        assertEquals((start.left + start.right).value, (resume.left + resume.right).value, 2f)
         screenshot("returning")
     }
 
@@ -295,8 +305,11 @@ class LearningDashboardTest {
         waitFor(filteredTile)
         // Android consumes Back for a closing IME before the Activity gets a chance to navigate.
         compose.waitUntil(10_000) { !keyboardVisible && !exists(hasSetTextAction()) }
-        tap("Settings")
+        tap("Profile")
+        tap(hasContentDescription("Settings"))
         waitFor(hasText("Theme"))
+        back()
+        waitFor(hasTestTag("Profile header"))
         back()
         waitFor(hasTestTag("Cards header"))
         compose.onNode(hasText("Cards") and hasClickAction()).assertIsSelected()
@@ -412,11 +425,12 @@ class LearningDashboardTest {
         waitFor(hasText("Last exam: 0%"))
         screenshot("cards-last-exam")
         assertFalse(runBlocking { state.home() }.hasStarted)
-        tap("Progress")
-        waitFor(hasText("Exam history"))
-        screenshot("progress")
-        compose.onNodeWithText("Exam history").performScrollTo()
-        screenshot("exam-history")
+        tap("Profile")
+        waitFor(hasText("Study Days"))
+        assertFalse(exists(hasText("Exam history")))
+        screenshot("profile-after-exam")
+        tap("Cards")
+        waitFor(hasText("Last exam: 0%"))
     }
 
     private fun waitForEditorToClose() = compose.waitUntil(15_000) {

@@ -38,18 +38,14 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
         stack = new PageStack(Theme);
         FillHome();
         var settingsButton = Ui.IconButton(Glyphs.Options, "Exercise Settings", (_, _) => stack.Push(CreateSettingsPage()), 36);
-        stack.SetRoot(stack.CreatePage("Exercises", CreateScrollingPage(homeColumn, PageWidth), [settingsButton], showsBack: false));
+        var back = Ui.IconButton(Glyphs.Back, "Back to Profile", (_, _) => Navigator.ShowPageNamed("profile"), 36);
+        var header = PageHeader.Create("Exercises", Theme, [settingsButton], leading: back);
+        stack.SetRoot(PageStack.WithHeader(header, CreateScrollingPage(homeColumn, PageWidth)));
         stack.Popped += RefreshHomeWhenBackOnIt;
         Content = stack.Host;
-
-        if (App.OpensExerciseSettings)
-        {
-            App.OpensExerciseSettings = false;
-            stack.Push(CreateSettingsPage());
-        }
     }
 
-    public override void HandleKey(KeyRoutedEventArgs args) => stack.HandleKey(args);
+    public override void HandleKey(KeyRoutedEventArgs args) => stack?.HandleKey(args);
 
     private async Task ReloadStateAsync()
     {
@@ -132,7 +128,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
             var badge = profile.Id == profiles.ActiveProfileId ? "Start Learning" : null;
             var focus = new SessionFocus(ProfileId: profile.Id);
 
-            return (UIElement)ExerciseRows.LaunchRow(Theme, ExerciseIcons.SessionType(profile.Id), profile.Name, profile.Description, badge, () => Navigator.StartSession(focus: focus));
+            return (UIElement)ExerciseRows.LaunchRow(Theme, ExerciseIcons.SessionType(Theme, profile.Id), profile.Name, profile.Description, badge, () => Navigator.StartSession(focus: focus));
         });
 
         return ExerciseRows.Section(Theme, "Sessions", rows, $"Start Learning uses {ActiveSessionTypeName}. Change it in Exercise Settings.");
@@ -177,15 +173,15 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     {
         var count = ListRow.Detail(exerciseCount.ToString(CultureInfo.CurrentCulture), Theme);
 
-        return ListRow.Create(Theme, category.Label, category.Description, ExerciseIcons.Category(category.Value), [count], () => stack.Push(CreateCategoryPage(category)));
+        return ListRow.Create(Theme, category.Label, category.Description, ExerciseIcons.Category(Theme, category.Value), [count], () => stack.Push(CreateCategoryPage(category)), wrapText: true);
     }
 
     /// <summary>One kind of exercise: a row that starts a session of all of them, then the exercises of the learning plan and the extra ones.</summary>
     private FrameworkElement CreateCategoryPage(NamedChoice category)
     {
         var focus = new SessionFocus(Category: category.Value);
-        var practiceRow = ExerciseRows.LaunchRow(Theme, ExerciseIcons.Category(category.Value), $"Practice {category.Label}", category.Description, null, () => Navigator.StartSession(focus: focus));
-        var column = Ui.Column(24, ListGroup.Box([practiceRow], Theme));
+        var practiceRow = ExerciseRows.LaunchRow(Theme, ExerciseIcons.Category(Theme, category.Value), $"Practice {category.Label}", category.Description, null, () => Navigator.StartSession(focus: focus));
+        var column = Ui.Column(24, ExerciseRows.FlatRows([practiceRow], Theme));
         var exercisesOfKind = ExercisesLikedFirst(category.Value);
 
         AddExerciseGroup(column, "Main exercises", exercisesOfKind.Where(exercise => exercise.IsCore),
@@ -216,7 +212,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     private Grid ExerciseLaunchRow(ExerciseInfo exercise)
     {
         var focus = new SessionFocus(ExerciseId: exercise.Id);
-        var startButton = ListRow.Create(Theme, exercise.Name, ExerciseRows.LaunchDetail(exercise), null, [], () => Navigator.StartSession(focus: focus), showsChevron: false);
+        var startButton = ListRow.Create(Theme, exercise.Name, ExerciseRows.LaunchDetail(exercise), ExerciseIcons.Category(Theme, exercise.Id), [], () => Navigator.StartSession(focus: focus), showsChevron: false, wrapText: true);
         startButton.IsEnabled = exercise.CanBeHeard;
         AutomationProperties.SetName(startButton, $"Start {exercise.Name}");
 

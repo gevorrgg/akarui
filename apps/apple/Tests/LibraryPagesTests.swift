@@ -1,3 +1,5 @@
+import QuartzCore
+import SwiftUI
 import XCTest
 @testable import Akarui_macOS
 
@@ -109,9 +111,31 @@ extension LibraryPagesTests {
     }
 
     @MainActor
+    func testMacSidebarDissolveCanBeInterruptedAndCancelled() throws {
+        let column = CALayer()
+        MacPageTransition.updateTransition(on: column, enabled: true)
+        let first = try XCTUnwrap(column.animation(forKey: "transition") as? CATransition)
+        XCTAssertTrue(MacPageTransition.owns(first))
+        XCTAssertEqual(first.type, .fade)
+        XCTAssertEqual(first.duration, 0.20)
+
+        MacPageTransition.updateTransition(on: column, enabled: true)
+        XCTAssertEqual(column.animationKeys(), ["transition"])
+        let replacement = try XCTUnwrap(column.animation(forKey: "transition"))
+        XCTAssertTrue(MacPageTransition.owns(replacement))
+        XCTAssertLessThan(replacement.duration, first.duration)
+        MacPageTransition.updateTransition(on: column, enabled: false)
+        XCTAssertNil(column.animation(forKey: "transition"))
+
+        column.add(CATransition(), forKey: "transition")
+        XCTAssertFalse(MacPageTransition.owns(column.animation(forKey: "transition")))
+        MacPageTransition.updateTransition(on: column, enabled: false)
+        XCTAssertNotNil(column.animation(forKey: "transition"))
+    }
+
+    @MainActor
     func testOnlyAConfirmedSelectionCanAnimateOnce() {
         let navigation = Navigator()
-        navigation.fitPages(AppPage.compactPages)
         XCTAssertFalse(navigation.takeEntrance(for: .learn))
         navigation.page = .decks
         XCTAssertTrue(navigation.movedForward)
@@ -122,17 +146,92 @@ extension LibraryPagesTests {
         let visit = navigation.visit
         navigation.page = .cards
         XCTAssertFalse(navigation.takeEntrance(for: .cards))
-        navigation.fitPages(AppPage.shownPages)
         XCTAssertEqual(navigation.visit, visit)
         navigation.page = .learn
         XCTAssertFalse(navigation.movedForward)
         XCTAssertTrue(navigation.takeEntrance(for: .learn))
         navigation.page = .reading
-        navigation.fitPages(AppPage.compactPages)
-        XCTAssertEqual(navigation.pageOverLearn, .reading)
-        XCTAssertFalse(navigation.takeEntrance(for: .learn))
-        navigation.fitPages(AppPage.shownPages)
         XCTAssertEqual(navigation.page, .reading)
+        XCTAssertFalse(navigation.takeEntrance(for: .learn))
+        XCTAssertTrue(navigation.takeEntrance(for: .reading))
         XCTAssertFalse(navigation.takeEntrance(for: .reading))
+    }
+}
+
+/// A section switch is not a Back action. Simulate callbacks from a departing
+/// stack separately from an intentional pop in the current one.
+@MainActor
+final class SectionNavigationTests: XCTestCase {
+    func testDepartingStackCannotClearHistoryOrPushIntoTheNextSection() {
+        let navigator = Navigator()
+        navigator.page = .profile
+        let exercises = navigator.history(for: .profile)
+        exercises.wrappedValue = [.practice(.home), .practice(.settings)]
+
+        navigator.page = .cards
+        navigator.push(.word("word:学校"), in: .cards)
+        let cards = navigator.history(for: .cards)
+        exercises.wrappedValue = []
+        navigator.push(.practice(.home), in: .profile)
+        XCTAssertEqual(navigator.profilePath, [.practice(.home), .practice(.settings)])
+        XCTAssertEqual(cards.wrappedValue, [.word("word:学校")])
+
+        navigator.page = .profile
+        cards.wrappedValue = []
+        XCTAssertEqual(navigator.history(for: .profile).wrappedValue, [.practice(.home), .practice(.settings)])
+        let visit = navigator.visit
+        navigator.history(for: .profile).wrappedValue = [.practice(.home)]
+        XCTAssertEqual(navigator.profilePath, [.practice(.home)])
+        XCTAssertEqual(navigator.cardsPath, [.word("word:学校")])
+        XCTAssertEqual(navigator.visit, visit, "Back within a section is not a new page entrance.")
+    }
+
+    func testOnlySwitchingWithAnOpenDestinationRebindsTheSidebarSelection() {
+        let navigator = Navigator()
+        navigator.page = .decks
+        navigator.page = .cards
+        XCTAssertEqual(navigator.sidebarContext, 0)
+        navigator.push(.character("山"), in: .cards)
+        navigator.page = .cards
+        XCTAssertEqual(navigator.sidebarContext, 0)
+        navigator.page = .profile
+        XCTAssertEqual(navigator.sidebarContext, 1)
+        navigator.page = .cards
+        XCTAssertEqual(navigator.sidebarContext, 2)
+        navigator.page = .cards
+        XCTAssertEqual(navigator.sidebarContext, 2)
+    }
+
+    func testReadingModeAndLessonSurviveSwitchesWithoutLeakingBetweenWindows() {
+        let first = Navigator()
+        let second = Navigator()
+        let reader = PageRoute.text("akarui:hiragana-011", hiraganaOnly: true)
+        first.page = .reading
+        first.push(reader, in: .reading)
+        first.push(.character("日"), in: .reading)
+        first.page = .decks
+        first.push(.deck("topic-words-drinks"), in: .decks)
+        first.openSearchFields.insert(.decks)
+        second.page = .reading
+        second.push(.text("akarui:hiragana-011", hiraganaOnly: false), in: .reading)
+
+        first.page = .reading
+        XCTAssertEqual(first.history(for: .reading).wrappedValue, [reader, .character("日")])
+        XCTAssertEqual(second.readingPath, [.text("akarui:hiragana-011", hiraganaOnly: false)])
+        XCTAssertEqual(first.lessonsPath, [.deck("topic-words-drinks")])
+        XCTAssertTrue(second.lessonsPath.isEmpty)
+        XCTAssertTrue(second.openSearchFields.isEmpty)
+    }
+
+    func testResettingOneCardViewportDoesNotScrollTheOtherGridOrAnotherWindow() {
+        let library = CardsBrowser()
+        let anotherWindow = CardsBrowser()
+        library.wordPosition.position.scrollTo(x: 0, y: 320)
+        library.characterPosition.position.scrollTo(x: 0, y: 96)
+        library.characterPosition.reset()
+
+        XCTAssertEqual(library.characterPosition.position.edge, .top)
+        XCTAssertEqual(library.wordPosition.position.point, CGPoint(x: 0, y: 320))
+        XCTAssertEqual(anotherWindow.wordPosition.position.edge, .top)
     }
 }

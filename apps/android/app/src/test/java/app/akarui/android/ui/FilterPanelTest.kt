@@ -8,27 +8,62 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FilterPanelTest {
-    @Test fun aSmallDragMayAccumulateButHorizontalSwipesAndProgrammaticMovesCannotHideFilters() {
-        val panel = FilterPanelState(12f)
-        fun drag(horizontal: Float, vertical: Float, remaining: Float = 0f) {
-            val consumed = panel.onPostScroll(Offset(horizontal, vertical), Offset(0f, remaining), NestedScrollSource.UserInput)
-            assertEquals(Offset.Zero, consumed)
-        }
+    private fun FilterPanelState.drag(vertical: Float, horizontal: Float = 0f, remaining: Float = 0f) {
+        val consumed = onPostScroll(Offset(horizontal, vertical), Offset(0f, remaining), NestedScrollSource.UserInput)
+        assertEquals(Offset.Zero, consumed)
+    }
 
-        drag(-300f, 0f)
-        drag(0f, 0f, -50f)
+    @Test fun aSmallDragMayAccumulateButHorizontalSwipesAndProgrammaticMovesCannotHideFilters() {
+        val panel = FilterPanelState(12f, landscape = true)
+        panel.drag(0f, horizontal = -300f)
+        panel.drag(0f, remaining = -50f)
         panel.onPostScroll(Offset(0f, -400f), Offset.Zero, NestedScrollSource.SideEffect)
         assertTrue(panel.visible)
-        drag(0f, -5f)
+        panel.drag(-5f)
         assertTrue(panel.visible)
-        drag(0f, -7f)
+        panel.drag(-7f)
         assertFalse(panel.visible)
-        drag(0f, 1f)
+        panel.reachedTop()
         assertTrue(panel.visible)
-        drag(0f, -15f)
+    }
+
+    @Test fun portraitAndInlineReadingControlsNeverCollapse() {
+        val portrait = FilterPanelState(12f, landscape = false)
+        portrait.drag(-1000f)
+        portrait.drag(200f)
+        assertTrue(portrait.visible)
+        assertNull(portrait.pendingReveal)
+
+        var pinned = false
+        val reading = FilterPanelState(12f, landscape = true) { pinned }
+        reading.drag(-500f)
+        assertTrue(reading.visible)
+        pinned = true
+        reading.drag(-12f)
+        assertFalse(reading.visible)
+    }
+
+    @Test fun reversingSchedulesOnceAndDownwardTravelInvalidatesEvenASameFrameReversal() {
+        val panel = FilterPanelState(12f, landscape = true)
+        panel.drag(-30f)
+        panel.drag(5f)
+        assertNull(panel.pendingReveal)
+        panel.drag(7f)
+        val first = checkNotNull(panel.pendingReveal)
+        panel.drag(80f)
+        panel.drag(0f, remaining = 30f)
+        panel.reachedTop()
+        assertEquals(first, panel.pendingReveal)
         assertFalse(panel.visible)
-        drag(0f, 0f, 5f)
+        panel.drag(-1f)
+        assertNull(panel.pendingReveal)
+        panel.drag(12f)
+        val second = checkNotNull(panel.pendingReveal)
+        panel.reveal(first)
+        assertFalse(panel.visible)
+        panel.reveal(second)
         assertTrue(panel.visible)
+        assertNull(panel.pendingReveal)
     }
 
     @Test fun narrowFiltersRevealTheLastChoiceWithoutRecenteringVisibleOnes() {

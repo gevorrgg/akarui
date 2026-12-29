@@ -1,5 +1,50 @@
 import SwiftUI
 
+/// The window owns the browser, not the visible grid. Switching sections keeps
+/// the current response, the query it answers and both independent scroll positions.
+@MainActor @Observable
+final class CardsBrowser {
+    var query = CardQuery()
+    var typedSearch = ""
+    var cards: BrowseState?
+    var loadedKey: String?
+    var searchOptions: ExamOptions?
+    var slidesForward = true
+    /// The level and filter choices, kept from the last cards shown, so that the controls stay as
+    /// they are while other cards load: only the chosen one moves.
+    var kanjiLevelChoices: [Choice] = []
+    var filterChoices: [Choice] = []
+    let wordPosition = PageViewport()
+    let characterPosition = PageViewport()
+    #if os(iOS)
+    var inspectedCharacter: String?
+    #endif
+
+    func resetPaging() {
+        query.offset = 0
+        wordPosition.reset()
+        characterPosition.reset()
+    }
+
+    /// Import and sync can switch the script while a different page is visible.
+    func changeScript(in state: AppState, from previous: String, to current: String) {
+        slidesForward = PageChoice.isMovingForward(in: PageChoice.libraryScript(state).choices, from: previous, to: current)
+        resetPaging()
+        #if os(iOS)
+        inspectedCharacter = nil
+        #endif
+    }
+
+    /// Construct the controls and the first grid from the very same engine response.
+    init(initialCards: BrowseState? = nil) {
+        cards = initialCards
+        filterChoices = initialCards?.filters ?? []
+        if let initialCards, initialCards.script == "kanji" {
+            kanjiLevelChoices = initialCards.levels
+        }
+    }
+}
+
 /// The four library categories share navigation, search, filters and one exam scope.
 /// Word identities never double as character routes, even for single-kanji words.
 struct CardsPage: View {
@@ -9,67 +54,21 @@ struct CardsPage: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
-    @State private var query = CardQuery()
-    @State private var typedSearch = ""
-    @State private var cards: BrowseState?
-    @State private var loadedKey: String?
-    @State private var searchOptions: ExamOptions?
+    @Environment(Navigator.self) private var navigator
+    @Bindable var browser: CardsBrowser
     @State private var examSelection: ExamSelection?
-    @State private var slidesForward = true
-    /// The level and filter choices, kept from the last cards shown, so that the controls stay as
-    /// they are while other cards load: only the chosen one moves.
-    @State private var kanjiLevelChoices: [Choice] = []
-    @State private var filterChoices: [Choice] = []
-    @State private var path: [Route] = []
-    @State private var wordPosition = ScrollPosition(edge: .top)
-    @State private var characterPosition = ScrollPosition(edge: .top)
-    #if os(iOS)
-    @State private var inspectedCharacter: String?
-    #endif
-
-    /// Construct the controls and the first grid from the very same engine response.
-    init(initialCards: BrowseState? = nil) {
-        _cards = State(initialValue: initialCards)
-        _filterChoices = State(initialValue: initialCards?.filters ?? [])
-        if let initialCards, initialCards.script == "kanji" {
-            _kanjiLevelChoices = State(initialValue: initialCards.levels)
-        }
-    }
-
-    private enum Route: Hashable {
-        case word(String)
-        case character(String)
-    }
 
     var body: some View {
-        PageNavigationStack(path: $path) {
-            cardsWithControls
-                #if os(iOS)
-                .navigationTitle("Cards")
-                .inspector(isPresented: isInspectorShown) {
-                    if let inspectedCharacter {
-                        CharacterSheet(symbol: inspectedCharacter, isInInspector: true)
-                            .inspectorColumnWidth(min: 320, ideal: 400, max: 560)
-                    }
-                }
-                #endif
-                .navigationDestination(for: Route.self) { route in
-                    switch route {
-                    case .word(let id):
-                        DictionaryWordPage(id: id) { symbol in path.append(.character(symbol)) }
-                    case .character(let symbol):
-                        CharacterSheet(symbol: symbol, isPage: true)
-                    }
-                }
-        }
-        .onChange(of: state.libraryScript) { previous, current in
-            slidesForward = PageChoice.isMovingForward(in: PageChoice.libraryScript(state).choices, from: previous, to: current)
-            resetPaging()
-            path = []
+        cardsWithControls
             #if os(iOS)
-            inspectedCharacter = nil
+            .navigationTitle("Cards")
+            .inspector(isPresented: isInspectorShown) {
+                if let inspectedCharacter = browser.inspectedCharacter {
+                    CharacterSheet(symbol: inspectedCharacter, isInInspector: true)
+                        .inspectorColumnWidth(min: 320, ideal: 400, max: 560)
+                }
+            }
             #endif
-        }
     }
 
     /// The cards scroll away under the page's header (title, search and controls) into a haze of
@@ -77,16 +76,16 @@ struct CardsPage: View {
     private var cardsWithControls: some View {
         cardGrid
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .balancedPageHeader(title: "Cards", search: $typedSearch, prompt: state.libraryScript == "words" ? "Writing, reading or meaning" : "Meaning, reading or kanji") {
+            .balancedPageHeader(title: "Cards", search: $browser.typedSearch, prompt: state.libraryScript == "words" ? "Writing, reading or meaning" : "Meaning, reading or kanji") {
                 ExamLauncher(open: showExam).disabled(!canOpenExam)
             } controls: {
                 CardsControls(
                     pageChoices: pageChoices,
-                    savedOnly: Binding(get: { query.savedOnly }, set: {
-                        query.savedOnly = $0
-                        resetPaging()
+                    savedOnly: Binding(get: { browser.query.savedOnly }, set: {
+                        browser.query.savedOnly = $0
+                        browser.resetPaging()
                     }),
-                    cards: cards,
+                    cards: browser.cards,
                     isCurrent: isCurrent,
                     slideTransition: slideTransition,
                     hasRoomForGlassChoices: hasRoomForGlassChoices
@@ -100,27 +99,31 @@ struct CardsPage: View {
             }
             .softWindowTop()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            #if os(iOS)
+            .background(akarui.colors.isDark ? akarui.colors.page : akarui.colors.page.mix(with: akarui.colors.ghost, by: 0.19))
+            #else
             .background(akarui.colors.page)
+            #endif
             .task(id: reloadKey) {
                 await loadCards()
             }
-            .task(id: typedSearch) {
+            .task(id: browser.typedSearch) {
                 await searchWhenTypingPauses()
             }
     }
 
     @ViewBuilder
     private var cardGrid: some View {
-        if let cards, cards.script == state.libraryScript {
+        if let cards = browser.cards, cards.script == state.libraryScript {
             if cards.script == "words" {
-                WordCatalogue(cards: cards, offset: $query.offset, position: $wordPosition) { id in
-                    path.append(.word(id))
+                WordCatalogue(cards: cards, offset: $browser.query.offset, viewport: browser.wordPosition) { id in
+                    navigator.cardsPath.append(.word(id))
                 }
                 .disabled(!isCurrent)
             } else {
                 CharacterTileGrid(tiles: cards.tiles, kanaRows: cards.kanaRows, emptyText: cards.emptyText,
                                   groupKey: groupKey(of: cards), transition: slideTransition,
-                                  chosenSymbol: chosenCharacter, open: openCharacter, scrollPosition: $characterPosition)
+                                  chosenSymbol: chosenCharacter, open: openCharacter, viewport: browser.characterPosition)
                     .disabled(!isCurrent)
             }
         } else {
@@ -153,7 +156,7 @@ struct CardsPage: View {
     }
 
     private var slideTransition: AnyTransition {
-        .nextSlide(movesForward: slidesForward, usesAnimations: akarui.usesAnimations && !reduceMotion)
+        .nextSlide(movesForward: browser.slidesForward, usesAnimations: akarui.usesAnimations && !reduceMotion)
     }
 
     // MARK: - Choices
@@ -161,11 +164,11 @@ struct CardsPage: View {
     /// The script, the level (kanji only) and the filter, in that order.
     private var pageChoices: [PageChoice] {
         var choices = [PageChoice.libraryScript(state)]
-        if state.libraryScript == "kanji", !kanjiLevelChoices.isEmpty {
-            choices.append(pageChoice("Level", kanjiLevelChoices, String(query.level)) { $0.level = Int($1) ?? 5 })
+        if state.libraryScript == "kanji", !browser.kanjiLevelChoices.isEmpty {
+            choices.append(pageChoice("Level", browser.kanjiLevelChoices, String(browser.query.level)) { $0.level = Int($1) ?? 5 })
         }
-        if !filterChoices.isEmpty {
-            choices.append(pageChoice("Show", filterChoices, query.filter) { $0.filter = $1 })
+        if !browser.filterChoices.isEmpty {
+            choices.append(pageChoice("Show", browser.filterChoices, browser.query.filter) { $0.filter = $1 })
         }
         return choices
     }
@@ -173,9 +176,9 @@ struct CardsPage: View {
     private func pageChoice(_ label: String, _ choices: [Choice], _ chosenValue: String,
                             change: @escaping (inout CardQuery, String) -> Void) -> PageChoice {
         PageChoice(label: label, choices: choices, chosenValue: chosenValue) { newValue in
-            slidesForward = PageChoice.isMovingForward(in: choices, from: chosenValue, to: newValue)
-            change(&query, newValue)
-            resetPaging()
+            browser.slidesForward = PageChoice.isMovingForward(in: choices, from: chosenValue, to: newValue)
+            change(&browser.query, newValue)
+            browser.resetPaging()
         }
     }
 
@@ -183,12 +186,12 @@ struct CardsPage: View {
 
     /// A visible grid can lag while a new selection or a debounced search is loading.
     private var isCurrent: Bool {
-        loadedKey == reloadKey && typedSearch == query.search
+        browser.loadedKey == reloadKey && browser.typedSearch == browser.query.search
     }
 
     private var canOpenExam: Bool {
-        guard isCurrent, let cards, cards.resultCount > 0 else { return false }
-        return !needsOptions(cards) || searchOptions?.modes.isEmpty == false
+        guard isCurrent, let cards = browser.cards, cards.resultCount > 0 else { return false }
+        return !needsOptions(cards) || browser.searchOptions?.modes.isEmpty == false
     }
 
     private func needsOptions(_ cards: BrowseState) -> Bool {
@@ -200,7 +203,7 @@ struct CardsPage: View {
 
     private func showExam() {
         guard canOpenExam else { return }
-        examSelection = ExamSelection(scope: query.engineRequest(script: state.libraryScript), searchOptions: searchOptions)
+        examSelection = ExamSelection(scope: browser.query.engineRequest(script: state.libraryScript), searchOptions: browser.searchOptions)
     }
 
     // MARK: - Opening a character
@@ -209,64 +212,59 @@ struct CardsPage: View {
         #if os(macOS)
         nil
         #else
-        inspectedCharacter
+        browser.inspectedCharacter
         #endif
     }
 
     private func openCharacter(_ symbol: String) {
         #if os(iOS)
         if sizeClass == .regular {
-            inspectedCharacter = symbol
+            browser.inspectedCharacter = symbol
             return
         }
         #endif
-        path.append(.character(symbol))
+        navigator.cardsPath.append(.character(symbol))
     }
 
     #if os(iOS)
     private var isInspectorShown: Binding<Bool> {
-        Binding(get: { inspectedCharacter != nil }, set: { isShown in if !isShown { inspectedCharacter = nil } })
+        Binding(get: { browser.inspectedCharacter != nil }, set: { isShown in if !isShown { browser.inspectedCharacter = nil } })
     }
     #endif
 
     // MARK: - Loading
 
     private var reloadKey: String {
+        let query = browser.query
         let savedVersion = query.savedOnly ? state.marks.revision : state.marks.difficultyRevision
         return "\(state.libraryScript)|\(query.level)|\(query.filter)|\(query.savedOnly)|\(savedVersion)|\(query.offset)|\(state.progressVersion)|\(query.search)"
-    }
-
-    private func resetPaging() {
-        query.offset = 0
-        wordPosition.scrollTo(edge: .top)
-        characterPosition.scrollTo(edge: .top)
     }
 
     private func loadCards() async {
         let requestedKey = reloadKey
         guard !Task.isCancelled else { return }
-        let request = query.browseRequest(script: state.libraryScript)
-        let examScope = query.engineRequest(script: state.libraryScript)
+        let request = browser.query.browseRequest(script: state.libraryScript)
+        let examScope = browser.query.engineRequest(script: state.libraryScript)
         let loaded = await state.attempt("Loading the cards") {
             try await state.engine.cards(request)
         }
         guard let loaded, !Task.isCancelled, reloadKey == requestedKey else { return }
 
         // Removing the last bookmark on a page can move the last match to a previous page.
-        if loaded.script == "words", query.offset > 0, loaded.entries.isEmpty {
-            query.offset = max(0, loaded.resultCount - 1) / CardQuery.pageSize * CardQuery.pageSize
-            wordPosition.scrollTo(edge: .top)
+        if loaded.script == "words", browser.query.offset > 0, loaded.entries.isEmpty {
+            browser.query.offset = max(0, loaded.resultCount - 1) / CardQuery.pageSize * CardQuery.pageSize
+            browser.wordPosition.reset()
             return
         }
 
         rememberChoices(from: loaded)
         acceptEngineCorrections(from: loaded)
-        searchOptions = nil
-        loadedKey = reloadKey
-        if cards != loaded {
-            let motion = cards == nil || reduceMotion ? nil : akarui.animation(.easeOut(duration: 0.18))
+        browser.searchOptions = nil
+        browser.loadedKey = reloadKey
+        if browser.cards != loaded {
+            let motion = browser.cards == nil || reduceMotion ? nil : akarui.animation(.easeOut(duration: 0.18))
             withAnimation(motion) {
-                cards = loaded
+                browser.cards = loaded
             }
         }
 
@@ -276,32 +274,32 @@ struct CardsPage: View {
             try await state.engine.send("exam.options", examScope, as: ExamOptions.self)
         }
         guard !Task.isCancelled, reloadKey == requestedKey else { return }
-        searchOptions = options
+        browser.searchOptions = options
     }
 
     private func rememberChoices(from loaded: BrowseState) {
-        if loaded.script == "kanji", loaded.levels != kanjiLevelChoices {
-            kanjiLevelChoices = loaded.levels
+        if loaded.script == "kanji", loaded.levels != browser.kanjiLevelChoices {
+            browser.kanjiLevelChoices = loaded.levels
         }
-        if loaded.filters != filterChoices {
-            filterChoices = loaded.filters
+        if loaded.filters != browser.filterChoices {
+            browser.filterChoices = loaded.filters
         }
     }
 
     /// The engine has the last word on the level and the filter: one may no longer be offered.
     private func acceptEngineCorrections(from loaded: BrowseState) {
-        if loaded.script == "kanji", query.level != loaded.level { query.level = loaded.level }
-        if query.filter != loaded.filter { query.filter = loaded.filter }
+        if loaded.script == "kanji", browser.query.level != loaded.level { browser.query.level = loaded.level }
+        if browser.query.filter != loaded.filter { browser.query.filter = loaded.filter }
     }
 
     /// Searches when typing pauses, not on every key.
     private func searchWhenTypingPauses() async {
-        guard typedSearch != query.search else { return }
-        if !typedSearch.isEmpty { try? await Task.sleep(for: .milliseconds(180)) }
+        guard browser.typedSearch != browser.query.search else { return }
+        if !browser.typedSearch.isEmpty { try? await Task.sleep(for: .milliseconds(180)) }
         guard !Task.isCancelled else {
             return
         }
-        query.search = typedSearch
-        resetPaging()
+        browser.query.search = browser.typedSearch
+        browser.resetPaging()
     }
 }

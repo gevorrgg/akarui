@@ -48,39 +48,45 @@ import app.akarui.android.ui.theme.AkaruiTheme
 enum class Page(val title: String) {
     Learn("Learn"),
     Decks("Lessons"),
-    Cards("Cards"),
-    Exercises("Exercises"),
     Reading("Reading"),
-    Progress("Progress"),
-    Settings("Settings"),
-    ;
+    Cards("Cards"),
+    Profile("Profile");
 
     companion object {
-        /**
-         * The navigation bar of a phone holds five, as Material asks: Reading and Exercises open
-         * from Learn's top bar there. The rail of a wide window has every page.
-         */
-        val compactPages = listOf(Learn, Decks, Cards, Progress, Settings)
-        val sidebarPages = listOf(Learn, Decks, Cards, Exercises, Reading, Progress, Settings)
+        /** Both layouts use the very same destinations and the same stable keys. */
+        val compactPages = entries.toList()
+        val sidebarPages = compactPages
     }
 }
+
+/** Profile is the selected tab throughout both detail flows. */
+enum class ProfileDetail { Settings, Exercises }
 
 /** What fills the window: one of the pages, or a study session over everything. */
 sealed interface Screen {
     /** Tab visits are bounded to one entry per destination. Learn is the root, not an exit from another tab. */
     data class OnPage(
         val page: Page,
+        val previousPages: List<Page> = emptyList(),
+        val detail: ProfileDetail? = null,
         val opensSettings: Boolean = false,
         val opensStudyDays: Boolean = false,
-        val previousPages: List<Page> = emptyList(),
     ) : Screen {
-        fun visit(destination: Page, opensSettings: Boolean = false, opensStudyDays: Boolean = false): OnPage {
+        val destinationId: String get() = detail?.name ?: page.name
+
+        fun visit(destination: Page, opensStudyDays: Boolean = false): OnPage {
             if (destination == Page.Learn) return OnPage(Page.Learn)
             val history = (previousPages + page).filterNot { it == destination }
-            return OnPage(destination, opensSettings, opensStudyDays, history)
+            return OnPage(destination, previousPages = history, opensStudyDays = opensStudyDays)
         }
 
-        fun back(): OnPage? = previousPages.lastOrNull()?.let { OnPage(it, previousPages = previousPages.dropLast(1)) }
+        fun openDetail(destination: ProfileDetail, exerciseSettings: Boolean = false): OnPage =
+            visit(Page.Profile).copy(detail = destination, opensSettings = exerciseSettings)
+
+        fun back(): OnPage? {
+            if (detail != null) return copy(detail = null, opensSettings = false)
+            return previousPages.lastOrNull()?.let { OnPage(it, previousPages = previousPages.dropLast(1)) }
+        }
     }
     data class Studying(
         val onlySymbols: List<String>?,
@@ -135,14 +141,15 @@ fun AkaruiApp(state: AppState) {
  */
 @Composable
 private fun AppShell(state: AppState) {
-    val firstPage = Page.entries.firstOrNull { it.name == state.launchPage } ?: Page.Learn
-    var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.OnPage(Page.Learn).visit(firstPage)) }
+    var screen by rememberSaveable(stateSaver = ScreenSaver) {
+        mutableStateOf<Screen>(restoredDestination(listOfNotNull("Learn", state.launchPage)))
+    }
     var openWordId by rememberSaveable { mutableStateOf<String?>(null) }
     var openCharacter by rememberSaveable { mutableStateOf<String?>(null) }
     val savedPages = rememberSaveableStateHolder()
 
     // Register before the children: open dialogs, search, lesson details and study sessions take priority.
-    BackHandler(enabled = (screen as? Screen.OnPage)?.previousPages?.isNotEmpty() == true) {
+    BackHandler(enabled = (screen as? Screen.OnPage)?.back() != null) {
         (screen as? Screen.OnPage)?.back()?.let { screen = it }
     }
 
@@ -152,11 +159,10 @@ private fun AppShell(state: AppState) {
         }
 
         override fun openSessionSettings() {
-            screen = screen.sourcePage.visit(Page.Exercises, opensSettings = true)
+            screen = screen.sourcePage.openDetail(ProfileDetail.Exercises, exerciseSettings = true)
         }
 
         override fun openReader(uid: String) {
-            savedPages.removeState("pages")
             state.reading.pendingText = uid
             screen = screen.sourcePage.visit(Page.Reading)
         }
@@ -249,7 +255,9 @@ internal fun slideBetween(from: Screen, to: Screen, usesAnimations: Boolean, pag
         is Screen.Studying -> pageOrder.size
     }
 
-    val movesForward = position(to) >= position(from)
+    val movesForward = if (to is Screen.OnPage && from is Screen.OnPage && from.page == to.page) {
+        to.detail != null
+    } else position(to) >= position(from)
     return sideSlide(movesForward, usesAnimations, shareOfWidth = 5, slideMillis = 240, fadeInMillis = 240, fadeOutMillis = 180)
 }
 
@@ -261,8 +269,20 @@ private val Screen.sourcePage: Screen.OnPage
 
 /** Keep the navigation trail across recreation without serializing or reopening a study session. */
 private val ScreenSaver = listSaver<Screen, String>(
-    save = { screen -> (screen.sourcePage.previousPages + screen.sourcePage.page).map { it.name } },
-    restore = { names ->
-        Screen.OnPage(Page.valueOf(names.last()), previousPages = names.dropLast(1).map { Page.valueOf(it) })
+    save = { screen ->
+        val source = screen.sourcePage
+        (source.previousPages + source.page).map { it.name } + listOfNotNull(source.detail?.name)
     },
+    restore = ::restoredDestination,
 )
+
+/** Accept the old debug launch names and any pre-Profile saved task without recreating retired tabs. */
+internal fun restoredDestination(names: List<String>): Screen.OnPage =
+    names.fold(Screen.OnPage(Page.Learn)) { screen, name ->
+        when (name) {
+            "Progress" -> screen.visit(Page.Profile)
+            "Settings" -> screen.openDetail(ProfileDetail.Settings)
+            "Exercises" -> screen.openDetail(ProfileDetail.Exercises)
+            else -> Page.entries.firstOrNull { it.name == name }?.let { screen.visit(it) } ?: screen
+        }
+    }

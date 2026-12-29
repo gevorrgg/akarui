@@ -52,7 +52,7 @@ internal data class HeaderSearch(
 internal fun PageHeader(
     title: String,
     search: HeaderSearch? = null,
-    leading: @Composable (available: Dp) -> Unit = { BackToLearnButton() },
+    leading: @Composable (available: Dp) -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -71,9 +71,9 @@ internal fun PageHeader(
             Text(
                 title,
                 Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 color = Akarui.colors.ink,
             )

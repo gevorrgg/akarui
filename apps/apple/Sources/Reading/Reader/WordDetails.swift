@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What a clicked word is: its dictionary form, reading, part of speech and meaning, and each of
+/// What a clicked word is: its form in the text, reading, meaning, dictionary form and each of
 /// its kanji with its meaning, how well the learner knows it, and Add to My List.
 struct WordDetails: View {
     @Environment(AppState.self) private var state
@@ -12,6 +12,7 @@ struct WordDetails: View {
     let piece: ReadingPiece
     let openCharacter: (String) -> Void
     @State private var word: ReadingVocabulary?
+    @State private var hasReadVocabulary = false
     @State private var mark: CardMark?
     /// The character pages of the word's kanji that AKARUI teaches.
     @State private var kanjiDetails: [String: CharacterDetail] = [:]
@@ -41,8 +42,8 @@ struct WordDetails: View {
         VStack(alignment: .leading, spacing: 12) {
             wordHeading
 
-            if let word {
-                WordMeaning(word: word, writtenAs: piece.text)
+            if hasReadVocabulary || piece.form?.meaning != nil {
+                WordMeaning(word: word, piece: piece)
             }
 
             HStack {
@@ -84,25 +85,33 @@ struct WordDetails: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The word's dictionary form, its reading when that differs, and a button that says it.
+    /// Old packs only give a lemma reading. It is safe to use only for the identical spelling.
+    private var pronunciation: String? {
+        piece.pronunciation ?? (piece.text == word?.lemma ? word?.reading : nil)
+    }
+
     private var wordHeading: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(word?.lemma ?? piece.text)
-                .font(akarui.characterFont(size: 28))
-                .foregroundStyle(akarui.colors.ink)
-                .textSelection(.enabled)
-
-            if let reading = word?.reading, reading != word?.lemma {
-                Text(reading).font(akarui.characterFont(size: 16)).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(piece.displayText)
+                    .font(akarui.characterFont(size: 28))
+                    .foregroundStyle(akarui.colors.ink)
+                if let pronunciation, pronunciation != piece.displayText {
+                    Text(pronunciation).font(akarui.characterFont(size: 16))
+                }
+                if let romaji = piece.romaji {
+                    Text(romaji).foregroundStyle(.secondary)
+                }
             }
+            .textSelection(.enabled)
 
             Spacer()
 
             if state.speech.isAvailable {
-                Button { state.speak(piece.text) } label: { Image(systemName: "speaker.wave.2") }
+                Button { state.speak(pronunciation ?? piece.displayText) } label: { Image(systemName: "speaker.wave.2") }
                     .buttonStyle(.borderless)
                     .help("Say it")
-                    .accessibilityLabel("Say \(piece.text)")
+                    .accessibilityLabel("Say \(piece.displayText)")
             }
         }
     }
@@ -110,6 +119,7 @@ struct WordDetails: View {
     // MARK: - Loading and changing
 
     private func loadDetails() async {
+        hasReadVocabulary = false
         mark = nil
         word = nil
         practiceWords = []
@@ -117,6 +127,7 @@ struct WordDetails: View {
         kanjiNotTaught = []
         if let id = piece.vocabularyId, let library = reading.library {
             word = try? await library.vocabulary(id: id)
+            hasReadVocabulary = true
             // An inflected spelling, or the first kanji of a word, is not its dictionary identity.
             if let word {
                 var lookup: [String: JSONValue] = ["kind": "word", "text": .string(word.lemma)]
@@ -129,6 +140,8 @@ struct WordDetails: View {
             }
             let arguments = ["words": JSONValue([word?.lemma ?? piece.text])]
             practiceWords = (try? await state.engine.send("reading.practice", arguments, as: PracticeWords.self))?.words ?? []
+        } else {
+            hasReadVocabulary = true
         }
 
         for symbol in piece.kanji {
@@ -164,30 +177,27 @@ struct WordDetails: View {
     }
 }
 
-/// The word's part of speech (and how it is written here, when that differs), its meaning, and
-/// whether AKARUI teaches it.
+/// Grammar is secondary, never a substitute for a missing translation.
 private struct WordMeaning: View {
     @Environment(\.akarui) private var akarui
-    let word: ReadingVocabulary
-    let writtenAs: String
-
-    private var grammarLine: String {
-        let partOfSpeech = PartOfSpeech.englishName(of: word.partOfSpeech)
-        let isWrittenDifferently = word.lemma != writtenAs
-        return partOfSpeech + (isWrittenDifferently ? " · written here as \(writtenAs)" : "")
-    }
+    let word: ReadingVocabulary?
+    let piece: ReadingPiece
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(grammarLine)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-
-            if let gloss = word.gloss {
-                Text(gloss).foregroundStyle(akarui.colors.ink)
+            if let meaning = piece.form?.meaning ?? word?.gloss, !meaning.isEmpty {
+                Text(meaning).foregroundStyle(akarui.colors.ink).textSelection(.enabled)
+            } else {
+                Text("No offline translation for this word.").foregroundStyle(.secondary)
             }
 
-            if word.isAkaruiWord {
+            if let word {
+                let part = PartOfSpeech.englishName(of: word.partOfSpeech)
+                let dictionaryForm = word.lemma == piece.displayText ? "" : " · Dictionary form: \(word.lemma)"
+                Text(part + dictionaryForm).font(.callout).foregroundStyle(.secondary)
+            }
+
+            if word?.isAkaruiWord == true {
                 Label("One of AKARUI's study words", systemImage: "graduationcap")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -267,6 +277,7 @@ enum PartOfSpeech {
     static func englishName(of japaneseName: String) -> String {
         switch japaneseName {
         case "名詞": "Noun"
+        case "数詞": "Number and counter"
         case "動詞": "Verb"
         case "形容詞": "Adjective"
         case "副詞": "Adverb"

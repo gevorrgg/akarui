@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
@@ -112,6 +113,7 @@ private fun DeckSearchResults(state: AppState, library: DeckLibrary, open: (Stri
 internal fun DeckColumn(
     scroll: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier,
+    rowSpacing: Dp = 2.dp,
     content: LazyListScope.() -> Unit,
 ) {
     RevealFiltersAtTop(scroll)
@@ -119,7 +121,7 @@ internal fun DeckColumn(
         modifier = modifier.fillMaxSize(),
         state = scroll,
         contentPadding = readableListPadding(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(rowSpacing),
         content = content,
     )
 }

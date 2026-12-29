@@ -1,5 +1,7 @@
 package app.akarui.android.ui.decks
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -10,6 +12,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -27,7 +30,9 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -43,10 +48,12 @@ import app.akarui.android.AppState
 import app.akarui.android.protocol.DeckLevel
 import app.akarui.android.protocol.DeckLibrary
 import app.akarui.android.ui.theme.Akarui
+import kotlin.math.roundToInt
 
 /** Only Lessons accepts this catalogue key. It is never a study script or a Cards filter. */
 internal const val MY_PATH = "path"
 private const val CUSTOM_SECTION = Int.MIN_VALUE
+private val minimumLessonHeight = 48.dp
 
 /**
  * Count only visible rows. Lesson keys, unlike indices, survive insertion of new lessons
@@ -133,6 +140,16 @@ internal fun LessonSections(state: AppState, library: DeckLibrary, open: (String
         })
     }
     val path = remember(sections, choices) { PathSections(sections, choices, inPath) }
+    val animate = Akarui.appearance.usesAnimations
+    val disclosures = remember(sections, animate) { mutableStateMapOf<Int, Animatable<Float, AnimationVector1D>>() }
+    for ((level, fraction) in disclosures) key(level) {
+        val opening = choices[level] == true
+        // Changing direction cancels the previous target but keeps the actual on-screen height.
+        LaunchedEffect(fraction, opening) {
+            fraction.animateTo(if (opening) 1f else 0f, tween(220))
+            disclosures.remove(level)
+        }
+    }
     BoxWithConstraints {
         // Estimate only preceding rows. LazyColumn still measures and lays out actual text naturally.
         val contextRows = (maxHeight.value / (3 * 84 * LocalDensity.current.fontScale)).toInt().coerceIn(0, 4)
@@ -160,23 +177,54 @@ internal fun LessonSections(state: AppState, library: DeckLibrary, open: (String
         }
 
         val listTag = if (inPath) "My Path list" else "Lessons: ${library.script}"
-        DeckColumn(scroll, Modifier.testTag(listTag)) {
+        // A LazyColumn tries to fill the viewport even when every child is zero pixels tall.
+        // Bound the moving prefix, not the course: the full lazy range returns once it is open.
+        val viewportRows = (maxHeight / minimumLessonHeight).toInt() + 1
+        DeckColumn(scroll, Modifier.testTag(listTag), rowSpacing = 0.dp) {
             for ((index, section) in sections.withIndex()) {
                 val expanded = path.expanded(section)
+                val disclosure = disclosures[section.level]
                 item(key = path.headerKey(section), contentType = "section") {
                     SectionHeading(section, expanded, index == 0) {
-                        if (inPath) state.preferences.setPathSectionChoice(section.level, !expanded)
-                        choices = choices + (section.level to !expanded)
+                        val opening = !(choices[section.level] ?: expanded)
+                        if (animate && section.level !in disclosures) {
+                            disclosures[section.level] = Animatable(if (opening) 0f else 1f)
+                        }
+                        if (inPath) state.preferences.setPathSectionChoice(section.level, opening)
+                        choices = choices + (section.level to opening)
                     }
                 }
-                if (expanded) {
-                    itemsIndexed(section.decks, key = { _, deck -> deck.id }, contentType = { _, _ -> "lesson" }) { position, deck ->
+                val rows = when {
+                    disclosure != null -> section.decks.take(viewportRows)
+                    expanded -> section.decks
+                    else -> continue
+                }
+                itemsIndexed(rows, key = { _, deck -> deck.id }, contentType = { _, _ -> "lesson" }) { position, deck ->
+                    val reveal = if (disclosure == null) Modifier else Modifier.revealLesson(position, rows.size, disclosure)
+                    Column(reveal.padding(top = 2.dp).heightIn(min = minimumLessonHeight)) {
                         if (inPath) deck.topicHeading?.let { TopicHeading(it, first = position == 0) }
                         DeckRow(state, deck, showsLevel = false, open = open, inPath = inPath)
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Reveal a single moving edge across independently keyed lazy items. Clip the actual measured
+ * row (including its topic and spacing), never its text layout. Only measurement reads frames.
+ */
+private fun Modifier.revealLesson(
+    position: Int,
+    count: Int,
+    disclosure: Animatable<Float, AnimationVector1D>,
+): Modifier = clipToBounds().layout { measurable, constraints ->
+    val row = measurable.measure(constraints)
+    val fraction = (disclosure.value * count - position).coerceIn(0f, 1f)
+    val visibleHeight = (row.height * fraction).roundToInt()
+    layout(row.width, visibleHeight) {
+        if (visibleHeight > 0) row.placeRelative(0, 0)
     }
 }
 
@@ -191,7 +239,7 @@ private fun TopicHeading(title: String, first: Boolean) {
         modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = if (first) 10.dp else 20.dp, bottom = 6.dp)
             .semantics { heading() },
         fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
+        fontSize = 14.sp,
         color = Akarui.colors.ink,
     )
 }
@@ -211,7 +259,7 @@ private fun SectionHeading(section: DeckLevel, expanded: Boolean, first: Boolean
     )
     val outline = if (focused) Modifier.border(1.dp, colors.accent, RoundedCornerShape(8.dp)) else Modifier
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = if (first) 0.dp else 8.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = if (first) 0.dp else 10.dp)
             .heightIn(min = 48.dp).then(outline).testTag("Path section: ${section.level}")
             .clickable(interactionSource = interactions, indication = null, role = Role.Button,
                 onClickLabel = if (expanded) "Collapse" else "Expand", onClick = toggle)
@@ -225,7 +273,7 @@ private fun SectionHeading(section: DeckLevel, expanded: Boolean, first: Boolean
     ) {
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null,
             tint = if (hovered) colors.ink else colors.muted, modifier = Modifier.size(20.dp).rotate(rotation))
-        Text(section.name, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Text(section.name, Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         val count = section.progressText ?: if (section.learnedCount != null && section.totalCount != null)
             "${section.learnedCount} / ${section.totalCount}" else null
         if (!count.isNullOrBlank()) Text(count, color = colors.muted, fontSize = 14.sp)

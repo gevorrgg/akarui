@@ -43,6 +43,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
 import app.akarui.android.protocol.Choice
 import app.akarui.android.protocol.DeckDetail
@@ -173,7 +174,7 @@ private fun ShelfProgress(progress: LibraryProgress) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Text(progress.label, color = Akarui.colors.muted, textAlign = TextAlign.Center)
+        MutedText(progress.label, fontSize = 13.sp, textAlign = TextAlign.Center)
         Box(Modifier.widthIn(max = 190.dp).fillMaxWidth().height(2.5.dp).testTag("Lesson progress bar")) {
             LinearProgressIndicator(
                 progress = { progress.fraction.toFloat().coerceIn(0f, 1f) },

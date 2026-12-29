@@ -18,6 +18,8 @@ struct ReaderParagraph: View {
     /// What the learner knows, for furigana over new kanji only.
     let learner: ReaderProfile
     let openCharacter: (String) -> Void
+    @Binding var selection: PassageSelection?
+    let select: (ReadingPiece) -> Void
 
     var body: some View {
         if paragraph.isBlank {
@@ -25,7 +27,7 @@ struct ReaderParagraph: View {
         } else {
             let furiganaOfEachPiece = paragraph.pieces.map(shownFurigana)
 
-            WrappingRow(spacing: 0, lineSpacing: textSize * 0.25, isLeading: true) {
+            WrappingRow(spacing: 0, lineSpacing: textSize * 0.25, isLeading: true, wrapsOversizedItems: true) {
                 ForEach(JapaneseLineBreaking.unbreakableGroups(paragraph.pieces), id: \.first) { group in
                     // Pieces that may not be parted at a line end stay on one line together.
                     HStack(alignment: .bottom, spacing: 0) {
@@ -34,9 +36,8 @@ struct ReaderParagraph: View {
                                 piece: paragraph.pieces[index],
                                 textSize: paragraph.isHeading ? textSize * 1.25 : textSize,
                                 furigana: furiganaOfEachPiece[index],
-                                hasFuriganaJustBefore: hasFuriganaAtItsEnd(pieceAt: index - 1, furiganaOfEachPiece),
-                                hasFuriganaJustAfter: hasFuriganaAtItsStart(pieceAt: index + 1, furiganaOfEachPiece),
-                                openCharacter: openCharacter
+                                openCharacter: openCharacter,
+                                selection: $selection, select: select
                             )
                         }
                     }
@@ -44,21 +45,6 @@ struct ReaderParagraph: View {
             }
             .padding(.top, paragraph.isHeading ? textSize * 0.8 : 0)
         }
-    }
-
-    private func hasFuriganaAtItsStart(pieceAt index: Int, _ furiganaOfEachPiece: [[ShownFurigana]]) -> Bool {
-        guard furiganaOfEachPiece.indices.contains(index) else {
-            return false
-        }
-        return furiganaOfEachPiece[index].contains { $0.offset == 0 }
-    }
-
-    private func hasFuriganaAtItsEnd(pieceAt index: Int, _ furiganaOfEachPiece: [[ShownFurigana]]) -> Bool {
-        guard furiganaOfEachPiece.indices.contains(index) else {
-            return false
-        }
-        let pieceLength = paragraph.pieces[index].text.utf16.count
-        return furiganaOfEachPiece[index].contains { $0.end == pieceLength }
     }
 
     /// The furigana of a piece that the mode shows: all of them, none, or only those over a kanji
@@ -97,13 +83,13 @@ enum JapaneseLineBreaking {
         var joinsNextPiece = false
 
         for (index, piece) in pieces.enumerated() {
-            let mayNotStartLine = piece.text.first.map(neverAtLineStart.contains) ?? false
+            let mayNotStartLine = piece.displayText.first.map(neverAtLineStart.contains) ?? false
             if let lastGroup = groups.indices.last, joinsNextPiece || mayNotStartLine {
                 groups[lastGroup].append(index)
             } else {
                 groups.append([index])
             }
-            joinsNextPiece = piece.text.last.map(neverAtLineEnd.contains) ?? false
+            joinsNextPiece = piece.displayText.last.map(neverAtLineEnd.contains) ?? false
         }
         return groups
     }
@@ -116,21 +102,48 @@ private struct FuriganaWord: View {
     let piece: ReadingPiece
     let textSize: CGFloat
     let furigana: [ShownFurigana]
-    /// Whether the text just before or after this word has furigana, which this word's furigana
-    /// then may not run over.
-    let hasFuriganaJustBefore: Bool
-    let hasFuriganaJustAfter: Bool
     let openCharacter: (String) -> Void
+    @Binding var selection: PassageSelection?
+    let select: (ReadingPiece) -> Void
     @State private var isShowingDetails = false
     @State private var isHovered = false
 
-    private var canBeLookedUp: Bool { piece.vocabularyId != nil || !piece.kanji.isEmpty }
+    private var canBeLookedUp: Bool {
+        piece.form != nil || !piece.kanji.isEmpty || piece.text.contains { $0.isLetter || $0.isNumber }
+    }
+
+    private var selected: Bool { selection?.range.overlaps(piece.range) == true }
+
+    private func activate() {
+        if let selection {
+            self.selection = selection.through(piece)
+        } else {
+            isShowingDetails = true
+        }
+    }
+
+    /// A successful hold must never also open the popover on release. No drag recognizer
+    /// competes with vertical scrolling, and moving a finger cancels the hold.
+    private var wordGesture: some Gesture {
+        LongPressGesture(minimumDuration: 0.45, maximumDistance: 8)
+            .exclusively(before: TapGesture())
+            .onEnded { result in
+                switch result {
+                case .first: select(piece)
+                case .second: activate()
+                }
+            }
+    }
 
     var body: some View {
         if canBeLookedUp {
-            Button { isShowingDetails = true } label: { textWithFurigana }
-                .buttonStyle(.plain)
-                .background(RoundedRectangle(cornerRadius: 4).fill(isHovered || isShowingDetails ? akarui.colors.accentSoft : .clear))
+            textWithFurigana
+                .contentShape(Rectangle())
+                .background(RoundedRectangle(cornerRadius: 4).fill(selected || isHovered || isShowingDetails ? akarui.colors.accentSoft : .clear))
+                .simultaneousGesture(wordGesture)
+                .focusable()
+                .onKeyPress(.return) { activate(); return .handled }
+                .onKeyPress(.space) { select(piece); return .handled }
                 .onHover { isHovered = $0 }
                 .popover(isPresented: $isShowingDetails, arrowEdge: .bottom) {
                     WordDetails(piece: piece, openCharacter: { symbol in
@@ -141,26 +154,35 @@ private struct FuriganaWord: View {
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                 }
+                .help("Click for word details. Hold to select a sentence, then click the other end of a phrase.")
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityLabel(spokenText)
-                .accessibilityHint("Shows the word and its kanji")
+                .accessibilityIdentifier("reading.word.\(piece.start)")
+                .accessibilityHint(selection == nil ? "Shows the word and its kanji" : "Set selection endpoint")
+                .accessibilityAction { activate() }
+                .accessibilityAction(named: "Select Sentence") { select(piece) }
         } else {
             textWithFurigana
+                .background(selected ? akarui.colors.accentSoft : .clear)
         }
     }
 
     private var spokenText: String {
-        furigana.isEmpty ? piece.text : "\(piece.text), \(furigana.map(\.reading).joined())"
+        furigana.isEmpty ? piece.displayText : "\(piece.displayText), \(furigana.map(\.reading).joined())"
     }
 
     private var textWithFurigana: some View {
-        let parts = FuriganaLayout.split(piece.text, at: furigana)
+        let parts = FuriganaLayout.split(piece.displayText, at: furigana)
         let furiganaSize = textSize * 0.48
 
         return HStack(alignment: .bottom, spacing: 0) {
             ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+                // Allow overhang only within the same word, never outside its selectable bounds.
                 let room = FuriganaLayout.RoomBeside(
-                    beforeIsFree: index == 0 ? !hasFuriganaJustBefore : parts[index - 1].reading == nil,
-                    afterIsFree: index == parts.count - 1 ? !hasFuriganaJustAfter : parts[index + 1].reading == nil,
+                    beforeIsFree: index > 0 && parts[index - 1].reading == nil,
+                    afterIsFree: index + 1 < parts.count && parts[index + 1].reading == nil,
                     textSize: textSize
                 )
                 let placement = FuriganaLayout.placement(text: part.text, reading: part.reading,
@@ -177,7 +199,7 @@ private struct FuriganaWord: View {
                     Text(part.text)
                         .font(akarui.characterFont(size: textSize))
                         .foregroundStyle(akarui.colors.ink)
-                        .fixedSize()
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

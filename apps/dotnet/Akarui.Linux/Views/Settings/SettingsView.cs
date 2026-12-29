@@ -8,11 +8,11 @@ namespace Akarui.Linux.Views;
 
 /// <summary>
 /// Settings, built from the engine's description of them, so that every setting shown is one the
-/// engine knows, checks and applies. Below them: backup, synchronisation and erasing progress.
+/// engine knows, checks and applies. Data management belongs to Profile.
 /// </summary>
 /// <remarks>
 /// This file builds the page and its sections; SettingsView.Controls builds the control of each
-/// kind of setting, and SettingsView.YourData the backup, sync and erase rows.
+/// kind of setting.
 /// </remarks>
 public sealed partial class SettingsView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
@@ -22,6 +22,13 @@ public sealed partial class SettingsView(AppState app, INavigator navigator) : A
     private static double lastScrollOffset;
 
     private JsonElement values;
+
+    public override bool HandleKey(uint key, Gdk.ModifierType modifiers)
+    {
+        if (!IsBackKey(key, modifiers)) return false;
+        Navigator.ShowPageNamed("profile");
+        return true;
+    }
 
     public override async Task LoadAsync()
     {
@@ -34,13 +41,14 @@ public sealed partial class SettingsView(AppState app, INavigator navigator) : A
             column.Append(CreateSection(section));
         }
 
-        column.Append(CreateDataSection());
         column.Append(CreateAboutSection());
 
         var page = Ui.Page(column, 760);
         var scrolling = page.GetVadjustment()!;
         scrolling.OnValueChanged += (_, _) => lastScrollOffset = scrolling.GetValue();
-        SetContent(page);
+        var header = Navigator.CreateHeaderBar(Title);
+        header.PackStart(Ui.IconButton(Ui.Icons.Back, "Back to Profile", () => Navigator.ShowPageNamed("profile")));
+        SetContentWithoutHeader(WithHeader(header, page));
         GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
         {
             scrolling.SetValue(lastScrollOffset);

@@ -24,7 +24,8 @@ public sealed class FuriganaParagraph
     private readonly byte[] textBytes;
     private Pango.Layout? layout;
     private int laidOutWidth = -1;
-    private int chosenPiece = -1;
+    private (int Start, int End)? highlightedBytes;
+    private readonly List<(double Left, double Top, double Right, double Bottom, int Index)> rubyHits = [];
 
     public FuriganaParagraph(ReadingParagraph paragraph, Theme theme, double size, FuriganaMode mode, ReaderProfile profile)
     {
@@ -83,11 +84,15 @@ public sealed class FuriganaParagraph
         Area.OnResize += (_, args) => LayOut(args.Width);
 
         var click = Gtk.GestureClick.New();
-        click.OnReleased += (_, args) => OnClicked(args.X, args.Y);
+        click.OnReleased += (_, args) => OnClicked(args.X, args.Y, false);
         Area.AddController(click);
+        var secondary = Gtk.GestureClick.New();
+        secondary.SetButton(Gdk.Constants.BUTTON_SECONDARY);
+        secondary.OnReleased += (_, args) => OnClicked(args.X, args.Y, true);
+        Area.AddController(secondary);
 
         var motion = Gtk.EventControllerMotion.New();
-        motion.OnMotion += (_, args) => Area.SetCursorFromName(PieceAt(args.X, args.Y) is int piece && IsChoosable(paragraph.Pieces[piece]) ? "pointer" : null);
+        motion.OnMotion += (_, args) => Area.SetCursorFromName(PieceAt(args.X, args.Y) is int piece && paragraph.Pieces[piece].IsWord ? "pointer" : null);
         Area.AddController(motion);
     }
 
@@ -96,7 +101,7 @@ public sealed class FuriganaParagraph
     public ReadingParagraph Paragraph => paragraph;
 
     /// <summary>Raised when the learner clicks a word that has something to show.</summary>
-    public event Action<ReadingPiece>? PieceChosen;
+    public event Action<ReadingPiece, bool>? PieceChosen;
 
     private bool HasReadings { get; }
 
@@ -110,11 +115,24 @@ public sealed class FuriganaParagraph
 
     private double LineHeight => size * 1.5 + RubyRoom;
 
-    private static bool IsChoosable(ReadingPiece piece) => piece.VocabularyId is not null || piece.Kanji.Count > 0;
-
-    public void ShowChosen(ReadingPiece? piece)
+    /// <summary>Convert the source span to Pango byte indices after inserting ruby joiners.</summary>
+    public void ShowSelection(ReadingRange? range)
     {
-        chosenPiece = piece is null ? -1 : paragraph.Pieces.ToList().FindIndex(other => other.Id == piece.Id);
+        (int Start, int End)? next = null;
+        if (range is { } selected && paragraph.Pieces.Count > 0 &&
+            selected.Overlaps(paragraph.Pieces[0].Range.Through(paragraph.Pieces[^1].Range)))
+        {
+            foreach (var (start, end, index) in pieceRanges)
+            {
+                if (selected.Overlaps(paragraph.Pieces[index].Range))
+                {
+                    next = (next?.Start ?? start, end);
+                }
+            }
+        }
+
+        if (highlightedBytes == next) return;
+        highlightedBytes = next;
         Area.QueueDraw();
     }
 
@@ -169,9 +187,9 @@ public sealed class FuriganaParagraph
 
         Area.GetColor(out var ink);
 
-        if (chosenPiece >= 0 && chosenPiece < pieceRanges.Count)
+        if (highlightedBytes is { } selected)
         {
-            var (start, end, _) = pieceRanges[chosenPiece];
+            var (start, end) = selected;
             context.SetSourceRgba(theme.Accent.Red, theme.Accent.Green, theme.Accent.Blue, 0.18);
 
             foreach (var box in Boxes(start, end))
@@ -185,6 +203,7 @@ public sealed class FuriganaParagraph
         context.MoveTo(0, RubyRoom);
         PangoCairo.Functions.ShowLayout(context, layout);
 
+        rubyHits.Clear();
         if (rubyRanges.Count == 0)
         {
             return;
@@ -210,6 +229,7 @@ public sealed class FuriganaParagraph
             var left = Math.Clamp(box.X + (box.Width - rubyWidth) / 2, 0, Math.Max(0, width - rubyWidth));
             var top = box.Y + RubyRoom - rubyHeight + 1;
             context.SetSourceRgba(theme.Muted.Red, theme.Muted.Green, theme.Muted.Blue, 1);
+            rubyHits.Add((left, top, left + rubyWidth, top + rubyHeight, start));
             context.MoveTo(left, top);
             PangoCairo.Functions.ShowLayout(context, rubyLayout);
         }
@@ -261,6 +281,16 @@ public sealed class FuriganaParagraph
 
         var isInside = layout.XyToIndex((int)(x * Pango.Constants.SCALE), (int)((y - RubyRoom) * Pango.Constants.SCALE), out var index, out _);
 
+        foreach (var ruby in rubyHits)
+        {
+            if (x >= ruby.Left && x < ruby.Right && y >= ruby.Top && y < ruby.Bottom)
+            {
+                index = ruby.Index;
+                isInside = true;
+                break;
+            }
+        }
+
         if (!isInside)
         {
             return null;
@@ -277,11 +307,11 @@ public sealed class FuriganaParagraph
         return null;
     }
 
-    private void OnClicked(double x, double y)
+    private void OnClicked(double x, double y, bool selectSentence)
     {
-        if (PieceAt(x, y) is int index && IsChoosable(paragraph.Pieces[index]))
+        if (PieceAt(x, y) is int index && paragraph.Pieces[index].IsWord)
         {
-            PieceChosen?.Invoke(paragraph.Pieces[index]);
+            PieceChosen?.Invoke(paragraph.Pieces[index], selectSentence);
         }
     }
 

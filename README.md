@@ -155,7 +155,7 @@ release to return to the same spot.
       <h3>Keep four exercises close</h3>
       Characters, Words, Handwriting and Listening are on Learn by default.
       Choose Edit, then <a href="docs/screenshots/mac-quick-chooser.png">pick a replacement from the tile’s menu</a> or drag a tile into place. On Mac, use Option and an arrow key to <a href="docs/screenshots/mac-quick-focus.png">move the focused tile</a>. Done saves the grid; Cancel discards your changes. Quick Practice starts immediately,
-      without a timer. Change your regular session in Exercises → Settings.
+      without a timer. Change your regular session in Profile → Exercises → Exercise Settings.
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/mac-saved-words.png" alt="Saved Words in Cards with a flag and bookmark for each dictionary entry">
@@ -167,25 +167,32 @@ release to return to the same spot.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/mac-progress.png" alt="Progress with retention, study days, time and readable words">
-      <h3>See what you remember</h3>
-      Track study days, retention and accuracy by skill. See how many words you
-      can read and how many you have recalled. Open exam history to compare
-      attempts or check the last score on Cards.
+      <img src="docs/screenshots/mac-profile.png" alt="Profile showing study days, retention, study time and readable words">
+      <h3>See what you remember in Profile</h3>
+      Track study days, retention and accuracy by skill. Compare the number of words
+      you can read with the number you have recalled. Last exam stays on Cards.
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/mac-reader.png" alt="Akutagawa Ryūnosuke’s 蜘蛛の糸 with furigana over unfamiliar kanji">
       <h3>Read real Japanese</h3>
-      Browse <a href="docs/screenshots/mac-reading.png">3,201 texts</a>, from kana dialogues to stories by Akutagawa and
-      Miyazawa Kenji. Quick Reading suggests a text for your level. Pick up where
-      you left off or practise words from the text.
+      Browse <a href="docs/screenshots/mac-reading.png">3,204 texts</a>, from kana dialogues to stories by Akutagawa and
+      Miyazawa Kenji. Quick Reading remembers its suggestion. Practise long stories in hiragana with word-level readings in place of kanji.
+      Tap a word for its pronunciation or select a passage for an offline translation where available.
     </td>
   </tr>
 </table>
 
-- **Offline and private.** No account or tracking. Your progress stays on your devices.
-  Back up to a file or sync through a folder you already share with Syncthing, iCloud Drive,
-  Dropbox or Nextcloud.
+- **Five destinations.** Learn, Lessons, Reading, Cards and Profile. In the development build,
+  Profile brings together your calendar, progress, backups and [Exercises](docs/screenshots/mac-exercises.png).
+  See the five tabs on [iPhone](docs/screenshots/iphone-profile.png) and
+  [Android](docs/screenshots/android-profile.png). Use the Profile gear for general
+  settings, or Akarui → Settings (⌘,) on Mac.
+- **A local profile, not an account.** Akarui gives you a name and one of 20 original
+  illustrations. Select your name or picture to edit it, try another suggestion or use a photo.
+  Removing your photo reveals the illustration again.
+- **Offline and private.** No account or tracking. In **Profile → Data**, back up to a file or
+  sync through a folder you already share with Syncthing, iCloud Drive, Dropbox or Nextcloud.
+  These files include your display name and, if chosen, a small copy of your photo.
 - **Japanese pronunciation.** Type **yon** for 四 and hear よん, not し. In **Settings → Sound → Voice**,
   choose one of [two offline voices](docs/screenshots/mac-settings-sound.png) with 12,287 clips each
   or an installed Japanese voice. See the voice menu on [iPhone](docs/screenshots/iphone-voices.png),
@@ -197,8 +204,8 @@ release to return to the same spot.
   [its first new card](docs/screenshots/android-row-start.png). The counter includes the cards
   and checks you actually see, not unused space in the question budget.
 - **Your study streak.** Tap the flame at the top left of Learn on a phone or tablet to open
-  the full calendar in Progress. Learn keeps just the daily goal below your shortcuts.
-- **Native controls.** Use a pen, finger, mouse or keyboard. Choose a light or [dark appearance](docs/screenshots/mac-progress-dark.png)
+  the full calendar in Profile. Learn keeps just the daily goal below your shortcuts.
+- **Native controls.** Use a pen, finger, mouse or keyboard. Choose a light or [dark appearance](docs/screenshots/mac-profile-dark.png)
   and one of eight accent colours. On Mac, the [sidebar hides in narrow windows](docs/screenshots/mac-narrow-saved-words.png);
   [open it by hand](docs/screenshots/mac-narrow-sidebar-words.png) and it stays open while you navigate.
 
@@ -231,7 +238,7 @@ does not flag 美. Match keeps the checked pairs on screen without repeating the
 
 Choose **Cards → Words** or a writing system and press **Show Saved** to see your bookmarks.
 A Difficult flag can clear after sustained success across several days. A bookmark stays.
-In **Exercises → Difficult Cards**, your flags are separate from repeated misses and
+In **Profile → Exercises → Difficult Cards**, your flags are separate from repeated misses and
 pairs you often confuse. Pin a collection in **Quick Practice → Edit**, or choose it in
 the Card Deck widget where personal decks are supported.
 [How a Difficult flag clears after practice](docs/WORDS.md#flags-history-and-migration).
@@ -386,6 +393,9 @@ show what the engine returns and save the changes it reports.
     npm ci
     npm run engine     builds engine-dist/akarui-engine.js, which every app loads
     npm run packs      downloads the voices and the reading library (about 190 MB), which are not in git
+
+For the updated reader and long stories, [rebuild the reading pack](docs/READING.md#building-it)
+from source until the next reading asset is published. The download alone provides the older library.
 
 `scripts/run.sh` and `scripts\run.cmd` do these steps themselves before they build and start an app
 (see [Or build it and run it yourself](#or-build-it-and-run-it-yourself)). The apps also build without the packs: they then speak with the device's voice and have no reading

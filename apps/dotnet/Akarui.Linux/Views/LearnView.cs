@@ -141,7 +141,17 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
         goal.SetFraction(home.GoalProgress);
         goal.AddCssClass("progress-track");
         var today = Ui.Column(8, Ui.Muted(home.GoalText), goal);
-        today.Append(Ui.Centered(Ui.Muted(home.Today.Text + " · " + home.Activity.StreakText, "caption-text")));
+        var streak = Gtk.Button.New();
+        streak.SetChild(Ui.Centered(Ui.Text(home.Today.Text + " · " + home.Activity.StreakText, "caption-text")));
+        streak.AddCssClass("flat");
+        streak.OnClicked += (_, _) =>
+        {
+            App.ShowStudyDays = true;
+            Navigator.ShowPageNamed("profile");
+        };
+        streak.SetHalign(Gtk.Align.Center);
+        streak.SetTooltipText("Show Study Days in Profile");
+        today.Append(streak);
         today.SetMarginTop(8);
 
         return today;

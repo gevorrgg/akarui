@@ -124,3 +124,16 @@ const CHARACTERS_PER_MINUTE: Record<ReadingLevel, number> = { 6: 70, 5: 90, 4: 1
 export function estimateReadingMinutes(characters: number, level: ReadingLevel): number {
   return Math.max(1, Math.round(characters / CHARACTERS_PER_MINUTE[level]));
 }
+
+/**
+ * Kana practice removes the cost of decoding kanji. Keep vocabulary, sentence complexity and
+ * grammar; the explicit time filter already accounts for the length of the actual kana edition.
+ * Never move a work more than two bands, even if its difficulty is dominated by its spelling.
+ * The original text's estimate is not changed or presented as a JLPT rating for this edition.
+ */
+export function practiceLevel(source: DifficultyEstimate): ReadingLevel {
+  const burden = ['rareWords', 'sentenceLength', 'literaryGrammar', 'otherGrammar']
+    .reduce((sum, name) => sum + source.features['part.' + name], 0);
+  const band = LEVEL_BANDS.find(candidate => burden < candidate.below)!.level;
+  return Math.min(band, source.level + 2) as ReadingLevel;
+}

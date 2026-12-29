@@ -42,13 +42,16 @@ public sealed partial class MainWindow
         currentView?.Leave();
         currentView = view;
 
-        sidebar.MarkPageAsShown(page);
+        sidebar.MarkPageAsShown(DesktopPages.SidebarSelection(page));
 
         _ = LoadAndShowAsync(view, () =>
         {
             var host = pageHosts[page];
-            Ui.RemoveAllChildren(host);
-            host.Append(view.Widget);
+            if (host.GetFirstChild() != view.Widget)
+            {
+                Ui.RemoveAllChildren(host);
+                host.Append(view.Widget);
+            }
             pageSlides.SetVisibleChildName(page);
             modeStack.SetVisibleChildName("pages");
         });
@@ -79,6 +82,8 @@ public sealed partial class MainWindow
         }
     }
 
+    private ProfileView? profileView;
+
     private AppView CreateView(string page)
     {
         return page switch
@@ -87,7 +92,7 @@ public sealed partial class MainWindow
             "decks" => new DecksView(app!, this),
             "reading" => new ReadingView(app!, this),
             "exercises" => new ExercisesView(app!, this),
-            "progress" => new ProgressView(app!, this),
+            "profile" => profileView ??= new ProfileView(app!, this),
             "settings" => new SettingsView(app!, this),
             _ => new LearnView(app!, this),
         };
@@ -127,7 +132,7 @@ public sealed partial class MainWindow
 
             // Its progress may have changed; unless the dialog started a session, show it again.
             var isStillOnSamePage = currentView == viewBefore;
-            var isOnBrowsingPage = currentView is CardsView or LearnView or ProgressView;
+            var isOnBrowsingPage = currentView is CardsView or LearnView or ProfileView;
 
             if (isStillOnSamePage && currentView is CardsView cards)
             {

@@ -105,6 +105,36 @@ final class MyPathTests: XCTestCase {
         XCTAssertTrue(try database.allReviews().isEmpty)
     }
 
+    func testDisclosureRevealsMeasuredRowsInOrderAndNeverTruncatesTheOpenShelf() async throws {
+        let database = try ProgressDatabase.open(at: TestFolder.make().appendingPathComponent("disclosure.sqlite"))
+        let engine = try await EngineConnection.start(progress: database, hasAudio: false)
+        let library = try await engine.lessons(script: "kanji")
+        let stage = try XCTUnwrap(library.levels?.first)
+        let shelf = library.script
+        let disclosures = PathDisclosures(preferences: nil)
+        let moving = [stage.id: 4]
+        let initial = LessonOutline(library: library, disclosures: disclosures)
+        let tail = try XCTUnwrap(stage.decks.last?.id)
+        XCTAssertTrue(initial.rows.contains { $0.id == tail })
+        disclosures.toggle(stage, shelf: shelf)
+        let closing = LessonOutline(library: library, disclosures: disclosures, movingSections: moving)
+        XCTAssertFalse(closing.rows.contains { $0.id == tail })
+        let edges = closing.reveals.values.sorted { $0.index < $1.index }
+        XCTAssertEqual(edges.count, 4)
+        XCTAssertEqual(edges.map { $0.visibleFraction(at: 0.375) }, [1, 0.5, 0, 0])
+        XCTAssertTrue(edges.allSatisfy { !$0.expanding })
+
+        // Reverse the press before the original close has completed.
+        disclosures.toggle(stage, shelf: shelf)
+        let opening = LessonOutline(library: library, disclosures: disclosures, movingSections: moving)
+        XCTAssertEqual(opening.rows.map(\.id), closing.rows.map(\.id))
+        XCTAssertTrue(opening.reveals.values.allSatisfy(\.expanding))
+        let complete = LessonOutline(library: library, disclosures: disclosures)
+        XCTAssertEqual(complete.rows.map(\.id), initial.rows.map(\.id))
+        XCTAssertEqual(complete.initialTarget, initial.initialTarget)
+        XCTAssertTrue(complete.reveals.isEmpty)
+    }
+
     /// A full N5 after skipping kana needs more than a token scroll past the
     /// first two headings. Reopening it must prefer the learner's last offset.
     func testDeepInitialPositionAndRestorationInAWindow() async throws {

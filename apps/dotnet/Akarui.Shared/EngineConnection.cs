@@ -45,6 +45,9 @@ public sealed class EngineConnection : IDisposable
     private JsValue handleFunction = JsValue.Undefined;
     private bool hasAudio;
     private bool needsReload;
+    private long progressRevision;
+    /// <summary>Incremented only for committed progress changes, not identity edits or page reads.</summary>
+    public long ProgressRevision => Interlocked.Read(ref progressRevision);
 
     private EngineConnection(ProgressDatabase database, Func<long> readClock)
     {
@@ -278,7 +281,7 @@ public sealed class EngineConnection : IDisposable
 
         var changes = response.GetProperty("changes");
 
-        if (changes.GetArrayLength() > 0)
+        if (changes.GetArrayLength() > 0 && request?["command"]?.GetValue<string>() != "identity.save")
         {
             // The Saved filter only affects Cards. Neither the course nor any lesson row
             // displays bookmarks; refreshing them would rerank the entire plan unnecessarily.
@@ -298,13 +301,21 @@ public sealed class EngineConnection : IDisposable
         try
         {
             database.Apply(changes);
+            if (changes.GetArrayLength() > 0 && request?["command"]?.GetValue<string>() != "identity.save")
+            {
+                Interlocked.Increment(ref progressRevision);
+            }
         }
         catch
         {
-            // A mark never advances the session. Restore just that edit before the next queued
-            // request, keeping the current answer, timer and drawing alive even on a disk failure.
-            var isMarkWrite = request?["command"]?.GetValue<string>() == "marks.set";
-            needsReload = !isMarkWrite || !TryRollbackMark();
+            // These two writes never advance a session. Undo the edit without discarding
+            // the current question, drawing or study plan when a transaction fails.
+            needsReload = request?["command"]?.GetValue<string>() switch
+            {
+                "marks.set" => !TryRollback("marks.rollback"),
+                "identity.save" => !TryRollback("identity.rollback"),
+                _ => true,
+            };
             throw;
         }
 
@@ -322,11 +333,11 @@ public sealed class EngineConnection : IDisposable
         return response;
     }
 
-    private bool TryRollbackMark()
+    private bool TryRollback(string command)
     {
         try
         {
-            var rollback = Handle("marks.rollback", null);
+            var rollback = Handle(command, null);
             return rollback.GetProperty("rolledBack").GetBoolean();
         }
         catch (Exception)

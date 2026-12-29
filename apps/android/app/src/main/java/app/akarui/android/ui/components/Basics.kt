@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,9 +37,13 @@ import app.akarui.android.ui.theme.Radius
 
 /** A scrolling page whose content stays at a readable width on tablets. */
 @Composable
-fun Page(maximumWidth: Dp = 680.dp, content: @Composable ColumnScope.() -> Unit) {
+fun Page(
+    maximumWidth: Dp = 680.dp,
+    scrollState: ScrollState = rememberScrollState(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
     // What scrolls up fades out under the page's bar (within the page's top margin, so nothing at rest).
-    Box(Modifier.fillMaxSize().fadingTopEdge(16.dp).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().fadingTopEdge(16.dp).verticalScroll(scrollState), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier.widthIn(max = maximumWidth).fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(Akarui.appearance.gap),
@@ -64,7 +69,7 @@ fun readableListPadding(maximumWidth: Dp = 820.dp, margin: Dp = 16.dp, top: Dp =
 @Composable
 fun LearnedCountLine(learned: Int?, total: Int?, modifier: Modifier = Modifier) {
     if (learned == null || total == null) return
-    MutedText("%,d of %,d learned".format(learned, total), modifier, fontSize = 13.sp)
+    MutedText("%,d of %,d learned".format(learned, total), modifier, fontSize = 12.sp)
 }
 
 @Composable
@@ -76,7 +81,7 @@ fun CenteredMessage(text: String) {
 
 @Composable
 fun Heading(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
+    Text(text, modifier = modifier, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
 }
 
 @Composable

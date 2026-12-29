@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Filters wrap as centred groups. Compact screens use menus, with the count
+/// Filters wrap as centred groups. Only oversized groups need menus, with the count
 /// and the last exam on their own centred line regardless of the action widths.
 struct CardsControls: View {
     let pageChoices: [PageChoice]
@@ -15,17 +15,14 @@ struct CardsControls: View {
         VStack(spacing: hasRoomForGlassChoices ? 12 : 6) {
             CenteredFlowLayout(spacing: hasRoomForGlassChoices ? 16 : 8, lineSpacing: 8) {
                 ForEach(pageChoices) { choice in
-                    let expanded = hasRoomForGlassChoices && textSize <= .large
-                    HStack(spacing: 8) {
-                        if expanded {
-                            choice.asGlassChoice
-                        } else {
-                            choice.asMenu
-                        }
-                        if choice.id == "Show" {
-                            SavedFilter(active: $savedOnly, expanded: expanded)
-                        }
+                    #if os(iOS)
+                    ViewThatFits(in: .horizontal) {
+                        filterGroup(choice, expanded: true)
+                        filterGroup(choice, expanded: false)
                     }
+                    #else
+                    filterGroup(choice, expanded: hasRoomForGlassChoices && textSize <= .large)
+                    #endif
                 }
             }
             ZStack {
@@ -39,6 +36,20 @@ struct CardsControls: View {
         .frame(maxWidth: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
+
+    /// Measure Saved alongside the choices so its shape always matches the visible control.
+    private func filterGroup(_ choice: PageChoice, expanded: Bool) -> some View {
+        HStack(spacing: 8) {
+            if expanded {
+                choice.asGlassChoice
+            } else {
+                choice.asMenu
+            }
+            if choice.id == "Show" {
+                SavedFilter(active: $savedOnly, expanded: expanded)
+            }
+        }
+    }
 }
 
 /// A filter, not a navigation button. Match the adjoining control's actual material
@@ -47,29 +58,33 @@ private struct SavedFilter: View {
     @Environment(\.akarui) private var akarui
     @Binding var active: Bool
     let expanded: Bool
-    @ScaledMetric(relativeTo: .subheadline) private var compactHeight = GlassChoiceSize.menu
+    private var size = GlassChoiceSize()
 
     private var height: CGFloat {
-        expanded ? GlassChoiceSize.capsule : max(compactHeight, GlassChoiceSize.menu)
+        expanded ? size.capsule : size.menu
     }
 
     var body: some View {
         Button {
             active.toggle()
         } label: {
-            Image(systemName: "books.vertical")
-                .font(.callout.weight(.medium))
-                .foregroundStyle(active ? akarui.colors.accent : akarui.colors.ink.opacity(0.85))
-                .frame(width: height, height: height)
-                .background {
-                    if active { Circle().fill(akarui.colors.accentSoft).padding(GlassChoiceSize.inset) }
-                }
-                .glassBackground(in: Circle())
-                .hoverHighlight(radius: height / 2)
-                #if os(iOS)
-                .frame(minWidth: 44, minHeight: 44)
-                #endif
-                .contentShape(Rectangle())
+            let books = Image(systemName: "books.vertical").font(.callout.weight(.medium))
+            if TabletFilterFace.isPreferred {
+                books.modifier(TabletFilterFace(active: active, iconOnly: true))
+            } else {
+                books
+                    .foregroundStyle(active ? akarui.colors.accent : akarui.colors.ink.opacity(0.85))
+                    .frame(width: height, height: height)
+                    .background {
+                        if active { Circle().fill(akarui.colors.accentSoft).padding(GlassChoiceSize.inset) }
+                    }
+                    .glassBackground(in: Circle())
+                    .hoverHighlight(radius: height / 2)
+                    #if os(iOS)
+                    .frame(minWidth: 44, minHeight: 44)
+                    #endif
+                    .contentShape(Rectangle())
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Show Saved")

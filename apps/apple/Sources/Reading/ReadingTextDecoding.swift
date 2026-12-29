@@ -33,7 +33,7 @@ struct PackedTextStructure: Sendable {
     }
 
     var paragraphs: [Paragraph] = []
-    var sentenceCount = 0
+    var sentences: [Range<Int>] = []
     var words: [Word] = []
     var sourceFurigana: [SourceFurigana] = []
 
@@ -50,14 +50,15 @@ struct PackedTextStructure: Sendable {
             structure.paragraphs.append(Paragraph(length: value / 2, isHeading: value % 2 == 1))
         }
 
-        structure.sentenceCount = reader.next()
-        for _ in 0..<structure.sentenceCount {
-            // Each sentence's start and length: not needed by the reader.
-            _ = reader.next()
-            _ = reader.next()
+        var previousEnd = 0
+        let sentenceCount = reader.next()
+        for _ in 0..<sentenceCount {
+            let start = previousEnd + reader.next()
+            previousEnd = start + reader.next()
+            structure.sentences.append(start..<previousEnd)
         }
 
-        var previousEnd = 0
+        previousEnd = 0
         let wordCount = reader.next()
         for _ in 0..<wordCount {
             let start = previousEnd + reader.next()
@@ -97,6 +98,9 @@ struct ReadingParagraphBuilder {
     let sourceReadings: [String]
     /// The words' written forms, with the dictionary's furigana, by form id.
     let forms: [Int: ReadingForm]
+    /// Nil is the original edition; an empty map is already entirely hiragana.
+    var projection: [String: HiraganaSpelling]?
+    private(set) var spellingChanges: [ReadingPassages.SpellingChange] = []
 
     private var pieces: [ReadingPiece] = []
     private var nextPieceID = 0
@@ -122,7 +126,7 @@ struct ReadingParagraphBuilder {
             while wordIndex < structure.words.count, structure.words[wordIndex].start < paragraphEnd {
                 let word = structure.words[wordIndex]
                 if word.start > position {
-                    addPiece(from: position, to: word.start, vocabularyID: nil, furigana: [])
+                    addPiece(from: position, to: word.start, form: nil, furigana: [])
                 }
 
                 // Skip the source furigana that end before this word.
@@ -132,14 +136,17 @@ struct ReadingParagraphBuilder {
 
                 let piece = pieceStarting(at: wordIndex, furiganaIndex: furiganaIndex)
                 let pieceEnd = min(piece.end, paragraphEnd)
-                addPiece(from: word.start, to: pieceEnd, vocabularyID: piece.vocabularyID, furigana: piece.furigana)
+                // A source reading can cover multiple words. Never present the first one's
+                // gloss or mark identity as that of the entire printed phrase.
+                let form = piece.lastWordIndex == wordIndex ? forms[word.formID] : nil
+                addPiece(from: word.start, to: pieceEnd, form: form, furigana: piece.furigana)
                 position = pieceEnd
                 wordIndex = piece.lastWordIndex + 1
                 furiganaIndex = piece.nextFuriganaIndex
             }
 
             if position < paragraphEnd {
-                addPiece(from: position, to: paragraphEnd, vocabularyID: nil, furigana: [])
+                addPiece(from: position, to: paragraphEnd, form: nil, furigana: [])
             }
 
             paragraphs.append(ReadingParagraph(id: paragraphNumber, isHeading: paragraph.isHeading, pieces: pieces))
@@ -153,10 +160,9 @@ struct ReadingParagraphBuilder {
     /// A piece that starts with a word: the word, or, under furigana of the source's own that reach
     /// past it, every word that furigana covers.
     private func pieceStarting(at firstWordIndex: Int, furiganaIndex firstFuriganaIndex: Int)
-        -> (end: Int, vocabularyID: Int?, furigana: [Furigana], lastWordIndex: Int, nextFuriganaIndex: Int) {
+        -> (end: Int, furigana: [Furigana], lastWordIndex: Int, nextFuriganaIndex: Int) {
         let firstWord = structure.words[firstWordIndex]
         var pieceEnd = firstWord.end
-        var vocabularyID = firstWord.hasForm ? forms[firstWord.formID]?.vocabularyId : nil
         var furigana: [Furigana] = []
         var lastWordIndex = firstWordIndex
         var furiganaIndex = firstFuriganaIndex
@@ -170,9 +176,6 @@ struct ReadingParagraphBuilder {
                 lastWordIndex += 1
                 let coveredWord = structure.words[lastWordIndex]
                 pieceEnd = max(pieceEnd, coveredWord.end)
-                if vocabularyID == nil, coveredWord.hasForm {
-                    vocabularyID = forms[coveredWord.formID]?.vocabularyId
-                }
             }
 
             let reading = furiganaIndex < sourceReadings.count ? sourceReadings[furiganaIndex] : ""
@@ -185,16 +188,21 @@ struct ReadingParagraphBuilder {
             furigana = form.ruby.map { ($0.offset, $0.length, $0.reading, false) }
         }
 
-        return (pieceEnd, vocabularyID, furigana, lastWordIndex, furiganaIndex)
+        return (pieceEnd, furigana, lastWordIndex, furiganaIndex)
     }
 
-    private mutating func addPiece(from start: Int, to end: Int, vocabularyID: Int?, furigana: [Furigana]) {
+    private mutating func addPiece(from start: Int, to end: Int, form: ReadingForm?, furigana: [Furigana]) {
         guard end > start else {
             return
         }
         let pieceText = text(from: start, length: end - start)
-        pieces.append(ReadingPiece(id: nextPieceID, text: pieceText, ruby: furigana, vocabularyId: vocabularyID,
-                                   kanji: Self.distinctKanji(in: pieceText)))
+        let spelling = projection?[String(start)]
+        if let spelling {
+            spellingChanges.append(.init(range: start..<end, text: spelling.text))
+        }
+        pieces.append(ReadingPiece(id: nextPieceID, start: start, text: pieceText,
+                                   ruby: projection == nil ? furigana : [], form: form,
+                                   kanji: Self.distinctKanji(in: pieceText), projection: spelling))
         nextPieceID += 1
     }
 

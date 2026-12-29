@@ -6,7 +6,6 @@ import app.akarui.android.ui.components.FilteredResults
 import app.akarui.android.ui.AwaitFirstContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -33,6 +31,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -162,9 +161,12 @@ internal fun CardsScreen(state: AppState, navigator: Navigator, cache: LibraryCa
     val focusManager = LocalFocusManager.current
     val clearsFocusOnScroll = rememberClearsFocusOnScroll()
 
+    val colors = Akarui.colors
+    val paper = if (colors.isDark) colors.page else lerp(colors.page, colors.ghost, 0.19f)
     Column(
         Modifier
             .fillMaxSize()
+            .background(paper)
             // A tap anywhere else on the page closes the search, as on the iPhone.
             .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }
             .nestedScroll(clearsFocusOnScroll),
@@ -255,9 +257,9 @@ private suspend fun loadCards(state: AppState, script: String, query: CardQuery)
 private fun CountLine(browse: BrowseState, modifier: Modifier = Modifier) {
     if (browse.learnedCount != null && browse.totalCount != null) {
         LearnedCountLine(browse.learnedCount, browse.totalCount, modifier)
-        if (browse.matchedCount != browse.totalCount) MutedText(browse.countText, fontSize = 13.sp)
+        if (browse.matchedCount != browse.totalCount) MutedText(browse.countText, fontSize = 12.sp)
     } else {
-        MutedText(browse.countText, modifier, fontSize = 13.sp)
+        MutedText(browse.countText, modifier, fontSize = 12.sp)
     }
 }
 
@@ -287,13 +289,12 @@ private fun TileGrid(state: AppState, tiles: List<CharacterTile>, onOpen: (Strin
 @Composable
 internal fun CharacterCardTile(state: AppState, tile: CharacterTile, onOpen: (String) -> Unit, side: Dp = CardSide) {
     val colors = Akarui.colors
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(18.dp)
     val description = if (tile.isIntroduced) "${tile.symbol}, ${(tile.strength * 100).toInt()}% strong" else "${tile.symbol}, not studied yet"
 
     Box(
         modifier = Modifier.size(side)
             .background(colors.surface, shape)
-            .border(1.dp, colors.ghost, shape)
             .clip(shape)
             // A tap opens the character; holding it shows its card until the finger lifts, as on the Mac.
             .tapOrPeek("Open ${tile.symbol}", onTap = { onOpen(tile.symbol) }) { CharacterPeekCard(state, tile.symbol) }
@@ -306,19 +307,20 @@ internal fun CharacterCardTile(state: AppState, tile: CharacterTile, onOpen: (St
             val limit = minOf(side * 0.65f, (side - 8.dp) / tile.symbol.length)
             minOf(32.sp.toPx(), limit.toPx().coerceAtLeast(1f)).toSp()
         }
-        JapaneseText(tile.symbol, fontSize = glyphSize, modifier = Modifier.alpha(if (tile.isIntroduced) 1f else 0.55f))
+        JapaneseText(tile.symbol, fontSize = glyphSize, modifier = Modifier.alpha(if (tile.isIntroduced) 1f else 0.68f))
 
         if (tile.isIntroduced) {
             val share = tile.strength.coerceIn(0.08, 1.0).toFloat()
             Box(
                 Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 12.dp, bottom = 8.dp)
-                    .widthIn(max = 48.dp)
-                    .fillMaxWidth(share)
-                    .height(4.dp)
-                    .background(colors.good, RoundedCornerShape(2.dp)),
-            )
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = side / 5, vertical = 8.dp)
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(colors.ghost.copy(alpha = 0.6f), RoundedCornerShape(2.dp)),
+            ) {
+                Box(Modifier.fillMaxWidth(share).height(3.dp).background(colors.good, RoundedCornerShape(2.dp)))
+            }
         }
     }
 }

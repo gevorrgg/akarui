@@ -7,7 +7,7 @@ import XCTest
 /// database, never in the learner's.
 @MainActor
 final class SettingsWindowUITests: XCTestCase {
-    private static let paneTitles = ["Appearance", "Sound", "Data"]
+    private static let paneTitles = ["Appearance", "Sound"]
     private var app: XCUIApplication!
     private var progressName = ""
 
@@ -22,7 +22,7 @@ final class SettingsWindowUITests: XCTestCase {
         app.terminate()
     }
 
-    func testCommandCommaOpensSettingsWithItsThreePanes() {
+    func testCommandCommaOpensSettingsWithoutProfileData() {
         openSettings()
         let window = settingsWindow
 
@@ -30,25 +30,15 @@ final class SettingsWindowUITests: XCTestCase {
         XCTAssertTrue(window.descendants(matching: .any)["setting.sound.playsAutomatically"].waitForExistence(timeout: 5))
         keepScreenshot(of: window, named: "sound")
 
-        choosePane("Data")
-        XCTAssertTrue(window.buttons["Export a Backup"].waitForExistence(timeout: 5))
-        XCTAssertTrue(window.buttons["Restore from a Backup"].exists)
-        keepScreenshot(of: window, named: "data")
-
-        // Erasing asks first; cancelling keeps everything.
-        window.buttons["Erase All Progress"].click()
-        let cancel = app.buttons["Cancel"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Erasing should ask first.")
-        keepScreenshot(of: window, named: "erase-asks")
-        cancel.click()
-
+        XCTAssertFalse(window.outlines.firstMatch.staticTexts["Data"].exists)
+        XCTAssertFalse(window.buttons["Export a Backup"].exists)
         choosePane("Appearance")
         XCTAssertTrue(window.descendants(matching: .any)["setting.appearance.colorMode"].waitForExistence(timeout: 5))
         keepScreenshot(of: window, named: "appearance")
 
         // Back goes to the pane before, Forward returns, as in System Settings.
         window.typeKey(Self.character(forKeyCode: UInt16(kVK_ANSI_LeftBracket)), modifierFlags: .command)
-        wait(for: [expectation(for: NSPredicate(format: "title == 'Data'"), evaluatedWith: settingsWindow)], timeout: 5)
+        wait(for: [expectation(for: NSPredicate(format: "title == 'Sound'"), evaluatedWith: settingsWindow)], timeout: 5)
         window.typeKey(Self.character(forKeyCode: UInt16(kVK_ANSI_RightBracket)), modifierFlags: .command)
         wait(for: [expectation(for: NSPredicate(format: "title == 'Appearance'"), evaluatedWith: settingsWindow)], timeout: 5)
     }

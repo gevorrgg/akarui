@@ -17,6 +17,7 @@ struct PageMotion {
     }
 }
 
+#if os(iOS)
 /// A committed tab visit has one interruptible entrance. Keyframes encode both the initial
 /// and final values in one transaction, including when the tab is first mounted. No frame
 /// waits for a load notification, nor can a cancelled load leave a page invisible.
@@ -24,23 +25,13 @@ struct PageEntrance: ViewModifier {
     @Environment(Navigator.self) private var navigator
     @Environment(\.akarui) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
-    #endif
     let page: AppPage
     @State private var entrance = 0
     @State private var fromLeading = false
 
-    private var compact: Bool {
-        #if os(iOS)
-        sizeClass == .compact
-        #else
-        false
-        #endif
-    }
-
     private var motion: PageMotion {
-        PageMotion(compact: compact, forward: !fromLeading, usesAnimations: appearance.usesAnimations,
+        PageMotion(compact: sizeClass == .compact, forward: !fromLeading, usesAnimations: appearance.usesAnimations,
                    reduceMotion: reduceMotion)
     }
 
@@ -66,6 +57,7 @@ struct PageEntrance: ViewModifier {
         entrance = navigator.visit
     }
 }
+#endif
 
 extension EnvironmentValues {
     /// Read only by the scrolling pane, not its toolbar or the tab selection.

@@ -14,8 +14,10 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import kuromoji, { type IpadicFeatures, type Tokenizer } from 'kuromoji';
 import { toHiragana, toKatakana } from '../../../engine/core/kana.ts';
+import { countStartingAt } from './counters.ts';
 import { PROJECT_DIRECTORY } from '../paths.ts';
 import type { Jmdict } from './jmdict.ts';
+import { LITERARY_FORMS, restoreSpacedKanaWords } from './spacedKana.ts';
 import type { AnalyzedText, FuriganaConfidence, Ruby, SourceText, Token, VocabularyKey } from './types.ts';
 
 /** Kanji, the iteration mark and the small ヶ of 一ヶ月: what furigana sits over. */
@@ -34,14 +36,12 @@ const NOT_CONTENT_DETAILS = new Set(['数', '接尾', '非自立', '代名詞', 
 const ELEMENTARY_FORMS = new Set(['ます', 'です', 'た', 'ない', 'だ']);
 const INTERMEDIATE_FORMS = new Set(['れる', 'られる', 'せる', 'させる', 'ようだ', 'らしい', 'たい', 'う', 'よう']);
 const INTERMEDIATE_PARTICLES = new Set(['ば', 'ながら', 'のに', 'ので', 'たり', 'ても', 'でも']);
-/** Classical auxiliaries that survive in older modern prose and in verse. */
-const LITERARY_FORMS = new Set(['ぬ', 'ず', 'べし', 'ごとし', 'まじ', 'たり', 'り', 'き', 'けり', 'む', 'じ', 'なり', 'めり', 'らむ', 'けむ', 'つ', 'まい']);
 
 /** Before these sounds a number's last mora can change (いっ, ろっ, はっ, じゅっ; ん + ほ → ぼ/ぽ). */
 const CHANGEABLE_START = /^[かきくけこさしすせそたちつてとはひふへほ]/u;
 const CHANGEABLE_END = /(ち|く|つ|ん|じゅう)$/u;
 
-export const ANALYZER_VERSION = 'kuromoji-0.1.2+ipadic/akarui-analysis-5';
+export const ANALYZER_VERSION = 'kuromoji-0.1.2+ipadic/akarui-analysis-7';
 
 /**
  * Approximate numbers, 二、三日 (two or three days): the numerals take their short readings and 日 is
@@ -134,11 +134,12 @@ export class TextAnalyzer {
     return new TextAnalyzer(await loadTokenizer(), jmdict);
   }
 
-  private tokenizeParagraph(text: string, paragraphStart: number): Morpheme[] {
+  private tokenizeParagraph(text: string, paragraphStart: number, spacedKana: boolean): Morpheme[] {
     const morphemes: Morpheme[] = [];
     let cursor = 0;
 
-    for (const features of this.tokenizer.tokenize(text)) {
+    const tokens = this.tokenizer.tokenize(text);
+    for (const features of spacedKana ? restoreSpacedKanaWords(tokens, this.jmdict) : tokens) {
       const found = text.indexOf(features.surface_form, cursor);
       const start = found < 0 ? cursor : found;
       cursor = start + features.surface_form.length;
@@ -146,7 +147,33 @@ export class TextAnalyzer {
       morphemes.push({ start: paragraphStart + start, features, reading: hasReading ? toHiragana(features.reading!) : null });
     }
 
-    return this.joinPrefixes(morphemes);
+    return this.joinPrefixes(this.joinMixedSpellings(morphemes));
+  }
+
+  /** Children's stories can spell only part of a compound in kanji. A reading valid for the
+   * isolated suffix can be wrong here (りょう手 is not りょうしゅ). Require the complete word
+   * and reading in JMdict; keep the edition's spelling while linking the ordinary lemma. */
+  private joinMixedSpellings(parts: Morpheme[]): Morpheme[] {
+    const words: Morpheme[] = [];
+    for (let index = 0; index < parts.length; index++) {
+      const part = parts[index];
+      const next = parts[index + 1];
+      const first = part.features.surface_form;
+      if (next && (first === 'りょう' || first === '名') && part.start + first.length === next.start) {
+        const surface = first + next.features.surface_form;
+        const compound = surface === 'りょう手' ? ['両手', 'りょうて'] : surface === '名まえ' ? ['名前', 'なまえ'] : null;
+        if (compound && this.jmdict.readingsOf(compound[0]).has(compound[1])) {
+          const [lemma, reading] = compound;
+          const features = { ...part.features, surface_form: surface, basic_form: lemma, pos: '名詞',
+            pos_detail_1: '一般', reading: toKatakana(reading), pronunciation: toKatakana(reading) };
+          words.push({ start: part.start, features, reading });
+          index++;
+          continue;
+        }
+      }
+      words.push(part);
+    }
+    return words;
   }
 
   /**
@@ -324,12 +351,15 @@ export class TextAnalyzer {
       paragraphs.push({ start: offset, length: text.length, isHeading: headings.has(index) });
 
       if (text) {
-        morphemes.push(...this.tokenizeParagraph(text, offset));
+        const spacedKana = source.origin === 'original' && source.assignedLevel === 6 && text.includes(' ');
+        morphemes.push(...this.tokenizeParagraph(text, offset, spacedKana));
       }
 
       offset += text.length + 1;
     });
 
+    const phrases = new Map(source.alignments?.filter(span => !span.sentence).map(span => [span.start + ':' + span.end, span.translation]));
+    const sourceByStart = new Map(source.sourceRuby.map(annotation => [annotation.start, annotation]));
     const coveredBySource = new Uint8Array(body.length);
 
     for (const ruby of source.sourceRuby) {
@@ -368,6 +398,34 @@ export class TextAnalyzer {
       const morpheme = morphemes[index];
       const { features } = morpheme;
       const surface = features.surface_form;
+
+      // Count as one selectable form, without enrolling its components as a new study word.
+      const count = countStartingAt(body, morpheme.start, morpheme.reading ?? undefined);
+      if (count && !isCoveredBySource(morpheme.start, count.surface.length)) {
+        const end = morpheme.start + count.surface.length;
+        let last = index;
+        while (morphemes[last + 1]?.start < end) last++;
+        const lastPart = morphemes[last];
+        const runEnd = lastPart.start + lastPart.features.surface_form.length;
+        // An unknown kana tail can absorb the following copula (びゃくえんです). Re-tokenize
+        // that suffix, not the sentence, so the copula stays a separate word and tap target.
+        if (runEnd > end && lastPart.features.word_type === 'UNKNOWN' && count.surface.endsWith('えん')) {
+          morphemes.splice(last + 1, 0, ...this.tokenizeParagraph(body.slice(end, runEnd), end, false));
+        }
+        // Do not cut a known word or name merely because its prefix resembles a number.
+        if (runEnd === end || morphemes[last + 1]?.start === end) {
+          const annotation = countKanji(count.surface) && !/[0-9０-９]/u.test(count.surface)
+            ? [{ offset: 0, length: count.surface.length, reading: count.pronunciation }] : null;
+          tokens.push({
+            start: morpheme.start, length: count.surface.length, isContentWord: false,
+            vocabulary: { lemma: count.surface, reading: count.pronunciation, partOfSpeech: '数詞' },
+            ruby: annotation, rubyConfidence: annotation ? 'analyzer' : null,
+            pronunciation: count.pronunciation, romaji: count.romaji, meaning: count.meaning,
+          });
+          index = last;
+          continue;
+        }
+      }
 
       if (features.pos === '名詞' && features.pos_detail_1 === '数') {
         const run = [morpheme];
@@ -423,7 +481,32 @@ export class TextAnalyzer {
       const reading = isPersonalName || features.word_type === 'UNKNOWN' || isUnconfirmedSuffix ? null : morpheme.reading;
       const wordRuby = readWord(morpheme.start, surface, reading);
       const rubyConfidence = wordRuby ? this.confirm(surface, reading!, vocabulary) : null;
-      tokens.push({ start: morpheme.start, length: surface.length, vocabulary, isContentWord, ruby: wordRuby, rubyConfidence });
+      const annotation = sourceByStart.get(morpheme.start);
+      const explicit = annotation?.length === surface.length ? annotation : undefined;
+      const particle = features.pos === '助詞' ? ({ は: 'わ', を: 'お', へ: 'え' } as Record<string, string>)[surface] : undefined;
+      const pronunciation = explicit?.reading ?? particle ?? (isAllKana(surface) ? surface : reading ?? undefined);
+      let meaning: string | undefined;
+      if (features.pos === '助詞') {
+        const particles: Record<string, string> = {
+          を: 'marks the object of an action', へ: 'towards (direction)', は: 'marks the topic or a contrast',
+          も: 'also; too', が: 'marks the subject; but', の: 'of; links a noun to what follows',
+        };
+        meaning = particles[surface];
+      }
+      if (surface === 'いっぱい' && /(?:おなか|お腹|腹)\s*[がはも]?\s*$/u.test(body.slice(Math.max(0, morpheme.start - 12), morpheme.start))) {
+        meaning = 'full (not hungry)';
+      }
+      if (surface === 'ください' || surface === '下さい') {
+        const before = body.slice(Math.max(0, morpheme.start - 12), morpheme.start).trimEnd();
+        const requestedItem = /(?:[をも]|だけ|ひとつ|ふたつ|[一二三四五六七八九]つ)$/u.test(before);
+        meaning = requestedItem ? 'please give me …' : /[てで]$/u.test(before) ? 'please … (request)' : 'please';
+      }
+      // Spacing in graded texts can make IPADIC treat で as a sentence-initial conjunction.
+      if (surface === 'で' && /(?:ぜんぶ|全部|合計|あわせて|合わせて)\s*$/u.test(body.slice(Math.max(0, morpheme.start - 10), morpheme.start))) {
+        meaning = 'marks the total (altogether)';
+      }
+      meaning = phrases.get(morpheme.start + ':' + (morpheme.start + surface.length)) ?? meaning;
+      tokens.push({ start: morpheme.start, length: surface.length, vocabulary, isContentWord, ruby: wordRuby, rubyConfidence, pronunciation, meaning });
 
       if (isContentWord) {
         const entry = this.jmdict.findEntry(vocabulary.lemma, vocabulary.reading);

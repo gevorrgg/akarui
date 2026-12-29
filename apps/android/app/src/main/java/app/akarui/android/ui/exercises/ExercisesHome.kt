@@ -13,6 +13,7 @@ import app.akarui.android.protocol.NamedChoice
 import app.akarui.android.protocol.ProfilesState
 import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.ui.Navigator
+import app.akarui.android.ui.components.BackToProfileButton
 import app.akarui.android.ui.components.PageHeader
 import app.akarui.android.ui.components.Page
 import app.akarui.android.ui.theme.Akarui
@@ -25,9 +26,9 @@ internal typealias ChangePreference = (ExerciseInfo, String) -> Unit
  * library of exercises by kind; every row starts its session at once. The gear opens Exercise Settings.
  */
 @Composable
-internal fun ExercisesHome(loaded: ExercisesState, navigator: Navigator, pins: PinActions, open: (ExercisesSubpage) -> Unit, changePreference: ChangePreference) {
+internal fun ExercisesHome(loaded: ExercisesState, navigator: Navigator, pins: PinActions, back: () -> Unit, open: (ExercisesSubpage) -> Unit, changePreference: ChangePreference) {
     Column(Modifier.fillMaxSize()) {
-        PageHeader("Exercises") {
+        PageHeader("Exercises", leading = { BackToProfileButton(back) }) {
             IconButton(onClick = { open(ExercisesSubpage.Settings) }) {
                 Icon(Icons.Outlined.Settings, contentDescription = "Exercise Settings", tint = Akarui.colors.ink)
             }
@@ -45,7 +46,8 @@ internal fun ExercisesHome(loaded: ExercisesState, navigator: Navigator, pins: P
 @Composable
 private fun SessionTypesSection(profiles: ProfilesState, activeSessionTypeName: String, navigator: Navigator) {
     SettingsGroup("Sessions", "Start Learning uses $activeSessionTypeName. Change it in Exercise Settings.") {
-        for (profile in profiles.profiles) {
+        for ((index, profile) in profiles.profiles.withIndex()) {
+            if (index > 0) ExerciseDivider()
             val badge = if (profile.id == profiles.activeProfileId) "Start Learning" else null
 
             LaunchRow(sessionTypeIcon(profile.id), profile.name, profile.description, badge) {
@@ -63,7 +65,8 @@ private fun FavoritesSection(likedExercises: List<ExerciseInfo>, navigator: Navi
     }
 
     SettingsGroup("Favorites", "Liked exercises come up more often in mixed sessions.") {
-        for (exercise in likedExercises) {
+        for ((index, exercise) in likedExercises.withIndex()) {
+            if (index > 0) ExerciseDivider()
             ExerciseLaunchRow(exercise, navigator, changePreference, pins)
         }
     }
@@ -73,10 +76,13 @@ private fun FavoritesSection(likedExercises: List<ExerciseInfo>, navigator: Navi
 @Composable
 private fun LibrarySection(loaded: ExercisesState, openCategory: (String) -> Unit) {
     SettingsGroup("Library") {
+        var first = true
         for (category in loaded.categories) {
             val count = loaded.exercisesLikedFirst(category.value).size
 
             if (count > 0) {
+                if (!first) ExerciseDivider()
+                first = false
                 LinkRow(category.label, category.description, value = "$count", icon = categoryIcon(category.value)) { openCategory(category.value) }
             }
         }
@@ -106,7 +112,8 @@ private fun ExerciseGroup(title: String, note: String, exercises: List<ExerciseI
     }
 
     SettingsGroup(title, note) {
-        for (exercise in exercises) {
+        for ((index, exercise) in exercises.withIndex()) {
+            if (index > 0) ExerciseDivider()
             ExerciseLaunchRow(exercise, navigator, changePreference, pins)
         }
     }

@@ -13,6 +13,7 @@ import { createDrawingCommands } from './commands/drawing.ts';
 import { createMarkCommands } from './commands/marks.ts';
 import { createQuickCommands } from './commands/quickPractice.ts';
 import { createHomeCommands } from './commands/home.ts';
+import { createIdentityCommands } from './commands/identity.ts';
 import { createReadingCommands } from './commands/reading.ts';
 import { createRepeatCommands } from './commands/repeats.ts';
 import { createSessionCommands } from './commands/session.ts';
@@ -46,6 +47,7 @@ export class Engine {
     try {
       const request = parseRequest(requestJson);
       if (request.command !== 'marks.rollback') this.context.undoMark = undefined;
+      if (request.command !== 'identity.rollback') this.context.undoIdentity = undefined;
       const command = this.commands[request.command];
 
       if (!command) {
@@ -68,6 +70,7 @@ export class Engine {
 function createAllCommands(context: EngineContext): CommandTable {
   return {
     ...createHomeCommands(context),
+    ...createIdentityCommands(context),
     ...createMarkCommands(context),
     ...createQuickCommands(context),
     ...createSessionCommands(context),

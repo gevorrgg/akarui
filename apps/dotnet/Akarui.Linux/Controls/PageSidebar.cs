@@ -1,3 +1,6 @@
+using Akarui.Linux.Services;
+using Akarui.Shared;
+
 namespace Akarui.Linux.Controls;
 
 /// <summary>
@@ -7,9 +10,11 @@ namespace Akarui.Linux.Controls;
 public sealed class PageSidebar
 {
     private readonly Gtk.ListBox list = Gtk.ListBox.New();
+    private readonly Gtk.ListBox footer = Gtk.ListBox.New();
+    private readonly Gtk.ListBoxRow profile = Gtk.ListBoxRow.New();
     private readonly List<(string Name, Gtk.ListBoxRow Row)> rows = [];
-
     private Gtk.ListBoxRow? shownRow;
+    private bool updatingSelection;
 
     /// <summary>
     /// Builds the sidebar with one row for each page.
@@ -17,25 +22,29 @@ public sealed class PageSidebar
     /// <param name="pages">The pages in the order shown: name, title and icon.</param>
     public PageSidebar(IEnumerable<(string Name, string Title, string Icon)> pages)
     {
-        list.AddCssClass("navigation-sidebar");
-        list.SetSelectionMode(Gtk.SelectionMode.Browse);
-
         foreach (var (name, title, icon) in pages)
         {
-            AddRow(name, title, icon);
+            if (name == "profile")
+            {
+                profile.SetChild(Ui.Text(title));
+                footer.Append(profile);
+                rows.Add((name, profile));
+            }
+            else
+            {
+                AddRow(name, title, icon);
+            }
         }
 
-        // A folded or unfolded Adwaita sidebar moves keyboard focus through adjacent rows.
-        // Browse selection follows focus even without a click. Only an activation is navigation.
-        list.SetActivateOnSingleClick(true);
-        list.OnRowActivated += (_, args) => OnRowChosen(args.Row);
-        list.OnRowSelected += (_, args) =>
+        foreach (var group in new[] { list, footer })
         {
-            if (shownRow is not null && args.Row != shownRow)
-            {
-                list.SelectRow(shownRow);
-            }
-        };
+            group.AddCssClass("navigation-sidebar");
+            group.SetSelectionMode(Gtk.SelectionMode.Single);
+            group.SetActivateOnSingleClick(true);
+            group.OnRowActivated += (_, args) => OnRowChosen(args.Row);
+            // A folding sidebar may move focus. An activation, not focus, chooses the page.
+            group.OnRowSelected += (_, _) => RestoreSelection();
+        }
         Widget = CreateSidebarWithHeader();
     }
 
@@ -55,7 +64,38 @@ public sealed class PageSidebar
         }
 
         shownRow = row;
-        list.SelectRow(row);
+        RestoreSelection();
+    }
+
+    private void RestoreSelection()
+    {
+        if (updatingSelection || shownRow is null) return;
+        updatingSelection = true;
+        if (shownRow == profile)
+        {
+            list.UnselectAll();
+            footer.SelectRow(profile);
+        }
+        else
+        {
+            footer.UnselectAll();
+            list.SelectRow(shownRow);
+        }
+        updatingSelection = false;
+    }
+
+    /// <summary>Only the row content changes on rename. Its selection and keyboard focus remain.</summary>
+    public void ShowIdentity(LearnerIdentity identity, AvatarImage avatar)
+    {
+        var name = Ui.Text(identity.Name, "heading");
+        name.SetWrap(false);
+        name.SetEllipsize(Pango.EllipsizeMode.End);
+        name.SetHexpand(true);
+        name.SetWidthChars(4);
+        var row = Ui.Row(10, avatar.Create(identity.Name, identity.Picture, 32), name);
+        row.SetMarginStart(4);
+        profile.SetChild(Ui.WithMargins(row, 4, 4));
+        profile.SetTooltipText($"Profile · {identity.Name}");
     }
 
     private void AddRow(string name, string title, string iconName)
@@ -105,6 +145,7 @@ public sealed class PageSidebar
         var sidebar = Adw.ToolbarView.New();
         sidebar.AddTopBar(header);
         sidebar.SetContent(scroller);
+        sidebar.AddBottomBar(footer);
 
         return sidebar;
     }

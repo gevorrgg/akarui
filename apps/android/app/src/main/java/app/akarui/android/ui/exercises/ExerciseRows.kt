@@ -13,12 +13,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.ThumbDown
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -36,8 +37,11 @@ import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.theme.Akarui
 
-/** The pink of a liked exercise's heart. */
-private val LikedHeartColor = Color(0xFFEC3C6C)
+/** Hairline between neighbours; align with the labels rather than drawing through the icons. */
+@Composable
+internal fun ExerciseDivider() {
+    HorizontalDivider(Modifier.padding(start = 56.dp), thickness = 0.5.dp, color = Akarui.colors.ghost)
+}
 
 /** Shown instead of a description when an exercise needs speech the device cannot make. */
 internal const val NEEDS_JAPANESE_VOICE = "Needs a Japanese voice on this device"
@@ -62,7 +66,7 @@ internal fun LaunchRow(icon: ExerciseIcon, title: String, detail: String, badge:
             Badge(badge)
         }
 
-        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Akarui.colors.muted.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
+        Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = Akarui.colors.muted.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
     }
 }
 
@@ -110,7 +114,8 @@ internal fun ExerciseLaunchRow(exercise: ExerciseInfo, navigator: Navigator, cha
             .padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TitleAndDetail(exercise.name, detail, Modifier.weight(1f), titleColor)
+        ExerciseIcon(exerciseGlyph(exercise.id)).Tile()
+        TitleAndDetail(exercise.name, detail, Modifier.weight(1f).padding(start = 12.dp), titleColor)
         if (exercise.canBeHeard || exercise.id in pins.ids) PinButton(exercise.id, exercise.name, pins)
         LikeButton(exercise, changePreference)
         DislikeButton(exercise, changePreference)
@@ -141,7 +146,7 @@ private fun LikeButton(exercise: ExerciseInfo, changePreference: ChangePreferenc
         Icon(
             if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
             contentDescription = if (isLiked) "Liked ${exercise.name}. Tap to undo." else "Like ${exercise.name}",
-            tint = if (isLiked) LikedHeartColor else Akarui.colors.muted.copy(alpha = 0.7f),
+            tint = if (isLiked) Akarui.colors.accent else Akarui.colors.muted.copy(alpha = 0.7f),
             modifier = Modifier.size(20.dp),
         )
     }

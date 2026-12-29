@@ -72,8 +72,21 @@ struct LessonOutline {
     private(set) var currentLesson: String?
     let searching: Bool
 
+    /// A moving section only needs enough rows to cover the viewport. At zero
+    /// height a lazy stack would otherwise try to materialise the entire course.
+    struct Reveal {
+        let index: Int
+        let count: Int
+        let expanding: Bool
+
+        func visibleFraction(at progress: CGFloat) -> CGFloat {
+            min(1, max(0, progress * CGFloat(count) - CGFloat(index)))
+        }
+    }
+    private(set) var reveals: [String: Reveal] = [:]
+
     @MainActor
-    init(library: DeckLibrary, disclosures: PathDisclosures) {
+    init(library: DeckLibrary, disclosures: PathDisclosures, movingSections: [Int: Int] = [:]) {
         searching = library.results != nil
         if let results = library.results {
             rows.append(.heading(id: "results", title: "Lessons"))
@@ -94,10 +107,18 @@ struct LessonOutline {
                 initialTarget = expanded ? target?.id : rows.last?.id
                 currentLesson = target?.id
             }
-            if expanded {
-                appendLessons(level.decks, showsTopics: library.script == "path")
-                if library.isKana && !level.description.isEmpty {
+            let limit = movingSections[level.id]
+            if expanded || limit != nil {
+                let first = rows.count
+                let decks = limit.map { Array(level.decks.prefix($0)) } ?? level.decks
+                appendLessons(decks, showsTopics: library.script == "path")
+                if library.isKana && !level.description.isEmpty && decks.count == level.decks.count {
                     rows.append(.note(id: String(level.id), text: level.description))
+                }
+                if limit != nil {
+                    for index in first..<rows.count {
+                        reveals[rows[index].id] = Reveal(index: index - first, count: rows.count - first, expanding: expanded)
+                    }
                 }
             }
         }

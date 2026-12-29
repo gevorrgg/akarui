@@ -289,7 +289,11 @@ private struct SummaryView: View {
                 }
                 if !summary.isEmpty {
                     if summary.canContinue {
-                        Button("Continue Learning") { navigator.startSession() }.buttonStyle(.bordered)
+                        Button("Continue Learning") { navigator.startSession() }
+                            .buttonStyle(.bordered)
+                            #if os(iOS)
+                            .controlSize(.extraLarge)
+                            #endif
                     }
                     ReadingSuggestion(summary: summary)
                 }

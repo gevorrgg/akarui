@@ -48,7 +48,7 @@ class FolderSync(private val context: Context) {
         val isUsable = folder != null && folder.isDirectory && folder.canWrite()
 
         if (!isUsable) {
-            throw IOException("The sync folder cannot be opened. Choose it again in the settings.")
+            throw IOException("The sync folder cannot be opened. Choose it again in Profile → Data.")
         }
 
         return folder

@@ -16,8 +16,8 @@ struct ExerciseCategoryPage: View {
     let prefer: (ExerciseInfo, String) -> Void
 
     var body: some View {
-        Form {
-            FormSection(title: "") {
+        Page {
+            ExerciseSection(title: "") {
                 LaunchRow(icon: ExerciseIcon.forCategory(category.value), title: "Practice \(category.label)", detail: category.description, badge: nil) {
                     navigator.startSession(focus: SessionFocus(category: category.value))
                 }
@@ -26,8 +26,6 @@ struct ExerciseCategoryPage: View {
             exerciseSection("Main exercises", footer: "Your sessions are made of these. A heart brings one up more often, a thumbs-down less often.", exercises.filter(\.isCore))
             exerciseSection("Extra exercises", footer: "\(Self.pressWord) one to practise only it. A heart brings it into your sessions too.", exercises.filter { !$0.isCore })
         }
-        .akaruiForm()
-        .toolbarHaze()
         .pageTitle(category.label)
     }
 
@@ -35,7 +33,7 @@ struct ExerciseCategoryPage: View {
     @ViewBuilder
     private func exerciseSection(_ title: String, footer: String, _ exercises: [ExerciseInfo]) -> some View {
         if !exercises.isEmpty {
-            FormSection(title: title, footer: footer) {
+            ExerciseSection(title: title, footer: footer) {
                 ForEach(exercises, id: \.id) { exercise in
                     ExerciseLaunchRow(exercise: exercise, sessionType: sessionType, prefer: prefer)
                 }
@@ -109,9 +107,12 @@ struct ExerciseLaunchRow: View {
             Button {
                 navigator.startSession(focus: SessionFocus(exerciseId: exercise.id))
             } label: {
-                RowLabel(title: exercise.name, detail: detail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                HStack(spacing: 10) {
+                    ExerciseIcon.forExercise(exercise)
+                    RowLabel(title: exercise.name, detail: detail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
             }
             .buttonStyle(HoverRowStyle())
             .disabled(!exercise.canBeHeard)
@@ -207,58 +208,6 @@ struct HoverRowStyle: ButtonStyle {
                 .padding(.horizontal, -6)
                 .onHover { isHovered = $0 }
                 .animation(.easeOut(duration: 0.12), value: isHovered)
-        }
-    }
-}
-
-/// The small coloured square with a white symbol before a row, as in System Settings and the
-/// Settings app.
-struct ExerciseIcon: View {
-    #if os(macOS)
-    private static let side: CGFloat = 22
-    #else
-    private static let side: CGFloat = 29
-    #endif
-
-    let symbol: String
-    let color: Color
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: Self.side * 0.24, style: .continuous)
-            .fill(color.gradient)
-            .frame(width: Self.side, height: Self.side)
-            .overlay {
-                Image(systemName: symbol)
-                    .font(.system(size: Self.side * 0.55, weight: .medium))
-                    .foregroundStyle(.white)
-            }
-            .accessibilityHidden(true)
-    }
-
-    static var difficultCards: ExerciseIcon { ExerciseIcon(symbol: "arrow.triangle.2.circlepath", color: .blue) }
-
-    static func forSessionType(_ id: String) -> ExerciseIcon {
-        switch id {
-        case "smart": ExerciseIcon(symbol: "sparkles", color: .blue)
-        case "writer": ExerciseIcon(symbol: "pencil.and.scribble", color: .orange)
-        case "reader": ExerciseIcon(symbol: "book", color: .teal)
-        case "listener": ExerciseIcon(symbol: "ear", color: .pink)
-        case "five-way": ExerciseIcon(symbol: "shuffle", color: .purple)
-        case "rescue": ExerciseIcon(symbol: "scope", color: .red)
-        default: ExerciseIcon(symbol: "slider.horizontal.3", color: .gray)
-        }
-    }
-
-    static func forCategory(_ category: String) -> ExerciseIcon {
-        switch category {
-        case "recognition": ExerciseIcon(symbol: "eye", color: .indigo)
-        case "reading": ExerciseIcon(symbol: "character.book.closed", color: .teal)
-        case "writing": ExerciseIcon(symbol: "pencil.and.scribble", color: .orange)
-        case "listening": ExerciseIcon(symbol: "ear", color: .pink)
-        case "vocabulary": ExerciseIcon(symbol: "text.bubble", color: .green)
-        case "structure": ExerciseIcon(symbol: "square.grid.2x2", color: .brown)
-        case "recall": ExerciseIcon(symbol: "brain.head.profile", color: .purple)
-        default: ExerciseIcon(symbol: "circle", color: .gray)
         }
     }
 }

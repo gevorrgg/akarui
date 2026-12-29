@@ -11,7 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -137,15 +138,20 @@ internal fun ActivityBarChart(chart: ActivityChart) {
     }
 }
 
-/** A name with its detail, and a thin bar filled by the share. */
+/** Give the name its natural width. At large text sizes the entire detail can move below it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ShareRow(name: String, share: Double, detail: String) {
     val colors = Akarui.colors
 
     Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(name, Modifier.width(72.dp), color = colors.ink)
-            MutedText(detail, fontSize = 13.sp)
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(name, Modifier.padding(end = 10.dp).align(Alignment.CenterVertically), color = colors.ink)
+            MutedText(detail, Modifier.align(Alignment.CenterVertically), fontSize = 13.sp)
         }
 
         Box(Modifier.fillMaxWidth().height(6.dp).background(colors.ghost, RoundedCornerShape(3.dp))) {

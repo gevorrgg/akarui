@@ -43,7 +43,7 @@ public sealed partial class LearnView
             var practice = pins[index];
             var title = Ui.Text(practice.Name);
             title.SetHexpand(true);
-            var label = Ui.Row(10, ExerciseIcons.Category(practice.IconCategory), title);
+            var label = Ui.Row(10, ExerciseIcons.Shortcut(practice.Id), title);
             var tile = Gtk.Button.New();
             tile.AddCssClass("practice-pin");
             tile.SetSizeRequest(-1, 64);

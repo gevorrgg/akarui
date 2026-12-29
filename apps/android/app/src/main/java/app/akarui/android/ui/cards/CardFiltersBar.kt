@@ -17,7 +17,6 @@ import app.akarui.android.protocol.BrowseState
 import app.akarui.android.protocol.Choice
 import app.akarui.android.ui.components.CapsuleFace
 import app.akarui.android.ui.components.LibraryPicker
-import app.akarui.android.ui.theme.Akarui
 
 /** Wrap whole filter groups on narrow screens. Saved stays fixed beside the status strip. */
 @Composable
@@ -51,7 +50,6 @@ internal fun CardFiltersBar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SavedButton(active: Boolean, toggle: () -> Unit) {
-    val colors = Akarui.colors
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text("Show Saved") } },
@@ -63,10 +61,10 @@ private fun SavedButton(active: Boolean, toggle: () -> Unit) {
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
             contentAlignment = Alignment.Center,
         ) {
-            CapsuleFace(active, square = true) {
+            CapsuleFace(active, square = true) { iconColor ->
                 Icon(
                     Icons.AutoMirrored.Outlined.LibraryBooks, contentDescription = "Show Saved", modifier = Modifier.size(20.dp),
-                    tint = if (active) colors.onAccent else colors.accent,
+                    tint = iconColor,
                 )
             }
         }

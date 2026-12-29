@@ -56,8 +56,7 @@ public sealed record QuickReadingChoice(
     double KnownWordShare,
     bool IsHarderThanWanted,
     /// <summary>Why this text, in a sentence or two.</summary>
-    IReadOnlyList<string> Reasons,
-    IReadOnlyList<string> Relaxed);
+    IReadOnlyList<string> Reasons);
 
 /// <summary>
 /// Quick Reading: picks the best text of the library for this learner, now. It is deterministic: the
@@ -65,7 +64,7 @@ public sealed record QuickReadingChoice(
 /// The same rules as the Mac and iPhone (apps/apple/Sources/Reading/QuickReading.swift):
 ///
 /// 1. The learner's level comes from how many kanji are strong in Cards (JLPT-sized steps).
-/// 2. Keep the chosen filters while any matching text remains. Automatic difficulty also accepts
+/// 2. Require all explicit filters, even when the cycle is exhausted. Automatic difficulty also accepts
 ///    one level easier. Never change the script, even if that leaves no match.
 /// 3. Each candidate is scored: known kanji 45%, known words 25%, level 15%, length 10%, topic 5%, and
 ///    less for texts already finished (much less) or opened (a little).
@@ -101,52 +100,31 @@ public static class QuickReading
         _ => 67,
     };
 
-    private sealed record Attempt(IReadOnlyCollection<ReadingLevel> Levels, (int First, int Last)? Minutes, string? Category);
-
     public static async Task<QuickReadingChoice?> ChooseAsync(
         ReadingLibrary library,
         ReaderProfile profile,
         ReadingHistory.Snapshot history,
         QuickReadingSettings settings,
-        IReadOnlySet<int> skipped)
+        IReadOnlySet<string> skipped)
     {
         var learnerLevel = LearnerLevel(profile.StrongKanjiCount);
         var target = settings.Level ?? learnerLevel;
         var minutes = settings.Length.Minutes(target);
         var easier = ReadingLevels.FromStep(target.Step() - 1);
-        var harder = ReadingLevels.FromStep(target.Step() + 1);
         HashSet<ReadingLevel> preferred = settings.Level is null ? [target, easier] : [target];
-        HashSet<ReadingLevel> nearby = [target, easier, harder];
 
-        // Try nearby levels before dropping a topic. At each distance try the topic before
-        // omitting it, so we know whether the winning text really missed that preference.
-        string?[] topics = settings.Category is null ? [null] : [settings.Category, null];
-        var attempts = new List<Attempt>();
-        foreach (var topic in topics)
+        async Task<List<ReadingTextSummary>> MatchingAsync((int First, int Last)? range)
         {
-            attempts.Add(new(preferred, minutes, topic));
-            attempts.Add(new(preferred, null, topic));
-            attempts.Add(new(nearby, null, topic));
-        }
-
-        foreach (var topic in topics)
-        {
-            attempts.Add(new(ReadingLevels.All, null, topic));
-        }
-
-        IReadOnlyList<ReadingTextSummary> candidates = [];
-        var changedTopic = false;
-        foreach (var attempt in attempts)
-        {
-            // Skipped texts must not use up the query's limit and hide further exact matches.
+            // Skipped UIDs must not use up the query's limit and hide further exact matches.
             var found = await library.CandidatesAsync(
-                attempt.Levels, attempt.Minutes, attempt.Category, settings.Script, TargetDifficulty(target), CandidateCount + skipped.Count);
-            candidates = found.Where(text => !skipped.Contains(text.Id)).Take(CandidateCount).ToList();
-            if (candidates.Count > 0)
-            {
-                changedTopic = attempt.Category != settings.Category;
-                break;
-            }
+                preferred, range, settings.Category, settings.Script, TargetDifficulty(target), CandidateCount + skipped.Count);
+            return found.Where(text => !skipped.Contains(text.Uid)).Take(CandidateCount).ToList();
+        }
+
+        var candidates = await MatchingAsync(minutes);
+        if (candidates.Count == 0 && settings.Length == QuickReadingLength.Automatic)
+        {
+            candidates = await MatchingAsync(null);
         }
 
         if (candidates.Count == 0)
@@ -170,9 +148,13 @@ public static class QuickReading
 
             var (kanjiShare, newKanji) = KanjiShare(textProfile, profile);
             var wordShare = KnownWordShare(textProfile, words, profile);
-            var kanjiFit = Fit(kanjiShare, IdealKanjiShare);
+            // Hidden kanji are not a decoding obstacle. This never changes the actual source
+            // profile, familiarity scores or list of unfamiliar words and characters.
+            var kanjiFit = Fit(text.IsHiraganaMode ? 1 : kanjiShare, IdealKanjiShare);
             var wordFit = Fit(wordShare, IdealWordShare);
-            var levelFit = Math.Max(0, 1 - Math.Abs(text.Level.Step() - target.Step()) * 0.35) - (text.Level.Step() > target.Step() ? 0.1 : 0);
+            // The practice band widens eligibility, not the source's fit. Prefer simpler prose.
+            var level = text.Level;
+            var levelFit = Math.Max(0, 1 - Math.Abs(level.Step() - target.Step()) * 0.35) - (level.Step() > target.Step() ? 0.1 : 0);
             var isInLength = text.ReadingMinutes >= minutes.First && text.ReadingMinutes <= minutes.Last;
             var lengthFit = isInLength ? 1 : Math.Max(0, 1 - (double)Distance(text.ReadingMinutes, minutes) / Math.Max(5, minutes.Last));
             var topicFit = text.PrimaryCategory is not null && likedCategories.Contains(text.PrimaryCategory) ? 1 : 0;
@@ -187,23 +169,9 @@ public static class QuickReading
 
             if (isBetter)
             {
-                var isHarder = kanjiShare < IdealKanjiShare - 0.12 || text.Level.Step() > target.Step() || wordShare < IdealWordShare - 0.15;
-                var relaxed = new List<string>();
-                if (!isInLength)
-                {
-                    relaxed.Add("length");
-                }
-
-                if (!preferred.Contains(text.Level))
-                {
-                    relaxed.Add("level");
-                }
-
-                if (changedTopic)
-                {
-                    relaxed.Add("topic");
-                }
-
+                var kanjiAreHard = !text.IsHiraganaMode && kanjiShare < IdealKanjiShare - 0.12;
+                var practiceLevel = text.HiraganaLevel ?? level;
+                var isHarder = kanjiAreHard || practiceLevel.Step() > target.Step() || wordShare < IdealWordShare - 0.15;
                 bestScore = score;
                 best = new QuickReadingChoice(
                     Text: text,
@@ -212,8 +180,7 @@ public static class QuickReading
                     NewKanji: newKanji,
                     KnownWordShare: wordShare,
                     IsHarderThanWanted: isHarder,
-                    Reasons: Reasons(text, target, settings.Level is null, kanjiShare, newKanji, wordShare, learnerLevel),
-                    Relaxed: relaxed);
+                    Reasons: Reasons(text, target, settings.Level is null, kanjiShare, newKanji, wordShare, learnerLevel));
             }
         }
 
@@ -303,7 +270,11 @@ public static class QuickReading
         var reasons = new List<string>();
         var percent = (int)Math.Round(kanjiShare * 100, MidpointRounding.AwayFromZero);
 
-        if (text.UniqueKanji == 0)
+        if (text.IsHiraganaMode)
+        {
+            reasons.Add($"Hiragana Only · Original level: {text.Level.Label()}.");
+        }
+        else if (text.UniqueKanji == 0)
         {
             reasons.Add("Written in kana only.");
         }
@@ -316,6 +287,10 @@ public static class QuickReading
         if (isAutomatic)
         {
             reasons.Add($"Your estimated level is {learnerLevel.Label()}, based on the kanji you know.");
+        }
+        else if (text.HiraganaLevel == target)
+        {
+            reasons.Add($"The hiragana edition matches {target.Label()}.");
         }
         else if (text.Level == target)
         {

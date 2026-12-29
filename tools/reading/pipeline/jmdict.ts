@@ -117,6 +117,24 @@ export class Jmdict {
     return new Set(this.lookUp(form).flatMap(entry => entry.readings.map(toHiragana)));
   }
 
+  /** Prefer a matching part of speech to a more frequent homophone (e.g. the particle は
+   * is not a tooth). Never silently switch to a different reading to fill a missing gloss. */
+  glossFor(lemma: string, reading: string | null, partOfSpeech: string): string | null {
+    const category: Record<string, RegExp> = {
+      動詞: /^v/u, 助動詞: /^(aux|cop)/u, 名詞: /^(n|pn|num|adv|ctr|suf|adj-na|vs)/u,
+      形容詞: /^adj/u, 副詞: /^adv/u, 助詞: /^prt/u, 感動詞: /^int/u, 接続詞: /^conj/u,
+    };
+    const compatible = category[partOfSpeech];
+    const candidates = this.lookUp(lemma).filter(entry =>
+      entry.glosses.length && (!reading || entry.readings.some(candidate => toHiragana(candidate) === toHiragana(reading)))
+    ).sort((first, second) => first.rarity - second.rarity);
+    const match = compatible ? candidates.find(entry => compatible.test(entry.partOfSpeech)) : candidates[0];
+    if (match) return match.glosses.join('; ');
+    // A dictionary noun should not masquerade as the meaning of a grammatical ending.
+    if (partOfSpeech === '助詞' || partOfSpeech === '助動詞' || partOfSpeech === '数詞') return null;
+    return candidates.length === 1 ? candidates[0].glosses.join('; ') : null;
+  }
+
   /** The entry for a form read a certain way, the commonest first. */
   findEntry(form: string, reading: string | null): DictionaryEntry | undefined {
     const entries = this.lookUp(form).toSorted((first, second) => first.rarity - second.rarity);

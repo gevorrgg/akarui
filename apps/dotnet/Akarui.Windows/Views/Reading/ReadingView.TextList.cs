@@ -175,12 +175,14 @@ public sealed partial class ReadingView
     /// <summary>How much of each text's kanji the learner knows, shown on its row.</summary>
     private async Task MeasureAsync(IReadOnlyList<ReadingTextSummary> shown)
     {
-        if (shown.Count == 0 || Reading.Library is null)
+        if (shown.Count == 0 || shown[0].IsHiraganaMode || Reading.Library is null)
         {
             return;
         }
 
+        var number = listNumber;
         var profiles = await Reading.Library.ProfilesAsync(shown.Select(text => text.Id).ToList(), withVocabulary: false);
+        if (number != listNumber) return;
 
         foreach (var text in shown)
         {
@@ -231,8 +233,8 @@ public sealed partial class ReadingView
 
         var main = Ui.Column(3, titleRow, detailText, excerpt);
 
-        var known = ListRow.Detail("", Theme);
-        known.Visibility = Visibility.Collapsed;
+        var known = ListRow.Detail(text.IsHiraganaMode ? "Hiragana Only" : "", Theme);
+        known.Visibility = text.IsHiraganaMode ? Visibility.Visible : Visibility.Collapsed;
         known.HorizontalAlignment = HorizontalAlignment.Right;
         knownLabels[text.Id] = known;
 
@@ -258,7 +260,7 @@ public sealed partial class ReadingView
         };
 
         AutomationProperties.SetName(button, $"{text.Title}, {text.Level.Label()}, {string.Join(", ", details)}");
-        button.Click += (_, _) => OpenText(text.Uid);
+        button.Click += (_, _) => OpenText(text);
 
         return button;
     }
@@ -266,7 +268,8 @@ public sealed partial class ReadingView
     /// <summary>The author, the category, the reading time and the length of a text.</summary>
     private List<string> TextRowDetails(ReadingTextSummary text)
     {
-        var details = new List<string> { text.Author };
+        var details = new List<string>();
+        if (!text.IsHiraganaMode) details.Add(text.Author);
 
         if (Reading.CategoryName(text.PrimaryCategory) is string category)
         {
@@ -274,7 +277,7 @@ public sealed partial class ReadingView
         }
 
         details.Add($"{text.ReadingMinutes} min");
-        details.Add($"{text.Characters.ToString("N0", CultureInfo.CurrentCulture)} characters");
+        if (!text.IsHiraganaMode) details.Add($"{text.Characters.ToString("N0", CultureInfo.CurrentCulture)} characters");
 
         return details;
     }

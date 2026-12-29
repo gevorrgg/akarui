@@ -15,17 +15,19 @@ final class TabNavigationUITests: XCTestCase {
 
     func testConfirmedSelectionsAndRepeatedVisits() throws {
         try requireCompactBar()
-        let labels = ["Learn", "Lessons", "Cards", "Progress", "Settings"]
+        let labels = ["Learn", "Lessons", "Reading", "Cards", "Profile"]
+        for removed in ["Settings", "Progress", "Exercises"] { XCTAssertFalse(tabs[removed].exists) }
         let frames = labels.map { tabs[$0].firstMatch.frame.midX }
         XCTAssertEqual(frames.sorted(), frames)
         XCTAssertEqual(Set(frames).count, labels.count)
-        for page in ["Settings", "Cards", "Lessons", "Learn", "Settings", "Cards", "Cards", "Progress", "Learn"] {
+        for page in ["Profile", "Cards", "Lessons", "Learn", "Profile", "Cards", "Cards", "Reading", "Learn"] {
             tabs[page].firstMatch.tap()
             let selected = tabs[page].firstMatch
             XCTAssertTrue(selected.isSelected, page)
             switch page {
             case "Learn": XCTAssertTrue(application.buttons["Start Learning"].waitForExistence(timeout: 8))
-            case "Settings": XCTAssertTrue(application.navigationBars["Settings"].waitForExistence(timeout: 8))
+            case "Profile": XCTAssertTrue(application.navigationBars["Profile"].waitForExistence(timeout: 8))
+            case "Reading": XCTAssertTrue(application.buttons["Find a Text"].firstMatch.waitForExistence(timeout: 12))
             case "Cards": XCTAssertTrue(application.buttons["Show Saved"].firstMatch.waitForExistence(timeout: 8))
             case "Lessons": XCTAssertTrue(application.buttons["New Lesson"].firstMatch.waitForExistence(timeout: 8))
             default: XCTAssertTrue(application.navigationBars[page].firstMatch.waitForExistence(timeout: 8))
@@ -42,17 +44,17 @@ final class TabNavigationUITests: XCTestCase {
         let learn = center("Learn")
         let lessons = center("Lessons")
         let cards = center("Cards")
-        let settings = center("Settings")
+        let profile = center("Profile")
         drag(from: learn, to: lessons)
         drag(from: lessons, to: cards)
         drag(from: cards, to: learn)
-        drag(from: learn, to: settings)
-        drag(from: settings, to: learn)
+        drag(from: learn, to: profile)
+        drag(from: profile, to: learn)
         drag(from: learn, to: learn.withOffset(CGVector(dx: (lessons.screenPoint.x - learn.screenPoint.x) / 2, dy: 0)))
         learn.tap()
         drag(from: learn, to: learn.withOffset(CGVector(dx: 100, dy: -225)))
         learn.tap()
-        for destination in [lessons, cards, center("Progress"), settings, learn] {
+        for destination in [lessons, center("Reading"), cards, profile, learn] {
             destination.tap()
         }
         XCTAssertTrue(tabs["Learn"].firstMatch.isSelected)

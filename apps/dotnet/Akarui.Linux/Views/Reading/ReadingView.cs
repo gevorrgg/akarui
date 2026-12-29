@@ -72,7 +72,7 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
         if (Reading.PendingText is string pending)
         {
             Reading.PendingText = null;
-            OpenText(pending);
+            OpenText(pending, Choices.HiraganaTextUids.Contains(pending));
         }
     }
 
@@ -159,7 +159,7 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
 
             if (index >= 0 && index < texts.Count)
             {
-                OpenText(texts[index].Uid);
+                OpenText(texts[index]);
             }
         };
 
@@ -303,7 +303,7 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
         when.SetValign(Gtk.Align.Center);
         row.AddSuffix(when);
         row.AddSuffix(Gtk.Image.NewFromIconName(Ui.Icons.Next));
-        row.OnActivated += (_, _) => OpenText(entry.Uid);
+        row.OnActivated += (_, _) => OpenText(entry.Uid, Choices.HiraganaTextUids.Contains(entry.Uid));
 
         return row;
     }
@@ -321,14 +321,16 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
 
     // Opening a text
 
-    private void OpenText(string uid)
+    private void OpenText(ReadingTextSummary text) => OpenText(text.Uid, text.IsHiraganaMode);
+
+    private void OpenText(string uid, bool hiragana)
     {
         if (reader is not null)
         {
             return;
         }
 
-        reader = new ReaderPage(App, Navigator, uid);
+        reader = new ReaderPage(App, Navigator, uid, hiragana);
         navigation.Push(reader.Page);
         _ = reader.LoadAsync();
     }

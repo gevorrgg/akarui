@@ -7,8 +7,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
 import app.akarui.android.protocol.BackupExport
 import app.akarui.android.protocol.BackupInspection
@@ -29,7 +33,14 @@ import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.QuietButton
+import app.akarui.android.ui.exercises.ExerciseIcon
+import app.akarui.android.ui.exercises.LinkRow
+import app.akarui.android.ui.exercises.ExerciseDivider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
 import java.io.IOException
 
 /** A backup file the learner picked, read and checked by the engine, waiting for them to confirm the restore. */
@@ -43,6 +54,8 @@ private data class PendingRestore(val backupText: String, val inspection: Backup
 internal fun YourDataSection(state: AppState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val syncIssue by state.syncProblem.collectAsStateWithLifecycle()
+    var folder by remember { mutableStateOf(state.preferences.syncFolder) }
     var message by remember { mutableStateOf<String?>(null) }
     var pendingRestore by remember { mutableStateOf<PendingRestore?>(null) }
     var isConfirmingErase by remember { mutableStateOf(false) }
@@ -50,8 +63,16 @@ internal fun YourDataSection(state: AppState) {
     var backupToSave by remember { mutableStateOf("") }
 
     val saveBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { address: Uri? ->
-        address ?: return@rememberLauncherForActivityResult
-        message = saveBackup(context, address, backupToSave)
+        if (address == null) {
+            backupToSave = ""
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            message = if (backupToSave.isNotEmpty()) {
+                withContext(Dispatchers.IO) { saveBackup(context, address, backupToSave) }
+            } else "The backup was interrupted. Choose Backup to try again."
+            backupToSave = ""
+        }
     }
 
     val openBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { address: Uri? ->
@@ -59,7 +80,7 @@ internal fun YourDataSection(state: AppState) {
 
         scope.launch {
             try {
-                val backupText = readTextFile(context, address)
+                val backupText = withContext(Dispatchers.IO) { readTextFile(context, address) }
                 val inspection = state.engine.send("backup.inspect", arguments("text" to backupText), BackupInspection.serializer())
                 pendingRestore = PendingRestore(backupText, inspection)
             } catch (error: Exception) {
@@ -70,8 +91,13 @@ internal fun YourDataSection(state: AppState) {
 
     val chooseSyncFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { address: Uri? ->
         address ?: return@rememberLauncherForActivityResult
-        startSyncingWith(context, state, address)
-        scope.launch { message = syncNow(state) }
+        scope.launch {
+            state.attempt("Selecting a sync folder") {
+                withContext(Dispatchers.IO) { startSyncingWith(context, state, address) }
+                folder = address.toString()
+                message = syncNow(state)
+            }
+        }
     }
 
     fun exportBackup() {
@@ -87,25 +113,33 @@ internal fun YourDataSection(state: AppState) {
         }
     }
 
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Your data")
-        MutedText("Back up your study progress as a file, or sync it through a shared folder. Reading history stays on this device.", fontSize = 13.sp)
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuietButton("Export a backup", onClick = ::exportBackup)
-            QuietButton("Restore", onClick = { openBackupFile.launch(arrayOf("application/json", "*/*")) })
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Heading("Data")
+        LinkRow("Backup", "Export your profile and study progress", icon = ExerciseIcon(Icons.Outlined.FileUpload), open = ::exportBackup)
+        ExerciseDivider()
+        LinkRow("Restore", "Choose a backup file", icon = ExerciseIcon(Icons.Outlined.FileDownload)) {
+            openBackupFile.launch(arrayOf("application/json", "*/*"))
         }
-
-        val hasSyncFolder = state.preferences.hasSyncFolder
-        QuietButton(if (hasSyncFolder) "Choose another sync folder" else "Sync through a folder", onClick = { chooseSyncFolder.launch(null) })
-
-        if (hasSyncFolder) {
+        ExerciseDivider()
+        val lastSync = state.lastSyncedAt?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) }
+        val syncStatus = when {
+            folder == null -> "Choose a shared folder"
+            syncIssue != null -> "Sync failed: $syncIssue"
+            lastSync != null -> "Last synced $lastSync"
+            else -> "Sync now"
+        }
+        LinkRow("Sync", syncStatus, icon = ExerciseIcon(Icons.Outlined.Sync)) {
+            if (folder == null) chooseSyncFolder.launch(null) else scope.launch { message = syncNow(state) }
+        }
+        if (folder != null) {
+            QuietButton("Choose another sync folder", onClick = { chooseSyncFolder.launch(null) })
             QuietButton("Stop syncing", onClick = {
                 state.preferences.syncFolder = null
-                message = "This phone no longer syncs."
+                folder = null
+                message = "This device no longer syncs."
             })
         }
-
+        MutedText("Reading history stays on this device.", fontSize = 13.sp)
         QuietButton("Erase all progress", onClick = { isConfirmingErase = true })
 
         message?.let { MutedText(it, fontSize = 13.sp) }
@@ -185,7 +219,7 @@ private suspend fun syncNow(state: AppState): String = try {
 private suspend fun restoreBackup(state: AppState, backupText: String): String = try {
     state.marks.awaitWrites()
     state.engine.send("backup.import", arguments("text" to backupText))
-    state.reloadAfterProgressChange()
+    state.reloadAfterImport()
     "Backup restored."
 } catch (error: Exception) {
     "The backup was not restored: ${error.message}"
@@ -194,7 +228,7 @@ private suspend fun restoreBackup(state: AppState, backupText: String): String =
 private suspend fun eraseProgress(state: AppState): String = try {
     state.marks.awaitWrites()
     state.engine.send("progress.erase")
-    state.reloadAfterProgressChange()
+    state.reloadAfterImport()
     "Progress erased."
 } catch (error: Exception) {
     "Progress was not erased: ${error.message}"

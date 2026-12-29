@@ -12,11 +12,11 @@ namespace Akarui.Windows.Views;
 
 /// <summary>
 /// Settings, built from the engine's description of them, so that every setting shown is one the
-/// engine knows, checks and applies. Below them: backup, synchronisation and erasing progress.
+/// engine knows, checks and applies. Data management belongs to Profile.
 /// </summary>
 /// <remarks>
 /// This file builds the page and its sections; SettingsView.Controls builds the control of each
-/// kind of setting, and SettingsView.YourData the backup, sync and erase rows.
+/// kind of setting.
 /// </remarks>
 public sealed partial class SettingsView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
@@ -37,13 +37,13 @@ public sealed partial class SettingsView(AppState app, INavigator navigator) : A
             column.Children.Add(CreateSection(section));
         }
 
-        column.Children.Add(CreateDataSection());
         column.Children.Add(CreateAboutSection());
 
         page = CreatePage(column, 760);
         page.ViewChanged += (_, _) => lastScrollOffset = page.VerticalOffset;
         page.Loaded += (_, _) => page.ChangeView(null, lastScrollOffset, null, disableAnimation: true);
-        Content = page;
+        var back = Ui.IconButton(Glyphs.Back, "Back to Profile", (_, _) => Navigator.ShowPageNamed("profile"), 36);
+        Content = PageStack.WithHeader(PageHeader.Create("Settings", Theme, leading: back), page);
     }
 
     /// <summary>One learning section, without its title, for the Exercises page.</summary>

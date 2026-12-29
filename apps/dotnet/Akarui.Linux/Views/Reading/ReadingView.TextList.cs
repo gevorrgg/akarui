@@ -80,6 +80,7 @@ public sealed partial class ReadingView
 
         texts.Clear();
         knownLabels.Clear();
+        finishedMarks.Clear();
         textList.RemoveAll();
         total = page.Total;
         totalText.SetText(total == 1 ? "1 text" : $"{total.ToString("N0", CultureInfo.InvariantCulture)} texts");
@@ -159,12 +160,14 @@ public sealed partial class ReadingView
     /// <summary>How much of each text's kanji the learner knows, shown on its row.</summary>
     private async Task MeasureAsync(IReadOnlyList<ReadingTextSummary> shown)
     {
-        if (shown.Count == 0 || Reading.Library is null)
+        if (shown.Count == 0 || shown[0].IsHiraganaMode || Reading.Library is null)
         {
             return;
         }
 
+        var number = listNumber;
         var profiles = await Reading.Library.ProfilesAsync(shown.Select(text => text.Id).ToList(), withVocabulary: false);
+        if (number != listNumber) return;
 
         foreach (var text in shown)
         {
@@ -219,8 +222,8 @@ public sealed partial class ReadingView
         main.SetHexpand(true);
 
         var badge = LevelBadge(text.Level);
-        var known = Ui.Muted("", "caption-text");
-        known.SetVisible(false);
+        var known = Ui.Muted(text.IsHiraganaMode ? "Hiragana Only" : "", "caption-text");
+        known.SetVisible(text.IsHiraganaMode);
         known.SetHalign(Gtk.Align.End);
         knownLabels[text.Id] = known;
 
@@ -240,7 +243,8 @@ public sealed partial class ReadingView
     /// <summary>The author, the category, the reading time and the length of a text.</summary>
     private List<string> TextRowDetails(ReadingTextSummary text)
     {
-        var details = new List<string> { text.Author };
+        var details = new List<string>();
+        if (!text.IsHiraganaMode) details.Add(text.Author);
 
         if (Reading.CategoryName(text.PrimaryCategory) is string category)
         {
@@ -248,7 +252,7 @@ public sealed partial class ReadingView
         }
 
         details.Add($"{text.ReadingMinutes} min");
-        details.Add($"{text.Characters.ToString("N0", CultureInfo.InvariantCulture)} characters");
+        if (!text.IsHiraganaMode) details.Add($"{text.Characters.ToString("N0", CultureInfo.InvariantCulture)} characters");
 
         return details;
     }

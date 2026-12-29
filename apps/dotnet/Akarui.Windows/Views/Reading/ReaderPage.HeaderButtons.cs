@@ -59,7 +59,7 @@ public sealed partial class ReaderPage
     /// <summary>As in a reading app: the look of the text in one menu, size and furigana.</summary>
     private UIElement CreateOptionsButton()
     {
-        var flyout = new Flyout { Content = Ui.Column(12, TextSizeStepper(), Ui.Divider(Theme), FuriganaChoices()) };
+        var flyout = new Flyout { Content = hiragana ? TextSizeStepper() : Ui.Column(12, TextSizeStepper(), Ui.Divider(Theme), FuriganaChoices()) };
         var button = Ui.IconButton(Glyphs.TextSize, "Text Options", (sender, _) => flyout.ShowAt((FrameworkElement)sender), 36);
 
         return button;

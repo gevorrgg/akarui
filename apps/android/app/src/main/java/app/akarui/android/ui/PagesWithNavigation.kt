@@ -11,14 +11,15 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
@@ -32,28 +33,32 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.window.core.layout.WindowSizeClass
 import app.akarui.android.AppState
 import app.akarui.android.R
 import app.akarui.android.ui.cards.CardsScreen
-import app.akarui.android.ui.components.LocalCloseToLearn
+import app.akarui.android.ui.components.BackToProfileButton
 import app.akarui.android.ui.components.PageHeader
 import app.akarui.android.ui.decks.DecksScreen
 import app.akarui.android.ui.exercises.ExercisesScreen
 import app.akarui.android.ui.learn.LearnScreen
-import app.akarui.android.ui.progress.ProgressScreen
+import app.akarui.android.ui.profile.ProfileScreen
 import app.akarui.android.ui.reading.ReadingScreen
 import app.akarui.android.ui.settings.SettingsScreen
 import app.akarui.android.ui.theme.Akarui
@@ -70,6 +75,7 @@ private const val BAR_SCROLL_THRESHOLD = 12f
 @Composable
 internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: Screen.OnPage, navigate: (Screen.OnPage) -> Unit) {
     val page = screen.page
+    val current = rememberUpdatedState(screen)
     val colors = Akarui.colors
     val window = currentWindowAdaptiveInfoV2()
     val layout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(window)
@@ -77,37 +83,41 @@ internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: 
     val compactBar = layout == NavigationSuiteType.NavigationBar ||
         !window.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     val pagesInTheBar = if (compactBar) Page.compactPages else Page.sidebarPages
-    // On a phone Reading and Exercises are opened from Learn, which stays chosen in the bar.
-    val chosenInTheBar = if (page in pagesInTheBar) page else Page.Learn
     val itemColors = navigationItemColors()
     val suiteState = rememberNavigationSuiteScaffoldState()
     val hidesBarOnScroll = rememberHidesBarOnScroll(suiteState, compactBar, rememberCoroutineScope())
     val library = rememberLibraryCache(state)
     val tabStates = rememberSaveableStateHolder()
 
-    // Tab selection and system Back restore the same named destinations, including library filters.
-    fun openTab(destination: Screen.OnPage) {
-        if (destination.page == page) return
-        if (destination.opensSettings || destination.opensStudyDays) tabStates.removeState(destination.page.name)
-        navigate(destination)
+    // The Exercises row is at the bottom of Profile. If the user had scrolled the bar away,
+    // forcing it back on return would cover that row despite restoring the exact scroll offset.
+    val returnWithoutBar = rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(screen.destinationId, compactBar) {
+        val returningToProfile = screen.page == Page.Profile && screen.detail == null
+        val restoreHidden = returningToProfile && compactBar && returnWithoutBar.value
+        if (screen.detail == null || !compactBar) returnWithoutBar.value = false
+        if (restoreHidden) suiteState.snapTo(NavigationSuiteScaffoldValue.Hidden) else suiteState.show()
     }
-
-    // A page changed, or the window widened: the bar is shown again.
-    LaunchedEffect(page, compactBar) { suiteState.show() }
 
     NavigationSuiteScaffold(
         state = suiteState,
         navigationSuiteItems = {
             for (candidate in pagesInTheBar) {
+                val selected = candidate == page
                 item(
-                    selected = candidate == chosenInTheBar,
-                    onClick = { openTab(screen.visit(candidate)) },
-                    icon = { PageIcon(candidate) },
+                    selected = selected,
+                    onClick = { if (!selected || screen.detail != null) navigate(screen.visit(candidate)) },
+                    icon = { PageIcon(candidate, selected) },
                     label = {
                         // Keep whole destination names on one line at large accessibility scales.
-                        Text(candidate.title, maxLines = 1, autoSize = TextAutoSize.StepBased(
-                            minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = 0.5.sp,
-                        ))
+                        Text(
+                            candidate.title,
+                            maxLines = 1,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = 0.5.sp,
+                            ),
+                        )
                     },
                     colors = itemColors,
                 )
@@ -125,52 +135,61 @@ internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: 
         val usesAnimations = Akarui.appearance.usesAnimations
 
         AnimatedContent(
-            targetState = page,
-            transitionSpec = { slideBetween(Screen.OnPage(initialState), Screen.OnPage(targetState), usesAnimations) },
+            targetState = screen,
+            contentKey = { it.destinationId },
+            transitionSpec = { slideBetween(initialState, targetState, usesAnimations) },
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (page == Page.Learn) Modifier else Modifier.nestedScroll(hidesBarOnScroll))
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
             label = "page",
-        ) { shownPage ->
-            tabStates.SaveableStateProvider(shownPage.name) {
-                PageContent(state, navigator, shownPage, compactBar, library, screen, ::openTab)
+        ) { shown ->
+            tabStates.SaveableStateProvider(shown.destinationId) {
+                PageContent(state, navigator, library, shown) { destination ->
+                    if (shown != current.value) return@PageContent
+                    if (shown.page == Page.Profile && shown.detail == null && destination.detail != null) {
+                        returnWithoutBar.value = compactBar && suiteState.targetValue == NavigationSuiteScaffoldValue.Hidden
+                    }
+                    navigate(destination)
+                }
             }
         }
     }
 }
 
-/** One page itself. */
+/** The destination's saved state belongs to its name, never its position in a particular layout. */
 @Composable
 private fun PageContent(
     state: AppState,
     navigator: Navigator,
-    page: Page,
-    compactBar: Boolean,
     library: LibraryCache,
     screen: Screen.OnPage,
     navigate: (Screen.OnPage) -> Unit,
 ) {
-    val backToLearn = { navigate(screen.visit(Page.Learn)) }
-
-    when (page) {
-        Page.Learn -> LearnScreen(state, navigator, library.home, openStudyDays = { navigate(screen.visit(Page.Progress, opensStudyDays = true)) }) {
-            if (compactBar) {
-                IconButton(onClick = { navigate(screen.visit(Page.Exercises)) }) {
-                    Icon(Icons.Outlined.Checklist, contentDescription = "Exercises", tint = Akarui.colors.accent)
-                }
-                IconButton(onClick = { navigate(screen.visit(Page.Reading)) }) {
-                    Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = "Reading", tint = Akarui.colors.accent)
-                }
-            }
+    val back: () -> Unit = { screen.back()?.let(navigate) }
+    when (screen.page) {
+        Page.Learn -> LearnScreen(state, navigator, library.home) {
+            navigate(screen.visit(Page.Profile, opensStudyDays = true))
         }
         Page.Cards -> CardsScreen(state, navigator, library)
         Page.Decks -> DecksScreen(state, navigator, library)
-        // On a phone these are opened from Learn, and their title line has the way back to it.
-        Page.Reading -> OpenedFromLearn(compactBar, backToLearn) { ReadingScreen(state, navigator, library) }
-        Page.Exercises -> OpenedFromLearn(compactBar, backToLearn) { ExercisesScreen(state, navigator, library.exercises, screen.opensSettings) }
-        Page.Progress -> Titled("Progress") { ProgressScreen(state, navigator, library.statistics, screen.opensStudyDays) }
-        Page.Settings -> Titled("Settings") { SettingsScreen(state) }
+        Page.Reading -> ReadingScreen(state, navigator, library)
+        Page.Profile -> when (screen.detail) {
+            null -> ProfileScreen(
+                state, navigator, library.statistics, screen.opensStudyDays,
+                onCalendarShown = { navigate(screen.copy(opensStudyDays = false)) },
+                open = { navigate(screen.openDetail(it)) },
+            )
+            ProfileDetail.Settings -> Column(Modifier.fillMaxSize()) {
+                PageHeader("Settings", leading = { BackToProfileButton(back) })
+                Box(Modifier.weight(1f)) { SettingsScreen(state) }
+            }
+            ProfileDetail.Exercises -> ExercisesScreen(
+                state, navigator, library.exercises, back,
+                opensSettings = screen.opensSettings,
+                onSettingsShown = { navigate(screen.copy(opensSettings = false)) },
+            )
+        }
     }
 }
 
@@ -203,7 +222,7 @@ private fun rememberHidesBarOnScroll(suiteState: NavigationSuiteScaffoldState, c
         }
     }
 
-/** The chosen page in the accent colour on a soft accent pill, the others muted; alike in the bar and the rail. */
+/** Use icon weight and tint instead of a background pill in the bar and rail. */
 @Composable
 private fun navigationItemColors(): NavigationSuiteItemColors {
     val colors = Akarui.colors
@@ -212,50 +231,28 @@ private fun navigationItemColors(): NavigationSuiteItemColors {
         navigationBarItemColors = NavigationBarItemDefaults.colors(
             selectedIconColor = colors.accent,
             selectedTextColor = colors.accent,
-            indicatorColor = colors.accentSoft,
+            indicatorColor = Color.Transparent,
             unselectedIconColor = colors.muted,
             unselectedTextColor = colors.muted,
         ),
         navigationRailItemColors = NavigationRailItemDefaults.colors(
             selectedIconColor = colors.accent,
             selectedTextColor = colors.accent,
-            indicatorColor = colors.accentSoft,
+            indicatorColor = Color.Transparent,
             unselectedIconColor = colors.muted,
             unselectedTextColor = colors.muted,
         ),
     )
 }
 
-/** A page opened from Learn on a phone: its title line shows the way back to Learn. Elsewhere, the page. */
-@Composable
-private fun OpenedFromLearn(compactBar: Boolean, back: () -> Unit, content: @Composable () -> Unit) {
-    if (!compactBar) {
-        content()
-        return
-    }
-
-    CompositionLocalProvider(LocalCloseToLearn provides back) { content() }
-}
-
-/** A page with its name above it, in the same large type as Cards and Decks. */
-@Composable
-private fun Titled(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(title)
-        Box(Modifier.weight(1f)) { content() }
-    }
-}
-
 /** The cards page has 字, "character", for its icon: clearer than any abstract symbol. */
 @Composable
-private fun PageIcon(page: Page) {
+private fun PageIcon(page: Page, selected: Boolean) {
     when (page) {
-        Page.Learn -> Icon(Icons.Outlined.School, contentDescription = null)
+        Page.Learn -> Icon(if (selected) Icons.Filled.School else Icons.Outlined.School, contentDescription = null)
         Page.Cards -> Icon(painterResource(R.drawable.ic_cards), contentDescription = null)
-        Page.Decks -> Icon(Icons.Outlined.Layers, contentDescription = null)
-        Page.Reading -> Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null)
-        Page.Exercises -> Icon(Icons.Outlined.Checklist, contentDescription = null)
-        Page.Progress -> Icon(Icons.Outlined.Insights, contentDescription = null)
-        Page.Settings -> Icon(Icons.Outlined.Settings, contentDescription = null)
+        Page.Decks -> Icon(if (selected) Icons.Filled.Layers else Icons.Outlined.Layers, contentDescription = null)
+        Page.Reading -> Icon(if (selected) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null)
+        Page.Profile -> Icon(if (selected) Icons.Filled.Person else Icons.Outlined.Person, contentDescription = null)
     }
 }

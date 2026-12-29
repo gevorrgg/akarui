@@ -172,18 +172,17 @@ public sealed class Theme(ThemeColors colors)
             .peek-card { background: {{c.Surface}}; border-radius: 24px; border: 1px solid {{c.Ghost}}; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18); }
             .peek-host { opacity: 0; transform: scale(0.90); transition: opacity 160ms ease-out, transform 160ms ease-in; }
             .peek-host.open { opacity: 1; transform: none; transition: opacity 160ms ease-out, transform 200ms ease-out; }
-            .exercise-icon { border-radius: 6px; min-width: 24px; min-height: 24px; color: white; font-weight: 700; font-size: 13px; }
-            .exercise-icon image, .exercise-icon label { color: white; -gtk-icon-style: symbolic; }
-            .exercise-icon.blue { background: #1f74f0; }
-            .exercise-icon.sky { background: #2d9cdb; }
-            .exercise-icon.teal { background: #1fa8b0; }
-            .exercise-icon.pink { background: #ec3c6c; }
-            .exercise-icon.purple { background: #9a4fd8; }
-            .exercise-icon.red { background: #e9372a; }
-            .exercise-icon.green { background: #2fb452; }
-            .exercise-icon.indigo { background: #5856d6; }
-            .exercise-icon.brown { background: #9c7a56; }
-            .exercise-icon.gray { background: #82828a; }
+            .exercise-icon { min-width: 36px; min-height: 36px; border-radius: 999px; background: alpha({{c.Accent}}, 0.09); }
+            .exercise-icon image { color: {{c.Accent}}; -gtk-icon-style: symbolic; }
+            .exercise-section list.boxed-list, list.exercise-list {
+                background: transparent; border: none; box-shadow: none; border-radius: 0;
+            }
+            .exercise-section list.boxed-list > row, list.exercise-list > row {
+                background: transparent; border: none; box-shadow: none; border-radius: 8px; min-height: 56px;
+            }
+            .exercise-section list.boxed-list > row + row { border-top: 1px solid alpha({{c.Ink}}, 0.08); }
+            .exercise-section list.boxed-list > row.activatable:hover, list.exercise-list > row:hover { background: alpha({{c.Ink}}, 0.05); }
+            .exercise-section list.boxed-list > row.activatable:active, list.exercise-list > row:active { background: alpha({{c.Ink}}, 0.09); }
             .launch-badge { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: alpha(currentColor, 0.09); color: {{c.Muted}}; }
             .launch-play { color: alpha(currentColor, 0.35); }
             .preference { min-width: 28px; min-height: 28px; padding: 0; color: alpha(currentColor, 0.4); }

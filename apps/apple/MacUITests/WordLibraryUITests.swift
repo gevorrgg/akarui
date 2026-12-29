@@ -142,7 +142,7 @@ final class WordLibraryUITests: XCTestCase {
         let first = window.buttons["lesson.word.美しい"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         XCTAssertFalse(window.buttons["Add to Study"].exists)
-        window.typeKey("3", modifierFlags: .command)
+        window.typeKey("4", modifierFlags: .command)
         XCTAssertTrue(window.buttons["Show Saved"].waitForExistence(timeout: 8))
         window.buttons["Words"].click()
         XCTAssertTrue(window.buttons["Words"].isSelected)

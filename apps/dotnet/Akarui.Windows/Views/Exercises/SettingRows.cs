@@ -31,7 +31,7 @@ public static class SettingRows
     }
 
     /// <summary>The title and a description that can change on the left, the control on the right.</summary>
-    /// <param name="icon">A coloured square before the title, as in the Mac's list of categories.</param>
+    /// <param name="icon">A palette-tinted symbol before the title.</param>
     public static Grid SettingRow(Theme theme, string title, UIElement? description, UIElement control, UIElement? icon = null)
     {
         var row = new Grid { ColumnSpacing = 16, MinHeight = theme.RowHeight, Padding = new Thickness(16, 10, 12, 10) };
@@ -60,7 +60,7 @@ public static class SettingRows
         return row;
     }
 
-    private static StackPanel IconBeforeLabel(UIElement icon, StackPanel label)
+    private static Grid IconBeforeLabel(UIElement icon, StackPanel label)
     {
         if (icon is FrameworkElement iconElement)
         {
@@ -68,7 +68,12 @@ public static class SettingRows
             iconElement.VerticalAlignment = VerticalAlignment.Center;
         }
 
-        var start = Ui.Row(0, icon, label);
+        var start = new Grid();
+        start.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        start.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(label, 1);
+        start.Children.Add(icon);
+        start.Children.Add(label);
         start.VerticalAlignment = VerticalAlignment.Center;
 
         return start;
@@ -129,7 +134,7 @@ public static class SettingRows
 
     /// <summary>A menu of choices; the line under the title describes the one chosen.</summary>
     /// <param name="fixedDescription">A line that stays the same whichever is chosen, in place of the choices' own.</param>
-    public static Grid ChoiceRow(Theme theme, string title, IReadOnlyList<NamedChoice> choices, string value, Action<string> change, string fixedDescription = "")
+    public static Grid ChoiceRow(Theme theme, string title, IReadOnlyList<NamedChoice> choices, string value, Action<string> change, string fixedDescription = "", UIElement? icon = null)
     {
         var box = new ComboBox { MinWidth = 180 };
 
@@ -164,7 +169,7 @@ public static class SettingRows
             }
         };
 
-        return SettingRow(theme, title, description, box);
+        return SettingRow(theme, title, description, box, icon);
     }
 
     /// <summary>A slider up to 100 that saves once it rests, with its value beside the title.</summary>

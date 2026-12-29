@@ -52,7 +52,7 @@ internal class LibraryFilters(
 @Composable
 internal fun LibraryHeading(isSearching: Boolean, total: Int) {
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
-        Text(if (isSearching) "Search Results" else "Library", fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
+        Text(if (isSearching) "Search Results" else "Library", fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
             color = Akarui.colors.ink, modifier = Modifier.weight(1f))
         MutedText(if (total == 1) "1 text" else "%,d texts".format(total))
     }
@@ -95,7 +95,10 @@ internal fun ReadingFilters(reading: ReadingState, filters: LibraryFilters) {
 internal fun ReadingTextRow(text: ReadingTextSummary, knownKanjiShare: Double?, entry: ReadingHistory.Entry?, categoryName: String?, open: () -> Unit) {
     val colors = Akarui.colors
     val font = Akarui.appearance.characterFont
-    val facts = listOfNotNull(text.author, categoryName, "${text.readingMinutes} min", "%,d characters".format(text.characters)).joinToString(" · ")
+    val original = text.hiraganaLevel == null
+    val author = text.author.takeIf { original && it.isNotBlank() }
+    val characterCount = if (original) "%,d characters".format(text.characters) else null
+    val facts = listOfNotNull(author, categoryName, "${text.readingMinutes} min", characterCount).joinToString(" · ")
 
     Row(
         modifier = Modifier
@@ -118,7 +121,9 @@ internal fun ReadingTextRow(text: ReadingTextSummary, knownKanjiShare: Double?, 
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             LevelBadge(text.level)
 
-            if (knownKanjiShare != null) {
+            if (!original) {
+                Text("Hiragana Only", fontSize = 12.sp, color = colors.muted)
+            } else if (knownKanjiShare != null) {
                 Text(knownKanjiDescription(text, knownKanjiShare), fontSize = 12.sp, color = colors.muted)
             }
 
@@ -165,7 +170,7 @@ internal fun ContinueReadingSection(reading: ReadingState, open: (String) -> Uni
     }
 
     Column(Modifier.padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Continue Reading", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink, modifier = Modifier.padding(bottom = 6.dp))
+        Text("Continue Reading", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink, modifier = Modifier.padding(bottom = 6.dp))
 
         for (entry in unfinished) {
             ContinueReadingRow(entry, open = { open(entry.uid) })

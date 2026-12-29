@@ -27,20 +27,25 @@ public sealed partial class ReadingLibrary
         return found;
     });
 
-    public Task<ReadingDocument> DocumentAsync(string uid) => RunAsync(() =>
+    public Task<ReadingDocument> DocumentAsync(string uid, bool hiragana = false) => RunAsync(() =>
     {
-        var summary = SummaryNow(uid) ?? throw new InvalidOperationException("This text is no longer in the library.");
+        var projected = hiragana && hasHiraganaReadings;
+        var summary = SummaryNow(uid, projected)
+            ?? throw new InvalidOperationException(projected ? "No hiragana reading is available for this text." : "This text is no longer in the library.");
         byte[] body = [];
         byte[] structure = [];
         byte[] readings = [];
         string? translation = null;
+        string? alignments = null;
 
-        QueryMarked("SELECT body, structure, readings, translation FROM text_content WHERE text_id = ?", [summary.Id], row =>
+        QueryMarked("SELECT * FROM text_content WHERE text_id = ?", [summary.Id], row =>
         {
-            body = PackDecoding.Inflate(Blob(row, 0));
-            structure = PackDecoding.Inflate(Blob(row, 1));
-            readings = PackDecoding.Inflate(Blob(row, 2));
-            translation = OptionalText(row, 3);
+            // The optional alignment column was appended to the original eight-column table.
+            body = PackDecoding.Inflate(Blob(row, 1));
+            structure = PackDecoding.Inflate(Blob(row, 3));
+            readings = PackDecoding.Inflate(Blob(row, 5));
+            translation = OptionalText(row, 7);
+            alignments = row.FieldCount > 8 ? OptionalText(row, 8) : null;
         });
 
         var text = Encoding.UTF8.GetString(body);
@@ -49,6 +54,13 @@ public sealed partial class ReadingLibrary
         var forms = LoadForms(decoded.Tokens.Select(token => token.Form).Where(form => form >= 0).ToHashSet());
         var paragraphs = PackStructure.BuildParagraphs(text, decoded, readingList, forms);
 
+        if (projected)
+        {
+            string? replacements = null;
+            QueryMarked("SELECT projection FROM hiragana_readings WHERE text_id = ?", [summary.Id], row => replacements = OptionalText(row, 0));
+            paragraphs = HiraganaPresentation.Apply(paragraphs, replacements ?? throw new InvalidOperationException("The hiragana reading is missing."));
+        }
+
         return new ReadingDocument(
             Summary: summary,
             Paragraphs: paragraphs,
@@ -56,7 +68,8 @@ public sealed partial class ReadingLibrary
             Provenance: Provenance(summary.Id),
             Keywords: Keywords(summary.Id),
             Categories: CategoriesNow(summary.Id),
-            Translation: translation);
+            Translation: translation,
+            Passages: new ReadingPassages(text, decoded.Sentences, alignments, projected ? paragraphs : null));
     });
 
     private List<string> Keywords(int id)
@@ -143,7 +156,7 @@ public sealed partial class ReadingLibrary
         foreach (var chunk in ids.Chunk(500))
         {
             var marks = string.Join(",", chunk.Select(_ => "?"));
-            QueryMarked($"SELECT id, vocabulary_id, surface, ruby, confidence FROM forms WHERE id IN ({marks})", chunk.Cast<object>().ToList(), row =>
+            QueryMarked($"SELECT * FROM forms WHERE id IN ({marks})", chunk.Cast<object>().ToList(), row =>
             {
                 var ruby = new List<Ruby>();
 
@@ -157,7 +170,11 @@ public sealed partial class ReadingLibrary
                     }
                 }
 
-                forms[row.GetInt32(0)] = new ReadingForm(OptionalInt(row, 1), OptionalText(row, 2) ?? "", ruby, OptionalInt(row, 4));
+                forms[row.GetInt32(0)] = new ReadingForm(
+                    OptionalInt(row, 1), OptionalText(row, 2) ?? "", ruby, OptionalInt(row, 4),
+                    row.FieldCount > 5 ? OptionalText(row, 5) : null,
+                    row.FieldCount > 6 ? OptionalText(row, 6) : null,
+                    row.FieldCount > 7 ? OptionalText(row, 7) : null);
             });
         }
 

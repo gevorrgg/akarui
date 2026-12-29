@@ -40,7 +40,7 @@ final class DuoLayoutUITests: XCTestCase {
                 sleep(2)
                 let side = orientation == .portrait ? "portrait" : "landscape"
 
-                for page in ["Learn", "Cards", "Lessons", "Reading", "Exercises", "Progress", "Settings"] {
+                for page in ["Learn", "Lessons", "Reading", "Cards", "Profile"] {
                     guard show(page) else { continue }
                     sleep(3)
                     keep("\(pose.name)-\(side)-\(page.lowercased())")
@@ -67,23 +67,12 @@ final class DuoLayoutUITests: XCTestCase {
         }
     }
 
-    /// Taps the page in the sidebar or the tab bar; on a narrow screen Reading and Exercises are
-    /// buttons in Learn's bar instead, and open over it.
+    /// Tap one of the five main destinations in either adaptive presentation.
     private func show(_ page: String) -> Bool {
         let tab = app.tabBars.buttons[page].exists ? app.tabBars.buttons[page] : app.buttons[page].firstMatch
         if tab.exists && tab.isHittable {
             tab.tap()
             return true
-        }
-
-        if page == "Reading" || page == "Exercises" {
-            let learn = app.buttons["Learn"].firstMatch
-            if learn.exists { learn.tap() }
-            let button = app.navigationBars.buttons[page]
-            if button.waitForExistence(timeout: 2) {
-                button.tap()
-                return true
-            }
         }
 
         return false
@@ -100,10 +89,5 @@ final class DuoLayoutUITests: XCTestCase {
             try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
         }
 
-        // A page over Learn (Reading or Exercises on a narrow screen) is closed before the next page.
-        let close = app.buttons["Close"].firstMatch
-        if close.exists && close.isHittable {
-            close.tap()
-        }
     }
 }

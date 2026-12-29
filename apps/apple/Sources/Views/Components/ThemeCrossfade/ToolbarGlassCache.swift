@@ -10,8 +10,7 @@ import AppKit
 /// learnt in advance: the glass takes its look from what lies under it, so the whole app would have
 /// to change its theme unseen for a second and a half.
 ///
-/// The glass is found by AppKit's private class name, `NSToolbarPlatterView`; a window without it
-/// needs nothing remembered.
+/// Only native toolbar glass needs to be remembered, not the page beneath it.
 @MainActor
 enum ToolbarGlassCache {
     /// A piece cut out of a screenshot, and where it belongs, in the screenshot's pixels counted
@@ -74,6 +73,28 @@ enum ToolbarGlassCache {
         }
     }
 
+    /// AppKit can still be showing the old page when the first capture arrives.
+    /// Don't paste a rectangle of the opposite theme around a button. The strip
+    /// below each platter contains only the page and the tail of its shadow.
+    static func matchesBackdrop(_ patches: [Patch], in screenshot: CGImage) -> Bool {
+        for patch in patches {
+            let place = patch.placeInScreenshot
+            let strip = CGRect(x: place.minX, y: place.maxY - 4, width: place.width, height: 4)
+            let localStrip = strip.offsetBy(dx: -place.minX, dy: -place.minY)
+            guard let live = screenshot.cropping(to: strip), let saved = patch.image.cropping(to: localStrip),
+                  let liveLevel = brightness(of: live), let savedLevel = brightness(of: saved),
+                  abs(liveLevel - savedLevel) < 24 else { return false }
+        }
+        return true
+    }
+
+    private static func brightness(of strip: CGImage) -> Int? {
+        guard let sample = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
+                                     space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+        sample.draw(strip, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return sample.data.map { Int($0.load(as: UInt8.self)) }
+    }
+
     /// The screenshot with the remembered glass painted into it. Each piece is larger than the
     /// glass (its shadow reaches past it) and blends softly into the screenshot towards its edges.
     static func painting(_ patches: [Patch], into screenshot: CGImage) -> CGImage {
@@ -86,7 +107,8 @@ enum ToolbarGlassCache {
         let height = CGFloat(screenshot.height)
         canvas.draw(screenshot, in: CGRect(x: 0, y: 0, width: screenshot.width, height: screenshot.height))
         for patch in patches {
-            guard let softEdges = softEdgeMask(width: patch.image.width, height: patch.image.height, edgeInPixels: softEdgeWidth * screenScale) else {
+            let edgeWidth: CGFloat = patch.placeInScreenshot.minX == 0 ? 6 : softEdgeWidth
+            guard let softEdges = softEdgeMask(width: patch.image.width, height: patch.image.height, edgeInPixels: edgeWidth * screenScale) else {
                 continue
             }
             let place = patch.placeInScreenshot
@@ -127,33 +149,33 @@ enum ToolbarGlassCache {
         return "\(isDark ? "dark" : "light")-\(window.isKeyWindow ? "front" : "behind")-\(places)"
     }
 
-    /// Where the toolbar glass, with its shadow, is in a screenshot of the window, in pixels from
-    /// the top left.
-    private static func placesOfGlass(in window: NSWindow) -> [CGRect] {
-        guard let frameView = window.contentView?.superview else {
-            return []
-        }
-
-        screenScale = window.backingScaleFactor
-        let margin = WindowScreenshot.marginAroundWindow
-        let windowHeight = frameView.bounds.height
-        let wholeScreenshot = CGRect(x: 0, y: 0,
-                                     width: (frameView.bounds.width + 2 * margin) * screenScale,
-                                     height: (windowHeight + 2 * margin) * screenScale)
-        return glassViews(in: frameView).map { glass in
-            let rect = glass.convert(glass.bounds, to: frameView).insetBy(dx: -marginAroundGlass, dy: -marginAroundGlass)
-            let top = (frameView.isFlipped ? rect.minY : windowHeight - rect.maxY) + margin
-            return CGRect(x: (rect.minX + margin) * screenScale, y: top * screenScale,
-                          width: rect.width * screenScale, height: rect.height * screenScale)
-                .integral.intersection(wholeScreenshot)
-        }
+    enum Region {
+        /// Include the detached sidebar cap and the surrounding shadows.
+        case appearance
+        /// Ink contrast applies to glass buttons, never the entire sidebar.
+        case buttons
     }
 
-    private static func glassViews(in view: NSView) -> [NSView] {
-        if String(describing: type(of: view)) == "NSToolbarPlatterView" {
-            return view.isHiddenOrHasHiddenAncestor ? [] : [view]
+    /// Regions of the window capture, in pixels from its top left.
+    static func placesOfGlass(in window: NSWindow, for region: Region = .appearance) -> [CGRect] {
+        screenScale = window.backingScaleFactor
+        let capture = WindowScreenshot.captureFrame(of: window)
+        let margin = window.frame.minX - capture.minX
+        let wholeScreenshot = CGRect(x: 0, y: 0, width: capture.width * screenScale, height: capture.height * screenScale)
+        let padding = region == .appearance ? marginAroundGlass : 0
+        let panel = window.fullScreenToolbarPanel
+        return MacToolbarGeometry.glassFrames(in: window, includingSidebar: region == .appearance).compactMap { frame in
+            var rect = frame.insetBy(dx: -padding, dy: -padding)
+            if let panel, rect.minX <= 0 {
+                // Never retain the profile row below the panel. Only the glass
+                // and a few points of plain backdrop for blending belong here.
+                rect.size.height = min(rect.maxY, panel.frame.height + 4) - rect.minY
+            }
+            let pixels = CGRect(x: (rect.minX + margin) * screenScale, y: (rect.minY + margin) * screenScale,
+                                width: rect.width * screenScale, height: rect.height * screenScale)
+                .integral.intersection(wholeScreenshot)
+            return pixels.isEmpty ? nil : pixels
         }
-        return view.subviews.flatMap(glassViews(in:))
     }
 
     private static func loadFromDisk(_ name: String, _ glassPlaces: [CGRect]) -> [Patch]? {

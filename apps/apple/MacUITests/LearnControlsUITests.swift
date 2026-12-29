@@ -24,7 +24,7 @@ final class LearnControlsUITests: XCTestCase {
         assertSingleAction(start)
         assertUniformGrid()
         capture("learn")
-        window.typeKey("4", modifierFlags: .command)
+        app.openPracticeFromProfile()
         let settings = window.buttons["Exercise Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 8))
         settings.click()

@@ -63,16 +63,23 @@ final class WordLibraryTests: XCTestCase {
     }
 
     func testNavigationIdentitySurvivesCompactAndRegularLayouts() {
-        XCTAssertEqual(AppPage.shownPages, [.learn, .decks, .cards, .exercises, .reading, .progress])
-        XCTAssertEqual(AppPage.compactPages, [.learn, .decks, .cards, .progress, .settings])
+
+        XCTAssertEqual(AppPage.shownPages, [.learn, .decks, .reading, .cards, .profile])
+        XCTAssertEqual(AppPage.sidebarPages, [.profile, .learn, .decks, .reading, .cards])
+        XCTAssertEqual(Set(AppPage.allCases), Set(AppPage.shownPages))
         let navigator = Navigator()
-        for page in [AppPage.cards, .decks] {
-            navigator.page = page
-            navigator.fitPages(AppPage.compactPages)
-            XCTAssertEqual(navigator.page, page)
-            navigator.fitPages(AppPage.shownPages)
-            XCTAssertEqual(navigator.page, page)
-        }
+        navigator.page = .profile
+        navigator.profilePath = [.practice(.home), .practice(.settings)]
+        navigator.startSession()
+        navigator.closeSession()
+        XCTAssertEqual(navigator.page, .profile)
+        XCTAssertEqual(navigator.profilePath, [.practice(.home), .practice(.settings)])
+        navigator.page = .learn
+        XCTAssertEqual(navigator.profilePath.count, 2)
+        navigator.showStudyDays()
+        XCTAssertEqual(navigator.page, .profile)
+        XCTAssertTrue(navigator.pendingStudyDays)
+        XCTAssertTrue(navigator.profilePath.isEmpty)
     }
 
     func testExamKeepsFiltersWithoutLimitingItToTheVisiblePage() {

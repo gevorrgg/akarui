@@ -130,6 +130,7 @@ private struct PeekPressedLabel: View {
 private struct CharacterPeekHost: ViewModifier {
     let columnWidth: CGFloat?
     @State private var peek = CharacterPeek()
+    @Environment(Navigator.self) private var navigator
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.akarui) private var appearance
@@ -141,6 +142,9 @@ private struct CharacterPeekHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(peek)
+            // Keyboard navigation can replace or cover a row while the mouse is down.
+            .onChange(of: navigator.page) { peek.cancel() }
+            .onChange(of: navigator.study?.id) { peek.cancel() }
             .onChange(of: scenePhase) { if scenePhase != .active { peek.cancel() } }
             .onDisappear { peek.cancel() }
             .coordinateSpace(.named(CharacterPeek.space))

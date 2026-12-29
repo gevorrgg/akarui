@@ -3,6 +3,8 @@ package app.akarui.android
 import android.accessibilityservice.AccessibilityService
 import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -106,11 +108,8 @@ class StudyFlowTest {
         val learn = compose.onNode(destination("Learn")).getBoundsInRoot()
         val cards = compose.onNode(destination("Cards")).getBoundsInRoot()
         val sidebar = cards.top >= learn.bottom
-        val titles = when {
-            sidebar -> listOf("Learn", "Lessons", "Cards", "Exercises", "Reading", "Progress", "Settings")
-            exists(destination("Reading")) -> listOf("Learn", "Lessons", "Cards", "Exercises", "Reading", "Progress", "Settings")
-            else -> listOf("Learn", "Lessons", "Cards", "Progress", "Settings")
-        }
+        val titles = listOf("Learn", "Lessons", "Reading", "Cards", "Profile")
+        for (formerTab in listOf("Exercises", "Progress", "Settings")) assertFalse(exists(destination(formerTab)))
         val positions = titles.map { title ->
             val bounds = compose.onNode(destination(title)).getBoundsInRoot()
             if (sidebar) bounds.top else bounds.left
@@ -121,8 +120,8 @@ class StudyFlowTest {
             "Lessons" to hasContentDescription("New lesson"),
             "Cards" to (hasText("Start Exam") or hasContentDescription("Start Exam")),
             "Reading" to hasText("Quick Reading"),
+            "Profile" to hasText("Study Days"),
             "Exercises" to hasText("Sessions"),
-            "Progress" to hasText("Study Days"),
             "Settings" to hasText("Theme"),
             "Learn" to hasText("Start Learning"),
         )
@@ -133,8 +132,7 @@ class StudyFlowTest {
             if (page == "Lessons") waitFor(hasText("あいう"), STEP_TIMEOUT)
             if (page == "Cards") waitFor(hasText("Basic"), STEP_TIMEOUT)
             compose.waitForIdle()
-            // Reading and Exercises open from Learn on phones and keep Learn selected.
-            val selected = if (page in titles) page else "Learn"
+            val selected = if (page in titles) page else "Profile"
             for (title in titles) {
                 val item = compose.onNode(destination(title))
                 if (title == selected) item.assertIsSelected() else item.assertIsNotSelected()
@@ -265,12 +263,26 @@ class StudyFlowTest {
     fun quickReadingOpensATextInTheReader() {
         openPage("Reading")
         tap(hasText("Find a Text") and hasClickAction())
+        val suggestion = SemanticsMatcher("Quick Reading suggestion") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("Quick Reading: ") == true
+        }
+        waitFor(suggestion, READING_TIMEOUT)
+        val firstTag = compose.onNode(suggestion).fetchSemanticsNode().config[SemanticsProperties.TestTag]
         tap(hasText("Read") and hasClickAction())
         waitFor(hasContentDescription("Text options"), READING_TIMEOUT)
         waitFor(hasContentDescription("Mark as read"), STEP_TIMEOUT)
         compose.onRoot().saveLearningScreenshot("reader")
         tap(hasContentDescription("Back to Reading"))
-        waitFor(hasText("Quick Reading"), STEP_TIMEOUT)
+        waitFor(hasTestTag(firstTag), STEP_TIMEOUT)
+        val another = hasText("Another Text") and hasClickAction()
+        tap(another)
+        compose.waitUntil(READING_TIMEOUT) { exists(suggestion) && !exists(hasTestTag(firstTag)) }
+        val secondTag = compose.onNode(suggestion).fetchSemanticsNode().config[SemanticsProperties.TestTag]
+        tap(hasText("Read") and hasClickAction())
+        waitFor(hasContentDescription("Text options"), READING_TIMEOUT)
+        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        waitFor(hasTestTag(secondTag), STEP_TIMEOUT)
+        waitFor(another, STEP_TIMEOUT)
     }
 
     /** Settings holds the app's own settings; what sessions ask is on Exercises, and only there. */
@@ -281,6 +293,8 @@ class StudyFlowTest {
         waitFor(hasText(String.format("Recommended: %.1f×", 0.9)), STEP_TIMEOUT)
         waitFor(hasText("Recommended: 1"), STEP_TIMEOUT)
         assertFalse(exists(hasText("New characters a day")))
+        assertFalse(exists(hasText("Data")))
+        assertFalse(exists(hasText("Backup")))
 
         openPage("Exercises")
         openExerciseSettings()
@@ -407,22 +421,16 @@ class StudyFlowTest {
         compose.onNode(option).performScrollTo().performClick()
     }
 
-    /**
-     * Opens a page from the navigation; on a phone Reading and Exercises are not in the bar but in
-     * Learn's, so they are opened from there.
-     */
+    /** Profile is both the parent and the selected destination for its two distinct detail pages. */
     private fun openPage(page: String) {
-        val item = hasText(page) and hasClickAction()
-        if (page in listOf("Reading", "Exercises")) {
-            waitFor(hasText("Learn") and hasClickAction(), STEP_TIMEOUT)
-            if (!exists(item)) {
-                tapIfShown(hasContentDescription("Back to Learn"))
-                tap(hasText("Learn") and hasClickAction())
-                tap(hasContentDescription(page))
-                return
-            }
+        if (page == "Exercises" || page == "Settings") {
+            tap(hasText("Profile") and hasClickAction())
+            waitFor(hasText("Study Days"), STEP_TIMEOUT)
+            if (page == "Settings") tap(hasContentDescription("Settings"))
+            else tap(hasText("Exercises") and hasClickAction())
+        } else {
+            tap(hasText(page) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
         }
-        tap(item)
     }
 
     /** Exercise Settings, opened with the gear beside the title of Exercises. */

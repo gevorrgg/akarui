@@ -13,12 +13,96 @@ final class StudyFlowUITests: XCTestCase {
         app = XCUIApplication()
         // A scratch database does not reset the device's last browsed JLPT level.
         app.launchArguments = ["-AkaruiFreshProgress", "-decks.level", "5"]
+        if name.contains("testShopping") {
+            let size = name.contains("Amount") ? "32" : "24"
+            app.launchArguments += ["-AkaruiOpenReadingText", "akarui:hiragana-011", "-reading.textSize", size]
+        }
+        if name.contains("testHiraganaReadingEdition") {
+            app.launchArguments += ["-AkaruiOpenReadingText", "aozora:055356", "-AkaruiHiraganaOnly", "YES"]
+        }
         if name.contains("testMarksDuringPracticeSurviveRelaunch") || name.contains("testCardsExamAndPersonalPractice")
             || name.contains("testMobileVoiceSelection") {
             app.launchArguments += ["-AkaruiTestProgress", UUID().uuidString]
         }
         app.launch()
         XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 20), "The Learn page should open.")
+    }
+
+    private func openShopping() throws {
+        openPage("Reading")
+        let hint = app.staticTexts["Hold a word to translate a sentence."].firstMatch
+        if !hint.waitForExistence(timeout: 12) {
+            if app.staticTexts["This Text Cannot Be Opened"].firstMatch.exists || app.staticTexts["かいもの"].firstMatch.exists {
+                throw XCTSkip("The updated offline pack is not bundled in this build.")
+            }
+            XCTFail("Shopping did not open.")
+        }
+    }
+
+    /// Offsets distinguish the second ください from the one in the preceding request.
+    func testShoppingWordAndPassage() throws {
+        try openShopping()
+        let words = app.descendants(matching: .any)
+        let milk = words["reading.word.62"].firstMatch
+        let request = words["reading.word.71"].firstMatch
+        XCTAssertTrue(scrollTo(request))
+        XCTAssertEqual(milk.label, "ぎゅうにゅう")
+        milk.press(forDuration: 0.7)
+        let clear = app.buttons["Clear Selection"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["And some milk too, please.”"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["gyuunyuu"].firstMatch.exists, "Releasing a hold must not open a word sheet.")
+        XCTAssertTrue(scrollTo(request))
+        request.tap()
+        XCTAssertTrue(app.staticTexts["Some milk too, please."].firstMatch.waitForExistence(timeout: 5))
+        keepScreenshot("shopping-phrase")
+        clear.tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 4))
+        request.tap()
+        XCTAssertTrue(app.staticTexts["kudasai"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["please give me …"].firstMatch.exists)
+        keepScreenshot("shopping-request")
+    }
+
+    func testShoppingAmountAtLargeSize() throws {
+        try openShopping()
+        let amount = app.descendants(matching: .any)["reading.word.85"].firstMatch
+        XCTAssertTrue(scrollTo(amount))
+        XCTAssertEqual(amount.label, "さんびゃくえん")
+        XCTAssertTrue(app.frame.contains(amount.frame))
+        // Press near 円's reading, not on the numeral at the beginning of the span.
+        amount.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.8)).tap()
+        XCTAssertTrue(app.staticTexts["sanbyaku en"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["300 yen"].firstMatch.exists)
+        keepScreenshot("shopping-amount")
+    }
+
+    /// An original katakana name and a kanji further down use the same source
+    /// offsets after projection, with a hiragana label and no second ruby line.
+    func testHiraganaReadingEdition() throws {
+        openPage("Reading")
+        let header = app.staticTexts["Hiragana Only · Original level: N4"].firstMatch
+        if !header.waitForExistence(timeout: 12), app.staticTexts["This Text Cannot Be Opened"].firstMatch.exists {
+            throw XCTSkip("This build does not bundle the optional hiragana edition.")
+        }
+        XCTAssertTrue(header.exists)
+        let words = app.descendants(matching: .any)
+        let name = words["reading.word.10"].firstMatch
+        let moon = words["reading.word.48"].firstMatch
+        XCTAssertTrue(scrollTo(name))
+        XCTAssertEqual(name.label, "じょうふくいん")
+        XCTAssertTrue(scrollTo(moon))
+        XCTAssertEqual(moon.label, "つき")
+        keepScreenshot("hiragana-edition")
+        moon.press(forDuration: 0.7)
+        let translated = app.staticTexts["When the moon came out, the wet bamboo leaves glistened."].firstMatch
+        XCTAssertTrue(translated.waitForExistence(timeout: 5))
+        keepScreenshot("hiragana-moon")
+        let clear = app.buttons["Clear Selection"].firstMatch
+        clear.tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 4))
+        moon.tap()
+        XCTAssertTrue(app.staticTexts["tsuki"].firstMatch.waitForExistence(timeout: 5))
     }
 
     /// Use a named scratch profile so the second launch sees the same learner. Saving a
@@ -316,16 +400,16 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start Learning"].firstMatch.waitForExistence(timeout: 8))
     }
 
-    /// Both a compact tab bar and the adaptive iPad sidebar start with Learn, Lessons, Cards.
+    /// Study tabs stay in the same order when the profile moves to the sidebar header.
     func testLibraryNavigationOrderAndSelection() throws {
-        let pages = ["Learn", "Lessons", "Cards"]
+        let pages = ["Learn", "Lessons", "Reading", "Cards"]
         let buttons = try pages.map { try XCTUnwrap(visibleItem($0)) }
         let positions = buttons.map(\.frame)
         if positions[0].maxY <= positions[1].minY {
-            XCTAssertLessThan(positions[1].midY, positions[2].midY)
+            XCTAssertEqual(positions.map(\.midY), positions.map(\.midY).sorted())
         } else {
             XCTAssertLessThan(positions[0].midX, positions[1].midX)
-            XCTAssertLessThan(positions[1].midX, positions[2].midX)
+            XCTAssertEqual(positions.map(\.midX), positions.map(\.midX).sorted())
         }
         for (page, action) in [("Lessons", "New Lesson"), ("Cards", "Start Exam"), ("Learn", "Start Learning")] {
             openPage(page)
@@ -423,6 +507,11 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertLessThan(title.frame.maxX, search.frame.minX)
         let middle = (start.frame.minX + search.frame.maxX) / 2
         XCTAssertEqual(title.frame.midX, middle, accuracy: 2)
+        let kanji = app.buttons["Kanji"].firstMatch
+        let script = kanji.exists ? kanji : app.buttons["Script"].firstMatch
+        XCTAssertTrue(script.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(script.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(app.buttons["Show Saved"].firstMatch.frame.height, 44)
         keepScreenshot("cards-centered")
         search.tap()
         let field = app.textFields["Meaning, reading or kanji"].firstMatch
@@ -441,6 +530,9 @@ final class StudyFlowUITests: XCTestCase {
         let search = app.buttons["Search"].firstMatch
         XCTAssertTrue(create.waitForExistence(timeout: 8))
         XCTAssertTrue(search.waitForExistence(timeout: 5))
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertGreaterThanOrEqual(app.buttons["Script"].firstMatch.frame.height, 44)
+        }
         let course = app.buttons["lessons.overall"].firstMatch
         XCTAssertTrue(course.waitForExistence(timeout: 8))
         let progress = course.label
@@ -471,6 +563,9 @@ final class StudyFlowUITests: XCTestCase {
     func testConfirmingEachAlphabetAdvancesTheCourse() {
         XCTAssertFalse(app.buttons["Skip kana and study kanji"].exists)
         XCTAssertFalse(app.buttons["Kanji"].exists)
+        let startFrame = app.buttons["Start Learning"].firstMatch.frame
+        XCTAssertGreaterThanOrEqual(startFrame.height, 48)
+        XCTAssertLessThanOrEqual(startFrame.width, 241)
         keepScreenshot("first-start")
         for script in ["hiragana", "katakana"] {
             let known = app.buttons["I already know \(script)"]
@@ -503,7 +598,13 @@ final class StudyFlowUITests: XCTestCase {
         keepScreenshot("overall-explanation")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.8)).tap()
         openPage("Learn")
-        app.buttons["Continue Learning"].tap()
+        let resume = app.buttons["Continue Learning"].firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 8))
+        XCTAssertGreaterThanOrEqual(resume.frame.height, 56)
+        XCTAssertGreaterThan(resume.frame.width, startFrame.width)
+        XCTAssertEqual(resume.frame.midX, startFrame.midX, accuracy: 1)
+        keepScreenshot("continue-learning")
+        resume.tap()
         XCTAssertTrue(app.staticTexts["一"].firstMatch.waitForExistence(timeout: 10))
     }
 
@@ -605,8 +706,9 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Exercise Settings"].exists, "Exercises should have its gear.")
         keepScreenshot("exercises")
 
-        openPage("Progress")
-        keepScreenshot("progress")
+        goBack()
+        XCTAssertTrue(app.buttons["profile.edit"].firstMatch.waitForExistence(timeout: 8))
+        keepScreenshot("profile-data")
 
         openPage("Settings")
         XCTAssertTrue(app.staticTexts["Theme"].waitForExistence(timeout: 10))
@@ -660,9 +762,9 @@ final class StudyFlowUITests: XCTestCase {
             }
         }
 
-        openPage("Progress")
+        openPage("Profile")
         sleep(2)
-        keepScreenshot("progress")
+        keepScreenshot("profile")
 
         openPage("Settings")
         let voice = app.descendants(matching: .any)["setting.sound.voiceName"].firstMatch
@@ -741,7 +843,109 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertTrue(choice.waitForExistence(timeout: 5), "Expected selected voice: \(name)")
     }
 
-    /// The app's settings hold how it looks and sounds and the learner's data; what shapes learning
+    /// Native iPad tab and sidebar presentations must share one stack and never present
+    /// two Profile rows. The system control is not present in the compact tab bar.
+    func testIPadSidebarKeepsTheActiveProfileDestination() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires an iPad.")
+        let header = app.buttons["sidebar.profile"].firstMatch
+        // A wide iPad can relaunch with the sidebar already visible. The button to
+        // minimize it is a different native control from the one in the top bar.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        if !header.wait(for: \.isHittable, toEqual: true, timeout: 3) {
+            assertIPadTopTabs()
+            let show = app.buttons["ToggleSideBar"].firstMatch
+            XCTAssertTrue(show.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            show.tap()
+        }
+        XCTAssertTrue(header.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        let noDuplicate = app.cells["Profile"].firstMatch.waitForNonExistence(timeout: 5)
+        keepScreenshot("profile-ipad-sidebar", screen: true)
+        XCTAssertTrue(noDuplicate, "Only the profile header should be visible.")
+        header.tap()
+        let gear = app.buttons["profile.settings"].firstMatch
+        XCTAssertTrue(gear.waitForExistence(timeout: 8))
+        gear.tap()
+        let theme = app.buttons["setting.appearance.colorMode"].firstMatch
+        XCTAssertTrue(theme.waitForExistence(timeout: 5))
+        if header.exists && header.isHittable {
+            let minimize = app.buttons["ToggleSidebar"].firstMatch
+            XCTAssertTrue(minimize.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            minimize.tap()
+        }
+        XCTAssertTrue(theme.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        assertIPadTopTabs()
+        XCTAssertTrue(app.buttons["person.crop.circle"].firstMatch.isSelected)
+        keepScreenshot("profile-ipad-settings", screen: true)
+        goBack()
+        XCTAssertTrue(gear.waitForExistence(timeout: 5))
+        keepScreenshot("profile-ipad-tabs", screen: true)
+    }
+
+    private func assertIPadTopTabs() {
+        let labels = ["Learn", "Lessons", "Reading", "Cards", "Profile"]
+        // The native back button in Settings also has the label "Profile".
+        let buttons = labels.map { label in
+            app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'BackButton'", label)).firstMatch
+        }
+        for button in buttons { XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 5)) }
+        let positions = buttons.map { $0.frame.midX }
+        XCTAssertEqual(positions, positions.sorted())
+        XCTAssertEqual(Set(positions).count, labels.count)
+    }
+
+    /// The Profile tab owns both destinations; neither gear may open the other's settings.
+    func testProfileEditorAndNestedNavigation() {
+        openPage("Profile")
+        let edit = app.buttons["profile.edit"].firstMatch
+        let settings = app.buttons["profile.settings"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 8))
+        XCTAssertTrue(settings.isHittable)
+        XCTAssertFalse(app.staticTexts["Exam history"].exists)
+        keepScreenshot("profile")
+        edit.tap()
+        let input = app.textFields["profile.name"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        let original = input.value as? String
+        XCTAssertFalse((original ?? "").isEmpty)
+        keepScreenshot("profile-editor")
+        app.buttons["profile.suggest"].firstMatch.tap()
+        XCTAssertTrue(input.wait(for: \.isEnabled, toEqual: true, timeout: 6))
+        XCTAssertNotEqual(input.value as? String, original)
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(input.waitForNonExistence(timeout: 6))
+        edit.tap()
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        XCTAssertEqual(input.value as? String, original)
+        app.buttons["profile.suggest"].firstMatch.tap()
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 6))
+        let changed = input.value as? String
+        save.tap()
+        XCTAssertTrue(input.waitForNonExistence(timeout: 6))
+        XCTAssertEqual(edit.value as? String, changed)
+        settings.tap()
+        XCTAssertTrue(app.staticTexts["Theme"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["Export a Backup"].exists)
+        keepScreenshot("general-settings")
+        goBack()
+        let practice = app.descendants(matching: .any)["profile.exercises"].firstMatch
+        XCTAssertTrue(scrollTo(practice))
+        XCTAssertTrue(app.buttons["Export a Backup"].exists)
+        XCTAssertTrue(app.buttons["Restore from a Backup"].exists)
+        keepScreenshot("profile-data")
+        practice.tap()
+        XCTAssertTrue(app.buttons["Start Smart session"].waitForExistence(timeout: 8))
+        keepScreenshot("profile-exercises")
+        openExerciseSettings()
+        keepScreenshot("profile-exercise-settings")
+        goBack()
+        XCTAssertTrue(app.buttons["Exercise Settings"].waitForExistence(timeout: 6))
+        goBack()
+        XCTAssertTrue(practice.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
+    /// The app's settings hold how it looks and sounds. Profile holds data; what shapes learning
     /// is with the exercises, and nothing is in both places.
     func testSettingsAndExercisesEachHoldTheirOwnSettings() {
         openPage("Settings")
@@ -885,9 +1089,25 @@ final class StudyFlowUITests: XCTestCase {
         app.staticTexts["New"].exists && app.buttons["Done"].exists
     }
 
-    /// A tab, or a page in the sidebar. On a narrow screen Reading and Exercises are not tabs: they
-    /// are buttons in Learn's bar and open over it (closed before the next page).
+    /// Nested destinations are reached through Profile using the visible controls.
     private func openPage(_ title: String) {
+        if title == "Settings" || title == "Exercises" {
+            openPage("Profile")
+            if title == "Exercises", app.buttons["Exercise Settings"].exists || app.sliders["Recall from memory"].exists {
+                return
+            }
+            if app.navigationBars["Settings"].exists || app.navigationBars["Exercises"].exists { goBack() }
+            let control = app.descendants(matching: .any)[title == "Settings" ? "profile.settings" : "profile.exercises"].firstMatch
+            XCTAssertTrue(control.waitForExistence(timeout: 8))
+            if title == "Settings" {
+                for _ in 0..<8 where !control.isHittable { app.swipeDown() }
+            } else {
+                XCTAssertTrue(scrollTo(control))
+            }
+            control.tap()
+            return
+        }
+
         let close = app.buttons["Close"].firstMatch
         if close.exists && close.isHittable {
             close.tap()
@@ -917,10 +1137,7 @@ final class StudyFlowUITests: XCTestCase {
             sidebar.tap()
         }
 
-        app.tabBars.buttons["Learn"].firstMatch.tap()
-        let barButton = app.navigationBars.buttons[title].firstMatch
-        XCTAssertTrue(barButton.waitForExistence(timeout: 5), "\(title) should be in Learn's bar on a narrow screen.")
-        barButton.tap()
+        XCTFail("No primary destination for \(title)")
     }
 
     /// A button or a sidebar row with this name that can be tapped now, if there is one.
@@ -958,7 +1175,7 @@ final class StudyFlowUITests: XCTestCase {
         for _ in 0..<12 {
             // A tab bar along the bottom covers the last rows; one at the side (iPad, the open Duo) does not.
             let bar = app.tabBars.firstMatch
-            let isAlongTheBottom = bar.exists && bar.frame.width > bar.frame.height
+            let isAlongTheBottom = bar.exists && bar.frame.minY > app.frame.midY
             let bottom = isAlongTheBottom ? bar.frame.minY - 4 : app.frame.maxY
 
             if element.exists && element.isHittable && element.frame.maxY < bottom {
@@ -1008,7 +1225,7 @@ final class StudyFlowUITests: XCTestCase {
     private func keepScreenshot(_ name: String, screen: Bool = false) {
         // During rotation an application-only capture can crop the landscape window
         // to its former portrait frame. Record the entire isolated simulator instead.
-        let screenshot = screen ? XCUIScreen.main.screenshot() : app.screenshot()
+        let screenshot = screen || UIDevice.current.userInterfaceIdiom == .pad ? XCUIScreen.main.screenshot() : app.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways

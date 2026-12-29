@@ -31,9 +31,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
+import app.akarui.android.reading.PassageSelection
 import app.akarui.android.reading.ReadingDocument
 import app.akarui.android.reading.ReadingPiece
 import app.akarui.android.reading.ReadingState
@@ -87,22 +89,22 @@ private class ReaderLookPreferences(private val preferences: SharedPreferences) 
  * where the learner was, and Mark as Read records the text as finished.
  */
 @Composable
-fun Reader(state: AppState, reading: ReadingState, uid: String, back: () -> Unit, openCharacter: (String) -> Unit, openWord: (String) -> Unit, practise: (List<String>) -> Unit) {
+fun Reader(state: AppState, reading: ReadingState, uid: String, back: () -> Unit, openCharacter: (String) -> Unit, openWord: (String) -> Unit, practise: (List<String>) -> Unit, hiraganaOnly: Boolean = false) {
     val context = LocalContext.current
     val lookPreferences = remember { ReaderLookPreferences(readingPreferences(context)) }
     var furiganaMode by remember { mutableStateOf(lookPreferences.furiganaMode) }
     var textSize by remember { mutableFloatStateOf(lookPreferences.textSize) }
-    var document by remember(uid) { mutableStateOf<ReadingDocument?>(null) }
-    var problem by remember(uid) { mutableStateOf<String?>(null) }
+    var document by remember(uid, hiraganaOnly) { mutableStateOf<ReadingDocument?>(null) }
+    var problem by remember(uid, hiraganaOnly) { mutableStateOf<String?>(null) }
     /** The word whose sheet is open, kept outside the list so that scrolling does not close it. */
-    var openedWord by remember(uid) { mutableStateOf<ReadingPiece?>(null) }
+    var openedWord by remember(uid, hiraganaOnly) { mutableStateOf<ReadingPiece?>(null) }
     val scope = rememberCoroutineScope()
     val isFinished = reading.entry(uid)?.finishedAt != null
 
     HidesNavigationWhileShown(state)
 
-    LaunchedEffect(uid) {
-        when (val opening = openDocument(reading, uid)) {
+    LaunchedEffect(uid, hiraganaOnly) {
+        when (val opening = openDocument(reading, uid, hiraganaOnly)) {
             is DocumentOpening.Opened -> document = opening.document
             is DocumentOpening.Failed -> problem = opening.problem
         }
@@ -138,7 +140,7 @@ fun Reader(state: AppState, reading: ReadingState, uid: String, back: () -> Unit
         val opened = document
 
         when {
-            opened != null -> ReaderText(state, opened, reading, uid, textSize, furiganaMode, isFinished, ::toggleFinished, practise, openWord = { openedWord = it })
+            opened != null -> ReaderText(state, opened, reading, uid, textSize, furiganaMode, isFinished, ::toggleFinished, practise, openedWord?.id, openWord = { openedWord = it })
             problem != null -> CenteredMessage("This text cannot be opened. $problem")
             else -> LoadingIndicator()
         }
@@ -176,13 +178,13 @@ private sealed interface DocumentOpening {
 }
 
 /** Opens a text from the reading library and records it as the one the learner is reading. */
-private suspend fun openDocument(reading: ReadingState, uid: String): DocumentOpening {
+private suspend fun openDocument(reading: ReadingState, uid: String, hiraganaOnly: Boolean): DocumentOpening {
     reading.open()
     val library = reading.library ?: return DocumentOpening.Failed(reading.problem)
 
     return try {
-        val document = library.document(uid)
-        reading.recordOpening(document.summary)
+        val document = library.document(uid, hiraganaOnly)
+        reading.recordOpening(document.originalSummary)
         DocumentOpening.Opened(document)
     } catch (error: Exception) {
         DocumentOpening.Failed(error.message ?: "This text cannot be opened.")
@@ -205,8 +207,10 @@ private fun ReaderText(
     isFinished: Boolean,
     toggleFinished: () -> Unit,
     practise: (List<String>) -> Unit,
+    openedWordId: Int?,
     openWord: (ReadingPiece) -> Unit,
 ) {
+    var selection by remember(uid, document.passages) { mutableStateOf<PassageSelection?>(null) }
     val savedParagraph = remember(uid) { reading.entry(uid)?.paragraph ?: 0 }
     // The header is the first item, so paragraph n is item n + 1.
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = if (savedParagraph > 0) savedParagraph + 1 else 0)
@@ -222,32 +226,43 @@ private fun ReaderText(
 
     val bottomPadding = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy((textSize * 0.7f).dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        item(key = "header") {
-            Column(readableWidth) {
-                ReaderTextHeader(document, reading, textSize, readableWidth)
-                ReadingPractice(state, document.summary, practise)
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth().testTag("Reading body"),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy((textSize * 0.7f).dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item(key = "header") {
+                Column(readableWidth) {
+                    ReaderTextHeader(document, reading, textSize, readableWidth)
+                    ReadingPractice(state, document.summary, practise)
+                }
             }
-        }
 
-        items(document.paragraphs, key = { it.id }) { paragraph ->
-            ReaderParagraph(
-                paragraph = paragraph,
-                size = textSize.sp,
-                mode = furiganaMode,
-                profile = reading.profile,
-                openWord = openWord,
-                modifier = readableWidth,
-            )
-        }
+            items(document.paragraphs, key = { it.id }) { paragraph ->
+                ReaderParagraph(
+                    paragraph = paragraph,
+                    size = textSize.sp,
+                    mode = furiganaMode,
+                    profile = reading.profile,
+                    selection = selection,
+                    openedWordId = openedWordId,
+                    select = { selection = document.passages.select(it) },
+                    openWord = { piece ->
+                        val current = selection
+                        if (current == null) openWord(piece) else selection = current.through(piece)
+                    },
+                    modifier = readableWidth,
+                )
+            }
 
-        item(key = "footer") { ReaderTextFooter(document, isFinished, toggleFinished, readableWidth.padding(top = 24.dp)) }
+            item(key = "footer") { ReaderTextFooter(document, isFinished, toggleFinished, readableWidth.padding(top = 24.dp)) }
+        }
+        selection?.let { selected ->
+            ReaderSelectionBar(document.passages, selected, clear = { selection = null })
+        }
     }
 }
 

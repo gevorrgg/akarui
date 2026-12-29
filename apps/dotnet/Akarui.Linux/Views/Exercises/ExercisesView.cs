@@ -34,15 +34,21 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     public override async Task LoadAsync()
     {
         await ReloadStateAsync();
+        navigation.AddCssClass("exercise-section");
         navigation.Add(CreateHomePage());
         navigation.OnPopped += (_, _) => RefreshHomeWhenBackOnIt();
         SetContentWithoutHeader(navigation);
+    }
 
-        if (App.OpensExerciseSettings)
+    public override bool HandleKey(uint key, Gdk.ModifierType modifiers)
+    {
+        if (!IsBackKey(key, modifiers)) return false;
+        if (navigation.GetVisiblePage()?.GetTag() == HomePageTag)
         {
-            App.OpensExerciseSettings = false;
-            navigation.Push(CreateSettingsPage());
+            Navigator.ShowPageNamed("profile");
+            return true;
         }
+        return navigation.Pop();
     }
 
     private async Task ReloadStateAsync()
@@ -105,6 +111,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     private Adw.NavigationPage CreateHomePage()
     {
         var header = Navigator.CreateHeaderBar("Exercises");
+        header.PackStart(Ui.IconButton(Ui.Icons.Back, "Back to Profile", () => Navigator.ShowPageNamed("profile")));
         var settingsButton = Ui.IconButton("emblem-system-symbolic", "Exercise Settings", () => navigation.Push(CreateSettingsPage()));
         header.PackEnd(settingsButton);
 
@@ -254,6 +261,7 @@ public sealed partial class ExercisesView(AppState app, INavigator navigator) : 
     {
         var row = Adw.ActionRow.New();
         row.SetTitle(Ui.Escape(exercise.Name));
+        row.AddPrefix(ExerciseIcons.Category(exercise.Id));
         row.SetSubtitle(Ui.Escape(ExerciseRows.LaunchDetail(exercise)));
 
         if (exercise.CanBeHeard)

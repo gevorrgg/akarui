@@ -1,0 +1,11 @@
+[
+  ["「いらっしゃいませ。","Welcome!"],
+  ["ごちゅうもん は?」","What would you like to order?"],
+  ["「コーヒー を ひとつ ください。」","One coffee, please.",[["コーヒー を ひとつ","one coffee"]]],
+  ["「ホット と アイス が あります。」","We have both hot and iced coffee.",[["ホット と アイス","hot and iced"]]],
+  ["「ホット で おねがい します。","Hot, please."],
+  ["それから、チーズケーキ も。」","And a slice of cheesecake, too.",[["チーズケーキ も","cheesecake too"]]],
+  ["「ミルク と さとう は いりますか。」","Would you like milk and sugar?",[["ミルク と さとう","milk and sugar"]]],
+  ["「ミルク だけ ください。」","Just milk, please.",[["ミルク だけ","just milk"]]],
+  ["「はい、すこし おまち ください。」","Of course. Just a moment, please.",[["すこし おまち ください","Just a moment, please."]]]
+]

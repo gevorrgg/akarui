@@ -158,9 +158,14 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
     {
         var goal = new ProgressBar { Maximum = 1, Value = home.GoalProgress };
         var today = Ui.Column(8, Ui.Muted(home.GoalText, Theme), goal);
-        var todayLine = Ui.Muted(home.Today.Text + " · " + home.Activity.StreakText, Theme, Ui.CaptionSize);
-        todayLine.HorizontalAlignment = HorizontalAlignment.Center;
-        today.Children.Add(todayLine);
+        var todayLine = Ui.TextButton(home.Today.Text + " · " + home.Activity.StreakText, (_, _) =>
+        {
+            App.ShowStudyDays = true;
+            Navigator.ShowPageNamed("profile");
+        });
+        todayLine.FontSize = Ui.CaptionSize;
+        ToolTipService.SetToolTip(todayLine, "Show Study Days in Profile");
+        today.Children.Add(Ui.Centered(todayLine));
         today.Margin = new Thickness(0, 8, 0, 0);
 
         return today;

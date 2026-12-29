@@ -75,14 +75,38 @@ public sealed class LessonListRow(string title, DeckSummary? deck = null, DeckLe
         }
     }
 
-    /// <summary>Mutate only this section. Preserve the heading widget, its keyboard focus and arrow animation.</summary>
+    /// <summary>While the section animates, only the first viewport can be seen below the heading.
+    /// Use the same rows and topic boundaries as the final list, never thousands of native widgets.</summary>
+    public IReadOnlyList<LessonListRow> VisiblePrefix(double viewportHeight)
+    {
+        const int MinimumRowHeight = 36;
+        var limit = 2 + (int)Math.Ceiling(Math.Max(0, viewportHeight) / MinimumRowHeight);
+        return Section is null ? [] : ExpandedRows(Section).Take(limit).ToList();
+    }
+
+    /// <summary>Publish the user's intent immediately. Native controls can reverse an in-flight
+    /// disclosure before putting the final rows into the virtual list.</summary>
+    public void ChangeDisclosure()
+    {
+        if (Section is null) throw new InvalidOperationException("Only headings disclose lessons.");
+        IsExpanded = !IsExpanded;
+    }
+
     public (int First, int Count) Toggle(ObservableCollection<LessonListRow> rows)
+    {
+        ChangeDisclosure();
+        return ApplyDisclosure(rows);
+    }
+
+    /// <summary>Reconcile only this section. Repeated completion callbacks cannot duplicate rows.</summary>
+    public (int First, int Count) ApplyDisclosure(ObservableCollection<LessonListRow> rows)
     {
         if (Section is null) throw new InvalidOperationException("Only headings disclose lessons.");
         var first = rows.IndexOf(this) + 1;
         if (first == 0) throw new InvalidOperationException("The section is no longer on this page.");
+        var hasRows = first < rows.Count && rows[first].Section is null;
+        if (hasRows == IsExpanded) return (first, 0);
         var previousCount = rows.Count;
-        IsExpanded = !IsExpanded;
         if (IsExpanded)
         {
             var insertion = first;

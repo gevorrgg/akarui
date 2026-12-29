@@ -70,6 +70,10 @@ public abstract class AppView(AppState app, INavigator navigator)
         Widget.Append(content);
     }
 
+    protected static bool IsBackKey(uint key, Gdk.ModifierType modifiers) =>
+        key is Gdk.Constants.KEY_Escape or Gdk.Constants.KEY_Back
+        || key == Gdk.Constants.KEY_Left && modifiers.HasFlag(Gdk.ModifierType.AltMask);
+
     /// <summary>Text boxes keep Enter and letters for themselves.</summary>
     protected bool IsTypingInTextBox()
     {

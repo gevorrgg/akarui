@@ -171,7 +171,9 @@ class LearningCourseTest {
 
     @Test
     fun recommendationsStayAtTheOriginalValuesAfterEditingTheCourseSettings() {
-        compose.onNode(hasText("Exercises") or hasContentDescription("Exercises")).performClick()
+        compose.onNode(hasText("Profile") and hasClickAction()).performClick()
+        waitFor("Study Days")
+        compose.onNode(hasText("Exercises") and hasClickAction()).performScrollTo().performClick()
         val gear = hasContentDescription("Exercise Settings")
         compose.waitUntil(TIMEOUT) { compose.onAllNodes(gear).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(gear).performClick()

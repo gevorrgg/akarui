@@ -24,6 +24,19 @@ extension View {
     }
 }
 
+extension Font {
+    /// Mobile section labels stay subordinate to page titles and scale with Dynamic Type.
+    #if os(iOS)
+    static let studySection = Font.callout.weight(.semibold)
+    static let librarySection = Font.headline
+    static let lessonTopic = Font.footnote.weight(.semibold)
+    #else
+    static let studySection = Font.headline
+    static let librarySection = Font.title2.weight(.semibold)
+    static let lessonTopic = Font.subheadline.weight(.semibold)
+    #endif
+}
+
 extension Font.TextStyle {
     /// The text style whose default size is nearest to a design size (iOS default sizes).
     static func closest(to size: CGFloat) -> Font.TextStyle {

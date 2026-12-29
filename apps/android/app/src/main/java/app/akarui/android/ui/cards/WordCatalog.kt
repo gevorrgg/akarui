@@ -1,7 +1,10 @@
 package app.akarui.android.ui.cards
 
 import app.akarui.android.ui.components.RevealFiltersAtTop
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import app.akarui.android.ui.theme.Radius
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -47,10 +50,16 @@ internal fun WordCatalog(state: AppState, shelf: BrowseState, offset: Int, open:
             key(offset, shelf.search, shelf.savedOnly, shelf.filter) {
                 val scroll = rememberLazyListState()
                 RevealFiltersAtTop(scroll)
-                LazyColumn(Modifier.fillMaxWidth().testTag("Word list"), state = scroll, contentPadding = PaddingValues(bottom = 16.dp)) {
+                LazyColumn(
+                    Modifier.fillMaxWidth().testTag("Word list"),
+                    state = scroll,
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     items(shelf.entries, key = { it.mark.id }) { entry ->
-                        WordListing(state, entry, open, wide)
-                        HorizontalDivider(color = Akarui.colors.ghost)
+                        Box(Modifier.background(Akarui.colors.surface, RoundedCornerShape(Radius.option)).padding(start = 10.dp, end = 4.dp)) {
+                            WordListing(state, entry, open, wide)
+                        }
                     }
                 }
             }

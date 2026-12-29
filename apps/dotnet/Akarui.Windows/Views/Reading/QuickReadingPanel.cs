@@ -11,23 +11,21 @@ namespace Akarui.Windows.Views.Reading;
 
 /// <summary>
 /// Quick Reading: Find a Text picks the text of the library that suits the learner best now; each
-/// further press picks the next one, never one already shown, until the settings change.
+/// further press skips previous suggestions until all matching texts have been shown.
 /// </summary>
 public sealed class QuickReadingPanel
 {
     private readonly AppState app;
     private readonly ReadingState reading;
-    private readonly Action<string> open;
+    private readonly Action<ReadingTextSummary> open;
     private readonly StackPanel result = Ui.Column(10);
     private readonly Border divider;
     private readonly Button findButton;
     private readonly TextBlock findLabel = new() { Text = "Find a Text", FontSize = Ui.BodySize };
     private readonly FontIcon findIcon = Ui.Icon(Glyphs.Search, 14);
-    private readonly HashSet<int> shown = [];
-    private QuickReadingChoice? choice;
     private bool isChoosing;
 
-    public QuickReadingPanel(AppState app, ReadingState reading, Action<string> open)
+    public QuickReadingPanel(AppState app, ReadingState reading, Action<ReadingTextSummary> open)
     {
         this.app = app;
         this.reading = reading;
@@ -47,6 +45,12 @@ public sealed class QuickReadingPanel
         Element = Ui.Surface(Ui.Column(14, heading, findButton, CreateMenus(), divider, result), theme.Surface, radius: 16, padding: 20);
         Element.BorderBrush = new SolidColorBrush(theme.Ghost);
         Element.BorderThickness = new Thickness(1);
+
+        reading.Suggestions.Restore(Choices);
+        if (reading.Suggestions.HasResult)
+        {
+            ShowChoice();
+        }
     }
 
     public Border Element { get; }
@@ -55,12 +59,16 @@ public sealed class QuickReadingPanel
 
     private void Save(Func<ReadingPreferences, ReadingPreferences> change)
     {
-        app.SavePreferences(app.Preferences with { Reading = change(Choices) });
+        var updated = change(Choices);
+        if (updated == Choices)
+        {
+            return;
+        }
 
-        // New settings: start again from the best text for them.
-        shown.Clear();
-        choice = null;
+        app.SavePreferences(app.Preferences with { Reading = updated });
+        reading.Suggestions.Restore(updated);
         findLabel.Text = "Find a Text";
+        AutomationProperties.SetName(findButton, findLabel.Text);
         findIcon.Glyph = Glyphs.Search;
         divider.Visibility = Visibility.Collapsed;
         result.Visibility = Visibility.Collapsed;
@@ -126,46 +134,36 @@ public sealed class QuickReadingPanel
         isChoosing = true;
         findButton.IsEnabled = false;
         result.Opacity = 0.5;
+        result.IsHitTestVisible = false;
 
         try
         {
-            if (reading.Profile.Strengths.Count == 0)
+            var current = await reading.Suggestions.FindAsync(async (settings, skipped) =>
             {
-                await reading.ReloadProfileAsync(app.Engine);
-            }
+                if (reading.Profile.Strengths.Count == 0)
+                {
+                    await reading.ReloadProfileAsync(app.Engine);
+                }
 
-            if (choice is not null)
+                return await QuickReading.ChooseAsync(library, reading.Profile, reading.HistorySnapshot, settings, skipped);
+            });
+            if (current)
             {
-                shown.Add(choice.Text.Id);
+                ShowChoice();
             }
-
-            var settings = new QuickReadingSettings(
-                Category: Choices.QuickCategory.Length > 0 ? Choices.QuickCategory : null,
-                Level: ReadingLevels.FromRaw(Choices.QuickLevel),
-                Length: QuickReadingLengths.FromRaw(Choices.QuickLength),
-                Script: ReadingScripts.FromRaw(Choices.QuickScript));
-
-            var chosen = await QuickReading.ChooseAsync(library, reading.Profile, reading.HistorySnapshot, settings, shown);
-
-            if (chosen is null && shown.Count > 0)
-            {
-                shown.Clear();
-                chosen = await QuickReading.ChooseAsync(library, reading.Profile, reading.HistorySnapshot, settings, shown);
-            }
-
-            choice = chosen;
-            ShowChoice();
         }
         finally
         {
             isChoosing = false;
             findButton.IsEnabled = true;
             result.Opacity = 1;
+            result.IsHitTestVisible = true;
         }
     }
 
     private void ShowChoice()
     {
+        var choice = reading.Suggestions.Choice;
         var theme = app.Theme;
         result.Children.Clear();
         divider.Visibility = Visibility.Visible;
@@ -174,12 +172,13 @@ public sealed class QuickReadingPanel
         if (choice is null)
         {
             findLabel.Text = "Find a Text";
-            result.Children.Add(Ui.Muted("No text in the library fits these settings. Try Any Topic or Automatic.", theme));
+            result.Children.Add(Ui.Muted("No text matches all these filters. Try Any Topic, a different level or Automatic length.", theme));
 
             return;
         }
 
         findLabel.Text = "Another Text";
+        AutomationProperties.SetName(findButton, findLabel.Text);
         findIcon.Glyph = Glyphs.Sync;
 
         var text = choice.Text;
@@ -188,7 +187,7 @@ public sealed class QuickReadingPanel
         badge.VerticalAlignment = VerticalAlignment.Center;
         var titleRow = Ui.Row(10, title, badge);
 
-        var about = new List<string> { text.Author };
+        var about = new List<string> { text.IsHiraganaMode ? "Hiragana Only" : text.Author };
 
         if (reading.CategoryName(text.PrimaryCategory) is string category)
         {
@@ -208,11 +207,6 @@ public sealed class QuickReadingPanel
             reasons.Children.Add(Ui.Muted(reason, theme, Ui.CaptionSize));
         }
 
-        if (choice.Relaxed.Count > 0)
-        {
-            reasons.Children.Add(Ui.Muted($"Different from your preferences: {string.Join(", ", choice.Relaxed)}.", theme, Ui.CaptionSize));
-        }
-
         result.Children.Add(Ui.Column(4, titleRow, Ui.Muted(string.Join(" · ", about), theme)));
         result.Children.Add(excerpt);
         result.Children.Add(reasons);
@@ -225,7 +219,7 @@ public sealed class QuickReadingPanel
         }
 
         // The same colour as Find a Text, as on the Mac.
-        var readButton = Ui.PrimaryButton("Read", (_, _) => open(text.Uid));
+        var readButton = Ui.PrimaryButton("Read", (_, _) => open(text));
         readButton.HorizontalAlignment = HorizontalAlignment.Left;
         result.Children.Add(readButton);
     }

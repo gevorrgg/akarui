@@ -58,7 +58,7 @@ import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
 
 /**
- * What a tapped word is: its dictionary form, reading, part of speech and meaning, and each of its kanji
+ * What a tapped word is: its surface, reading, part of speech and meaning, and each of its kanji
  * with its meaning, how well the learner knows it, and Add to My list. Half the screen, pulled up for more.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,7 +82,7 @@ internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPie
                 state.engine.send("marks.get", lookup, MarkLookup.serializer()).mark
             }
         }
-        val forms = listOfNotNull(word?.lemma, piece.text).distinct()
+        val forms = listOfNotNull(word?.lemma, piece.originalText).distinct()
         available = state.attempt("Looking up this word") { state.practiceWords(forms) }.orEmpty()
 
         for (symbol in piece.kanji) {
@@ -107,7 +107,7 @@ internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPie
         ) {
             WordHeading(state, piece, word)
 
-            word?.let { WordMeaning(it, writtenHere = piece.text) }
+            WordMeaning(word, piece)
             if (available.isNotEmpty() || wordMark != null) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     if (available.isNotEmpty()) {
@@ -156,19 +156,21 @@ internal fun WordSheet(state: AppState, reading: ReadingState, piece: ReadingPie
     }
 }
 
-/** The word in its dictionary form with its reading, and a speaker button when the device can speak Japanese. */
+/** The word exactly as tapped with its reading, and a speaker button when the device can speak Japanese. */
 @Composable
 private fun WordHeading(state: AppState, piece: ReadingPiece, word: ReadingVocabulary?) {
     val colors = Akarui.colors
     val font = Akarui.appearance.characterFont
-    val headword = word?.lemma ?: piece.text
-    val reading = word?.reading?.takeIf { it != word.lemma }
+    val headword = piece.text
+    val pronunciation = piece.form?.pronunciation ?: word?.reading?.takeIf { word.lemma == headword }
+    val reading = pronunciation?.takeIf { it != headword }
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         SelectionContainer(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(headword, fontFamily = font, fontSize = 30.sp, color = colors.ink)
 
+                piece.form?.romaji?.let { Text(it, color = colors.muted, fontSize = 16.sp) }
                 if (reading != null) {
                     Text(reading, fontFamily = font, fontSize = 17.sp, color = colors.muted, modifier = Modifier.padding(bottom = 4.dp))
                 }
@@ -176,7 +178,7 @@ private fun WordHeading(state: AppState, piece: ReadingPiece, word: ReadingVocab
         }
 
         if (state.speech.isAvailable) {
-            IconButton(onClick = { state.speak(piece.text) }) {
+            IconButton(onClick = { state.speak(pronunciation ?: piece.text) }) {
                 Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = "Say ${piece.text}", tint = colors.accent)
             }
         }
@@ -185,15 +187,17 @@ private fun WordHeading(state: AppState, piece: ReadingPiece, word: ReadingVocab
 
 /** The part of speech (and how the word is written here, when that differs), its meaning, and whether AKARUI teaches it. */
 @Composable
-private fun WordMeaning(word: ReadingVocabulary, writtenHere: String) {
+private fun WordMeaning(word: ReadingVocabulary?, piece: ReadingPiece) {
     val colors = Akarui.colors
-    val writtenDifferently = if (word.lemma != writtenHere) " · written here as $writtenHere" else ""
+    val lemma = word?.lemma?.takeIf { it != piece.text }
+    val meaning = piece.form?.meaning ?: word?.gloss?.takeIf { it.isNotBlank() }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        MutedText(partOfSpeechName(word.partOfSpeech) + writtenDifferently)
-        word.gloss?.let { Text(it, color = colors.ink, fontSize = 16.sp) }
+        if (meaning != null) Text(meaning, color = colors.ink, fontSize = 16.sp)
+        else if (word != null || piece.vocabularyId == null) MutedText("No reliable offline translation for this word.")
+        if (word != null) MutedText(listOfNotNull(partOfSpeechName(word.partOfSpeech), lemma?.let { "Dictionary form: $it" }).joinToString(" · "))
 
-        if (word.isAkaruiWord) {
+        if (word?.isAkaruiWord == true) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Outlined.School, contentDescription = null, tint = colors.muted, modifier = Modifier.size(16.dp))
                 MutedText("One of AKARUI's study words", fontSize = 13.sp)
@@ -304,6 +308,7 @@ private fun knowledgeDescription(profile: ReaderProfile, symbol: String): String
 /** The English name of a Japanese part of speech, as the dictionary names it. */
 private fun partOfSpeechName(japaneseName: String): String = when (japaneseName) {
     "名詞" -> "Noun"
+    "数詞" -> "Number and counter"
     "動詞" -> "Verb"
     "形容詞" -> "Adjective"
     "副詞" -> "Adverb"

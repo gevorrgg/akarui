@@ -9,6 +9,11 @@ Every native app loads the same engine bundle, `engine-dist/akarui-engine.js`, a
     npm ci
     npm run engine
 
+After editing the [profile illustrations](../tools/data/avatars/artwork.ts), run
+`npm run avatars`. This regenerates the checked-in, offline `public/content/avatars.json`
+from the vector drawings. Keep the artwork keys stable: backups store those keys,
+not array positions. No image generator or network connection is needed at runtime.
+
 When changing lesson data, run `npm run decks` **before** bundling the engine. It
 also rebuilds the [offline topic catalogue](WORD-TOPICS.md), review report and
 the widget answer table. Run `npm run vectors` after protocol changes. Ship the
@@ -19,6 +24,10 @@ The two natural voices and the reading library are content packs, not kept in gi
 (about 190 MB; each file is checked against its SHA-256):
 
     npm run packs
+
+The public `reading-1` pack is a compatibility fallback. For inline hiragana, contextual readings, passage translations
+and long beginner texts, [build the current reading library](READING.md#building-it) before packaging.
+`npm run packs` preserves a locally built pack when its SHA-256 matches the build report.
 
 Run this before generating the Xcode project or building an APK. Each app offers the bundled voices
 in **Settings → Sound → Voice** and uses Japanese system speech for missing clips. A development

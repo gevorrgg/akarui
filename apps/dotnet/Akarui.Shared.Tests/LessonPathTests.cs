@@ -140,6 +140,29 @@ public sealed class LessonPathTests
     }
 
     [Fact]
+    public void ReversingAnAnimatedDisclosureNeverCreatesDuplicateRowsOrHundredsOfControls()
+    {
+        var lessons = Enumerable.Range(0, 1000).Select(index =>
+            new DeckSummary($"lesson-{index}", "Count", 5, 0, 0, 0, TopicHeading: index == 0 ? "Numbers" : null)).ToList();
+        var page = new DeckLibrary(Script: "path", Levels: [new(5, "JLPT N5", lessons), new(4, "JLPT N4", [])]);
+        var rows = new LessonNavigation().Prepare(page, new DevicePreferences()).Rows;
+        var heading = rows[0];
+        var prefix = heading.VisiblePrefix(720);
+        Assert.InRange(prefix.Count, 2, 24);
+        Assert.True(prefix[0].IsTopic);
+        heading.ChangeDisclosure();
+        heading.ChangeDisclosure();
+        Assert.Equal((1, 0), heading.ApplyDisclosure(rows));
+        Assert.Equal(2, rows.Count);
+        heading.ChangeDisclosure();
+        Assert.Equal((1, 1001), heading.ApplyDisclosure(rows));
+        Assert.Equal((1, 0), heading.ApplyDisclosure(rows));
+        Assert.Equal(prefix.Select(row => row.Id), rows.Skip(1).Take(prefix.Count).Select(row => row.Id));
+        Assert.Equal((1, 1001), heading.Toggle(rows));
+        Assert.Equal(2, rows.Count);
+    }
+
+    [Fact]
     public async Task CourseCountSurvivesShelfAndSearchChangesWithoutCountingTheSameLessonTwice()
     {
         using var scratch = new ScratchDirectory();

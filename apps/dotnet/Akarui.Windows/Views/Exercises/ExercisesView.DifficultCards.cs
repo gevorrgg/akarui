@@ -13,7 +13,7 @@ public sealed partial class ExercisesView
     {
         const string title = "Difficult Cards";
         const string subtitle = "Characters and words · Marked by you, frequently missed and often confused";
-        var row = ListRow.Create(Theme, title, subtitle, ExerciseIcons.DifficultCards(), [],
+        var row = ListRow.Create(Theme, title, subtitle, ExerciseIcons.DifficultCards(Theme), [],
             () => stack.Push(CreateDifficultCardsPage()));
         return ExerciseRows.Section(Theme, null, [row], null);
     }

@@ -20,6 +20,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void ApplyTheme()
     {
+        profileView = null; // Native colours and typography may have changed while Profile was hidden.
         if (!hasAppliedTheme)
         {
             hasAppliedTheme = true;

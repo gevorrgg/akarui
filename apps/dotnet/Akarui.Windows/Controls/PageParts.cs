@@ -160,13 +160,16 @@ public sealed class PageStack
         Popped?.Invoke();
     }
 
+    internal static bool IsBack(KeyRoutedEventArgs args)
+    {
+        var isAltDown = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(global::Windows.System.VirtualKey.Menu).HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down);
+        return (isAltDown && args.Key == global::Windows.System.VirtualKey.Left) || args.Key == global::Windows.System.VirtualKey.GoBack || args.Key == global::Windows.System.VirtualKey.Escape;
+    }
+
     /// <summary>Alt+Left and Esc go back; true when the key was used.</summary>
     public bool HandleKey(KeyRoutedEventArgs args)
     {
-        var isAltDown = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(global::Windows.System.VirtualKey.Menu).HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down);
-        var isBack = (isAltDown && args.Key == global::Windows.System.VirtualKey.Left) || args.Key == global::Windows.System.VirtualKey.GoBack || args.Key == global::Windows.System.VirtualKey.Escape;
-
-        if (isBack && CanGoBack)
+        if (IsBack(args) && CanGoBack)
         {
             Pop();
             args.Handled = true;

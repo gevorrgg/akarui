@@ -3,86 +3,57 @@ package app.akarui.android.ui.exercises
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Draw
-import androidx.compose.material.icons.filled.GpsFixed
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Hearing
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import app.akarui.android.ui.theme.Akarui
 
-/**
- * The small coloured square before a row, as in the Mac's System Settings: a white symbol, or a
- * short white text such as a JLPT level, on a colour of its own.
- */
-internal class ExerciseIcon(val symbol: ImageVector? = null, val text: String = "", val color: Color) {
+/** The same glyph on a quiet palette circle in lists, or bare on a Quick Practice tile. */
+internal class ExerciseIcon(val symbol: ImageVector) {
     @Composable
     fun Tile() {
+        val accent = Akarui.colors.accent
         Box(
-            // Empty semantics: the tile is decoration, the row's title already says what it is.
-            Modifier.size(28.dp).background(color, RoundedCornerShape(7.dp)).semantics { },
+            Modifier.size(36.dp).background(accent.copy(alpha = 0.09f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (symbol != null) {
-                Icon(symbol, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
-            } else {
-                Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            }
+            Icon(symbol, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
         }
     }
 }
 
-private val Blue = Color(0xFF1F74F0)
-private val Sky = Color(0xFF2D9CDB)
-private val Teal = Color(0xFF1FA8B0)
-private val Pink = Color(0xFFEC3C6C)
-private val Purple = Color(0xFF9A4FD8)
-private val Red = Color(0xFFE9372A)
-private val Indigo = Color(0xFF5856D6)
-private val Green = Color(0xFF2FB452)
-private val Brown = Color(0xFF9C7A56)
-private val Gray = Color(0xFF82828A)
-
-/** The icon of a built-in session type; session types the learner made get the sliders icon. */
-internal fun sessionTypeIcon(sessionTypeId: String): ExerciseIcon = when (sessionTypeId) {
-    "smart" -> ExerciseIcon(Icons.Filled.AutoAwesome, color = Blue)
-    "writer" -> ExerciseIcon(Icons.Filled.Draw, color = Sky)
-    "reader" -> ExerciseIcon(Icons.AutoMirrored.Filled.MenuBook, color = Teal)
-    "listener" -> ExerciseIcon(Icons.Filled.Hearing, color = Pink)
-    "five-way" -> ExerciseIcon(Icons.Filled.Shuffle, color = Purple)
-    "rescue" -> ExerciseIcon(Icons.Filled.GpsFixed, color = Red)
-    else -> ExerciseIcon(Icons.Filled.Tune, color = Gray)
+/** Icons describe the task, never its availability, score or training preferences. */
+internal fun exerciseGlyph(id: String): ImageVector = when (id) {
+    "smart" -> Icons.Outlined.AutoAwesome
+    "writer", "handwriting", "trace", "delayed-copy", "missing-strokes", "stroke-order", "stroke-count" -> Icons.Outlined.Draw
+    "reader", "reading", "on-choice", "kun-choice", "type-reading", "reading-kanji", "reading-in-word", "okurigana", "phonetic",
+    "read-kana-word", "compound-reading", "read-sentence", "passage-hunt" -> Icons.AutoMirrored.Outlined.MenuBook
+    "listener", "listening", "listen-kanji", "listen-meaning", "minimal-pair", "listen-type",
+    "listen-sentence", "listen-kana", "listen-kana-word" -> Icons.Outlined.Headphones
+    "five-way" -> Icons.Outlined.Shuffle
+    "rescue" -> Icons.Outlined.GpsFixed
+    "difficult", "difficult-characters", "difficult-words" -> Icons.Outlined.Flag
+    "saved-characters", "saved-words" -> Icons.Outlined.Bookmark
+    "recognition", "kanji-meaning", "meaning-kanji", "true-false", "spot-kanji", "flash", "spot-lie",
+    "kana-romaji", "romaji-kana", "spot-kana" -> Icons.Outlined.Visibility
+    "writing", "write-meaning", "write-sound", "write-kana-sound", "kakitori", "write-in-japanese" -> Icons.Outlined.Edit
+    "words", "vocabulary", "word-meaning", "everyday-word-meaning", "loanword-meaning",
+    "missing-kanji", "build-word", "sentence-cloze", "word-sprint" -> Icons.AutoMirrored.Outlined.LibraryBooks
+    "structure", "characters", "radical", "missing-part", "assemble", "find-part" -> Icons.Outlined.GridView
+    "recall", "card-recall", "everyday-word-recall", "complete-sentence" -> Icons.Outlined.Psychology
+    "match-pairs", "kana-pairs" -> Icons.Outlined.Link
+    "translate" -> Icons.Outlined.Translate
+    "type-romaji", "type-word", "type-meaning" -> Icons.Outlined.Keyboard
+    else -> Icons.Outlined.Tune
 }
 
-/** The icon of the cards marked "Repeat more often". */
-internal fun difficultCardsIcon(): ExerciseIcon = ExerciseIcon(Icons.Filled.Sync, color = Blue)
-
-/** The icon of a kind of exercise. */
-internal fun categoryIcon(category: String): ExerciseIcon = when (category) {
-    "recognition" -> ExerciseIcon(Icons.Filled.Visibility, color = Indigo)
-    "reading" -> ExerciseIcon(Icons.AutoMirrored.Filled.MenuBook, color = Teal)
-    "writing" -> ExerciseIcon(Icons.Filled.Draw, color = Sky)
-    "listening" -> ExerciseIcon(Icons.Filled.Hearing, color = Pink)
-    "vocabulary" -> ExerciseIcon(Icons.AutoMirrored.Filled.Chat, color = Green)
-    "structure" -> ExerciseIcon(Icons.Filled.GridView, color = Brown)
-    "recall" -> ExerciseIcon(Icons.Filled.Psychology, color = Purple)
-    else -> ExerciseIcon(Icons.Filled.Tune, color = Gray)
-}
+internal fun sessionTypeIcon(sessionTypeId: String) = ExerciseIcon(exerciseGlyph(sessionTypeId))
+internal fun categoryIcon(category: String) = ExerciseIcon(exerciseGlyph(category))

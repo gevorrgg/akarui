@@ -19,7 +19,7 @@ import app.akarui.android.ui.components.ShowLoaded
 @Composable
 internal fun DifficultCardsRow(open: () -> Unit) {
     SettingsGroup("") {
-        LinkRow("Difficult cards", "Characters and words · Marked, missed or confused", icon = difficultCardsIcon(), open = open)
+        LinkRow("Difficult cards", "Characters and words · Marked, missed or confused", icon = ExerciseIcon(exerciseGlyph("difficult")), open = open)
     }
 }
 

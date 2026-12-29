@@ -5,7 +5,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -22,18 +21,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.akarui.android.ui.theme.Akarui
 
-/**
- * A page shown over Learn on a phone (Reading, Exercises), which closes back to it: its title line
- * shows a way back. Null elsewhere.
- */
-val LocalCloseToLearn = compositionLocalOf<(() -> Unit)?> { null }
-
-/** The back arrow of a page shown over Learn; nothing elsewhere. */
+/** General settings and Exercises always return to the Profile that opened them. */
 @Composable
-fun BackToLearnButton() {
-    val close = LocalCloseToLearn.current ?: return
+internal fun BackToProfileButton(close: () -> Unit) {
     IconButton(onClick = close) {
-        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Learn", tint = Akarui.colors.ink)
+        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Profile", tint = Akarui.colors.ink)
     }
 }
 

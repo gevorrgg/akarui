@@ -50,10 +50,11 @@ public static class ReaderTextFrame
     {
         var facts = new List<string?>
         {
-            summary.Author,
+            summary.IsHiraganaMode ? "Hiragana Only" : null,
+            summary.IsHiraganaMode ? null : summary.Author,
             summary.TitleEnglish,
             $"{summary.ReadingMinutes} min",
-            $"{summary.Characters.ToString("N0", CultureInfo.InvariantCulture)} characters",
+            summary.IsHiraganaMode ? null : $"{summary.Characters.ToString("N0", CultureInfo.InvariantCulture)} characters",
         };
 
         return string.Join(" · ", facts.Where(fact => !string.IsNullOrEmpty(fact)));

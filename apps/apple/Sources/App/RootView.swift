@@ -101,7 +101,7 @@ private struct AppShell: View {
 
         ZStack {
             // While a session runs it is the whole screen, also for VoiceOver and the keyboard.
-            PagesTabView()
+            PagesTabView(state: state)
                 .accessibilityHidden(isStudying)
                 .disabled(isStudying)
                 .environment(\.isCoveredBySession, isStudying)

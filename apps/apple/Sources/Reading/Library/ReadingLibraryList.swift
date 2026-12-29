@@ -6,28 +6,44 @@ import SwiftUI
 struct ReadingLibraryList: View {
     private static let textsPerPage = 60
 
+    /// Only these two inputs affect a text's known-kanji percentage.
+    struct Knowledge: Equatable {
+        let strengths: [String: Double]
+        let threshold: Double
+    }
+
+    /// Retain only the current result set and its matching knowledge snapshot.
+    /// Returning to Reading can render the rows without another round trip.
+    struct Listing {
+        var filter: ReadingFilter?
+        var texts: [ReadingTextSummary] = []
+        var total = 0
+        var revision = 0
+        var measuredFor: Knowledge?
+        var knownKanjiShares: [Int: Double] = [:]
+    }
+
     @Environment(AppState.self) private var state
     @Environment(ReadingState.self) private var reading
     @Environment(\.akarui) private var akarui
-    let search: String
-    let openText: (String) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Bindable var browser: ReadingBrowser
+    let openText: (String, Bool) -> Void
 
     @AppStorage("reading.level") private var savedLevel = -1
     @AppStorage("reading.category") private var savedCategory = ""
     @AppStorage("reading.script") private var savedScript = ReadingScript.any.rawValue
-    @State private var texts: [ReadingTextSummary] = []
-    @State private var totalTextCount = 0
     @State private var isLoading = false
-    @State private var hasLoaded = false
-    /// The share of each text's kanji the learner knows, by text id.
-    @State private var knownKanjiShares: [Int: Double] = [:]
+    private var hasLoaded: Bool { browser.listing.filter == filter }
+    private var texts: [ReadingTextSummary] { hasLoaded ? browser.listing.texts : [] }
+    private var knowledge: Knowledge {
+        Knowledge(strengths: reading.profile.strengths, threshold: reading.profile.strongStrength)
+    }
 
     var body: some View {
         Group {
             if let problem = reading.problem {
                 MissingLibraryMessage(problem: problem)
-            } else if reading.library == nil {
-                LoadingIndicator()
             } else {
                 list
             }
@@ -36,10 +52,14 @@ struct ReadingLibraryList: View {
         .task(id: filterKey) {
             await loadFirstPage()
         }
-        .task(id: reading.profile.strengths) {
+        .task(id: knowledge) {
             // What the learner knows changed: only the rows' known shares change with it.
-            knownKanjiShares = [:]
-            await measureKnownKanjiShares(of: texts)
+            if browser.listing.measuredFor != knowledge {
+                browser.listing.knownKanjiShares = [:]
+                browser.listing.measuredFor = knowledge
+            }
+            let missing = texts.filter { browser.listing.knownKanjiShares[$0.id] == nil }
+            await measureKnownKanjiShares(of: missing)
         }
     }
 
@@ -50,12 +70,13 @@ struct ReadingLibraryList: View {
                     QuickReadingPanel(openText: openText)
                         .padding(.bottom, ReadingPageLayout.sectionSpacing - 6)
                     Text(reading.completionText).font(.callout).foregroundStyle(.secondary)
+                        .opacity(reading.historyVersion == 0 ? 0 : 1)
                     ContinueReadingSection(openText: openText)
                 }
 
                 LibraryHeader(
                     isSearching: isSearching,
-                    totalTextCount: totalTextCount,
+                    totalTextCount: hasLoaded ? browser.listing.total : nil,
                     savedLevel: $savedLevel,
                     savedCategory: $savedCategory,
                     savedScript: $savedScript
@@ -70,11 +91,11 @@ struct ReadingLibraryList: View {
                 ForEach(texts) { text in
                     ReadingTextRow(
                         text: text,
-                        knownKanjiShare: knownKanjiShares[text.id],
+                        knownKanjiShare: browser.listing.knownKanjiShares[text.id],
                         historyEntry: reading.entry(text.uid),
                         categoryName: reading.categoryName(text.primaryCategory)
                     ) {
-                        openText(text.uid)
+                        openText(text.uid, text.isHiraganaEdition)
                     }
                     .onAppear {
                         if text.id == texts.last?.id {
@@ -83,7 +104,7 @@ struct ReadingLibraryList: View {
                     }
                 }
 
-                if isLoading {
+                if isLoading && hasLoaded {
                     ProgressView().frame(maxWidth: .infinity).padding()
                 }
             }
@@ -94,6 +115,7 @@ struct ReadingLibraryList: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
+        .pageViewport(browser.viewport, restore: hasLoaded)
         .background(akarui.colors.page)
         .toolbarHaze()
     }
@@ -102,7 +124,7 @@ struct ReadingLibraryList: View {
 
     private var filter: ReadingFilter {
         ReadingFilter(
-            search: search.trimmingCharacters(in: .whitespacesAndNewlines),
+            search: browser.typedSearch.trimmingCharacters(in: .whitespacesAndNewlines),
             level: ReadingLevel(rawValue: savedLevel),
             category: savedCategory.isEmpty ? nil : savedCategory,
             script: ReadingScript(rawValue: savedScript) ?? .any
@@ -122,51 +144,60 @@ struct ReadingLibraryList: View {
         guard let library = reading.library else {
             return
         }
+        // Keep all pages (including the reader's return position) on Back.
+        guard !hasLoaded else { return }
+        browser.viewport.reset()
+        browser.listing.revision += 1
+        let revision = browser.listing.revision
+        browser.listing.filter = nil
         isLoading = true
         let filter = filter
         let page = await state.attempt("Loading the reading library") {
             try await library.page(filter, offset: 0, limit: Self.textsPerPage)
         }
-        guard !Task.isCancelled else {
-            return
-        }
-
-        texts = page?.texts ?? []
-        totalTextCount = page?.total ?? 0
-        knownKanjiShares = [:]
+        guard !Task.isCancelled, revision == browser.listing.revision, filter == self.filter else { return }
         isLoading = false
-        hasLoaded = true
+        guard let page else { return }
+        withAnimation(reduceMotion ? nil : akarui.animation(.easeOut(duration: 0.15))) {
+            browser.listing = Listing(filter: filter, texts: page.texts, total: page.total, revision: revision,
+                                      measuredFor: knowledge)
+        }
         await measureKnownKanjiShares(of: texts)
     }
 
     private func loadMoreTexts() async {
-        guard let library = reading.library, !isLoading, texts.count < totalTextCount else {
+        guard let library = reading.library, hasLoaded, !isLoading, texts.count < browser.listing.total else {
             return
         }
+        let revision = browser.listing.revision
         isLoading = true
         let filter = filter
         let offset = texts.count
         let page = await state.attempt("Loading more texts") {
             try await library.page(filter, offset: offset, limit: Self.textsPerPage)
         }
+        guard revision == browser.listing.revision, browser.listing.filter == filter,
+              browser.listing.texts.count == offset else { return }
 
         let alreadyListed = Set(texts.map(\.id))
         let newTexts = (page?.texts ?? []).filter { !alreadyListed.contains($0.id) }
-        texts += newTexts
+        browser.listing.texts += newTexts
         isLoading = false
         await measureKnownKanjiShares(of: newTexts)
     }
 
     /// The share of kanji the learner knows, for each row, from the texts' precomputed profiles.
     private func measureKnownKanjiShares(of shownTexts: [ReadingTextSummary]) async {
-        guard let library = reading.library, !shownTexts.isEmpty else {
+        guard let library = reading.library, let first = shownTexts.first, !first.isHiraganaEdition else {
             return
         }
+        let revision = browser.listing.revision
+        let requestedKnowledge = knowledge
         let learner = reading.profile
         let textProfiles = (try? await library.profiles(ids: shownTexts.map(\.id), withVocabulary: false)) ?? [:]
-        for (id, textProfile) in textProfiles {
-            knownKanjiShares[id] = QuickReading.kanjiShare(textProfile, profile: learner).share
-        }
+        guard !Task.isCancelled, revision == browser.listing.revision, requestedKnowledge == knowledge else { return }
+        let shares = textProfiles.mapValues { QuickReading.kanjiShare($0, profile: learner).share }
+        browser.listing.knownKanjiShares.merge(shares) { _, updated in updated }
     }
 }
 
@@ -176,7 +207,7 @@ private struct LibraryHeader: View {
     @Environment(ReadingState.self) private var reading
     @Environment(\.akarui) private var akarui
     let isSearching: Bool
-    let totalTextCount: Int
+    let totalTextCount: Int?
     @Binding var savedLevel: Int
     @Binding var savedCategory: String
     @Binding var savedScript: String
@@ -185,12 +216,14 @@ private struct LibraryHeader: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text(isSearching ? "Search Results" : "Library")
-                    .font(.title2.weight(.semibold))
+                    .font(.librarySection)
                     .foregroundStyle(akarui.colors.ink)
                 Spacer()
-                Text(totalTextCount == 1 ? "1 text" : "\(totalTextCount.formatted()) texts")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                if let totalTextCount {
+                    Text(totalTextCount == 1 ? "1 text" : "\(totalTextCount.formatted()) texts")
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
             }
 
             filters
@@ -251,7 +284,7 @@ private struct LibraryHeader: View {
             selection: $savedScript,
             options: ReadingScript.allCases.map { ($0.rawValue, $0.name) }
         )
-        .help("Show only texts without kanji: in hiragana alone, or in hiragana and katakana")
+        .help("Hiragana Only includes offline reading editions. The level badge refers to the original.")
     }
 }
 
@@ -313,7 +346,10 @@ private struct ReadingTextRow: View {
         VStack(alignment: .trailing, spacing: 4) {
             LevelBadge(level: text.level)
 
-            if let knownKanjiShare {
+            if text.isHiraganaEdition {
+                Text("Hiragana").font(.caption).foregroundStyle(.secondary)
+                    .help("The level badge refers to the original text.")
+            } else if let knownKanjiShare {
                 Text(text.uniqueKanji == 0 ? "Kana only" : "\(Int((knownKanjiShare * 100).rounded()))% known")
                     .font(.caption)
                     .monospacedDigit()
@@ -332,12 +368,12 @@ private struct ReadingTextRow: View {
 
     /// "Author · Category · 5 min · 1,200 characters".
     private var details: String {
-        var parts = [text.author]
+        var parts = text.isHiraganaEdition ? [] : [text.author]
         if let categoryName {
             parts.append(categoryName)
         }
         parts.append("\(text.readingMinutes) min")
-        parts.append("\(text.characters.formatted()) characters")
+        if !text.isHiraganaEdition { parts.append("\(text.characters.formatted()) characters") }
         return parts.joined(separator: " · ")
     }
 }
@@ -348,7 +384,7 @@ private struct ContinueReadingSection: View {
 
     @Environment(ReadingState.self) private var reading
     @Environment(\.akarui) private var akarui
-    let openText: (String) -> Void
+    let openText: (String, Bool) -> Void
 
     private var unfinishedTexts: [ReadingHistory.Entry] {
         Array(reading.historySnapshot.newestFirst.lazy.filter { $0.finishedAt == nil }.prefix(Self.mostShown))
@@ -359,7 +395,7 @@ private struct ContinueReadingSection: View {
         if let firstEntry = entries.first {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Continue Reading")
-                    .font(.title2.weight(.semibold))
+                    .font(.librarySection)
                     .foregroundStyle(akarui.colors.ink)
                     .padding(.bottom, 6)
 
@@ -367,7 +403,7 @@ private struct ContinueReadingSection: View {
                     if entry.uid != firstEntry.uid {
                         Divider()
                     }
-                    Button { openText(entry.uid) } label: {
+                    Button { openText(entry.uid, entry.hiraganaOnly) } label: {
                         HStack {
                             Text(entry.title)
                                 .font(akarui.characterFont(size: 16))

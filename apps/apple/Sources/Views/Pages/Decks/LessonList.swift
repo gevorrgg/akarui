@@ -15,6 +15,7 @@ final class LessonPositions {
     var scrolled: Set<String> = []
     private var offsets: [String: CGFloat] = [:]
     var topInsets: [String: CGFloat] = [:]
+    var viewportHeight: CGFloat = 0
 
     func offset(for shelf: String) -> CGFloat? {
         offsets[shelf]
@@ -28,25 +29,59 @@ final class LessonPositions {
 /// The path, topic library and individual shelves share the same lazy native
 /// rows, hover and Peek behaviour. Disclosure keys are scoped to the category.
 struct LessonList: View {
+    @Environment(\.akarui) private var akarui
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let library: DeckLibrary
     let disclosures: PathDisclosures
     let positions: LessonPositions
     let shelf: String
     let open: (String) -> Void
+    @State private var motions: [Int: Motion] = [:]
+
+    private struct Motion {
+        let generation = UUID()
+        let limit: Int
+    }
 
     var body: some View {
-        let outline = LessonOutline(library: library, disclosures: disclosures)
-        LessonViewport(outline: outline, shelf: shelf, positions: positions, toggle: { level in
-            positions.browsing.insert(shelf)
+        let outline = LessonOutline(library: library, disclosures: disclosures, movingSections: motions.mapValues(\.limit))
+        LessonViewport(outline: outline, shelf: shelf, positions: positions, toggle: toggle, open: open)
+            .onChange(of: motions.mapValues(\.generation)) { previous, current in
+                // Measure the bounded prefix at its starting height before animating.
+                // Inserting and expanding in one update skips the first layout entirely.
+                for (id, generation) in current where generation != previous[id] {
+                    if let level = library.levels?.first(where: { $0.id == id }) {
+                        animateDisclosure(level, generation: generation)
+                    }
+                }
+            }
+    }
+
+    /// Animate only after an explicit press. Preserve the flat list and its scroll
+    /// anchors; a second press reverses the motion and invalidates the first completion.
+    private func toggle(_ level: DeckLevel) {
+        positions.browsing.insert(shelf)
+        guard !reduceMotion, akarui.usesAnimations else {
+            motions[level.id] = nil
             disclosures.toggle(level, shelf: library.script)
-        }, open: open)
+            return
+        }
+        motions[level.id] = Motion(limit: max(1, Int(positions.viewportHeight / 40) + 2))
+    }
+
+    private func animateDisclosure(_ level: DeckLevel, generation: UUID) {
+        withAnimation(.easeInOut(duration: 0.22), completionCriteria: .removed) {
+            disclosures.toggle(level, shelf: library.script)
+        } completion: {
+            if motions[level.id]?.generation == generation {
+                motions[level.id] = nil
+            }
+        }
     }
 }
 
 /// Keep scroll observations local: moving down the list does not rebuild its outline.
 private struct LessonViewport: View {
-    @Environment(\.akarui) private var akarui
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let outline: LessonOutline
     let shelf: String
     let positions: LessonPositions
@@ -60,6 +95,7 @@ private struct LessonViewport: View {
         ScrollViewReader { reader in
             listing
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    positions.viewportHeight = height
                     if height > 0 && !placed { placeBeforeDisplay(reader, height: height) }
                 }
                 .onChange(of: outline.currentLesson) { previous, current in
@@ -118,7 +154,11 @@ private struct LessonViewport: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(outline.rows) { row in
-                    rowView(row)
+                    let reveal = outline.reveals[row.id]
+                    LessonRevealLayout(reveal: reveal, progress: reveal?.expanding == false ? 0 : 1) {
+                        rowView(row)
+                    }
+                        .clipped()
                         .id(row.id)
                         .onGeometryChange(for: CGRect?.self) { proxy in
                             let frame = proxy.frame(in: .scrollView)
@@ -158,20 +198,18 @@ private struct LessonViewport: View {
         switch row {
         case .stage(let level, let expanded):
             PathHeading(level: level, expanded: expanded) {
-                withAnimation(reduceMotion ? nil : akarui.animation(.easeOut(duration: 0.16))) {
-                    toggle(level)
-                }
+                toggle(level)
             }
         case .heading(_, let title):
             Text(title)
-                .font(.headline)
+                .font(.studySection)
                 .padding(.leading, 10)
                 .padding(.top, 20)
                 .padding(.bottom, 10)
                 .accessibilityAddTraits(.isHeader)
         case .topic(let firstLesson, let title, let firstInStage):
             Text(verbatim: title)
-                .font(.subheadline.weight(.semibold))
+                .font(.lessonTopic)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 34)
                 .padding(.trailing, 12)
@@ -198,6 +236,29 @@ private struct LessonViewport: View {
     }
 }
 
+/// A single moving edge reveals the already measured rows in order. Never squeeze
+/// the labels or change the proposal used to wrap text during an animation.
+private struct LessonRevealLayout: Layout {
+    let reveal: LessonOutline.Reveal?
+    var progress: CGFloat
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let available = ProposedViewSize(width: proposal.width, height: nil)
+        var size = subviews.first?.sizeThatFits(available) ?? .zero
+        if let reveal { size.height *= reveal.visibleFraction(at: progress) }
+        return size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading,
+                              proposal: ProposedViewSize(width: proposal.width, height: nil))
+    }
+}
+
 private struct PathHeading: View {
     let level: DeckLevel
     let expanded: Bool
@@ -212,7 +273,7 @@ private struct PathHeading: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 14)
                 Text(level.name)
-                    .font(.headline)
+                    .font(.studySection)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

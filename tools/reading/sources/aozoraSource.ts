@@ -1,5 +1,8 @@
 /** Aozora Bunko works, as SourceText records with their full provenance. */
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { SOURCES_DIRECTORY } from '../paths.ts';
+import { translatedPassages } from './translationSource.ts';
 import { aozoraArchivePath, AOZORA_DIRECTORY } from '../acquire.ts';
 import type { Contributor, SourceText } from '../pipeline/types.ts';
 import { chooseWorks, LICENCE_POLICY, type AozoraPerson, type AozoraWork } from './aozoraCatalogue.ts';
@@ -46,6 +49,8 @@ function toSourceText(work: AozoraWork, importDate: string): { text?: SourceText
     return { rejection: parsed.problems.join(', ') };
   }
 
+  const translation = translatedPassages(join(SOURCES_DIRECTORY, 'aozora-translations'), work.workId, parsed.paragraphs);
+  const translationCredit = translation.translation ? ' English translation written for Akarui, distributed with the app.' : '';
   const contributors = work.people.map(toContributor);
   const people = contributors.map(person => `${person.name} (${person.role}, d. ${person.died?.slice(0, 4)})`).join('; ');
 
@@ -60,7 +65,7 @@ function toSourceText(work: AozoraWork, importDate: string): { text?: SourceText
       subtitle: work.subtitle || undefined,
       contributors,
       origin: 'public-domain',
-      licence: `Public domain: ${people}.`,
+      licence: `Public domain: ${people}.` + translationCredit,
       licenceUrl: AOZORA_SOURCE.licenceUrl,
       attribution: `${work.title} by ${contributors.filter(person => person.role === 'author').map(person => person.name).join('、')}. Text from Aozora Bunko (${work.cardUrl}); input: ${work.inputBy}; proofreading: ${work.proofreadBy}.`,
       publication: {
@@ -72,6 +77,7 @@ function toSourceText(work: AozoraWork, importDate: string): { text?: SourceText
         textFile: work.textUrl,
       },
       processingNotes: [`Imported ${importDate} from ${work.textUrl} (revision ${work.textUpdated}); cleaned as the source's notes describe.`],
+      ...translation,
       paragraphs: parsed.paragraphs,
       headingIndexes: parsed.headingIndexes,
       sourceRuby: parsed.ruby,

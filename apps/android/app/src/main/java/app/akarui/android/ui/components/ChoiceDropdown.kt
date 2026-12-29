@@ -37,6 +37,7 @@ internal fun <Value> ChoiceDropdown(
     choose: (Value) -> Unit,
     title: String = "",
     dividerAfter: Int = 0,
+    leadingIcon: (@Composable (Value) -> Unit)? = null,
     description: (Value) -> String = { "" },
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -71,6 +72,7 @@ internal fun <Value> ChoiceDropdown(
                             }
                         }
                     },
+                    leadingIcon = if (leadingIcon == null) null else ({ leadingIcon(value) }),
                     trailingIcon = if (!current) null else ({
                         Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                     }),

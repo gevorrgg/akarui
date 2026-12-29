@@ -107,14 +107,15 @@ internal class PackedTextStructure {
     }
 
     val paragraphs = mutableListOf<Paragraph>()
-    var sentenceCount = 0
+    val sentences = mutableListOf<IntRange>()
+    val sentenceCount get() = sentences.size
     val words = mutableListOf<Word>()
     val sourceFurigana = mutableListOf<SourceFurigana>()
 
     companion object {
         /**
          * Decodes the blob: a version, the paragraphs (length × 2, plus 1 for a heading), the sentences
-         * (skipped), then the words and the source furigana, each as gap from the previous end, length and
+         * (gap and length), then the words and the source furigana, each as gap from the previous end, length and
          * one more number (form id + 1, or confidence).
          */
         fun decode(data: ByteArray): PackedTextStructure {
@@ -127,13 +128,14 @@ internal class PackedTextStructure {
                 structure.paragraphs += Paragraph(length = value / 2, isHeading = value % 2 == 1)
             }
 
-            structure.sentenceCount = reader.next()
-            repeat(structure.sentenceCount) {
-                reader.next()
-                reader.next()
+            var previousEnd = 0
+            repeat(reader.next()) {
+                val start = previousEnd + reader.next()
+                previousEnd = start + reader.next()
+                structure.sentences += start until previousEnd
             }
 
-            var previousEnd = 0
+            previousEnd = 0
             repeat(reader.next()) {
                 val start = previousEnd + reader.next()
                 val length = reader.next()
@@ -175,7 +177,7 @@ internal class ReadingParagraphBuilder(
     private var pieceNumber = 0
 
     /** Where a piece ends, the word it stands for, and the furigana over it. */
-    private data class PieceSpan(val end: Int, val vocabularyId: Int?, val furigana: List<Ruby>)
+    private data class PieceSpan(val end: Int, val furigana: List<Ruby>)
 
     fun build(): List<ReadingParagraph> {
         val paragraphs = mutableListOf<ReadingParagraph>()
@@ -206,7 +208,9 @@ internal class ReadingParagraphBuilder(
 
             val piece = takePieceStartingWith(word)
             val pieceEnd = minOf(piece.end, paragraphEnd)
-            pieces.addPiece(word.start, pieceEnd, piece.vocabularyId, piece.furigana)
+            val form = forms[word.formId]?.takeIf { word.end == pieceEnd }
+            // An explicit source ruby may cover multiple words. Do not pass off the first lemma as the whole.
+            pieces.addPiece(word.start, pieceEnd, form?.vocabularyId, piece.furigana, form)
             position = pieceEnd
         }
 
@@ -230,7 +234,6 @@ internal class ReadingParagraphBuilder(
      */
     private fun takePieceStartingWith(word: PackedTextStructure.Word): PieceSpan {
         var pieceEnd = word.end
-        var vocabularyId = vocabularyIdOf(word)
         val furigana = mutableListOf<Ruby>()
         var lastWordIndex = wordIndex
 
@@ -242,10 +245,6 @@ internal class ReadingParagraphBuilder(
                 lastWordIndex += 1
                 val coveredWord = words[lastWordIndex]
                 pieceEnd = maxOf(pieceEnd, coveredWord.end)
-
-                if (vocabularyId == null) {
-                    vocabularyId = vocabularyIdOf(coveredWord)
-                }
             }
 
             val reading = sourceReadings.getOrElse(furiganaIndex) { "" }
@@ -256,20 +255,18 @@ internal class ReadingParagraphBuilder(
         wordIndex = lastWordIndex + 1
         val shownFurigana = furigana.ifEmpty { dictionaryFurigana(word) }
 
-        return PieceSpan(pieceEnd, vocabularyId, shownFurigana)
+        return PieceSpan(pieceEnd, shownFurigana)
     }
-
-    private fun vocabularyIdOf(word: PackedTextStructure.Word): Int? = if (word.hasForm) forms[word.formId]?.vocabularyId else null
 
     private fun dictionaryFurigana(word: PackedTextStructure.Word): List<Ruby> = if (word.hasForm) forms[word.formId]?.ruby.orEmpty() else emptyList()
 
-    private fun MutableList<ReadingPiece>.addPiece(start: Int, end: Int, vocabularyId: Int?, furigana: List<Ruby>) {
+    private fun MutableList<ReadingPiece>.addPiece(start: Int, end: Int, vocabularyId: Int?, furigana: List<Ruby>, form: ReadingForm? = null) {
         if (end <= start) {
             return
         }
 
         val pieceText = textBetween(start, end)
-        this += ReadingPiece(pieceNumber, pieceText, furigana, vocabularyId, ReaderProfile.kanjiIn(pieceText))
+        this += ReadingPiece(pieceNumber, pieceText, furigana, vocabularyId, ReaderProfile.kanjiIn(pieceText), start, form)
         pieceNumber += 1
     }
 

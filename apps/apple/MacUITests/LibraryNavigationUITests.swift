@@ -18,7 +18,16 @@ final class LibraryNavigationUITests: XCTestCase {
         let showSidebar = window.toolbars.buttons["Show Sidebar"]
         if showSidebar.exists { showSidebar.click() }
         XCTAssertTrue(sidebar.staticTexts["Learn"].waitForExistence(timeout: 5))
-        let titles = ["Learn", "Lessons", "Cards", "Exercises", "Reading", "Progress"]
+
+        let profile = window.buttons["sidebar.profile"].firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 6))
+        XCTAssertLessThanOrEqual(profile.frame.maxY, sidebar.staticTexts["Learn"].frame.minY)
+        XCTAssertTrue(sidebar.staticTexts["Learn"].isHittable)
+        for removed in ["Exercises", "Progress", "Settings"] { XCTAssertFalse(sidebar.staticTexts[removed].exists) }
+        profile.click()
+        XCTAssertTrue(window.buttons["profile.edit"].waitForExistence(timeout: 8))
+        XCTAssertFalse(window.buttons["profile.settings"].exists)
+        let titles = ["Learn", "Lessons", "Reading", "Cards"]
         let rows = titles.map { sidebar.staticTexts[$0].frame.midY }
         XCTAssertEqual(rows, rows.sorted())
         XCTAssertEqual(Set(rows).count, titles.count)
@@ -43,7 +52,7 @@ final class LibraryNavigationUITests: XCTestCase {
 
         let window = app.windows.firstMatch
         XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 40))
-        window.typeKey("3", modifierFlags: .command)
+        window.typeKey("4", modifierFlags: .command)
         XCTAssertTrue(window.buttons["あ, not studied yet"].waitForExistence(timeout: 15))
         window.buttons["Kanji"].click()
         XCTAssertTrue(window.buttons["日, not studied yet"].waitForExistence(timeout: 15))
@@ -69,7 +78,7 @@ final class LibraryNavigationUITests: XCTestCase {
         XCTAssertTrue(combination.waitForExistence(timeout: 5))
         capture(window, "katakana-lessons")
 
-        window.typeKey("3", modifierFlags: .command)
+        window.typeKey("4", modifierFlags: .command)
         XCTAssertTrue(window.buttons["あ, not studied yet"].waitForExistence(timeout: 8))
         XCTAssertTrue(window.buttons["Hiragana"].isSelected)
         XCTAssertFalse(window.buttons["My Path"].exists)
@@ -169,7 +178,7 @@ final class LibraryNavigationUITests: XCTestCase {
         window.typeKey("2", modifierFlags: .command)
         XCTAssertTrue(window.buttons["My Path"].waitForExistence(timeout: 5))
         capture(window, "narrow-lessons")
-        window.typeKey("3", modifierFlags: .command)
+        window.typeKey("4", modifierFlags: .command)
         XCTAssertTrue(window.buttons["あ, not studied yet"].waitForExistence(timeout: 5))
         window.buttons["Kanji"].click()
         XCTAssertTrue(window.buttons["N5"].waitForExistence(timeout: 8))

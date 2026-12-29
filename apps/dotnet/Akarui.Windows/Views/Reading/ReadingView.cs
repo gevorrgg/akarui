@@ -83,7 +83,7 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
         if (Reading.PendingText is string pending)
         {
             Reading.PendingText = null;
-            OpenText(pending);
+            OpenText(pending, Choices.HiraganaTextUids.Contains(pending));
         }
     }
 
@@ -94,15 +94,14 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
 
     public override void HandleKey(KeyRoutedEventArgs args)
     {
-        if (stack?.HandleKey(args) == true)
+        // Escape dismisses a passage selection before it can pop the reader.
+        if (reader?.HandleKey(args) == true || stack?.HandleKey(args) == true)
         {
             return;
         }
 
         if (reader is not null)
         {
-            reader.HandleKey(args);
-
             return;
         }
 
@@ -225,7 +224,7 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
         }
 
         var rows = unfinished.Select(entry =>
-            (UIElement)ListRow.Create(Theme, entry.Title, "", null, [ListRow.Detail(TimeAgo.Describe(entry.LastOpenedAt, DateTimeOffset.Now, CultureInfo.CurrentCulture), Theme)], () => OpenText(entry.Uid)));
+            (UIElement)ListRow.Create(Theme, entry.Title, "", null, [ListRow.Detail(TimeAgo.Describe(entry.LastOpenedAt, DateTimeOffset.Now, CultureInfo.CurrentCulture), Theme)], () => OpenText(entry.Uid, Choices.HiraganaTextUids.Contains(entry.Uid))));
 
         continueHost.Children.Add(Ui.Muted(Reading.HistorySnapshot.CountText, Theme));
         if (unfinished.Count > 0)
@@ -259,14 +258,16 @@ public sealed partial class ReadingView(AppState app, INavigator navigator) : Ap
 
     // Opening a text
 
-    private void OpenText(string uid)
+    private void OpenText(ReadingTextSummary text) => OpenText(text.Uid, text.IsHiraganaMode);
+
+    private void OpenText(string uid, bool hiragana)
     {
         if (reader is not null || stack is null)
         {
             return;
         }
 
-        reader = new ReaderPage(App, Navigator, stack, uid);
+        reader = new ReaderPage(App, Navigator, stack, uid, hiragana);
         stack.Push(reader.Element);
         _ = reader.LoadAsync();
     }

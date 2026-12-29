@@ -24,6 +24,7 @@ public sealed partial class ReaderPage
     private readonly AppState app;
     private readonly INavigator navigator;
     private readonly string uid;
+    private readonly bool hiragana;
     private readonly Gtk.Box column = Ui.Column(0);
     private readonly Gtk.ScrolledWindow scroller;
     private readonly Adw.WindowTitle title = Adw.WindowTitle.New("", "");
@@ -37,15 +38,17 @@ public sealed partial class ReaderPage
     private int lastRecordedParagraph = -1;
     private bool isUpdatingFinished;
 
-    public ReaderPage(AppState app, INavigator navigator, string uid)
+    public ReaderPage(AppState app, INavigator navigator, string uid, bool hiragana)
     {
         this.app = app;
         this.navigator = navigator;
         this.uid = uid;
+        this.hiragana = hiragana;
 
         var header = navigator.CreateHeaderBar("", title);
         header.PackEnd(CreateFinishedButton());
         header.PackEnd(CreateOptionsButton());
+        header.PackEnd(CreateSelectionButton());
 
         column.SetMarginTop(16);
         column.SetMarginBottom(40);
@@ -72,7 +75,7 @@ public sealed partial class ReaderPage
 
         var toolbar = Adw.ToolbarView.New();
         toolbar.AddTopBar(header);
-        toolbar.SetContent(scroller);
+        toolbar.SetContent(Ui.Column(0, scroller, selectionBar));
 
         Page = Adw.NavigationPage.New(toolbar, "Reader");
     }
@@ -83,7 +86,7 @@ public sealed partial class ReaderPage
     private Theme Theme => app.Theme;
     private ReadingPreferences Choices => app.Preferences.Reading;
     private double TextSize => Math.Clamp(Choices.TextSize, SmallestSize, LargestSize);
-    private FuriganaMode Mode => FuriganaModes.FromRaw(Choices.Furigana);
+    private FuriganaMode Mode => hiragana ? FuriganaMode.None : FuriganaModes.FromRaw(Choices.Furigana);
     private bool IsFinished => Reading.Entry(uid)?.FinishedAt is not null;
 
     public void Leave()
@@ -93,6 +96,12 @@ public sealed partial class ReaderPage
 
     public bool HandleKey(uint key, Gdk.ModifierType modifiers)
     {
+        if (selection.IsActive && key == Gdk.Constants.KEY_Escape)
+        {
+            CloseSelection();
+            return true;
+        }
+
         var isControl = (modifiers & Gdk.ModifierType.ControlMask) != 0;
 
         if (isControl && key is Gdk.Constants.KEY_plus or Gdk.Constants.KEY_equal)
@@ -118,8 +127,13 @@ public sealed partial class ReaderPage
         {
             await Reading.OpenAsync();
             var library = Reading.Library ?? throw new InvalidOperationException(Reading.Problem ?? "The reading library cannot be opened.");
-            document = await library.DocumentAsync(uid);
+            document = await library.DocumentAsync(uid, hiragana);
             await Reading.RecordOpeningAsync(document.Summary);
+            var preferences = Choices.WithHiraganaMode(uid, document.Summary.IsHiraganaMode);
+            if (preferences != Choices)
+            {
+                app.SavePreferences(app.Preferences with { Reading = preferences });
+            }
         }
         catch (Exception error) when (error is InvalidOperationException or IOException or Microsoft.Data.Sqlite.SqliteException)
         {
@@ -170,7 +184,8 @@ public sealed partial class ReaderPage
             }
 
             var shown = new FuriganaParagraph(paragraph, Theme, TextSize, Mode, Reading.Profile);
-            shown.PieceChosen += piece => _ = ChooseAsync(shown, piece);
+            shown.ShowSelection(selection.Range);
+            shown.PieceChosen += (piece, startSentence) => _ = ChooseAsync(shown, piece, startSentence);
             paragraphs.Add(shown);
             column.Append(shown.Area);
         }
@@ -251,15 +266,22 @@ public sealed partial class ReaderPage
 
     // Words
 
-    private async Task ChooseAsync(FuriganaParagraph paragraph, ReadingPiece piece)
+    private async Task ChooseAsync(FuriganaParagraph paragraph, ReadingPiece piece, bool startSentence)
     {
-        chosenParagraph?.ShowChosen(null);
+        if (document is null) return;
+        if (selection.Select(document.Passages, piece, startSentence))
+        {
+            ShowSelection();
+            return;
+        }
+
+        chosenParagraph?.ShowSelection(null);
         chosenParagraph = paragraph;
-        paragraph.ShowChosen(piece);
+        paragraph.ShowSelection(piece.Range);
 
         await WordDialog.ShowAsync(app, navigator, piece);
 
-        paragraph.ShowChosen(null);
+        paragraph.ShowSelection(null);
 
         if (chosenParagraph == paragraph)
         {

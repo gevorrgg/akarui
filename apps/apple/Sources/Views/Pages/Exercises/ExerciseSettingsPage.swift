@@ -67,7 +67,7 @@ private struct ActiveSessionTypeSection: View {
         FormSection(title: "Session type", footer: "Start Learning uses this session type, and the settings below belong to it. Each session type keeps its own.") {
             Picker("Start Learning uses", selection: Binding(get: { profiles.activeProfileId }, set: activate)) {
                 ForEach(profiles.profiles) { profile in
-                    Text(profile.name).tag(profile.id)
+                    Label(profile.name, systemImage: ExerciseSymbol.name(for: profile.id)).tag(profile.id)
                 }
             }
             .accessibilityIdentifier("exercises.sessionType")
@@ -162,7 +162,7 @@ private struct SessionShapeSection: View {
             }
             .akaruiSwitch()
 
-            NavigationLink(value: ExercisesRoute.characters(sessionTypeID)) {
+            NavigationLink(value: PageRoute.practice(.characters(sessionTypeID))) {
                 LabeledContent {
                     Text(chosenSourceLabel)
                 } label: {
@@ -263,7 +263,7 @@ private struct IndividualExercisesSection: View {
 
     var body: some View {
         FormSection(title: "Individual exercises", footer: "An exercise that is off is left out of automatic sessions, but stays in the library, where you can still start it yourself.") {
-            NavigationLink(value: ExercisesRoute.exercises(sessionTypeID)) {
+            NavigationLink(value: PageRoute.practice(.exercises(sessionTypeID))) {
                 LabeledContent {
                     Text(summary)
                 } label: {

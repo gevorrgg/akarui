@@ -17,7 +17,9 @@ public static class ExerciseRows
     /// <summary>A titled group of rows with a note under it, as the Mac's sections have.</summary>
     public static StackPanel Section(Theme theme, string? title, IEnumerable<UIElement> rows, string? footer)
     {
-        var section = title is null ? Ui.Column(8, ListGroup.Box(rows, theme)) : ListGroup.Create(title, rows, theme);
+        var section = Ui.Column(8);
+        if (!string.IsNullOrEmpty(title)) section.Children.Add(ListGroup.Heading(title, theme));
+        section.Children.Add(FlatRows(rows, theme));
 
         if (footer is not null)
         {
@@ -25,6 +27,17 @@ public static class ExerciseRows
         }
 
         return section;
+    }
+
+    /// <summary>Reuse native list separators without the filled settings panel around them.</summary>
+    public static Border FlatRows(IEnumerable<UIElement> rows, Theme theme)
+    {
+        var list = ListGroup.Box(rows, theme);
+        list.Background = null;
+        list.BorderThickness = new Thickness(0);
+        list.Resources["ButtonBackgroundPointerOver"] = theme.Brush(Theme.Mix(theme.Page, theme.Ink, 0.05));
+        list.Resources["ButtonBackgroundPressed"] = theme.Brush(Theme.Mix(theme.Page, theme.Ink, 0.09));
+        return list;
     }
 
     /// <summary>The small text under a group that says what its settings do.</summary>
@@ -50,7 +63,7 @@ public static class ExerciseRows
         play.Foreground = new SolidColorBrush(Theme.Mix(theme.Surface, theme.Ink, 0.35));
         suffixes.Add(play);
 
-        var row = ListRow.Create(theme, title, detail, icon, suffixes, start, showsChevron: false);
+        var row = ListRow.Create(theme, title, detail, icon, suffixes, start, showsChevron: false, wrapText: true);
         AutomationProperties.SetName(row, $"Start {title}");
         ToolTipService.SetToolTip(row, $"Start {title}");
 

@@ -11,14 +11,12 @@ struct LibraryTitleLine<Leading: View, Trailing: View>: View {
     let leading: Leading
     let trailing: Trailing
     @Environment(\.akarui) private var akarui
-    @Environment(\.isOverLearn) private var isOverLearn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(Navigator.self) private var navigator
     @State private var searchOpen = false
     @State private var lineWidth: CGFloat = 0
     @State private var headingWidth: CGFloat = 0
     @State private var actionWidth: CGFloat = 0
-    @ScaledMetric(relativeTo: .largeTitle) private var minimumFieldWidth: CGFloat = 112
+    @ScaledMetric(relativeTo: .title2) private var minimumFieldWidth: CGFloat = 112
 
     @ScaledMetric(relativeTo: .body) private var fieldHeight: CGFloat = 38
     private let buttonSize = ExpandingSearchField.closedWidth
@@ -58,7 +56,7 @@ struct LibraryTitleLine<Leading: View, Trailing: View>: View {
 
     private var titleAndActions: some View {
         Text(title)
-            .font(.largeTitle.bold())
+            .font(.title2.weight(.semibold))
             .foregroundStyle(akarui.colors.ink)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
@@ -67,13 +65,7 @@ struct LibraryTitleLine<Leading: View, Trailing: View>: View {
             .padding(.horizontal, buttonSize + gap + reservedWidth)
             .frame(maxWidth: .infinity, minHeight: searchOpen && !separateLine ? max(buttonSize, fieldHeight) : buttonSize)
             .overlay(alignment: .leading) {
-                if isOverLearn {
-                    CloseButton { navigator.pageOverLearn = nil }
-                        .frame(width: buttonSize, height: buttonSize)
-                        .glassBackground(in: Circle())
-                } else {
-                    leading.frame(maxWidth: wing, alignment: .leading)
-                }
+                leading.frame(maxWidth: wing, alignment: .leading)
             }
             .overlay(alignment: .trailing) {
                 trailing.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { actionWidth = $0 }

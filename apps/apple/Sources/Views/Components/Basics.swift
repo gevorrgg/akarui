@@ -39,7 +39,11 @@ struct Heading: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
+        #if os(iOS)
+        Text(text).scaledFont(16, weight: .semibold).foregroundStyle(akarui.colors.ink)
+        #else
         Text(text).scaledFont(18, weight: .semibold).foregroundStyle(akarui.colors.ink)
+        #endif
     }
 }
 
@@ -256,6 +260,7 @@ extension View {
 }
 
 private struct WindowPageTitle: ViewModifier {
+    @Environment(\.isShownPage) private var isShown
     let title: String
     @Environment(\.isCoveredBySession) private var isCoveredBySession
 
@@ -267,7 +272,7 @@ private struct WindowPageTitle: ViewModifier {
             .toolbar(removing: .title)
             .toolbar {
                 // While a session covers the page the title would float above it, so it goes.
-                if !isCoveredBySession {
+                if isShown && !isCoveredBySession {
                     // Plain text, as a window title: no glass capsule behind it on macOS 26.
                     if #available(macOS 26, *) {
                         ToolbarItem(placement: .principal) {

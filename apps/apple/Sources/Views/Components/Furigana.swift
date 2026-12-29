@@ -95,6 +95,9 @@ struct WrappingRow: Layout {
     var lineSpacing: CGFloat = 8
     /// Lines are centred, as under a character; lists of choices start at the leading edge.
     var isLeading = false
+    /// In the reader one word can be wider than the entire column after transcription.
+    /// Allow such a word to wrap inside its original hit target.
+    var wrapsOversizedItems = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let lines = arrange(subviews, width: proposal.width ?? .infinity)
@@ -112,14 +115,21 @@ struct WrappingRow: Layout {
             var x = isLeading ? bounds.minX : bounds.minX + (bounds.width - line.width) / 2
 
             for index in line.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let itemProposal = proposalForItem(in: bounds.width)
+                let size = subviews[index].sizeThatFits(itemProposal)
                 let lineBottom = y + line.height
-                subviews[index].place(at: CGPoint(x: x, y: lineBottom - size.height), proposal: .unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: lineBottom - size.height), proposal: itemProposal)
                 x += size.width + spacing
             }
 
             y += line.height + lineSpacing
         }
+    }
+
+    private func proposalForItem(in width: CGFloat) -> ProposedViewSize {
+        wrapsOversizedItems && width.isFinite && width > 0
+            ? ProposedViewSize(width: width, height: nil)
+            : .unspecified
     }
 
     private struct Line {
@@ -133,7 +143,7 @@ struct WrappingRow: Layout {
         var line = Line()
 
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = subviews[index].sizeThatFits(proposalForItem(in: availableWidth))
             let widthWithThis = line.width + (line.indices.isEmpty ? 0 : spacing) + size.width
             let overflows = widthWithThis > availableWidth && !line.indices.isEmpty
 

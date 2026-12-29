@@ -46,7 +46,7 @@ JavaScript engines would show up as a failing test.
 
 `engine/interface/Engine.ts` only parses requests and dispatches them. The commands live in
 `engine/interface/commands/`, one file per group: `home`, `session` (with `sessionPresentation`),
-`drawing`, `characters`, `marks`, `collections`, `reading`, `repeats`, `statistics`, `settings`, `data` (backups, erase, sync) and `text`. What
+`drawing`, `characters`, `marks`, `collections`, `reading`, `repeats`, `statistics`, `identity`, `settings`, `data` (backups, erase, sync) and `text`. What
 they share (the content library, the learner, the running session and drawing) is the
 `EngineContext`.
 
@@ -84,7 +84,13 @@ Clients own disclosure and scroll state. Search covers closed sections without l
 individual lessons. See the [protocol](../spec/ENGINE-PROTOCOL.md#my-path-and-the-four-lesson-libraries)
 and the [path performance benchmark](../tools/simulation/pathPerformance.ts).
 
-In SwiftUI, a committed page selection owns the entrance keyframe, not the tab icon,
+GTK and WinUI keep the flat, virtualized lesson list. While a section opens or closes,
+its heading temporarily reveals at most a viewport-sized prefix of the same rows. The
+[shared list projection](../apps/dotnet/Akarui.Shared/LessonListRow.cs) records disclosure
+intent at the click and reconciles rows idempotently, so a reversal cannot duplicate
+lessons. Disabling animation bypasses the temporary prefix.
+
+In SwiftUI, a committed page selection owns the transition, not the tab icon,
 a size change or the arrival of an asynchronous reply. System template icons (including
 字) and labels let the tab bar tint the entire selection while dragging. The serial
 engine queue produces typed page snapshots. Reusable responses have a short lifetime,
@@ -94,6 +100,35 @@ presentation at the host level so that bounds and masks on list rows cannot crop
 On Mac there is one dim layer above the complete tab window. The measured detail
 width centres the preview without cutting the backdrop at the sidebar or toolbar.
 The shadow has its own transparent drawing margin before scale and opacity are applied.
+
+### Apple window and navigation ownership
+
+[Navigator](../apps/apple/Sources/App/Navigator.swift) retains a typed route history
+per section. The [page host](../apps/apple/Sources/App/PageNavigation.swift) registers
+destinations once per stack: one detail stack on Mac, one stack per native mobile tab.
+Restoring a nonempty history assigns a new selection context to the Mac sidebar list
+so a split-view selection cannot implicitly pop the incoming workspace. An outgoing
+stack cannot write another section's history. No delayed replay is needed.
+
+Each window keeps the browser models, not five live overlapping pages. They own
+the query, last matching response, disclosures and resting scroll position. Reading
+retains only the document currently on its stack, keyed by UID and edition. Switching
+sections is not a second opening of the document. Leaving it releases that copy.
+The window's Peek host cancels a hold when another section or a session takes over.
+
+The [Mac window bridge](../apps/apple/Sources/App/MacWindow/MacWindowBridge.swift)
+is mounted outside the stack so pushing a destination cannot detach it. It resolves
+the native split controller on attachment. The detail column owns its interruptible
+dissolve; the window owns resize policy and session toolbar visibility. The sidebar
+list adjusts its own content inset, never a system layout constraint.
+
+Appearance transitions still use a whole-window capture including real system glass.
+The [toolbar geometry](../apps/apple/Sources/App/MacWindow/MacToolbarGeometry.swift)
+distinguishes buttons from the detached full-screen sidebar cap. Both participate
+in the appearance cache; only buttons need symbol contrast and shadow continuation.
+The cover must not cancel a page transition or remain visible after capture fails.
+Check both directions of a theme change with a pushed destination, in a window and
+in full screen. An end-state screenshot cannot reveal a late glass colour change.
 
 Mobile startup is presentation state, not another study request. On iOS the same
 launch storyboard is used by the system and while the requested first snapshot
@@ -152,7 +187,10 @@ it immediately sends `marks.rollback` on the same queue, restoring the previous 
 without replacing the running session or drawing. The next command expires this rollback.
 
 The reading library is too large to pass through the engine. Every native app opens the same
-read-only SQLite pack built by `tools/reading/`. The engine supplies character strengths through
+read-only SQLite pack built by `tools/reading/`. The builder stores inline hiragana replacements
+and local translations separately from the original body. All clients use the original UTF-16
+span for selection and vocabulary links, even when the displayed word is longer.
+The engine supplies character strengths through
 `reading.profile`; native clients query and rank the pack for Quick Reading. For suggestions
 after study they exclude opened texts and batch the kanji profiles. Only a shortlist of excerpts,
 their kanji shares and the session terms reach `reading.suggest`. The engine checks script-specific
@@ -184,6 +222,26 @@ for the optional edit metadata in version 4 files.
 
 ## Interfaces
 
+Learn is the launch destination. The five top-level destinations, in tab order, are
+**Learn, Lessons, Reading, Cards, Profile**. A wide Apple sidebar puts the personal row
+above the four study destinations; GTK and WinUI pin it below them. Android keeps it
+last in both layouts. The sidebar row and the Profile header share one local identity.
+Switching presentation does not create another Profile stack.
+
+Profile embeds the existing statistics, then data management, then a link to Exercises.
+The streak shortcut targets the activity calendar. Exercise settings live in the
+Exercises stack; general settings open from Profile except on macOS, which keeps the
+application menu and Command–comma. Neither navigating nor editing the personal profile
+activates a training profile. Exam results remain available to Cards and comparison
+logic without an exam history list on Profile.
+
+The [identity rules](../engine/core/identity.ts) generate a name and one of 20 local
+illustrations once. The engine resolves the stored key only on identity requests.
+Clients cache the prepared image, use a system picker to read just the chosen photo,
+and crop and downsample it locally. Neither the source image nor its path is stored.
+Undoing a failed identity write does not invalidate statistics, the active exercise
+session or its memory. See the [identity protocol](../spec/ENGINE-PROTOCOL.md#learner-identity).
+
 Each app follows its platform's conventions and the same design tokens (`spec/design-tokens.json`):
 palettes, typography sizes, drawing canvas sizes and corner radii. Calm, flat surfaces; the system's
 own materials only where the platform provides them (Mica on Windows, Liquid Glass bars on Apple).
@@ -192,9 +250,16 @@ Android uses [filter capsules](../apps/android/app/src/main/java/app/akarui/andr
 for short choices in Cards, Lessons, Reading and Progress. Each row scrolls horizontally
 when needed; long lists such as reading topics use an anchored Material menu.
 The [filter panel](../apps/android/app/src/main/java/app/akarui/android/ui/components/FilterPanel.kt)
-observes vertical list movement without consuming it. Scrolling down hides the panel;
-reversing direction or returning to the start restores it. Search and exam controls stay
-in the page header, and hiding the filters does not modify the query or reload results.
+observes vertical list movement without consuming it. Portrait keeps the controls visible.
+In landscape, scrolling down hides them; a deliberate upward reversal starts one 500 ms
+wait, cancelled by downward motion, a new selection, rotation or leaving the page. This
+also applies to Reading once its controls pin above the texts. Search and exam controls
+stay in the page header; hiding the filters does not change the query or reload results.
+
+[Lesson sections](../apps/android/app/src/main/java/app/akarui/android/ui/decks/PathSections.kt)
+begin expanding or folding immediately. The moving edge clips measured, independently keyed
+rows, including their topic labels and spacing. Only a viewport-sized prefix participates
+in a transition so a folded chapter never measures hundreds of zero-height rows.
 
 | Concern | Windows | Linux | Android | Apple |
 | --- | --- | --- | --- | --- |

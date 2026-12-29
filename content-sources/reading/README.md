@@ -7,6 +7,7 @@ What `npm run reading` builds the reading pack from, besides the remote collecti
 | Path | Holds |
 | --- | --- |
 | `akarui-originals/` | AKARUI's own graded texts, beginner to N3 |
+| `aozora-translations/` | Original Akarui English translations aligned to specific public-domain editions, by work ID. Japanese text and attribution come from the corresponding Aozora edition. |
 | `exclusions.json` | Texts to leave out, by uid, with the reason: `{ "aozora:000123": "duplicates another edition" }` |
 | `overrides.json` | Corrections by uid: `{ "aozora:000628": { "titleEnglish": "Gon the Fox", "categories": ["childrens", "fiction"], "tags": ["fox"] } }` |
 

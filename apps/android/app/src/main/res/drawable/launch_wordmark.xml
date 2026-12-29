@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Akarui lettering in the system's 200 × 80 dp branding slot. The same
+     outline works before the application or its fonts have been loaded. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="80dp"
+    android:viewportWidth="200"
+    android:viewportHeight="80">
+    <group android:translateX="67" android:translateY="32">
+        <path
+            android:fillColor="@color/launch_wordmark"
+            android:fillType="evenOdd"
+            android:pathData="M0,16 L5.6,1 H8.5 L14.1,16 H11.3 L10,12.2 H4 L2.7,16 Z M4.8,10 H9.2 L7,3.6 Z" />
+        <path
+            android:fillColor="@color/launch_wordmark"
+            android:pathData="M16,0 H18.5 V9.6 L23,4.8 H26.1 L21.6,9.5 L26.4,16 H23.4 L19.9,11.2 L18.5,12.6 V16 H16 Z" />
+        <path
+            android:fillColor="@color/launch_wordmark"
+            android:fillType="evenOdd"
+            android:pathData="M28,8 C28.2,5.8 30.1,4.5 32.8,4.5 C35.9,4.5 37.5,6 37.5,8.5 V16 H35.1 V14.5 C34.4,15.6 33.1,16.2 31.5,16.2 C29.2,16.2 27.7,14.9 27.7,12.8 C27.7,10.6 29.4,9.5 32.4,9.3 L35,9.1 V8.4 C35,7.2 34.2,6.5 32.7,6.5 C31.5,6.5 30.7,7 30.5,8 Z M35,10.9 L32.6,11.1 C31,11.2 30.3,11.7 30.3,12.7 C30.3,13.7 31.1,14.2 32.3,14.2 C33.9,14.2 35,13.1 35,11.8 Z" />
+        <path
+            android:fillColor="@color/launch_wordmark"
+            android:pathData="M40.6,4.8 H43 V6.7 C43.6,5.2 44.7,4.5 46.1,4.5 L47.1,4.6 V7.1 C44.4,6.5 43.1,7.7 43.1,10 V16 H40.6 Z" />
+        <path
+            android:fillColor="@color/launch_wordmark"
+            android:pathData="M49.2,4.8 H51.7 V11.4 C51.7,13.1 52.5,14 54.1,14 C55.8,14 56.8,12.8 56.8,11 V4.8 H59.3 V16 H56.9 V14.3 C56.2,15.5 55,16.2 53.3,16.2 C50.7,16.2 49.2,14.6 49.2,11.9 Z" />
+        <path
+            android:fillColor="@color/launch_wordmark"
+            android:pathData="M62.6,4.8 H65.1 V16 H62.6 Z M62.35,1.55 A1.5,1.5 0,1 1,65.35 1.55 A1.5,1.5 0,1 1,62.35 1.55 Z" />
+    </group>
+</vector>

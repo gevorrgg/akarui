@@ -103,7 +103,7 @@ public sealed partial class ExercisesView
         var sessionTypeChoices = profiles.Profiles.Select(profile => new NamedChoice(profile.Id, profile.Name)).ToList();
         var rows = new List<UIElement>
         {
-            SettingRows.ChoiceRow(Theme, "Start Learning Uses", sessionTypeChoices, activeId, id => _ = ActivateSessionTypeAsync(id, settingsColumn)),
+            SettingRows.ChoiceRow(Theme, "Start Learning Uses", sessionTypeChoices, activeId, id => _ = ActivateSessionTypeAsync(id, settingsColumn), icon: ExerciseIcons.SessionType(Theme, activeId)),
         };
 
         if (!sessionType.IsBuiltIn)
@@ -262,7 +262,7 @@ public sealed partial class ExercisesView
 
         var isOn = sessionType.Share(category.Value) > 0;
 
-        return SettingRows.SwitchRow(Theme, category.Label, category.Description, isOn, turnsOn => _ = TurnCategoryAsync(turnsOn), ExerciseIcons.Category(category.Value),
+        return SettingRows.SwitchRow(Theme, category.Label, category.Description, isOn, turnsOn => _ = TurnCategoryAsync(turnsOn), ExerciseIcons.Category(Theme, category.Value),
             turnOff => weights.SwitchOff[category.Value] = turnOff);
     }
 
@@ -278,7 +278,7 @@ public sealed partial class ExercisesView
         {
             this.theme = theme;
             this.sessionType = sessionType;
-            sliderBox = ListGroup.Box([], theme);
+            sliderBox = ExerciseRows.FlatRows([], theme);
             Section = Ui.Column(8, Ui.Heading("Selection Weights", theme, Ui.BodySize), sliderBox,
                 ExerciseRows.Note(theme, "How much of a session each category takes. The weights are relative; the percentage is the part of a session."));
         }
@@ -294,7 +294,7 @@ public sealed partial class ExercisesView
                 .ToList();
 
             var index = Section.Children.IndexOf(sliderBox);
-            sliderBox = ListGroup.Box(rows, theme);
+            sliderBox = ExerciseRows.FlatRows(rows, theme);
             Section.Children[index] = sliderBox;
             Section.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }

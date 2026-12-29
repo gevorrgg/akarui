@@ -1,6 +1,8 @@
 /** Runtime checks for saved data: a valid JSON envelope alone is not a restorable backup. */
 import { EXAM_MODES, MAX_EXAM_LENGTH } from './exams.ts';
+import { isProfilePhoto } from './profilePhoto.ts';
 import { ALL_SKILLS } from './skills.ts';
+import { isAvatarId, isDisplayName } from './identity.ts';
 import { readKanaSymbols } from '../content/kanaRows.ts';
 import type { CustomDeck, ExportFile, GeneralData, ReviewRecord, WordProgress } from './learnerData.ts';
 import type { Memory } from './memory.ts';
@@ -109,6 +111,13 @@ function isCustomDeck(deck: CustomDeck): boolean {
 
 /** Fields added over time are checked after migration, so older files can omit them. */
 export function validateGeneral(general: GeneralData): void {
+  const { identity } = general;
+  if (identity !== undefined) {
+    requireValid(isRecord(identity) && isDisplayName(identity.name) && isAvatarId(identity.avatarId)
+      && isTimestamp(identity.createdAt) && (identity.editedAt === undefined || isTimestamp(identity.editedAt))
+      && (identity.photoEditedAt === undefined || isTimestamp(identity.photoEditedAt))
+      && (identity.photo === undefined || (identity.photoEditedAt !== undefined && isProfilePhoto(identity.photo))), 'learner profile');
+  }
   requireValid(validEntries(general.days, (day, date) => isDay(date) && isRecord(day)
     && isCount(day.answerCount) && isCount(day.correctCount) && Number.isFinite(day.activeMilliseconds)
     && Number.isSafeInteger(day.introducedCount)

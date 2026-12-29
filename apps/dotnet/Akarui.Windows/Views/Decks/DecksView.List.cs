@@ -66,7 +66,7 @@ public sealed partial class DecksView
             host.Child = entry.Deck is { } deck
                 ? LessonRow(deck, page, index == 0 || rows[index - 1].Deck is null,
                     index == rows.Count - 1 || rows[index + 1].Deck is null)
-                : Heading(page, entry, ToggleSection);
+                : Heading(page, entry, CanChangeSection, ApplySection);
             args.Handled = true;
         };
         list.ItemsSource = rows;
@@ -77,11 +77,12 @@ public sealed partial class DecksView
         PositionBeforeDisplay(list, target);
         Motion.CrossfadeTo(scriptHost, CreateCenteredColumns(list, 852), AnimateChanges);
 
-        void ToggleSection(LessonListRow heading)
+        bool CanChangeSection() => !browser.IsLoading && list == activeList && SearchText.Length == 0;
+
+        void ApplySection(LessonListRow heading)
         {
-            if (browser.IsLoading || list != activeList || SearchText.Length > 0) return;
-            heading.Toggle(rows);
-            App.SavePreferences(App.Lessons.SaveExpansion(page, heading, App.Preferences));
+            if (list != activeList) return;
+            heading.ApplyDisclosure(rows);
         }
     }
 
@@ -130,15 +131,9 @@ public sealed partial class DecksView
         };
     }
 
-    private FrameworkElement Heading(DeckLibrary page, LessonListRow entry, Action<LessonListRow> toggle)
+    private FrameworkElement Heading(DeckLibrary page, LessonListRow entry, Func<bool> canChange, Action<LessonListRow> apply)
     {
-        if (entry.IsTopic)
-        {
-            var caption = Ui.Heading(entry.Title, Theme, Ui.BodySize);
-            AutomationProperties.SetHeadingLevel(caption, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
-            caption.Margin = new Thickness(12, 18, 4, 6);
-            return caption;
-        }
+        if (entry.IsTopic) return TopicLabel(entry.Title);
 
         if (page.Results is { Count: 0 })
         {
@@ -181,10 +176,14 @@ public sealed partial class DecksView
         };
         button.Resources["ButtonBackgroundPointerOver"] = transparent;
         button.Resources["ButtonBackgroundPressed"] = transparent;
+        var (body, animate) = DisclosureBody(button, page, entry, apply);
         var motion = new Storyboard();
         button.Click += (_, _) =>
         {
-            toggle(entry);
+            if (!canChange()) return;
+            entry.ChangeDisclosure();
+            App.SavePreferences(App.Lessons.SaveExpansion(page, entry, App.Preferences));
+            animate();
             var start = rotation.Angle;
             motion.Stop();
             rotation.Angle = entry.IsExpanded ? 90 : 0;
@@ -205,7 +204,7 @@ public sealed partial class DecksView
             UpdateDisclosure();
         };
         UpdateDisclosure();
-        return button;
+        return body;
 
         void UpdateDisclosure()
         {

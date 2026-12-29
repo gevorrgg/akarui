@@ -6,17 +6,7 @@ struct PracticePin: Codable, Hashable, Sendable, Identifiable {
     let name: String
     let available: Bool
 
-    var icon: String {
-        switch id {
-        case "characters": "character.book.closed"
-        case "words": "text.book.closed"
-        case "handwriting": "pencil.and.scribble"
-        case "listening": "headphones"
-        case "difficult", "difficult-characters", "difficult-words": "flag"
-        case "saved-characters", "saved-words": "bookmark"
-        default: "rectangle.on.rectangle"
-        }
-    }
+    var icon: String { ExerciseSymbol.name(for: id) }
 }
 
 struct PracticeMenu: Codable, Hashable, Sendable {

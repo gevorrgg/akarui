@@ -3,8 +3,8 @@ import SwiftUI
 /// Both kinds of material share this route, not a character-only count.
 struct DifficultCardsSection: View {
     var body: some View {
-        FormSection(title: "") {
-            NavigationLink(value: ExercisesRoute.difficultCards) {
+        ExerciseSection(title: "") {
+            ExerciseLink(route: .difficultCards) {
                 HStack(spacing: 10) {
                     ExerciseIcon.difficultCards
                     RowLabel(title: "Difficult cards", detail: "Characters and words you flag or often miss")
@@ -20,7 +20,6 @@ struct DifficultCardsPage: View {
     @Environment(AppState.self) private var state
     @Environment(Navigator.self) private var navigator
     @State private var kind: CollectionKind = .character
-    @State private var selected: CardCollection.Entry?
     @State private var repeats: RepeatsState?
     @State private var wordPractice: String?
 
@@ -39,16 +38,13 @@ struct DifficultCardsPage: View {
                         navigator.startSession(focus: SessionFocus(quickId: wordPractice))
                     }
                 }
-                CollectionRows(kind: .word, filter: "marked", title: "Marked by you", selected: $selected)
-                CollectionRows(kind: .word, filter: "missed", title: "Frequently missed", selected: $selected)
+                CollectionRows(kind: .word, filter: "marked", title: "Marked by you", open: openWord)
+                CollectionRows(kind: .word, filter: "missed", title: "Frequently missed", open: openWord)
             }
         }
         .akaruiForm()
         .toolbarHaze()
         .pageTitle("Difficult cards")
-        .navigationDestination(item: $selected) { entry in
-            DictionaryWordPage(id: entry.id) { symbol in navigator.open(character: symbol) }
-        }
         .task(id: "\(kind.rawValue)|\(state.progressVersion)|\(state.marks.revision)") {
             await state.attempt("Opening difficult cards") {
                 if kind == .character {
@@ -61,6 +57,10 @@ struct DifficultCardsPage: View {
                 }
             }
         }
+    }
+
+    private func openWord(_ entry: CardCollection.Entry) {
+        navigator.profilePath.append(.word(entry.id))
     }
 
     @ViewBuilder

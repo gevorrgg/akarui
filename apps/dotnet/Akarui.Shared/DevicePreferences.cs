@@ -58,6 +58,18 @@ public sealed record ReadingPreferences
     public int QuickLevel { get; init; } = -1;
     public string QuickLength { get; init; } = "automatic";
     public string QuickScript { get; init; } = "any";
+    /// <summary>Continue Reading reopens the last presentation of each UID without forking history.</summary>
+    public HashSet<string> HiraganaTextUids { get; init; } = [];
+
+    public ReadingPreferences WithHiraganaMode(string uid, bool enabled)
+    {
+        if (HiraganaTextUids.Contains(uid) == enabled) return this;
+        var updated = new HashSet<string>(HiraganaTextUids);
+        if (enabled) updated.Add(uid);
+        else updated.Remove(uid);
+        return this with { HiraganaTextUids = updated };
+    }
+
     public double TextSize { get; init; } = 22;
     /// <summary>"all", "newKanji" (over kanji not yet strong) or "none".</summary>
     public string Furigana { get; init; } = "newKanji";

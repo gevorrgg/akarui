@@ -33,7 +33,7 @@ public sealed partial class ExercisesView
         var ownKanjiRow = SettingRows.SettingRow(Theme, "Kanji", "", Ui.Row(8, ownKanjiBox, saveOwnKanji));
         ownKanjiRow.Visibility = source == "custom" ? Visibility.Visible : Visibility.Collapsed;
 
-        return ListGroup.Box(
+        return ExerciseRows.FlatRows(
         [
             SettingRows.ChoiceRow(Theme, "Take Them From", sessionType.Choices("source"), source, value =>
             {
@@ -124,7 +124,7 @@ public sealed partial class ExercisesView
                 continue;
             }
 
-            var group = ListGroup.Create(category.Label, exercisesOfCategory.Select(exercise => (UIElement)SessionExerciseRow(exercise, sessionType)), Theme);
+            var group = ExerciseRows.Section(Theme, category.Label, exercisesOfCategory.Select(exercise => (UIElement)SessionExerciseRow(exercise, sessionType)), null);
 
             if (sessionType.Share(category.Value) == 0)
             {
@@ -174,7 +174,7 @@ public sealed partial class ExercisesView
             ShowSaved();
         };
 
-        return SettingRows.SettingRow(Theme, exercise.Name, detailText, Ui.Row(4, optionsButton, toggle));
+        return SettingRows.SettingRow(Theme, exercise.Name, detailText, Ui.Row(4, optionsButton, toggle), ExerciseIcons.Category(Theme, exercise.Id));
     }
 
     /// <summary>What the exercise trains, then how often it comes and its minimum when they differ from the usual.</summary>
@@ -216,7 +216,7 @@ public sealed partial class ExercisesView
         var failure = $"How often “{exercise.Name}” comes could not be changed";
         var content = Ui.Column(12,
             Ui.Muted("Every session asks it at least that many times, whatever the mix.", Theme, Ui.CaptionSize),
-            ListGroup.Box(
+            ExerciseRows.FlatRows(
             [
                 SettingRows.ChoiceRow(Theme, "How Often", sessionType.Choices("frequency"), sessionType.Frequency(exercise.Id), value =>
                     _ = sessionType.SaveAsync(profile => SessionTypeEditing.SetEntry(profile, "exerciseFrequencies", exercise.Id, value), failure)),

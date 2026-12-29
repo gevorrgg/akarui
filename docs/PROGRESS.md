@@ -3,6 +3,30 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Unreleased — Profile and five destinations (29 December 2026)
+
+Learn still opens first. Reading is in the middle of the five tabs. Profile sits above
+the study links in the Mac and iPad sidebars and at the bottom on Windows and Linux.
+Its calendar is the destination of the streak shortcut. Progress and Data are inline;
+Exercises opens as a separate destination with its own settings. The general settings
+gear is absent on Mac, where the application menu and Command–comma still apply.
+The exercise library uses accent-coloured circular icons and separators. Quick Practice
+uses the same symbols without a second background.
+
+The engine gives new and existing learners a persistent offline name and one of 20
+original illustrations. A cropped photo can replace the illustration without losing it.
+The optional [identity record](../spec/ENGINE-PROTOCOL.md#learner-identity) travels
+with backup and sync. Name and photo edits merge independently. Older backups without
+an identity remain readable. No changes to scheduling, answers, training profiles or
+exam storage; Cards still shows the last exam, but Profile omits exam history.
+
+Regression coverage includes old saves, independent edits on two devices, cancelled
+drafts, photo removal, navigation and returning to the same place in Profile.
+The shared engine, Android and .NET suites and macOS unit tests passed. Native UI
+checks used isolated macOS and GTK windows and mobile simulators/emulators.
+The Windows managed sources compiled on Linux; the full WinUI XAML build and visual
+verification still require Windows. No physical mobile device was used.
+
 ## Akarui 3.5.3 — Available lessons, session counts and sound (28 December 2026)
 
 Learn and My Path distinguish an upcoming row from due reviews and explicit extra practice.
@@ -180,13 +204,17 @@ and [after manual reveal](screenshots/mac-narrow-sidebar-words.png).
 ## Reading
 
 Reading is implemented on iPhone, iPad, Mac, Android, Windows and Linux. The offline library has
-3,201 texts (3,111 from Aozora Bunko and 90 Akarui originals), with furigana, word and kanji
-details and Add to My List. Quick Reading uses the engine's `reading.profile` and keeps the chosen
-filters while even one matching suggestion remains. It never changes the requested script.
+3,204 texts (3,111 from Aozora Bunko and 93 Akarui originals), including three long stories
+written entirely in hiragana. Hiragana Only also works on existing texts with verified inline
+readings, without changing their identity, original spelling or study profile. The reader displays the tapped form and
+pronunciation separately
+from the dictionary headword used for practice and marks. Selection uses exact, edition-specific
+translations where available. Quick Reading uses the engine's `reading.profile`, remembers
+the suggestion while reading and never silently widens an explicit filter.
 
 Read badges and recommendations use the entire reading history, not just recent texts. The history
 and resume positions stay local to each device, separate from Akarui's progress backups and sync.
-Apple, Android and .NET have regression tests for filter fallback and history beyond 200 texts.
+Apple, Android and .NET have regression tests for explicit filters and history beyond 200 texts.
 These tests work without the full pack; the iOS and Android UI checks that open the reader require it.
 See [READING.md](READING.md) for the pack, selection rules, tests and limitations.
 

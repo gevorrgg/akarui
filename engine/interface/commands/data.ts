@@ -70,7 +70,8 @@ function inspectBackup(request: EngineRequest): unknown {
 
 /** Prepare the entire replacement before touching the active learner, session or drawing. */
 function adoptFile(context: EngineContext, file: ExportFile) {
-  context.requireLearner();
+  // Older files know nothing about a name or photo; a restore must not randomize either.
+  file.general.identity ??= context.requireLearner().identity;
   const candidate = new Learner(context.storage, {
     characters: new Map(file.characters.map(progress => [progress.symbol, progress])),
     words: new Map(file.words.map(progress => [progress.text, progress])),

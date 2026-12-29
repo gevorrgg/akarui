@@ -246,13 +246,17 @@ final class EngineConnection: @unchecked Sendable {
     private func handle(_ command: String, arguments: [String: JSONValue]) throws -> JSONValue {
         let response: JSONValue
         do {
-            let isBookmark = command == "marks.set" && arguments["field"]?.text == "saved"
-            response = try respond(to: requestText(command, arguments), isBookmark: isBookmark)
+            let impact: CacheImpact
+            if command == "identity.save" { impact = .none }
+            else if command == "marks.set", arguments["field"]?.text == "saved" { impact = .cards }
+            else { impact = .all }
+            response = try respond(to: requestText(command, arguments), impact: impact)
         } catch {
             // A failed SQLite commit must not discard a live question or the learner's
             // strokes. The inverse is valid only for this command, on this serial queue,
             // before any other engine request. Fall back to reloading on any mismatch.
-            if command == "marks.set", needsReload, undoUncommittedMark() { needsReload = false }
+            if needsReload, let rollback = ["marks.set": "marks.rollback", "identity.save": "identity.rollback"][command],
+               undoUncommittedChange(rollback) { needsReload = false }
             throw error
         }
         let isSuccessful = response["ok"]?.boolValue ?? false
@@ -265,16 +269,16 @@ final class EngineConnection: @unchecked Sendable {
             libraryPages.invalidateAll()
             hasAudio = arguments["hasAudio"]?.boolValue ?? false
         }
-        if command == "open" || response["changes"]?.arrayValue.isEmpty == false {
+        if command == "open" || (command != "identity.save" && response["changes"]?.arrayValue.isEmpty == false) {
             publishWidgetSnapshot()
         }
 
         return response["result"] ?? .null
     }
 
-    private func undoUncommittedMark() -> Bool {
+    private func undoUncommittedChange(_ command: String) -> Bool {
         do {
-            let request = try requestText("marks.rollback", [:])
+            let request = try requestText(command, [:])
             let response = try EngineCoding.decoder.decode(JSONValue.self, from: invoke(request))
             return response["ok"]?.boolValue == true && response["result"]?["rolledBack"]?.boolValue == true
                 && response["changes"]?.arrayValue.isEmpty == true
@@ -307,11 +311,13 @@ final class EngineConnection: @unchecked Sendable {
         return Data(response.utf8)
     }
 
+    private enum CacheImpact { case all, cards, none }
+
     /// Hands one request to the engine and saves the changes it reports, all or nothing.
-    private func respond(to requestText: String, isBookmark: Bool = false) throws -> JSONValue {
+    private func respond(to requestText: String, impact: CacheImpact = .all) throws -> JSONValue {
         do {
             let response = try EngineCoding.decoder.decode(JSONValue.self, from: invoke(requestText))
-            try saveChanges(response["changes"]?.arrayValue ?? [], isBookmark: isBookmark)
+            try saveChanges(response["changes"]?.arrayValue ?? [], impact: impact)
             return response
         } catch {
             needsReload = true
@@ -319,7 +325,7 @@ final class EngineConnection: @unchecked Sendable {
         }
     }
 
-    private func saveChanges(_ changes: [JSONValue], isBookmark: Bool = false) throws {
+    private func saveChanges(_ changes: [JSONValue], impact: CacheImpact = .all) throws {
         if changes.isEmpty {
             return
         }
@@ -327,8 +333,11 @@ final class EngineConnection: @unchecked Sendable {
         do {
             let progressChanges = try changes.map(ProgressChange.read)
             try progress.applyTogether(progressChanges)
-            if isBookmark { libraryPages.invalidateCards() }
-            else { libraryPages.invalidateAll() }
+            switch impact {
+            case .all: libraryPages.invalidateAll()
+            case .cards: libraryPages.invalidateCards()
+            case .none: break
+            }
         } catch {
             needsReload = true
             throw error

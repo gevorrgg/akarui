@@ -29,16 +29,14 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
 
 /**
- * The app's own settings (appearance and sound), then the learner's data (backups, sync and
- * erasing) and the version. What sessions ask and how is on the Exercises page, not here. Each
- * control changes the setting at once; nothing is decorative.
+ * App-wide appearance, sound and version. Data belongs to Profile; learning controls to Exercises.
  */
 @Composable
 fun SettingsScreen(state: AppState) {
     state.settingsPage?.let { SettingsPage(state, it) }
 }
 
-/** The engine's sections that are not about learning, then Your data and About. */
+/** The engine's sections that are not about learning, then About. */
 @Composable
 private fun SettingsPage(state: AppState, page: SettingsState) {
     var values by remember(page) { mutableStateOf(page.values) }
@@ -55,7 +53,6 @@ private fun SettingsPage(state: AppState, page: SettingsState) {
             SettingsSectionView(section, values, state, ::change)
         }
 
-        YourDataSection(state)
         AboutSection(hasRecordings = state.speech.recordedVoiceNames.isNotEmpty())
     }
 }

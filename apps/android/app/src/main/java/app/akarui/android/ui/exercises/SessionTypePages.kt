@@ -1,6 +1,10 @@
 package app.akarui.android.ui.exercises
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
@@ -75,8 +79,12 @@ internal fun SessionExercisesPage(loaded: ExercisesState, editing: SessionTypeEd
         val footer = if (isLeftOutOfTheMix) "${category.label} is at 0 in the mix, so these are not asked." else ""
 
         SettingsGroup(category.label, footer) {
-            for (exercise in exercises) {
-                SessionExerciseRow(exercise, editing)
+            for ((index, exercise) in exercises.withIndex()) {
+                if (index > 0) ExerciseDivider()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ExerciseIcon(exerciseGlyph(exercise.id)).Tile()
+                    SessionExerciseRow(exercise, editing)
+                }
             }
         }
     }

@@ -346,7 +346,12 @@ public sealed record SyncResult(
     int UpdatedCharacterCount,
     int UnreadableFileCount,
     string DeviceFileText,
-    HomeState Home);
+    HomeState Home)
+{
+    /// <summary>Never render the raw sync payload, which can include notes and a private photo.</summary>
+    public string StatusText => (HasChanges ? "Progress synced." : "Already up to date.")
+        + (UnreadableFileCount == 0 ? "" : $" Unreadable files skipped: {UnreadableFileCount}.");
+}
 
 public sealed record EngineDescription(int ProtocolVersion, int DataVersion);
 

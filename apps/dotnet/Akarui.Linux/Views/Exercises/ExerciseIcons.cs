@@ -1,55 +1,51 @@
+using Akarui.Shared;
+
 namespace Akarui.Linux.Views;
 
-/// <summary>
-/// The small coloured squares before a row of Exercises, as in the Mac's System Settings: one per
-/// session type and per kind of exercise. The colours are CSS classes of the app's style.
-/// </summary>
-public static class ExerciseIcons
+/// <summary>The same symbolic artwork throughout Exercises. A Quick Practice tile already
+/// provides its own background, so show only the foreground glyph there.</summary>
+internal static class ExerciseIcons
 {
-    /// <summary>A built-in session type's own symbol; a session type of the learner's own gets the sliders.</summary>
-    public static Gtk.Widget SessionType(string sessionTypeId) => sessionTypeId switch
+    public static Gtk.Widget SessionType(string id) => Round(ExerciseSymbols.Session(id));
+    public static Gtk.Widget Category(string id) => Round(ExerciseSymbols.For(id));
+    public static Gtk.Widget DifficultCards() => Round(ExerciseSymbol.Difficult);
+    public static Gtk.Widget Library() => Round(ExerciseSymbol.Library);
+    public static Gtk.Widget Shortcut(string id) => Image(ExerciseSymbols.For(id));
+
+    private static Gtk.Widget Round(ExerciseSymbol symbol)
     {
-        "smart" => SymbolTile("sparkles", "blue"),
-        "writer" => SymbolTile("write", "sky"),
-        "reader" => SymbolTile("book", "teal"),
-        "listener" => SymbolTile("hearing", "pink"),
-        "five-way" => SymbolTile("shuffle", "purple"),
-        "rescue" => SymbolTile("target", "red"),
-        _ => SymbolTile("tune", "gray"),
-    };
-
-    /// <summary>The symbol of the cards marked "Repeat more often".</summary>
-    public static Gtk.Widget DifficultCards() => SymbolTile("shuffle", "blue");
-
-    /// <summary>The symbol of a kind of exercise.</summary>
-    public static Gtk.Widget Category(string category) => category switch
-    {
-        "recognition" => SymbolTile("eye", "indigo"),
-        "reading" => SymbolTile("book", "teal"),
-        "writing" => SymbolTile("write", "sky"),
-        "listening" => SymbolTile("hearing", "pink"),
-        "vocabulary" => SymbolTile("chat", "green"),
-        "structure" => SymbolTile("grid", "brown"),
-        "recall" => SymbolTile("mind", "purple"),
-        _ => SymbolTile("tune", "gray"),
-    };
-
-    private static Gtk.Widget SymbolTile(string symbolName, string colorClass)
-    {
-        var image = Gtk.Image.NewFromIconName($"akarui-{symbolName}-symbolic");
-        image.SetPixelSize(14);
-
-        return Tile(image, colorClass);
+        var circle = Gtk.CenterBox.New();
+        circle.SetCenterWidget(Image(symbol));
+        circle.SetHalign(Gtk.Align.Center);
+        circle.SetValign(Gtk.Align.Center);
+        circle.AddCssClass("exercise-icon");
+        return circle;
     }
 
-    private static Gtk.Widget Tile(Gtk.Widget content, string colorClass)
+    private static Gtk.Widget Image(ExerciseSymbol symbol)
     {
-        var tile = Gtk.CenterBox.New();
-        tile.SetCenterWidget(content);
-        tile.AddCssClass("exercise-icon");
-        tile.AddCssClass(colorClass);
-        tile.SetValign(Gtk.Align.Center);
-
-        return tile;
+        var icon = symbol switch
+        {
+            ExerciseSymbol.Smart => "sparkles",
+            ExerciseSymbol.Handwriting => "handwriting",
+            ExerciseSymbol.Reading => "reading",
+            ExerciseSymbol.Listening => "headphones",
+            ExerciseSymbol.Mix => "shuffle",
+            ExerciseSymbol.Target => "target",
+            ExerciseSymbol.Difficult => "flag",
+            ExerciseSymbol.Saved => "bookmark",
+            ExerciseSymbol.Recognition => "eye",
+            ExerciseSymbol.Writing => "write",
+            ExerciseSymbol.Vocabulary => "dictionary",
+            ExerciseSymbol.Structure => "grid",
+            ExerciseSymbol.Recall => "mind",
+            ExerciseSymbol.Matching => "match",
+            ExerciseSymbol.Custom => "tune",
+            _ => "exercises",
+        };
+        var image = Gtk.Image.NewFromIconName($"akarui-{icon}-symbolic");
+        image.SetPixelSize(18);
+        image.AddCssClass("accent-text");
+        return image;
     }
 }

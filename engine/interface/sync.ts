@@ -23,6 +23,7 @@
  * merge brings it back.
  */
 import { mergeRecovery } from '../core/flagRecovery.ts';
+import { mergeIdentity } from '../core/identity.ts';
 import { mergeWordCourse } from '../core/wordCourse.ts';
 import { mergeExamHistory } from '../core/exams.ts';
 import { mergeCollections } from './syncCollections.ts';
@@ -196,6 +197,7 @@ function fillIn<Value>(local: Record<string, Value>, other: Record<string, Value
 function mergeGeneral(local: GeneralData, other: GeneralData): GeneralData {
   return {
     ...local,
+    ...(other.identity && { identity: local.identity ? mergeIdentity(local.identity, other.identity) : other.identity }),
     days: mergeRecords<DayActivity>(local.days, other.days),
     exercises: mergeRecords<ExerciseStatistics>(local.exercises, other.exercises),
     traps: keepHigherValues(local.traps, other.traps),

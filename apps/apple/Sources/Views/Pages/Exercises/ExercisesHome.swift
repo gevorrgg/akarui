@@ -6,18 +6,23 @@ import SwiftUI
 /// here. On the Mac it is one column beside the app's own sidebar, never a second sidebar.
 struct ExercisesHome: View {
     @Environment(AppState.self) private var state
+    @Environment(Navigator.self) private var navigator
     let loaded: ExercisesState
-    @State private var openedPages: [ExercisesRoute] = []
-    /// The exercises with their likes: changed here at once, then as the engine says.
-    @State private var exercises: [ExerciseInfo]
+    let route: ExercisesRoute
+    @Binding var exercises: [ExerciseInfo]
 
-    init(loaded: ExercisesState) {
-        self.loaded = loaded
-        _exercises = State(initialValue: loaded.exercises)
+    private var startList: some View {
+        Page {
+            SessionTypesSection(profiles: loaded.profiles)
+            DifficultCardsSection()
+            FavoritesSection(favorites: likedExercises, sessionType: activeSessionType, prefer: prefer)
+            LibrarySection(categories: categoriesWithExercises, exerciseCount: { exercises(in: $0).count })
+        }
     }
 
     var body: some View {
-        PageNavigationStack(path: $openedPages) {
+        switch route {
+        case .home:
             startList
                 .pageTitle("Exercises")
                 #if os(iOS)
@@ -25,29 +30,9 @@ struct ExercisesHome: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .primaryAction) {
-                        ExerciseSettingsButton { openedPages.append(.settings) }
+                        ExerciseSettingsButton { navigator.profilePath.append(.practice(.settings)) }
                     }
                 }
-                .closesOverLearn()
-                .navigationDestination(for: ExercisesRoute.self, destination: page(for:))
-        }
-        .onChange(of: loaded.exercises) { _, newExercises in exercises = newExercises }
-    }
-
-    private var startList: some View {
-        Form {
-            SessionTypesSection(profiles: loaded.profiles)
-            DifficultCardsSection()
-            FavoritesSection(favorites: likedExercises, sessionType: activeSessionType, prefer: prefer)
-            LibrarySection(categories: categoriesWithExercises, exerciseCount: { exercises(in: $0).count })
-        }
-        .akaruiForm()
-        .toolbarHaze()
-    }
-
-    @ViewBuilder
-    private func page(for route: ExercisesRoute) -> some View {
-        switch route {
         case .category(let category):
             ExerciseCategoryPage(
                 category: categoriesWithExercises.first { $0.value == category }
@@ -127,6 +112,7 @@ struct ExercisesHome: View {
 
 /// The pages Exercises can open.
 enum ExercisesRoute: Hashable {
+    case home
     /// One kind of exercise, such as reading or writing.
     case category(String)
     /// The cards repeated more often, and those often missed.
@@ -159,7 +145,7 @@ private struct SessionTypesSection: View {
     }
 
     var body: some View {
-        FormSection(title: "Sessions", footer: "Start Learning uses \(activeName). Change it in Exercise Settings.") {
+        ExerciseSection(title: "Sessions", footer: "Start Learning uses \(activeName). Change it in Exercise Settings.") {
             ForEach(profiles.profiles) { profile in
                 LaunchRow(
                     icon: ExerciseIcon.forSessionType(profile.id),
@@ -182,7 +168,7 @@ private struct FavoritesSection: View {
 
     var body: some View {
         if !favorites.isEmpty {
-            FormSection(title: "Favorites", footer: "Liked exercises come up more often in mixed sessions.") {
+            ExerciseSection(title: "Favorites", footer: "Liked exercises come up more often in mixed sessions.") {
                 ForEach(favorites, id: \.id) { exercise in
                     ExerciseLaunchRow(exercise: exercise, sessionType: sessionType, prefer: prefer)
                 }
@@ -197,9 +183,9 @@ private struct LibrarySection: View {
     let exerciseCount: (String) -> Int
 
     var body: some View {
-        FormSection(title: "Library") {
+        ExerciseSection(title: "Library") {
             ForEach(categories, id: \.value) { category in
-                NavigationLink(value: ExercisesRoute.category(category.value)) {
+                ExerciseLink(route: .category(category.value)) {
                     HStack(spacing: 10) {
                         ExerciseIcon.forCategory(category.value)
                         RowLabel(title: category.label, detail: category.description)

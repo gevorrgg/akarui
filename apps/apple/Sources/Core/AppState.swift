@@ -25,6 +25,8 @@ final class AppState {
     private(set) var settings: Settings?
     private(set) var settingsPage: SettingsState?
     private(set) var appearance: AkaruiAppearance?
+    private(set) var identity: LearnerIdentity?
+    @ObservationIgnored private var identityRequest = 0
 
     /// Cards starts on the study script. Lessons owns an independent browsing location.
     var libraryScript = "kanji"
@@ -88,6 +90,7 @@ final class AppState {
             try await SampleProgressForScreenshots.restoreIfAsked(into: connection)
             #endif
 
+            try await refreshIdentity()
             let presentation = try await connection.send("settings", as: SettingsState.self)
             try applySettings(presentation)
             #if os(iOS)
@@ -192,6 +195,23 @@ final class AppState {
         progressVersion += 1
     }
 
+    /// Loading a profile or changing its name never increments the learning revision.
+    func refreshIdentity() async throws {
+        identityRequest += 1
+        let request = identityRequest
+        let refreshed = try await LearnerIdentity.load(from: engine)
+        if identityRequest == request { identity = refreshed }
+    }
+
+    func saveIdentity(_ draft: LearnerIdentity, replacing original: LearnerIdentity) async throws {
+        let changes = draft.changes(from: original)
+        guard !changes.isEmpty else { return }
+        identityRequest += 1
+        let request = identityRequest
+        let saved = try await draft.saving(in: engine, changes: changes)
+        if identityRequest == request { identity = saved }
+    }
+
     // Failures
 
     /// Runs something the learner asked for; if it fails, says so instead of silently doing nothing.
@@ -275,6 +295,7 @@ final class AppState {
         await marks.finishWriting()
         let result = try await FolderSync().sync(engine: engine, bookmark: bookmark, deviceId: preferences.deviceId) {
             await self.marks.invalidate()
+            try await self.refreshIdentity()
             try await self.reloadAfterProgressChange()
         }
         preferences.lastSyncedAt = Date()

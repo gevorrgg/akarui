@@ -65,7 +65,7 @@ final class BeginnerCourseUITests: XCTestCase {
     }
 
     func testCardsExamStartsWithoutIntroductionAndSavesTheResult() {
-        app.windows.firstMatch.typeKey("3", modifierFlags: .command)
+        app.windows.firstMatch.typeKey("4", modifierFlags: .command)
         let start = app.buttons["Start Exam"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         start.click()
@@ -100,9 +100,13 @@ final class BeginnerCourseUITests: XCTestCase {
         capture("cards-last-exam")
         app.terminate()
         launch()
-        app.windows.firstMatch.typeKey("6", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["Exam history"].firstMatch.waitForExistence(timeout: 10))
-        capture("progress-exams")
+
+        app.windows.firstMatch.typeKey("5", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["profile.edit"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Exam history"].exists)
+        app.windows.firstMatch.typeKey("4", modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["Last exam: 0%"].firstMatch.waitForExistence(timeout: 8))
+        capture("cards-last-exam-after-restart")
     }
 
     /// An optional, isolated fixture with repeated ぬ/め mistakes and all kana except は.
@@ -118,7 +122,7 @@ final class BeginnerCourseUITests: XCTestCase {
         let learn = window.buttons["Continue Learning"]
         XCTAssertTrue(learn.waitForExistence(timeout: 20))
         capture("learn-history")
-        window.typeKey("4", modifierFlags: .command)
+        app.openPracticeFromProfile()
         let difficult = window.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Difficult cards'")).firstMatch
         XCTAssertTrue(difficult.waitForExistence(timeout: 8))
         difficult.click()
@@ -203,7 +207,7 @@ final class BeginnerCourseUITests: XCTestCase {
     }
 
     private func openExerciseSettings() {
-        app.windows.firstMatch.typeKey("4", modifierFlags: .command)
+        app.openPracticeFromProfile()
         let gear = app.buttons["Exercise Settings"].firstMatch
         XCTAssertTrue(gear.waitForExistence(timeout: 10))
         gear.click()

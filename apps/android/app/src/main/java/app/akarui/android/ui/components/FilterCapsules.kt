@@ -1,5 +1,7 @@
 package app.akarui.android.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.ScrollState
@@ -88,7 +90,7 @@ internal fun <Value> FilterCapsules(
     Box(modifier.testTag("$label control").fadeOverflow(scroll).horizontalScroll(scroll)) {
         Row(
             Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for ((value, name) in options) {
@@ -103,11 +105,11 @@ internal fun <Value> FilterCapsules(
                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CapsuleFace(chosen) {
+                    CapsuleFace(chosen) { labelColor ->
                         Text(
                             name, Modifier.padding(horizontal = 10.dp), maxLines = 1,
-                            fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium,
-                            color = if (chosen) Akarui.colors.onAccent else Akarui.colors.ink,
+                            fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp,
+                            color = labelColor,
                         )
                     }
                 }
@@ -146,12 +148,18 @@ private fun Modifier.fadeOverflow(scroll: ScrollState): Modifier {
 
 /** Text and the adjacent Saved action share the same face, inside independent 48 dp targets. */
 @Composable
-internal fun CapsuleFace(active: Boolean, square: Boolean = false, content: @Composable () -> Unit) {
+internal fun CapsuleFace(active: Boolean, square: Boolean = false, content: @Composable (Color) -> Unit) {
     val colors = Akarui.colors
+    val blue = if (colors.isDark) Color(0xFF76C5FF) else Color(0xFF0065C9)
+    val sky = if (colors.isDark) Color(0xFF173855) else Color(0xFFE2F1FF)
     val height = with(LocalDensity.current) { maxOf(36.dp, 20.sp.toDp() + 14.dp) }
+    val fill = if (active) sky else colors.surface
+    val background = if (Akarui.appearance.usesAnimations) {
+        animateColorAsState(fill, tween(140), label = "Filter selection").value
+    } else fill
     Box(
         (if (square) Modifier.size(height) else Modifier.heightIn(min = height))
-            .background(if (active) colors.accent else colors.ink.copy(alpha = 0.07f), CircleShape),
+            .background(background, CircleShape),
         contentAlignment = Alignment.Center,
-    ) { content() }
+    ) { content(if (active) blue else colors.muted) }
 }

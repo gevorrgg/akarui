@@ -25,11 +25,10 @@ extension AppState {
             _ = try await engine.lessons(script: "path")
         case .cards:
             _ = try await engine.cards(CardQuery().browseRequest(script: libraryScript))
-        case .progress:
+        case .profile:
             _ = try await engine.statistics(StatisticsChoices().engineRequest)
-        case .settings, .exercises, .reading:
-            // Settings is loaded by start(). Reading and Exercises own their
-            // own navigation stacks and must not be preloaded on a Learn launch.
+        case .reading:
+            // Reading opens its own library only on demand.
             break
         }
     }

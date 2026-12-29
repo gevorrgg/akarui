@@ -8,7 +8,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
+import app.akarui.android.ui.exercises.exerciseGlyph
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -110,20 +110,10 @@ internal fun PracticeButton(
 @Composable
 private fun PracticeLabel(practice: Practice, editing: Boolean) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(practiceIcon(practice.id), contentDescription = null, Modifier.size(22.dp),
+        Icon(exerciseGlyph(practice.id), contentDescription = null, Modifier.size(22.dp),
             tint = if (practice.available) Akarui.colors.accent else Akarui.colors.muted)
         Spacer(Modifier.width(8.dp))
         Text(practice.name, Modifier.weight(1f))
         if (editing) Icon(Icons.Filled.ExpandMore, null, Modifier.size(16.dp), tint = Akarui.colors.muted)
     }
-}
-
-private fun practiceIcon(id: String) = when (id) {
-    "characters" -> Icons.Filled.GridView
-    "words" -> Icons.AutoMirrored.Filled.MenuBook
-    "handwriting" -> Icons.Filled.Draw
-    "listening" -> Icons.Filled.Hearing
-    "difficult", "difficult-characters", "difficult-words" -> Icons.Filled.Flag
-    "saved-characters", "saved-words" -> Icons.Filled.Bookmark
-    else -> Icons.Filled.AutoAwesome
 }

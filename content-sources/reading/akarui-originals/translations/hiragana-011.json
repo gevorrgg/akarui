@@ -1,0 +1,11 @@
+[
+  ["「いらっしゃいませ。」","“Welcome!”"],
+  ["「すみません。","“Excuse me."],
+  ["たまご は ありますか。」","Do you have any eggs?”"],
+  ["「はい、こちら です。」","“Yes, right over here.”",[["こちら です","right over here"]]],
+  ["「これ を ください。","“I'll take this, please.",[["これ を","this one"],["ください","please give me …"]]],
+  ["それから、ぎゅうにゅう も ください。」","And some milk too, please.”",[["それから","and then"],["ぎゅうにゅう も","some milk too"],["ぎゅうにゅう も ください","Some milk too, please."],["ください","please give me …"]]],
+  ["「ぜんぶ で さんびゃくえん です。」","“That's 300 yen altogether.”",[["ぜんぶ で","in total"],["さんびゃくえん","300 yen"],["さんびゃくえん です","That's 300 yen."]]],
+  ["「はい。」","“Here you go.”"],
+  ["「ありがとう ございました。」","“Thank you very much for shopping with us.”"]
+]

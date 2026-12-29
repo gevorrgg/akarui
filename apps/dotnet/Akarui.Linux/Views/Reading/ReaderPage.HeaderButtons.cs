@@ -50,7 +50,9 @@ public sealed partial class ReaderPage
     {
         var furiganaTitle = Ui.Muted("Furigana", "caption-text");
         furiganaTitle.SetMarginTop(6);
-        var content = Ui.Column(6, TextSizeStepper(), Gtk.Separator.New(Gtk.Orientation.Horizontal), furiganaTitle, FuriganaChoices());
+        var content = hiragana
+            ? Ui.Column(6, TextSizeStepper())
+            : Ui.Column(6, TextSizeStepper(), Gtk.Separator.New(Gtk.Orientation.Horizontal), furiganaTitle, FuriganaChoices());
         content.SetMarginTop(8);
         content.SetMarginBottom(8);
         content.SetMarginStart(8);

@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
@@ -48,6 +47,7 @@ import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.MutedText
 import app.akarui.android.ui.components.HeaderSearch
 import app.akarui.android.ui.components.PageHeader
+import app.akarui.android.ui.components.RevealFiltersAtTop
 import app.akarui.android.ui.components.fadingTopEdge
 import app.akarui.android.ui.components.rememberFilterPanel
 import app.akarui.android.ui.components.collapsingFilters
@@ -152,7 +152,7 @@ internal class LibraryTextPages(private val state: AppState, private val reading
     suspend fun measureKnownKanji(shown: List<ReadingTextSummary>) {
         val library = reading.library ?: return
 
-        if (shown.isEmpty()) {
+        if (shown.isEmpty() || shown.first().hiraganaLevel != null) {
             return
         }
 
@@ -172,7 +172,13 @@ internal class LibraryTextPages(private val state: AppState, private val reading
  * (hidden while searching), then the library with its filters, loading more texts as it scrolls.
  */
 @Composable
-internal fun ReadingLibraryPage(state: AppState, reading: ReadingState, cache: LibraryCache, open: (String) -> Unit) {
+internal fun ReadingLibraryPage(
+    state: AppState,
+    reading: ReadingState,
+    cache: LibraryCache,
+    suggestions: QuickReadingSession,
+    open: (String, ReadingScript?) -> Unit,
+) {
     val context = LocalContext.current
     val filterPreferences = remember { LibraryFilterPreferences(readingPreferences(context)) }
     var typedSearch by rememberSaveable { mutableStateOf("") }
@@ -239,7 +245,7 @@ internal fun ReadingLibraryPage(state: AppState, reading: ReadingState, cache: L
         when {
             reading.problem != null -> CenteredMessage("The reading library is missing. ${reading.problem}")
             library == null -> PreparingLibraryMessage()
-            else -> LibraryList(state, reading, listState, pages, search, filters, open)
+            else -> LibraryList(state, reading, listState, pages, filter, typedSearch, filters, suggestions, open)
         }
     }
 }
@@ -262,12 +268,18 @@ private fun LibraryList(
     reading: ReadingState,
     listState: LazyListState,
     pages: LibraryTextPages,
-    search: String,
+    filter: ReadingFilter,
+    typedSearch: String,
     filters: LibraryFilters,
-    open: (String) -> Unit,
+    suggestions: QuickReadingSession,
+    open: (String, ReadingScript?) -> Unit,
 ) {
-    val isSearching = search.isNotEmpty()
-    val panel = rememberFilterPanel(pages.loadedFilter ?: Unit)
+    val isSearching = filter.search.isNotEmpty()
+    val filterIndex = if (isSearching) 1 else LIBRARY_HEADING_INDEX + 1
+    // The controls are ordinary content until their own slot scrolls past the top.
+    // Invalidate a pending reveal when typing starts, not when a database page comes back.
+    val panel = rememberFilterPanel(filter to typedSearch) { listState.firstVisibleItemIndex > filterIndex }
+    RevealFiltersAtTop(listState, panel)
 
     LazyColumn(
         state = listState,
@@ -277,18 +289,14 @@ private fun LibraryList(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (!isSearching) {
-            item(key = "quick") { QuickReadingPanel(state, reading, open, Modifier.padding(bottom = 20.dp)) }
+            item(key = "quick") { QuickReadingPanel(state, reading, suggestions, open, Modifier.padding(bottom = 20.dp)) }
             item(key = "history") { MutedText(reading.historySnapshot.countText) }
-            item(key = "continue") { ContinueReadingSection(reading, open) }
+            item(key = "continue") { ContinueReadingSection(reading) { uid -> open(uid, null) } }
         }
 
         item(key = "header") { LibraryHeading(isSearching, pages.total) }
-        stickyHeader(key = "filters") { position ->
-            // Do not hide filters while their own slot is still in view below Quick Reading.
-            val pinned by remember(listState, position) {
-                derivedStateOf { listState.firstVisibleItemIndex > position }
-            }
-            Box(Modifier.collapsingFilters(!pinned || panel.visible, pinned = true)) {
+        stickyHeader(key = "filters") {
+            Box(Modifier.collapsingFilters(panel, pinned = true).testTag("Reading filter panel")) {
                 ReadingFilters(reading, filters)
             }
         }
@@ -304,7 +312,11 @@ private fun LibraryList(
         }
 
         items(pages.texts, key = { it.id }) { text ->
-            ReadingTextRow(text, pages.knownKanjiShares[text.id], reading.entry(text.uid), reading.categoryName(text.primaryCategory)) { open(text.uid) }
+            // While a new filter loads, the visible rows still belong to the previous query.
+            val script = pages.loadedFilter?.script ?: filter.script
+            ReadingTextRow(text, pages.knownKanjiShares[text.id], reading.entry(text.uid), reading.categoryName(text.primaryCategory)) {
+                open(text.uid, script)
+            }
         }
 
         if (pages.isLoading) {

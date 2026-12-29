@@ -86,13 +86,17 @@ internal fun SwitchRow(title: String, detail: String, isOn: Boolean, enabled: Bo
 
 /** Keep each exercise description available while choosing the setting. */
 @Composable
-internal fun ChoiceMenu(title: String, choices: List<NamedChoice>, value: String, choose: (String) -> Unit) {
+internal fun ChoiceMenu(
+    title: String, choices: List<NamedChoice>, value: String,
+    icon: (@Composable (String) -> Unit)? = null, choose: (String) -> Unit,
+) {
     ChoiceDropdown(
         title = title,
         label = choices.firstOrNull { it.value == value }?.label ?: value,
         options = choices.map { it.value to it.label },
         chosen = value,
         choose = choose,
+        leadingIcon = icon,
         description = { id -> choices.first { it.value == id }.description },
     )
 }

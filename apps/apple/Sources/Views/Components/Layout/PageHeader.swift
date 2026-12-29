@@ -60,7 +60,14 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
     @Environment(\.isCoveredBySession) private var isCoveredBySession
     #if os(macOS)
     @State private var columnWidth: CGFloat = 0
-    @State private var searchOpen = false
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.sectionOwner) private var owner
+    private var searchOpen: Binding<Bool> {
+        Binding(get: { navigator.openSearchFields.contains(owner) }, set: { open in
+            if open { navigator.openSearchFields.insert(owner) }
+            else { navigator.openSearchFields.remove(owner) }
+        })
+    }
 
     /// AppKit moves the principal item if either toolbar wing is too wide. Budget for
     /// the measured text, the toolbar margins and a gap, even when the other wing is empty.
@@ -76,7 +83,7 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
         return max(ExpandingSearchField.closedWidth, min(ExpandingSearchField.openWidth, wingWidth - otherAction))
     }
     /// The Mac window has a minimum width but the user can widen the sidebar.
-    private var searchBelowTitle: Bool { searchOpen && fieldWidth < 112 }
+    private var searchBelowTitle: Bool { searchOpen.wrappedValue && fieldWidth < 112 }
     #else
     @State private var tapsElsewhere = 0
     #endif
@@ -99,7 +106,7 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
                         }
                     }
                     SearchInToolbar(search: $search, prompt: prompt, trailing: trailing, width: fieldWidth,
-                                    isOpen: $searchOpen, searchBelowTitle: searchBelowTitle)
+                                    isOpen: searchOpen, searchBelowTitle: searchBelowTitle)
                 }
             }
         #else
@@ -123,7 +130,7 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
     private var controlsWithHaze: some View {
         VStack(spacing: 0) {
             if searchBelowTitle {
-                ExpandingSearchField(text: $search, prompt: prompt, isOpen: $searchOpen,
+                ExpandingSearchField(text: $search, prompt: prompt, isOpen: searchOpen,
                                      expandedWidth: max(ExpandingSearchField.closedWidth, columnWidth - 32))
                     .padding(.bottom, 8)
             }

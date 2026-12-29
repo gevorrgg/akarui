@@ -24,6 +24,7 @@ final class WindowThemeFade {
 
     /// The toolbar glass of the new theme, to paint into the screenshot; nil when not known yet.
     private var newThemeToolbarGlass: [ToolbarGlassCache.Patch]?
+    private var retriedBackdrop = false
     /// The border and shadow of the new theme, to paint into the screenshot; nil when not known yet.
     private var newThemeShadow: CGImage?
     /// Whether the live window's border and shadow are hidden while the cover is up, the cover's
@@ -70,14 +71,21 @@ final class WindowThemeFade {
         self.newThemeToolbarGlass = newThemeToolbarGlass
         self.newThemeShadow = newThemeShadow ?? self.newThemeShadow
         self.isDark = isDark
-        themeChangedAt = Date()
         screenshotShown = nil
         stillnessWatcher.startOver()
     }
 
+    /// The main window and Settings share the same redraw boundary even if
+    /// preparing their covers took different amounts of time.
+    func themeApplied(at date: Date) {
+        themeChangedAt = date
+        retriedBackdrop = false
+        keepLiveShadowHidden()
+    }
+
     /// Hides the live window's shadow again: AppKit turns it back on when the theme changes, and
     /// under the cover it would show twice.
-    func keepLiveShadowHidden() {
+    private func keepLiveShadowHidden() {
         if isLiveShadowHidden, let window, window.hasShadow {
             window.hasShadow = false
         }
@@ -93,6 +101,9 @@ final class WindowThemeFade {
 
         keepLiveShadowHidden()
         removeSystemFades(in: windowLayer)
+        if let toolbarLayer = window.fullScreenToolbarPanel?.contentView?.superview?.layer {
+            removeSystemFades(in: toolbarLayer)
+        }
         let timeSinceChange = Date().timeIntervalSince(themeChangedAt)
         guard timeSinceChange >= Self.delayBeforeNewScreenshot, !cover.isFading else {
             return
@@ -107,8 +118,10 @@ final class WindowThemeFade {
             endFade()
             return
         }
-        let hasWaitedLongEnough = isSettled || timeSinceChange >= Self.longestWait
-        if hasWaitedLongEnough {
+        if timeSinceChange >= Self.longestWait, screenshotShown != nil {
+            // Never restart a finished dissolve indefinitely over changing content.
+            endFade()
+        } else if isSettled || timeSinceChange >= Self.longestWait {
             showSettledWindowOrEnd(window)
         }
     }
@@ -120,6 +133,16 @@ final class WindowThemeFade {
         guard let screenshot = WindowScreenshot.withShadow(of: window) else {
             return false
         }
+        guard ToolbarGlassCache.matchesBackdrop(toolbarGlass, in: screenshot) else {
+            // An inactive window sometimes presents its new appearance one
+            // frame later. Retry on the next frame before retiring the patch.
+            if !retriedBackdrop {
+                retriedBackdrop = true
+                return true
+            }
+            newThemeToolbarGlass = nil
+            return false
+        }
         let picture = ToolbarGlassCache.painting(toolbarGlass, into: withNewThemeShadow(screenshot, of: window))
         show(picture)
         return true
@@ -129,6 +152,7 @@ final class WindowThemeFade {
     /// fades to it or, when it already shows exactly this, goes away.
     private func showSettledWindowOrEnd(_ window: NSWindow) {
         guard let screenshot = WindowScreenshot.withShadow(of: window) else {
+            endFade()
             return
         }
 
@@ -177,7 +201,7 @@ final class WindowThemeFade {
 /// longer to settle, so they are removed.
 @MainActor
 private func removeSystemFades(in layer: CALayer) {
-    if layer.animation(forKey: kCATransition) != nil {
+    if let animation = layer.animation(forKey: kCATransition), !MacPageTransition.owns(animation) {
         layer.removeAnimation(forKey: kCATransition)
     }
     layer.sublayers?.forEach(removeSystemFades(in:))

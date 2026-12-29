@@ -1,76 +1,76 @@
 import SwiftUI
 
-/// The Reading page.
-///
-/// - Quick Reading at the top: Find a Text chooses the text of the library that suits the learner
-///   best now, with topic, difficulty and length as optional settings.
-/// - Below it, the texts read lately, and the whole library with its filters.
-/// - The search in the window's corner finds texts by title, author, word or kanji.
-///
-/// A text opens in the reader; a kanji in the reader opens its character page.
-struct ReadingPage: View {
-    @Environment(AppState.self) private var state
-    @State private var reading = ReadingState()
-    @State private var openedPages: [ReadingRoute] = []
-    @State private var typedSearch = ""
-
-    var body: some View {
-        PageNavigationStack(path: $openedPages) {
-            // Handed in here as well as below: the root too may be built where the stack's own
-            // environment does not reach (the sidebar's pages share one column for navigation).
-            ReadingLibraryList(search: typedSearch, openText: openText)
-                .environment(reading)
-                .pageTitle("Reading")
-                .pageHeader(title: "Reading", search: $typedSearch, prompt: "Titles, authors, words, kanji")
-                .navigationDestination(for: ReadingRoute.self) { route in
-                    // On the Mac, the stack's destinations do not inherit the environment set on
-                    // the stack, so the reading state is handed to them here.
-                    page(for: route)
-                        .environment(reading)
-                }
-        }
-        .environment(reading)
-        .task {
-            await reading.open()
-            #if DEBUG
-            openTextForChecks()
-            #endif
-        }
-        .task(id: state.progressVersion) {
-            await reading.reloadProfile(from: state)
-        }
-    }
-
-    @ViewBuilder
-    private func page(for route: ReadingRoute) -> some View {
-        switch route {
-        case .text(let uid):
-            Reader(uid: uid) { symbol in openedPages.append(.character(symbol)) }
-        case .character(let symbol):
-            CharacterSheet(symbol: symbol, isPage: true)
-        }
-    }
-
-    private func openText(_ uid: String) {
-        openedPages.append(.text(uid))
-    }
-
+/// A window keeps its last library query and viewport even when a reader
+/// occupies the stack. ReadingState retains only that reader's active edition.
+@MainActor @Observable
+final class ReadingBrowser {
+    let reading = ReadingState()
+    var listing = ReadingLibraryList.Listing()
+    var typedSearch = ""
+    let viewport = PageViewport()
     #if DEBUG
-    /// `-AkaruiOpenReadingText <uid>` opens a text in the reader at launch, so that it can be looked at in checks.
-    private func openTextForChecks() {
-        if let uid = UserDefaults.standard.string(forKey: "AkaruiOpenReadingText"), openedPages.isEmpty {
-            openText(uid)
-        }
-    }
+    @ObservationIgnored fileprivate var checkedLaunchText = false
     #endif
 }
 
-/// The pages the Reading page can open.
-enum ReadingRoute: Hashable {
-    /// A text of the library, by its uid.
-    case text(String)
-    /// A kanji's character page.
-    case character(String)
+/// Quick Reading and Continue Reading share the library's search and filters.
+struct ReadingPage: View {
+    @Environment(Navigator.self) private var navigator
+    @Bindable var browser: ReadingBrowser
+
+    var body: some View {
+        ReadingLibraryList(browser: browser) { uid, hiraganaOnly in
+            navigator.push(.text(uid, hiraganaOnly: hiraganaOnly), in: .reading)
+        }
+        .environment(browser.reading)
+        .pageTitle("Reading")
+        .pageHeader(title: "Reading", search: $browser.typedSearch, prompt: "Titles, authors, words, kanji")
+    }
+}
+
+extension View {
+    /// Keep the reader's knowledge up to date even when returning directly
+    /// to an open document without presenting the library first.
+    func readingLibrary(browser: ReadingBrowser, active: Bool) -> some View {
+        modifier(ReadingLibraryLoader(browser: browser, active: active))
+    }
+}
+
+private struct ReadingLibraryLoader: ViewModifier {
+    @Environment(AppState.self) private var state
+    @Environment(Navigator.self) private var navigator
+    let browser: ReadingBrowser
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: navigator.readingPath.first) { previous, _ in
+                if case .text = previous { browser.reading.closeDocument() }
+            }
+            .task(id: active) {
+                guard active else { return }
+                await browser.reading.open()
+                #if DEBUG
+                if !Task.isCancelled { openTextForChecks() }
+                #endif
+            }
+            .task(id: active ? state.progressVersion : nil) {
+                guard active else { return }
+                await browser.reading.reloadProfile(from: state)
+            }
+    }
+
+    #if DEBUG
+    /// Launch into the requested document once, not every time the tab is revisited.
+    private func openTextForChecks() {
+        guard !browser.checkedLaunchText else { return }
+        browser.checkedLaunchText = true
+        if let uid = UserDefaults.standard.string(forKey: "AkaruiOpenReadingText"), navigator.readingPath.isEmpty {
+            let hiraganaOnly = UserDefaults.standard.bool(forKey: "AkaruiHiraganaOnly")
+            navigator.push(.text(uid, hiraganaOnly: hiraganaOnly), in: .reading)
+        }
+    }
+    #endif
 }
 
 /// The sizes the Reading page's sections share.

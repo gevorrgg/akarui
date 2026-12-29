@@ -20,6 +20,7 @@ enum WindowShadowCache {
 
     /// The border and shadow of the theme for the window at its current size, if remembered.
     static func remembered(for window: NSWindow, isDark: Bool) -> CGImage? {
+        guard !window.styleMask.contains(.fullScreen) else { return nil }
         let scale = window.backingScaleFactor
         let margin = WindowScreenshot.marginAroundWindow
         let width = Int(((window.frame.width + 2 * margin) * scale).rounded())
@@ -37,6 +38,7 @@ enum WindowShadowCache {
 
     /// Cuts the border and shadow out of a screenshot taken with them, and remembers them.
     static func remember(from screenshot: CGImage, of window: NSWindow, isDark: Bool) {
+        guard !window.styleMask.contains(.fullScreen) else { return }
         guard let shadowArea = WindowShadowMask.mask(of: window, width: screenshot.width, height: screenshot.height),
               let shadowOnly = drawing(screenshot, over: nil, onlyWithin: shadowArea) else {
             return
@@ -64,6 +66,7 @@ enum WindowShadowCache {
     /// as the window alone is there. Where the window is fully opaque, the screenshot stays as it was,
     /// including the inner line of the border.
     static func removingShadow(from screenshot: CGImage, of window: NSWindow) -> CGImage {
+        guard !window.styleMask.contains(.fullScreen) else { return screenshot }
         let width = screenshot.width
         let height = screenshot.height
         guard let windowAlone = WindowScreenshot.withoutShadow(of: window), windowAlone.width <= width, windowAlone.height <= height,

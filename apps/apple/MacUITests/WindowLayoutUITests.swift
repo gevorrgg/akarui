@@ -98,6 +98,20 @@ final class WindowLayoutUITests: XCTestCase {
         assertSidebar(visible: false)
     }
 
+    /// With a collapsed sidebar, the native toggle must return to the toolbar
+    /// itself, not to the overflow menu beside the centred page title.
+    func testStudyRestoresTheCompactToolbar() {
+        resize(to: 750)
+        assertSidebar(visible: false)
+        window.buttons["Start Learning"].firstMatch.click()
+        let end = window.buttons["End the session"].firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: 10))
+        XCTAssertFalse(window.toolbars.buttons["Show Sidebar"].exists)
+        end.click()
+        assertSidebar(visible: false)
+        assertCentred("Learn", withoutSidebar: true)
+    }
+
     /// The session owns the entire window. Reconcile the final width only
     /// after leaving it, without making navigation controls available in study.
     func testResizingDuringStudyWaitsForThePagesToReturn() {
@@ -120,7 +134,7 @@ final class WindowLayoutUITests: XCTestCase {
     /// Use the same live grid and navigation path while both edges of the
     /// window cross the compact threshold. The test also exercises actual ⌘F.
     func testCardsKeepSearchSelectionScrollAndOpenCharacter() {
-        window.typeKey("3", modifierFlags: .command)
+        window.typeKey("4", modifierFlags: .command)
         XCTAssertTrue(tile("あ").waitForExistence(timeout: 10))
         window.buttons["Katakana"].click()
         XCTAssertTrue(tile("ア").waitForExistence(timeout: 8))
@@ -182,7 +196,7 @@ final class WindowLayoutUITests: XCTestCase {
         setLightAppearance()
         resize(to: 720)
         assertSidebar(visible: false)
-        for (position, name) in ["Learn", "Lessons", "Cards", "Exercises", "Reading", "Progress"].enumerated() {
+        for (position, name) in ["Learn", "Lessons", "Reading", "Cards", "Profile"].enumerated() {
             window.typeKey(String(position + 1), modifierFlags: .command)
             assertCentred(name, withoutSidebar: true)
             capture("minimum-" + name.lowercased())
@@ -238,7 +252,7 @@ final class WindowLayoutUITests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
 
         assertSidebar(visible: false)
-        for (shortcut, title) in [("2", "Lessons"), ("3", "Cards"), ("5", "Reading")] {
+        for (shortcut, title) in [("2", "Lessons"), ("4", "Cards"), ("3", "Reading")] {
             window.typeKey(shortcut, modifierFlags: .command)
             assertCentred(title, withoutSidebar: true)
             app.pressCommand(withKeyCode: UInt16(kVK_ANSI_F))
@@ -292,7 +306,7 @@ final class WindowLayoutUITests: XCTestCase {
     /// The middle of each visible row is the middle of the column, even for three sounds.
     func testKanaUsesTheSameTilesAsKanji() {
         resize(to: 1100)
-        window.typeKey("3", modifierFlags: .command)
+        window.typeKey("4", modifierFlags: .command)
         XCTAssertTrue(window.buttons["Kanji"].waitForExistence(timeout: 10))
         window.buttons["Kanji"].click()
         let sun = tile("日")

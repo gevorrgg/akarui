@@ -100,7 +100,9 @@ public sealed partial class ExercisesView
         var activeId = profiles.ActiveProfileId;
         var group = ExerciseRows.Group("Session Type");
         var sessionTypeChoices = profiles.Profiles.Select(profile => new NamedChoice(profile.Id, profile.Name)).ToList();
-        group.Add(SettingRows.ChoiceRow("Start Learning Uses", sessionTypeChoices, activeId, id => _ = ActivateSessionTypeAsync(id, settingsColumn)));
+        var selector = SettingRows.ChoiceRow("Start Learning Uses", sessionTypeChoices, activeId, id => _ = ActivateSessionTypeAsync(id, settingsColumn));
+        selector.AddPrefix(ExerciseIcons.SessionType(activeId));
+        group.Add(selector);
 
         if (!sessionType.IsBuiltIn)
         {

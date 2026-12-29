@@ -96,7 +96,10 @@ private fun ActiveSessionTypeSection(state: AppState, profiles: ProfilesState, e
 
     SettingsGroup("Session type", "Start Learning uses this session type, and the settings below belong to it. Each session type keeps its own.") {
         OptionRow("Start Learning uses") {
-            ChoiceMenu("Start Learning uses", profiles.profiles.map { NamedChoice(it.id, it.name) }, profiles.activeProfileId) { id ->
+            ChoiceMenu(
+                "Start Learning uses", profiles.profiles.map { NamedChoice(it.id, it.name) },
+                profiles.activeProfileId, icon = { sessionTypeIcon(it).Tile() },
+            ) { id ->
                 scope.launch { activateSessionType(state, id) }
             }
         }

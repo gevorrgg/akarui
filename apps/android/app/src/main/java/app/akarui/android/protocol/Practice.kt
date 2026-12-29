@@ -39,7 +39,7 @@ data class ExamMode(val value: String, val label: String, val count: Int)
 @Serializable
 data class ExamOptions(val category: String, val count: Int, val modes: List<ExamMode>, val mode: String, val questionCount: Int)
 
-/** The same record appears in Progress and, with its breakdown and mistakes, on the results page. */
+/** Exam records remain in the engine and feed the results page; Profile does not list them. */
 @Serializable
 data class ExamRecord(
     val date: String,

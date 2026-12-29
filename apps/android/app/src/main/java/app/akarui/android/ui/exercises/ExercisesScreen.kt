@@ -1,22 +1,23 @@
 package app.akarui.android.ui.exercises
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Row
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.Modifier
 import app.akarui.android.AppState
 import app.akarui.android.protocol.ExerciseInfo
 import app.akarui.android.protocol.PracticeLibrary
@@ -30,6 +31,8 @@ import app.akarui.android.protocol.SettingsState
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.Page
+import app.akarui.android.ui.components.PageHeader
+import app.akarui.android.ui.components.sideSlide
 import app.akarui.android.ui.components.ShowLoaded
 import app.akarui.android.ui.PageProjection
 import app.akarui.android.ui.rememberProjection
@@ -121,11 +124,18 @@ internal sealed interface ExercisesSubpage {
  * and beside the title a gear that opens every setting of automatic sessions.
  */
 @Composable
-internal fun ExercisesScreen(state: AppState, navigator: Navigator, projection: PageProjection<ExercisesState>, opensSettings: Boolean = false) {
+internal fun ExercisesScreen(
+    state: AppState,
+    navigator: Navigator,
+    projection: PageProjection<ExercisesState>,
+    close: () -> Unit,
+    opensSettings: Boolean,
+    onSettingsShown: () -> Unit,
+) {
     val settings = state.settingsPage ?: return
     val loaded = rememberProjection(projection, state.marks.version) { loadExercisesState(state, settings) }
     ShowLoaded(loaded) { shown ->
-        ExercisesPages(state, navigator, shown.copy(settings = settings), opensSettings)
+        ExercisesPages(state, navigator, shown.copy(settings = settings), close, opensSettings, onSettingsShown)
     }
 }
 
@@ -144,15 +154,25 @@ private suspend fun loadExercisesState(state: AppState, settings: SettingsState)
  * returns to the page below. A like or dislike shows at once and is then replaced by what the engine saved.
  */
 @Composable
-private fun ExercisesPages(state: AppState, navigator: Navigator, loaded: ExercisesState, opensSettings: Boolean) {
+private fun ExercisesPages(
+    state: AppState, navigator: Navigator, loaded: ExercisesState, close: () -> Unit,
+    opensSettings: Boolean, onSettingsShown: () -> Unit,
+) {
     var openSubpageNames by rememberSaveable {
         mutableStateOf(if (opensSettings) listOf(ExercisesSubpage.Settings.savedName) else emptyList())
+    }
+    LaunchedEffect(opensSettings) {
+        if (opensSettings) {
+            openSubpageNames = listOf(ExercisesSubpage.Settings.savedName)
+            onSettingsShown()
+        }
     }
     var exercises by remember(loaded) { mutableStateOf(loaded.exercises) }
     val shown = loaded.copy(exercises = exercises)
     val scope = rememberCoroutineScope()
 
     fun open(subpage: ExercisesSubpage) {
+        if (openSubpageNames.lastOrNull() == subpage.savedName) return
         openSubpageNames = openSubpageNames + subpage.savedName
     }
 
@@ -183,40 +203,47 @@ private fun ExercisesPages(state: AppState, navigator: Navigator, loaded: Exerci
         PracticeEditorSheet(state, shown.practice, requested) { editingPractice = null }
     }
 
-    when (val subpage = openSubpageNames.lastOrNull()?.let(ExercisesSubpage::fromSavedName)) {
-        null -> ExercisesHome(shown, navigator, pins, open = ::open, changePreference = ::changePreference)
-
-        is ExercisesSubpage.Category -> {
-            val category = shown.categories.firstOrNull { it.value == subpage.category } ?: NamedChoice(subpage.category, subpage.category)
-            Subpage(category.label, ::back) { ExerciseCategoryPage(shown, category, navigator, ::changePreference, pins) }
-        }
-
-        ExercisesSubpage.DifficultCards -> Subpage("Difficult cards", ::back) { DifficultCardsPage(state, shown.repeats, navigator, pins) }
-
-        ExercisesSubpage.Settings -> Subpage("Exercise Settings", ::back) { ExerciseSettingsPage(state, shown, open = ::open) }
-
-        ExercisesSubpage.Characters -> Subpage("Characters", ::back) {
-            WithSessionType(state, activeSessionTypeId) { editing -> SessionCharactersPage(editing) }
-        }
-
-        ExercisesSubpage.ExerciseList -> Subpage("Exercises", ::back) {
-            WithSessionType(state, activeSessionTypeId) { editing -> SessionExercisesPage(shown, editing) }
+    val pages = rememberSaveableStateHolder()
+    val motion = Akarui.appearance.usesAnimations
+    AnimatedContent(
+        targetState = openSubpageNames,
+        transitionSpec = { sideSlide(targetState.size > initialState.size, motion, 5, 200, 180) },
+        label = "exercise details",
+    ) { path ->
+        pages.SaveableStateProvider(path.lastOrNull() ?: "library") {
+            when (val subpage = path.lastOrNull()?.let(ExercisesSubpage::fromSavedName)) {
+                null -> ExercisesHome(shown, navigator, pins, close, open = ::open, changePreference = ::changePreference)
+                is ExercisesSubpage.Category -> {
+                    val category = shown.categories.firstOrNull { it.value == subpage.category }
+                        ?: NamedChoice(subpage.category, subpage.category)
+                    Subpage(category.label, ::back) { ExerciseCategoryPage(shown, category, navigator, ::changePreference, pins) }
+                }
+                ExercisesSubpage.DifficultCards -> Subpage("Difficult cards", ::back) {
+                    DifficultCardsPage(state, shown.repeats, navigator, pins)
+                }
+                ExercisesSubpage.Settings -> Subpage("Exercise Settings", ::back) {
+                    ExerciseSettingsPage(state, shown, open = ::open)
+                }
+                ExercisesSubpage.Characters -> Subpage("Characters", ::back) {
+                    WithSessionType(state, activeSessionTypeId) { editing -> SessionCharactersPage(editing) }
+                }
+                ExercisesSubpage.ExerciseList -> Subpage("Exercises", ::back) {
+                    WithSessionType(state, activeSessionTypeId) { editing -> SessionExercisesPage(shown, editing) }
+                }
+            }
         }
     }
 }
 
-/** A page opened from the list, with a back arrow and its name above it. */
+/** The Back button stays visible even at the bottom of a long settings list. */
 @Composable
 private fun Subpage(title: String, back: () -> Unit, content: @Composable () -> Unit) {
-    Page {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(title, leading = {
             IconButton(onClick = back) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Akarui.colors.ink)
             }
-
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Akarui.colors.ink)
-        }
-
-        content()
+        })
+        Page { content() }
     }
 }

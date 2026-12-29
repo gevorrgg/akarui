@@ -7,7 +7,7 @@ using Akarui.Shared.Reading;
 namespace Akarui.Linux.Views.Reading;
 
 /// <summary>
-/// A word from a text: its dictionary form and reading, what it means, and each of its kanji with what
+/// A word as written in a text, its pronunciation and meaning, and each of its kanji with what
 /// the learner knows of it, to add to My list or open. A bottom sheet on a narrow window.
 /// </summary>
 public sealed class WordDialog
@@ -16,7 +16,7 @@ public sealed class WordDialog
     private readonly INavigator navigator;
     private readonly ReadingPiece piece;
     private readonly Adw.Dialog dialog = Adw.Dialog.New();
-    private readonly Gtk.Label lemmaLabel;
+    private readonly Gtk.Label surfaceLabel;
     private readonly Gtk.Label readingLabel;
     private readonly Gtk.Box wordMeaning = Ui.Column(4);
     private readonly Gtk.ListBox kanjiList = Gtk.ListBox.New();
@@ -33,7 +33,7 @@ public sealed class WordDialog
         this.app = app;
         this.navigator = navigator;
         this.piece = piece;
-        lemmaLabel = Ui.Japanese(piece.Text, Theme, 30);
+        surfaceLabel = Ui.Japanese(piece.Text, Theme, 30);
         readingLabel = Ui.Japanese("", Theme, 17, "muted");
     }
 
@@ -96,17 +96,17 @@ public sealed class WordDialog
     /// <summary>The word large, its reading beside it once known, and a speaker when a voice is available.</summary>
     private Gtk.Box WordHeading()
     {
-        lemmaLabel.SetXalign(0);
-        readingLabel.SetValign(Gtk.Align.Baseline);
+        surfaceLabel.SetXalign(0);
+        readingLabel.SetXalign(0);
         readingLabel.SetVisible(false);
-        var titleRow = Ui.Row(10, lemmaLabel, readingLabel);
+        var titleRow = Ui.Column(4, surfaceLabel, readingLabel);
         titleRow.SetHexpand(true);
 
         var heading = Ui.Row(10, titleRow);
 
         if (app.Speech.IsAvailable)
         {
-            var speaker = Ui.IconButton(Ui.Icons.Speaker, $"Say {piece.Text}", () => app.Say(piece.Text));
+            var speaker = Ui.IconButton(Ui.Icons.Speaker, $"Say {piece.Text}", () => app.Say(piece.Speech));
             speaker.AddCssClass("speaker");
             speaker.SetValign(Gtk.Align.Center);
             heading.Append(speaker);
@@ -122,9 +122,10 @@ public sealed class WordDialog
     {
         var library = app.Reading.Library;
 
-        if (piece.VocabularyId is int id && library is not null && await library.VocabularyAsync(id) is ReadingVocabulary word)
+        var word = piece.VocabularyId is int id && library is not null ? await library.VocabularyAsync(id) : null;
+        ShowWord(word);
+        if (word is not null)
         {
-            ShowWord(word);
             await AddWordMarksAsync(word);
         }
 
@@ -159,24 +160,27 @@ public sealed class WordDialog
         }
     }
 
-    private void ShowWord(ReadingVocabulary word)
+    private void ShowWord(ReadingVocabulary? word)
     {
-        lemmaLabel.SetMarkup(Ui.JapaneseMarkup(word.Lemma, Theme, 30));
-
-        if (word.Reading is string reading && reading != word.Lemma)
+        var description = WordWording.Describe(piece, word);
+        if (description.Reading is string reading)
         {
             readingLabel.SetMarkup(Ui.JapaneseMarkup(reading, Theme, 17));
             readingLabel.SetVisible(true);
         }
 
-        wordMeaning.Append(Ui.Muted(WordWording.KindOfWord(word, piece.Text)));
-
-        if (word.Gloss is string gloss)
+        if (!string.IsNullOrWhiteSpace(piece.Romaji))
         {
-            wordMeaning.Append(Ui.Text(gloss, "body-large"));
+            wordMeaning.Append(Ui.Muted(piece.Romaji));
         }
 
-        if (word.IsAkaruiWord)
+        wordMeaning.Append(Ui.Text(description.Meaning, "body-large"));
+        if (description.Details.Length > 0)
+        {
+            wordMeaning.Append(Ui.Muted(description.Details, "caption-text"));
+        }
+
+        if (word?.IsAkaruiWord == true)
         {
             wordMeaning.Append(Ui.Row(6, Gtk.Image.NewFromIconName(Ui.Icons.Learn), Ui.Muted("One of AKARUI's study words", "caption-text")));
         }

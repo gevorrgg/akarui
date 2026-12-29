@@ -278,6 +278,26 @@ pad before checking. Respect `showsGrid` independently. A deliberate Hint may re
 during independent practice. Exams set `allowsHints: false`; hide Hint and expect a null
 `hintStrokeIndex` from `drawing.hint`.
 
+### Learner identity
+
+This is the local learner's display identity, **not** the training profiles managed by
+`profile.*`. On `open`, a missing identity produces a single general-row write, with
+no review, setting or course change. The generator uses a stream independent of study.
+An identity response is `{ name, avatarId, illustration, photo }`: a stable built-in key,
+a base64 PNG for that key and either a base64 JPEG or null. Show the photo in preference
+to the illustration. Images are not part of the home or statistics results.
+
+| Command | Arguments | Result |
+| --- | --- | --- |
+| `identity.get` | none | Current identity. Cache it until an edit, restore or sync. |
+| `identity.suggest` | optional `previousName` | A different name with a matching or randomly chosen illustration; no write. Keep the draft photo. |
+| `identity.save` | optional `name`, `avatarId`, `photo` | Updated identity. Send only edits; omitted fields retain their latest values. Null removes the photo. No change means no write. |
+| `identity.rollback` | none | `{ rolledBack }`. Only immediately after a failed local persistence transaction for the preceding save. |
+
+Trimmed names have 1–80 Unicode code points, no control characters or line breaks.
+Export a metadata-free square JPEG, at most 256 pixels per side and 128 KiB **after**
+base64 encoding. The native UI clips the preview to a circle. Cancel discards the draft.
+
 ### Characters, statistics, settings
 
 | Command | Arguments | Result |
@@ -507,6 +527,15 @@ historical rows without transferring kanji reading credit; marks map by exact ke
 Active flags may include `recovery:{resetAt,successes}`, with up to three dated
 successes per skill after the latest lapse. Combine evidence only for the same flag
 generation. Recovery writes a normal false tombstone; bookmarks are not affected.
+
+Version 4 optionally stores `general.identity: { name, avatarId, createdAt, editedAt?, photo?, photoEditedAt? }`.
+Dates are milliseconds. Importing a legacy backup without this field keeps the local
+identity. For sync, the most recent explicit name/illustration edit wins over any automatic
+default; otherwise the earliest creation wins. Exact ties use stable name and key ordering.
+Merge the photo independently, using its own last edit; a timestamp without bytes records
+deletion, which wins a tie. The illustration itself stays in the bundled catalogue.
+**Backups and folder sync files contain the name and optional photo in plain JSON**;
+base64 is not encryption. Choose storage accordingly.
 
 Version 4 files may include `general.deckChangedAt` and `general.profileChangedAt` (milliseconds by
 ID). An ID with a timestamp but no corresponding entry records a deletion. The latest edit wins;

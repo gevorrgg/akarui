@@ -8,15 +8,22 @@ struct Reader: View {
     @Environment(ReadingState.self) private var reading
     @Environment(\.akarui) private var akarui
     let uid: String
+    var hiraganaOnly = false
     let openCharacter: (String) -> Void
 
     @AppStorage("reading.furigana") private var furiganaModeName = FuriganaMode.newKanji.rawValue
     @AppStorage("reading.textSize") private var textSize = 20.0
-    @State private var document: ReadingDocument?
+    // A returning reader can render immediately. Keep its own copy through
+    // the native Back animation, after the navigation history has been popped.
+    @State private var presentedDocument: ReadingDocument?
+    private var document: ReadingDocument? {
+        presentedDocument ?? reading.retainedDocument(uid: uid, hiraganaOnly: hiraganaOnly)
+    }
     @State private var problem: String?
     /// The paragraph at the top of the screen, saved as the place to come back to.
     @State private var topParagraph: Int?
     @State private var hasRestoredPosition = false
+    @State private var selection: PassageSelection?
 
     var body: some View {
         Group {
@@ -37,6 +44,7 @@ struct Reader: View {
                 textSize: $textSize,
                 isFinished: isFinished,
                 isTextOpen: document != nil,
+                allowsFurigana: !hiraganaOnly,
                 toggleFinished: toggleFinished
             )
         }
@@ -44,7 +52,7 @@ struct Reader: View {
         // The text has the whole screen, as in Books.
         .toolbar(.hidden, for: .tabBar)
         #endif
-        .task(id: uid) { await openDocument() }
+        .task(id: PageRoute.text(uid, hiraganaOnly: hiraganaOnly)) { await openDocument() }
     }
 
     private var isFinished: Bool { reading.entry(uid)?.finishedAt != nil }
@@ -62,7 +70,8 @@ struct Reader: View {
 
                     ForEach(document.paragraphs) { paragraph in
                         ReaderParagraph(paragraph: paragraph, textSize: textSize, furiganaMode: furiganaMode,
-                                        learner: reading.profile, openCharacter: openCharacter)
+                                        learner: reading.profile, openCharacter: openCharacter,
+                                        selection: $selection, select: { selection = document.passages.select($0) })
                             .id(paragraph.id)
                     }
 
@@ -76,36 +85,38 @@ struct Reader: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollPosition(id: $topParagraph, anchor: .top)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let selection {
+                    ReadingSelectionBar(passages: document.passages, selection: selection) { self.selection = nil }
+                }
+            }
             .toolbarHaze()
             .onAppear { scrollToSavedPosition(scroller) }
             .onChange(of: topParagraph) { _, paragraph in
                 guard let paragraph, hasRestoredPosition else {
                     return
                 }
-                Task { await reading.recordPosition(uid, paragraph: paragraph) }
+                reading.recordPosition(uid, paragraph: paragraph)
             }
         }
     }
 
     private func openDocument() async {
-        await reading.open()
-        guard let library = reading.library else {
-            problem = reading.problem
-            return
-        }
-
         do {
-            let opened = try await library.document(uid: uid)
-            document = opened
-            await reading.recordOpening(opened.summary)
+            let opened = try await reading.openDocument(uid: uid, hiraganaOnly: hiraganaOnly)
+            guard !Task.isCancelled else { return }
+            presentedDocument = opened
+        } catch is CancellationError {
+            return
         } catch {
+            guard !Task.isCancelled else { return }
             problem = error.localizedDescription
         }
     }
 
     /// Back where the learner last was, if they had read on.
     private func scrollToSavedPosition(_ scroller: ScrollViewProxy) {
-        let savedParagraph = reading.entry(uid)?.paragraph ?? 0
+        let savedParagraph = reading.savedParagraph(for: uid)
         if savedParagraph > 0 {
             scroller.scrollTo(savedParagraph, anchor: .top)
         }
@@ -142,14 +153,17 @@ private struct ReaderToolbar: ToolbarContent {
     @Binding var textSize: Double
     let isFinished: Bool
     let isTextOpen: Bool
+    let allowsFurigana: Bool
     let toggleFinished: () -> Void
 
     var body: some ToolbarContent {
         #if os(macOS)
-        ToolbarItem(placement: .primaryAction) {
-            furiganaPicker
-                .pickerStyle(.segmented)
-                .help("Furigana over every word, only over kanji you have not learned, or none")
+        if allowsFurigana {
+            ToolbarItem(placement: .primaryAction) {
+                furiganaPicker
+                    .pickerStyle(.segmented)
+                    .help("Furigana over every word, only over kanji you have not learned, or none")
+            }
         }
         ToolbarItem(placement: .primaryAction) {
             textSizeButtons
@@ -160,8 +174,7 @@ private struct ReaderToolbar: ToolbarContent {
             Menu {
                 textSizeButtons
                     .controlGroupStyle(.compactMenu)
-                furiganaPicker
-                    .pickerStyle(.inline)
+                if allowsFurigana { furiganaPicker.pickerStyle(.inline) }
             } label: {
                 Label("Text Options", systemImage: "textformat.size")
             }
@@ -215,7 +228,11 @@ private struct ReaderTextHeader: View {
     private var summary: ReadingTextSummary { document.summary }
 
     private var details: String {
-        ([summary.author, summary.titleEnglish, "\(summary.readingMinutes) min", "\(summary.characters.formatted()) characters"] as [String?])
+        // The source character count and author's original spelling are not part
+        // of the hiragana projection. Full attribution remains in the source notes.
+        let printed = !summary.isHiraganaEdition
+        return [printed ? summary.author : nil, summary.titleEnglish, "\(summary.readingMinutes) min",
+                printed ? "\(summary.characters.formatted()) characters" : nil]
             .compactMap { $0 }
             .joined(separator: " · ")
     }
@@ -235,10 +252,19 @@ private struct ReaderTextHeader: View {
                 LevelBadge(level: summary.level)
                 Text(details).foregroundStyle(.secondary)
             }
+            if summary.isHiraganaEdition {
+                Text("Hiragana Only · Original level: \(summary.level.name)")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
 
             if !document.categories.isEmpty {
                 Text(document.categories.compactMap(reading.categoryName).joined(separator: " · "))
                     .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            if !document.passages.alignments.isEmpty {
+                Text("Hold a word to translate a sentence.")
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }

@@ -11,14 +11,6 @@ struct MacSettingsPane: Identifiable, Hashable {
     let color: Color
     let summary: String
 
-    static let data = MacSettingsPane(
-        id: "data",
-        title: "Data",
-        symbol: "externaldrive.fill",
-        color: .gray,
-        summary: "Back up your progress, restore it, sync it with your other devices, or start again."
-    )
-
     /// The pane of an engine section; its name is the engine's, so it is the same on every platform.
     static func of(_ section: SettingsSection) -> MacSettingsPane {
         switch section.id {
@@ -50,7 +42,7 @@ struct MacSettingsWindow: View {
     @State private var isMovingThroughHistory = false
 
     private var panes: [MacSettingsPane] {
-        sections.map(MacSettingsPane.of) + [.data]
+        sections.map(MacSettingsPane.of)
     }
 
     private var pane: MacSettingsPane {
@@ -58,7 +50,7 @@ struct MacSettingsWindow: View {
     }
 
     /// Japanese input methods may leave Latin text at full width. Use the same normalized
-    /// query in the sidebar, settings rows and data actions.
+    /// query in the sidebar and settings rows.
     private var searchText: String {
         query.trimmingCharacters(in: .whitespaces).folding(options: .widthInsensitive, locale: .current)
     }
@@ -159,17 +151,13 @@ struct MacSettingsWindow: View {
                 PaneHeader(pane: pane)
             }
 
-            if pane.id == MacSettingsPane.data.id {
-                DataSection(query: searchText)
-            } else {
-                EngineSettingSections(
-                    sections: sections.filter { $0.id == pane.id },
-                    values: values,
-                    showsTitles: false,
-                    query: searchText,
-                    change: change
-                )
-            }
+            EngineSettingSections(
+                sections: sections.filter { $0.id == pane.id },
+                values: values,
+                showsTitles: false,
+                query: searchText,
+                change: change
+            )
 
             if pane.id == "sound" {
                 Section {
@@ -196,10 +184,6 @@ struct MacSettingsWindow: View {
 
         if pane.title.localizedStandardContains(trimmed) {
             return true
-        }
-
-        if pane.id == MacSettingsPane.data.id {
-            return DataSection.rowTitles.contains { $0.localizedStandardContains(trimmed) }
         }
 
         return sections.first { $0.id == pane.id }?.settings.contains { $0.matches(trimmed) } ?? false

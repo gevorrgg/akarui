@@ -87,6 +87,16 @@ private struct OpensSettingsForChecks: ViewModifier {
                 window.setFrame(frame, display: true)
             }
             if ProcessInfo.processInfo.arguments.contains("-AkaruiOpenSettings") {
+                // Opening Settings before the full-screen transition leaves it
+                // behind on a different Space, outside the window being checked.
+                if UserDefaults.standard.bool(forKey: "AkaruiFullScreen"),
+                   let main = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" }),
+                   !main.styleMask.contains(.fullScreen) {
+                    for await _ in NotificationCenter.default.notifications(named: NSWindow.didEnterFullScreenNotification, object: main) {
+                        break
+                    }
+                    guard !Task.isCancelled else { return }
+                }
                 openSettings()
             }
             // Changes between light and dark every few seconds, to look at the change.

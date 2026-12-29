@@ -111,9 +111,16 @@ CREATE INDEX vocabulary_by_lemma ON vocabulary (lemma);
 CREATE INDEX vocabulary_by_reading ON vocabulary (reading);
 CREATE TABLE forms (
   id INTEGER PRIMARY KEY, vocabulary_id INTEGER, surface TEXT NOT NULL,
-  ruby TEXT, confidence INTEGER
+  ruby TEXT, confidence INTEGER, pronunciation TEXT, romaji TEXT, meaning TEXT
 );
 CREATE INDEX forms_by_surface ON forms (surface);
+-- Display-only editions keyed to existing texts. Do not load the offset map in a catalogue query.
+CREATE TABLE hiragana_readings (
+  text_id INTEGER PRIMARY KEY REFERENCES texts (id),
+  level INTEGER NOT NULL, minutes INTEGER NOT NULL,
+  title TEXT NOT NULL, excerpt TEXT NOT NULL, projection TEXT NOT NULL
+);
+CREATE INDEX hiragana_by_level_duration ON hiragana_readings (level, minutes);
 CREATE TABLE text_profiles (text_id INTEGER PRIMARY KEY, kanji BLOB NOT NULL, vocabulary BLOB NOT NULL);
 CREATE TABLE kanji_postings (kanji_id INTEGER PRIMARY KEY, texts BLOB NOT NULL);
 CREATE TABLE vocabulary_postings (vocabulary_id INTEGER PRIMARY KEY, texts BLOB NOT NULL);
@@ -125,7 +132,8 @@ CREATE TABLE text_content (
   structure_bytes INTEGER NOT NULL,
   readings BLOB NOT NULL,
   readings_bytes INTEGER NOT NULL,
-  translation TEXT
+  translation TEXT,
+  alignments TEXT
 );
 `;
 

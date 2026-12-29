@@ -68,12 +68,17 @@ public sealed partial class ReadingLibrary
         double targetDifficulty,
         int limit) => RunAsync<IReadOnlyList<ReadingTextSummary>>(() =>
     {
-        var conditions = new List<string> { $"estimated_level IN ({string.Join(",", levels.Select(level => level.Raw()))})" };
+        var projected = ProjectsHiragana(script);
+        var accepted = string.Join(",", levels.Select(level => level.Raw()));
+        var conditions = new List<string>
+        {
+            projected ? $"(estimated_level IN ({accepted}) OR display_level IN ({accepted}))" : $"estimated_level IN ({accepted})",
+        };
         var values = new List<object>();
 
         if (minutes is var (first, last))
         {
-            conditions.Add("reading_minutes BETWEEN ? AND ?");
+            conditions.Add(projected ? "display_minutes BETWEEN ? AND ?" : "reading_minutes BETWEEN ? AND ?");
             values.Add(first);
             values.Add(last);
         }
@@ -84,13 +89,13 @@ public sealed partial class ReadingLibrary
             values.Add(category);
         }
 
-        if (script.Condition() is string scriptCondition)
+        if (!projected && script.Condition() is string scriptCondition)
         {
             conditions.Add(scriptCondition);
         }
 
         var texts = new List<ReadingTextSummary>();
-        var sql = $"SELECT {SummaryColumns} FROM texts WHERE {string.Join(" AND ", conditions)} ORDER BY ABS(difficulty - ?), id LIMIT ?";
+        var sql = $"SELECT {Columns(projected)} FROM {TextSource(projected)} WHERE {string.Join(" AND ", conditions)} ORDER BY ABS(difficulty - ?), id LIMIT ?";
         QueryMarked(sql, [.. values, targetDifficulty, limit], row => texts.Add(ReadSummary(row)));
 
         return texts;

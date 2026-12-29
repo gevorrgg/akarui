@@ -2,6 +2,10 @@ package app.akarui.android.reading
 
 import app.akarui.android.protocol.EngineJson
 import app.akarui.android.protocol.StudyReadingChoice
+import app.akarui.android.ui.reading.QuickReadingSession
+import androidx.compose.runtime.saveable.SaverScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -69,28 +73,81 @@ class QuickReadingTest {
     }
 
     @Test
-    fun onlyExhaustedFiltersAreRelaxed() = runBlocking {
-        val texts = listOf(text(1), text(2), text(3, ReadingLevel.N5))
-        suspend fun candidates(skipped: Set<Int>) = search.find(skipped) { attempt, limit ->
-            texts.filter { it.level in attempt.levels }.take(limit)
+    fun explicitLengthAndLevelNeverWiden() = runBlocking {
+        val long = QuickReading.CandidateSearch(settings.copy(length = QuickReadingLength.Long), ReadingLevel.Beginner)
+        val texts = listOf(
+            text(1), text(2).copy(readingMinutes = 15), text(3, ReadingLevel.N3).copy(readingMinutes = 30),
+            text(4).copy(readingMinutes = 45), text(5).copy(readingMinutes = 46),
+        )
+        suspend fun matching(skipped: Set<String>) = long.find(skipped) { minutes, limit ->
+            assertEquals(15..45, minutes)
+            texts.filter { it.level in long.levels && it.readingMinutes in checkNotNull(minutes) }.take(limit)
         }
 
-        val (exact, preferred) = checkNotNull(candidates(setOf(1)))
-        assertEquals(2, exact.single().id)
-        assertEquals(emptyList<String>(), search.relaxed(exact.single(), preferred))
-        val (fallback, wider) = checkNotNull(candidates(setOf(1, 2)))
-        assertEquals(3, fallback.single().id)
-        assertEquals(listOf("level"), search.relaxed(fallback.single(), wider))
-        assertNull(candidates(setOf(1, 2, 3)))
+        assertEquals(listOf("2", "4"), matching(emptySet()).map { it.uid })
+        assertEquals(emptyList<ReadingTextSummary>(), matching(setOf("2", "4")))
     }
 
     @Test
-    fun skippedTextsDoNotUseUpTheQueryLimit() = runBlocking {
-        val (candidates, attempt) = checkNotNull(search.find((1..300).toSet()) { _, limit ->
-            (1..301).take(limit).map { text(it) }
-        })
-        assertEquals(301, candidates.single().id)
-        assertEquals(emptyList<String>(), search.relaxed(candidates.single(), attempt))
+    fun skippedUidsDoNotUseUpTheQueryLimit() = runBlocking {
+        val candidates = search.find((1..300).map { "story-$it" }.toSet()) { _, limit ->
+            (1..301).take(limit).map { text(500 - it).copy(uid = "story-$it") }
+        }
+        assertEquals("story-301", candidates.single().uid)
+    }
+
+    private fun suggestion(id: Int) = QuickReadingChoice(
+        text(id).copy(uid = "story-$id"), ReadingLevel.Beginner, 1.0, emptyList(), 1.0, false, listOf("Good fit"),
+    )
+
+    @Test
+    fun rotationRestoresChoiceAndOfferCycleButNotStaleWork() = runBlocking {
+        val original = QuickReadingSession()
+        original.find { suggestion(1) }
+        val assisted = suggestion(2).let { choice ->
+            choice.copy(text = choice.text.copy(level = ReadingLevel.N4, hiraganaLevel = ReadingLevel.Beginner))
+        }
+        original.find { assisted }
+        val scope = object : SaverScope {
+            override fun canBeSaved(value: Any) = true
+        }
+        val saved = with(QuickReadingSession.saver) { checkNotNull(scope.save(original)) }
+        val restored = checkNotNull(QuickReadingSession.saver.restore(saved))
+        assertEquals(assisted, restored.choice)
+        restored.find { skipped ->
+            if (skipped.isEmpty()) {
+                suggestion(1)
+            } else {
+                assertEquals(setOf("story-1", "story-2"), skipped)
+                null
+            }
+        }
+        assertEquals(suggestion(1), restored.choice)
+        restored.find { skipped ->
+            assertEquals(setOf("story-1"), skipped)
+            suggestion(2)
+        }
+    }
+
+    @Test
+    fun lateResultCannotReplaceANewChoiceAfterChangingFilters() = runBlocking {
+        val session = QuickReadingSession()
+        val started = CompletableDeferred<Unit>()
+        val pending = CompletableDeferred<QuickReadingChoice>()
+        val outdated = launch {
+            session.find {
+                started.complete(Unit)
+                pending.await()
+            }
+        }
+        started.await()
+        session.reset()
+        session.find { suggestion(2) }
+        pending.complete(suggestion(1))
+        outdated.join()
+        assertEquals(suggestion(2), session.choice)
+        session.reset()
+        assertNull(session.choice)
     }
 
     @Test

@@ -52,7 +52,11 @@ internal fun ReaderTextHeader(document: ReadingDocument, reading: ReadingState, 
     val summary = document.summary
     val colors = Akarui.colors
     val font = Akarui.appearance.characterFont
-    val facts = listOfNotNull(summary.author, summary.titleEnglish, "${summary.readingMinutes} min", "%,d characters".format(summary.characters))
+    val original = summary.hiraganaLevel == null
+    val facts = listOfNotNull(
+        summary.author.takeIf { original && it.isNotBlank() }, summary.titleEnglish,
+        "${summary.readingMinutes} min", if (original) "%,d characters".format(summary.characters) else "Hiragana Only",
+    )
 
     SelectionContainer(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
@@ -64,6 +68,7 @@ internal fun ReaderTextHeader(document: ReadingDocument, reading: ReadingState, 
                 MutedText(facts.joinToString(" · "))
             }
 
+            MutedText("Hold a word to translate a sentence.", fontSize = 13.sp)
             if (document.categories.isNotEmpty()) {
                 MutedText(document.categories.mapNotNull { reading.categoryName(it) }.joinToString(" · "), fontSize = 13.sp)
             }

@@ -2,4 +2,5 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/page" />
     <item android:gravity="center" android:drawable="@drawable/launch_brush" />
+    <item android:gravity="bottom|center_horizontal" android:bottom="32dp" android:drawable="@drawable/launch_wordmark" />
 </layer-list>

@@ -6,6 +6,17 @@ import Observation
 @MainActor
 @Observable
 final class ReadingState {
+    /// Only the pushed edition, never an archive of previously opened texts.
+    /// The bundled text is immutable. Knowledge, marks and completion stay live.
+    private struct Visit {
+        let document: ReadingDocument
+        let hiraganaOnly: Bool
+        var paragraph: Int?
+    }
+
+    @ObservationIgnored private var visit: Visit?
+    @ObservationIgnored private var visitRevision = 0
+    let suggestions = QuickReadingSession()
     private(set) var library: ReadingLibrary?
     private(set) var history: ReadingHistory?
     private(set) var profile = ReaderProfile.empty
@@ -62,9 +73,40 @@ final class ReadingState {
         historyVersion += 1
     }
 
-    func recordOpening(_ summary: ReadingTextSummary) async {
-        await history?.recordOpening(uid: summary.uid, title: summary.title)
+    func retainedDocument(uid: String, hiraganaOnly: Bool) -> ReadingDocument? {
+        guard let visit, visit.document.summary.uid == uid, visit.hiraganaOnly == hiraganaOnly else { return nil }
+        return visit.document
+    }
+
+    /// Switching sections or inspecting a character does not open the text again.
+    /// A cancelled read cannot replace the next visit or increment its open count.
+    func openDocument(uid: String, hiraganaOnly: Bool) async throws -> ReadingDocument {
+        if let retained = retainedDocument(uid: uid, hiraganaOnly: hiraganaOnly) { return retained }
+        let revision = visitRevision
+        await open()
+        guard let library else { throw DatabaseError(message: problem ?? "The library is unavailable.") }
+        let document = try await library.document(uid: uid, hiraganaOnly: hiraganaOnly)
+        try Task.checkCancellation()
+        guard revision == visitRevision else { throw CancellationError() }
+        if let retained = retainedDocument(uid: uid, hiraganaOnly: hiraganaOnly) { return retained }
+
+        let summary = document.summary
+        visit = Visit(document: document, hiraganaOnly: hiraganaOnly)
+        await history?.recordOpening(uid: summary.uid, title: summary.title, hiraganaOnly: summary.isHiraganaEdition)
         await reloadHistory()
+        guard revision == visitRevision else { throw CancellationError() }
+        return document
+    }
+
+    /// Called only when the text itself leaves its navigation history.
+    func closeDocument() {
+        visitRevision += 1
+        visit = nil
+    }
+
+    func savedParagraph(for uid: String) -> Int {
+        if let visit, visit.document.summary.uid == uid, let paragraph = visit.paragraph { return paragraph }
+        return entry(uid)?.paragraph ?? 0
     }
 
     func setFinished(_ uid: String, _ isFinished: Bool) async {
@@ -72,8 +114,10 @@ final class ReadingState {
         await reloadHistory()
     }
 
-    func recordPosition(_ uid: String, paragraph: Int) async {
-        await history?.recordPosition(uid: uid, paragraph: paragraph)
+    func recordPosition(_ uid: String, paragraph: Int) {
+        guard visit?.document.summary.uid == uid else { return }
+        visit?.paragraph = paragraph
+        Task { [history] in await history?.recordPosition(uid: uid, paragraph: paragraph) }
     }
 
     func entry(_ uid: String) -> ReadingHistory.Entry? {

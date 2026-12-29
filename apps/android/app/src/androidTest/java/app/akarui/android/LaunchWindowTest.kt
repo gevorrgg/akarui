@@ -3,6 +3,8 @@ package app.akarui.android
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Build
+import android.util.TypedValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -36,11 +38,39 @@ class LaunchWindowTest {
         }
     }
 
+    private fun launchContexts() = listOf(Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES).map { mode ->
+        val configuration = Configuration(context.resources.configuration)
+        configuration.uiMode = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or mode
+        context.createConfigurationContext(configuration)
+    }
+
+    @Test fun launchBrandingIsCentredAndVisibleInBothThemes() {
+        for (themed in launchContexts()) {
+            val launchTheme = themed.resources.newTheme().apply { applyStyle(R.style.Theme_Akarui_Launch, true) }
+            val attribute = TypedValue()
+            if (Build.VERSION.SDK_INT >= 31) {
+                assertTrue(launchTheme.resolveAttribute(android.R.attr.windowSplashScreenBrandingImage, attribute, true))
+                assertEquals(R.drawable.launch_wordmark, attribute.resourceId)
+            } else {
+                assertTrue(launchTheme.resolveAttribute(android.R.attr.windowBackground, attribute, true))
+                assertEquals(R.drawable.launch_window, attribute.resourceId)
+            }
+            val wordmark = requireNotNull(themed.getDrawable(R.drawable.launch_wordmark))
+            val bitmap = Bitmap.createBitmap(200, 80, Bitmap.Config.ARGB_8888)
+            wordmark.setBounds(0, 0, bitmap.width, bitmap.height)
+            wordmark.draw(Canvas(bitmap))
+            val ink = themed.getColor(R.color.launch_wordmark)
+            assertNotEquals(themed.getColor(R.color.page), ink)
+            val columns = (0 until bitmap.width).filter { column ->
+                (0 until bitmap.height).any { row -> bitmap.getPixel(column, row) == ink }
+            }
+            assertTrue(columns.isNotEmpty())
+            assertEquals(bitmap.width / 2f, (columns.first() + columns.last() + 1) / 2f, 2f)
+        }
+    }
+
     @Test fun theSameCentredGlyphHasDifferentDayAndNightInk() {
-        val strokes = listOf(Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES).map { mode ->
-            val configuration = Configuration(context.resources.configuration)
-            configuration.uiMode = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or mode
-            val themed = context.createConfigurationContext(configuration)
+        val strokes = launchContexts().map { themed ->
             val brush = requireNotNull(themed.getDrawable(R.drawable.launch_brush))
             val bitmap = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888)
             brush.setBounds(0, 0, bitmap.width, bitmap.height)

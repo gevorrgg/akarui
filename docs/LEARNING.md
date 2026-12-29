@@ -105,10 +105,11 @@ recent active time per graded question (bounded to 4–45 seconds; 9 before any 
 plus 36 seconds per character introduction. There is no timer. Today's question setting
 doubles as a goal; it does not close practice. Activity counts local calendar days, not groups
 of 24 hours. An unfinished today does not break a run that included yesterday. The full calendar
-lives in Progress. On phones and tablets, the flame and day count on Learn open that calendar.
+lives in Profile → Progress. The streak shortcut on Learn opens that calendar.
 
 Learn starts the saved profile directly (Smart session by default). Choose a different permanent
-profile in Exercises → Settings. Quick Practice has four slots: Characters, Words, Handwriting and
+training profile in Profile → Exercises → Exercise Settings. Editing a personal name or avatar
+does not select a training profile or affect the study plan. Quick Practice has four slots: Characters, Words, Handwriting and
 Listening by default. Edit presents the same grid without launching practice. Each tile opens
 a native dropdown of available replacements with the current choice checked. A disabled
 pin stays in its slot. Drag to insert a tile or use its accessible move actions. On the Mac,
@@ -552,8 +553,8 @@ checking and marks never affect scoring.
 
 The books control in Cards filters the current script or Words to Saved, including during search.
 The Difficult flag is retired only after [stable post-flag practice](WORDS.md#flags-history-and-migration).
- Exercises → Difficult
-Cards separates manual flags, frequent mistakes and confused pairs. Any of the four saved/difficult
+Profile → Exercises → Difficult Cards separates manual flags, frequent mistakes and confused pairs.
+Any of the four saved/difficult
 collections can occupy a Quick Practice slot. A drill reads current membership and the search, not
 just the visible page of results. An empty list stays empty. Deliberately practising a saved word
 can introduce it even if the learner has not met all its characters. This does not teach the

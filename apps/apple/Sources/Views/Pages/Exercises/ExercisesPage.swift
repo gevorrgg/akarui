@@ -1,41 +1,5 @@
 import SwiftUI
 
-/// What can be practised, the same on the Mac, iPad and iPhone: a list of sessions and exercises, each
-/// started with a tap or a click, and beside the title a gear that opens every setting of automatic
-/// sessions (see ExercisesHome).
-struct ExercisesPage: View {
-    @Environment(AppState.self) private var state
-    @State private var loaded: Loaded<ExercisesState> = .loading
-    @State private var lastLoad = PageFreshness()
-
-    var body: some View {
-        LoadedView(loaded: loaded) { shown in
-            ExercisesHome(loaded: shown)
-        }
-        .task(id: reloadKey) {
-            let requested = reloadKey
-            guard !lastLoad.contains(requested) else { return }
-            let reloaded = await Loaded.run { try await ExercisesState.load(from: state.engine, settings: state.settingsPage) }
-            guard !Task.isCancelled, requested == reloadKey else { return }
-            if reloaded.value != nil { lastLoad.confirm(requested) }
-
-            // A failed reload keeps the page as it was, and says so.
-            if case .failed(let reason) = reloaded, loaded.value != nil {
-                state.report(EngineError(code: "load", message: reason), while: "Loading the exercises")
-                return
-            }
-
-            loaded = reloaded
-        }
-    }
-
-    /// Reloads when progress, settings (the script decides which exercises exist) or session types change.
-    private var reloadKey: String {
-        let script = state.settings.map { String(describing: $0.study) } ?? ""
-        return "\(state.progressVersion)|\(state.sessionTypesVersion)|\(script)"
-    }
-}
-
 /// Everything the page shows, read from the engine in one go.
 struct ExercisesState: Sendable {
     let profiles: ProfilesState
@@ -216,6 +180,7 @@ private struct ExerciseRow: View {
         // Name and description on the left, the controls always beside them on the right, also
         // when the description is long: one line of controls per exercise.
         HStack(alignment: .center, spacing: 12) {
+            ExerciseIcon.forExercise(exercise)
             RowLabel(title: exercise.name, detail: detail)
                 .frame(maxWidth: .infinity, alignment: .leading)
 

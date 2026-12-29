@@ -149,6 +149,7 @@ public sealed partial class ExercisesView
     {
         var row = Adw.ActionRow.New();
         row.SetTitle(Ui.Escape(exercise.Name));
+        row.AddPrefix(ExerciseIcons.Category(exercise.Id));
 
         var optionsButton = Ui.IconButton("emblem-system-symbolic", $"Options: {exercise.Name}", () => _ = ShowExerciseOptionsAsync(exercise, sessionType, row));
         optionsButton.SetValign(Gtk.Align.Center);

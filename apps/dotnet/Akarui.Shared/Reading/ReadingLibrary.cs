@@ -23,6 +23,16 @@ public sealed partial class ReadingLibrary : IDisposable
     private const string SummaryColumns = "id, uid, title, subtitle, title_english, author, origin, estimated_level, assigned_level, difficulty, " +
         "characters, reading_minutes, unique_kanji, primary_category, excerpt";
 
+    // SQLite flattens this projection. No list query fetches the per-piece replacement map.
+    private const string HiraganaTexts = """
+        (SELECT texts.*, h.level AS display_level, h.minutes AS display_minutes,
+                h.title AS display_title, h.excerpt AS display_excerpt
+         FROM texts JOIN hiragana_readings h ON h.text_id = texts.id)
+        """;
+    private const string HiraganaColumns = "id, uid, display_title, NULL, title_english, author, origin, estimated_level, assigned_level, difficulty, " +
+        "characters, display_minutes, unique_kanji, primary_category, display_excerpt, display_level";
+
+    private readonly bool hasHiraganaReadings;
     private readonly SqliteConnection connection;
     private readonly SemaphoreSlim oneAtATime = new(1, 1);
     private readonly Dictionary<int, string> kanjiSymbols = [];
@@ -41,6 +51,9 @@ public sealed partial class ReadingLibrary : IDisposable
     private ReadingLibrary(SqliteConnection connection)
     {
         this.connection = connection;
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hiragana_readings'";
+        hasHiraganaReadings = command.ExecuteScalar() is not null;
     }
 
     /// <summary>The pack beside the app (Content/akarui-reading.sqlite), or null when it is not there.</summary>
@@ -150,7 +163,8 @@ public sealed partial class ReadingLibrary : IDisposable
         ReadingMinutes: row.GetInt32(11),
         UniqueKanji: row.GetInt32(12),
         PrimaryCategory: OptionalText(row, 13),
-        Excerpt: OptionalText(row, 14) ?? "");
+        Excerpt: OptionalText(row, 14) ?? "",
+        HiraganaLevel: row.FieldCount > 15 ? ReadingLevels.FromRaw(row.GetInt32(15)) : null);
 
     // Facts about the pack
 
@@ -206,14 +220,21 @@ public sealed partial class ReadingLibrary : IDisposable
 
     // Lists
 
-    private static (List<string> Conditions, List<object> Values) Conditions(ReadingLevel? level, string? category, ReadingScript script)
+    private bool ProjectsHiragana(ReadingScript script) => hasHiraganaReadings && script == ReadingScript.Hiragana;
+
+    private static string TextSource(bool projected) => projected ? HiraganaTexts : "texts";
+
+    private static string Columns(bool projected) => projected ? HiraganaColumns : SummaryColumns;
+
+    private static (List<string> Conditions, List<object> Values) Conditions(
+        ReadingLevel? level, string? category, ReadingScript script, bool projected)
     {
         var conditions = new List<string>();
         var values = new List<object>();
 
         if (level is ReadingLevel chosenLevel)
         {
-            conditions.Add("estimated_level = ?");
+            conditions.Add(projected ? "? IN (estimated_level, display_level)" : "estimated_level = ?");
             values.Add(chosenLevel.Raw());
         }
 
@@ -223,7 +244,7 @@ public sealed partial class ReadingLibrary : IDisposable
             values.Add(category);
         }
 
-        if (script.Condition() is string scriptCondition)
+        if (!projected && script.Condition() is string scriptCondition)
         {
             conditions.Add(scriptCondition);
         }
@@ -235,37 +256,38 @@ public sealed partial class ReadingLibrary : IDisposable
     public Task<Page> PageAsync(ReadingFilter filter, int offset, int limit) => RunAsync(() =>
     {
         var search = filter.Search.Trim();
+        var projected = ProjectsHiragana(filter.Script);
 
         if (search.Length > 0)
         {
-            var ranked = SearchTextIds(search);
+            var ranked = SearchTextIds(search, projected);
             var allowed = FilteredIds(filter.Level, filter.Category, filter.Script, ranked);
             var pageIds = allowed.Skip(offset).Take(limit).ToList();
-            var summaries = SummariesNow(pageIds);
+            var summaries = SummariesNow(pageIds, projected);
 
             return new Page(pageIds.Where(summaries.ContainsKey).Select(id => summaries[id]).ToList(), allowed.Count);
         }
 
-        var (conditions, values) = Conditions(filter.Level, filter.Category, filter.Script);
+        var (conditions, values) = Conditions(filter.Level, filter.Category, filter.Script, projected);
         var whereClause = conditions.Count == 0 ? "" : "WHERE " + string.Join(" AND ", conditions);
         var total = 0;
-        QueryMarked($"SELECT COUNT(*) FROM texts {whereClause}", values, row => total = row.GetInt32(0));
+        QueryMarked($"SELECT COUNT(*) FROM {TextSource(projected)} {whereClause}", values, row => total = row.GetInt32(0));
 
         var texts = new List<ReadingTextSummary>();
         // Ids follow difficulty, easiest first (see the build).
-        QueryMarked($"SELECT {SummaryColumns} FROM texts {whereClause} ORDER BY id LIMIT ? OFFSET ?", [.. values, limit, offset], row => texts.Add(ReadSummary(row)));
+        QueryMarked($"SELECT {Columns(projected)} FROM {TextSource(projected)} {whereClause} ORDER BY id LIMIT ? OFFSET ?", [.. values, limit, offset], row => texts.Add(ReadSummary(row)));
 
         return new Page(texts, total);
     });
 
-    private Dictionary<int, ReadingTextSummary> SummariesNow(IReadOnlyList<int> ids)
+    private Dictionary<int, ReadingTextSummary> SummariesNow(IReadOnlyList<int> ids, bool projected)
     {
         var found = new Dictionary<int, ReadingTextSummary>();
 
         foreach (var chunk in ids.Chunk(500))
         {
             var marks = string.Join(",", chunk.Select(_ => "?"));
-            QueryMarked($"SELECT {SummaryColumns} FROM texts WHERE id IN ({marks})", chunk.Cast<object>().ToList(), row =>
+            QueryMarked($"SELECT {Columns(projected)} FROM {TextSource(projected)} WHERE id IN ({marks})", chunk.Cast<object>().ToList(), row =>
             {
                 var summary = ReadSummary(row);
                 found[summary.Id] = summary;
@@ -275,10 +297,10 @@ public sealed partial class ReadingLibrary : IDisposable
         return found;
     }
 
-    private ReadingTextSummary? SummaryNow(string uid)
+    private ReadingTextSummary? SummaryNow(string uid, bool projected = false)
     {
         ReadingTextSummary? found = null;
-        QueryMarked($"SELECT {SummaryColumns} FROM texts WHERE uid = ?", [uid], row => found = ReadSummary(row));
+        QueryMarked($"SELECT {Columns(projected)} FROM {TextSource(projected)} WHERE uid = ?", [uid], row => found = ReadSummary(row));
 
         return found;
     }
@@ -292,9 +314,11 @@ public sealed partial class ReadingLibrary : IDisposable
             return ranked;
         }
 
-        var (conditions, values) = Conditions(level, category, script);
+        var projected = ProjectsHiragana(script);
+        var (conditions, values) = Conditions(level, category, script, projected);
+        var whereClause = conditions.Count == 0 ? "" : "WHERE " + string.Join(" AND ", conditions);
         var allowed = new HashSet<int>();
-        QueryMarked("SELECT id FROM texts WHERE " + string.Join(" AND ", conditions), values, row => allowed.Add(row.GetInt32(0)));
+        QueryMarked($"SELECT id FROM {TextSource(projected)} {whereClause}", values, row => allowed.Add(row.GetInt32(0)));
 
         return ranked.Where(allowed.Contains).ToList();
     }

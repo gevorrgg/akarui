@@ -7,6 +7,8 @@ import QuartzCore
 /// lets every click go through to the window below.
 final class ThemeCoverWindow: NSWindow {
     private let pictureLayer = CALayer()
+    private let symbolLayer = CALayer()
+    private var currentPicture: CGImage
     /// Whether a fade between two screenshots is running.
     private(set) var isFading = false
 
@@ -14,7 +16,8 @@ final class ThemeCoverWindow: NSWindow {
     ///   - window: The window to cover.
     ///   - picture: What to show first: the window in its old theme.
     init(over window: NSWindow, showing picture: CGImage) {
-        let coverFrame = window.frame.insetBy(dx: -WindowScreenshot.marginAroundWindow, dy: -WindowScreenshot.marginAroundWindow)
+        currentPicture = picture
+        let coverFrame = WindowScreenshot.captureFrame(of: window)
         super.init(contentRect: coverFrame, styleMask: .borderless, backing: .buffered, defer: false)
         makeInvisibleToTheUser()
         setUpPictureLayer(size: coverFrame.size, scale: window.backingScaleFactor, picture: picture)
@@ -31,9 +34,13 @@ final class ThemeCoverWindow: NSWindow {
     /// shadow showed twice as dark.
     func fade(to picture: CGImage) {
         isFading = true
+        let symbols = parent.map { ToolbarSymbolContrast.layers(in: $0, from: currentPicture, to: picture) } ?? []
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
-            MainActor.assumeIsolated { self?.isFading = false }
+            MainActor.assumeIsolated {
+                self?.symbolLayer.sublayers = nil
+                self?.isFading = false
+            }
         }
         CATransaction.setDisableActions(true)
         let dissolve = CATransition()
@@ -42,6 +49,8 @@ final class ThemeCoverWindow: NSWindow {
         dissolve.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         pictureLayer.add(dissolve, forKey: "theme-crossfade")
         pictureLayer.contents = picture
+        currentPicture = picture
+        symbolLayer.sublayers = symbols
         CATransaction.commit()
     }
 
@@ -69,6 +78,10 @@ final class ThemeCoverWindow: NSWindow {
         pictureLayer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
         pictureLayer.contents = picture
         rootLayer.addSublayer(pictureLayer)
+        // Keep the ink outside the dissolve so it is not itself cross-faded.
+        symbolLayer.frame = rootLayer.bounds
+        symbolLayer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        rootLayer.addSublayer(symbolLayer)
     }
 }
 #endif

@@ -59,6 +59,7 @@ class AppState(
     val speech = JapaneseSpeech(appContext)
     val effects = EffectSounds()
     internal val marks = MarkActions(this)
+    internal val identity = LearnerIdentityStore()
     /** Whether a page has the whole screen, without the navigation bar or rail (the reader). */
     var hidesNavigation by mutableStateOf(false)
 
@@ -127,6 +128,9 @@ class AppState(
     private val problemFlow = MutableStateFlow<AppProblem?>(null)
     val problem: StateFlow<AppProblem?> = problemFlow.asStateFlow()
 
+    internal var lastSyncedAt by mutableStateOf(preferences.lastSyncedAt)
+        private set
+
     /** Why the last automatic sync failed; shown with the sync settings rather than interrupting. */
     private val syncProblemFlow = MutableStateFlow<String?>(null)
     val syncProblem: StateFlow<String?> = syncProblemFlow.asStateFlow()
@@ -191,6 +195,7 @@ class AppState(
             openedAt = System.currentTimeMillis() / 60_000L
             openingHome = dashboard
             refreshSettings()
+            identity.refresh(engine)
             startupFlow.value = StartupState.Ready
         } catch (error: Exception) {
             startupFlow.value = StartupState.Failed(error.message ?: error.toString())
@@ -275,6 +280,14 @@ class AppState(
         progressVersionFlow.value += 1
     }
 
+    /** Replacing the entire learner may also change their photo. Ordinary practice never reloads it. */
+    internal suspend fun reloadAfterImport() {
+        identity.refresh(engine)
+        reloadAfterProgressChange()
+        // An open exercise editor can keep its profile ID while the stored options change.
+        sessionTypesChanged()
+    }
+
     suspend fun home(): HomeState = engine.send("home", arguments(), HomeState.serializer())
 
     fun speak(text: String) {
@@ -298,8 +311,10 @@ class AppState(
         }
 
         marks.awaitWrites()
-        val result = folderSync.sync(engine, folder, preferences.deviceId, onProgressChanged = ::reloadAfterProgressChange)
-        preferences.lastSyncedAt = System.currentTimeMillis()
+        val result = folderSync.sync(engine, folder, preferences.deviceId, onProgressChanged = ::reloadAfterImport)
+        lastSyncedAt = System.currentTimeMillis()
+        preferences.lastSyncedAt = lastSyncedAt
+        syncProblemFlow.value = null
 
         return result
     }

@@ -24,13 +24,18 @@ read-only. None of them downloads, generates or tokenizes texts at run time.
 
 ## Building it
 
-For a normal app build, run `npm run packs` before building the app. It downloads and verifies the
-finished reading pack and both voices. For work on reading alone, use `npm run packs -- --reading-only`.
-Without the reading pack, the rest of the app still works, but the
-library is unavailable. To rebuild the reading pack from its sources instead:
+**The published `reading-1` pack predates contextual word forms, aligned passage translations,
+inline hiragana editions and the long hiragana stories.** Until an updated pack is published, a clean checkout (including a
+packaging runner) needs a source build for those features. Before building the native apps:
 
     npm run reading:acquire   once: the Aozora Bunko catalogue and ~3,900 text archives (about 100 MB)
     npm run reading           the pack, from the cache and content-sources/reading (about 3 minutes)
+    npm run packs             verifies the local reading build and downloads the voices
+
+`npm run packs` and `npm run packs -- --reading-only` preserve an exact match for the SHA-256
+in the adjacent build report. If the file is absent or does not match, the downloader warns and
+uses the verified public `reading-1` instead. Rebuild after changing sources or analysis rules.
+Without a reading pack the rest of the app works, but the library is unavailable.
 
 `npm run reading` also downloads JMdict into `tools/.cache` if `npm run data` has not. It needs the
 study content in `public/content` (kanji levels and AKARUI's words), which is in the repository. The
@@ -42,7 +47,7 @@ Every build writes:
 - `content-packs/reading/akarui-reading.sqlite`, the pack, moved into place only when complete;
 - `content-packs/reading/manifest.json`, every text's uid and content hash. The next build compares
   against it and reports texts added, changed and removed;
-- `content-packs/reading/build-report.json`, the real counts: texts by source, level and category,
+- `content-packs/reading/build-report.json`, the pack's SHA-256 and counts: texts by source, level and category,
   authors, furigana by origin, and every reason a text was left out;
 - `tools/.cache/reading/left-out.json`, every text left out, with its reason.
 
@@ -53,7 +58,7 @@ Only content that may be redistributed inside a paid app on the App Store and Go
 | Source | Imported | Licence and rule |
 | --- | --- | --- |
 | Aozora Bunko (青空文庫), aozora.gr.jp | 3,111 texts, 269 authors | Public domain. Every contributor (author, translator, editor) must be marked out of copyright by Aozora Bunko and must have died in or before 1945: out of copyright in Japan, under life + 70 years, and not restored in the United States by the URAA. Modern orthography (新字新仮名) only. Aozora Bunko permits free use of out-of-copyright files, commercial use included ([収録ファイルの取り扱い規準](https://www.aozora.gr.jp/guide/kijyunn.html)); each text keeps its base edition, input and proofreading credits, and its source page |
-| AKARUI originals, `content-sources/reading/akarui-originals` | 90 texts | Written for AKARUI in December 2026 (beginner to N3), drafted with Claude, an AI model; to be reviewed by a native speaker before release |
+| AKARUI originals, `content-sources/reading/akarui-originals` | 93 texts | Written for AKARUI in December 2026 (beginner to N3), AI-assisted drafts; to be reviewed by a native speaker before release |
 
 Considered and not imported (the licences of these were not re-checked online in this pass; check
 them again before importing any):
@@ -81,19 +86,53 @@ For every text: paragraphs (one per line of the source, headings marked), senten
 closing brackets after them, a quotation followed by と staying one sentence), and every word with its
 dictionary form, reading, part of speech and written form. Kanji are counted per text.
 
+### Taps and passage translations
+
+The analyzer keeps a tap target's spelling, pronunciation, Hepburn romaji and contextual gloss
+apart from the lemma and dictionary reading. In a request such as これ を ください, the reader
+shows and speaks ください (kudasai, “please give me …”); the link to くださる still owns its
+marks and study history. Phrases explicitly aligned to that occurrence can override a generic
+gloss. Otherwise the builder checks lemma, reading, part of speech and JMdict frequency.
+A part-of-speech label is not itself a translation. Ambiguous and unconfirmed meanings can
+remain unavailable. Verbs can have a dictionary gloss rather than a translated conjugation.
+
+[Counter rules](../tools/reading/pipeline/counters.ts) join prices such as さんびゃくえん,
+三百円 and 300円 into one target (sanbyaku en, 300 yen). The rules cover common counters and
+sound changes such as 一本, 三匹, 六個, 一冊, 二人 and 四人. They are deliberately bounded:
+ordinary integer amounts through 9,999, with a smaller set of spoken counts and no attempt
+to guess arbitrary measurements, decimal prices or the meaning of every homophone.
+Context distinguishes 十分ぐらい (about ten minutes) from 十分有益 (sufficiently useful),
+and おなか が いっぱい (full) from a count of drinks.
+A numeric target does not create a study card. Deliberately spaced kana originals can also
+recover an entire common noun that IPADIC split into unrelated pieces, such as たまご.
+
+Hold a word to select its sentence, then tap the other endpoint to select a shorter or longer
+passage. On Windows and Linux use **Select text** or right-click. The range is anchored to the
+held word, not to the first occurrence of a matching string. It uses absolute UTF-16 offsets
+in the original body, unaffected by visual line endings, type size or whether ruby is visible.
+Outer spaces and punctuation are ignored for translation lookup, not removed from the body.
+
+[English translations](../content-sources/reading/akarui-originals/translations/) belong to
+the original Akarui texts under the same licence. Each JSON file contains ordered pairs of
+Japanese and English sentences, optionally followed by an array of shorter phrase pairs.
+The [source adapter](../tools/reading/sources/translationSource.ts) checks the complete edition
+and rejects missing, reordered or ambiguous quotes. Only an exact aligned range or consecutive
+whole sentences are translated. Unsupported selections explicitly say so; the reader never
+substitutes a document translation, a string of dictionary glosses or a network service.
+
 ### Furigana
 
 The original text is never changed; readings are stored apart from it. In order of trust:
 
 1. **Source**: the base edition's own ruby (Aozora's 《》), exactly as given (329,121 readings).
 2. **Dictionary**: IPADIC's reading of the word in context, confirmed by JMdict for that written form
-   or for the word's dictionary form (3,839,641).
-3. **Analyzer**: IPADIC's reading where JMdict has no entry to confirm it (83,586).
+   or for the word's dictionary form (3,802,063).
+3. **Analyzer**: IPADIC's reading where JMdict has no entry to confirm it (123,920).
 
 Readings are split over the word so that okurigana stay bare (取[と]り扱[あつか]い); where the kana
 could sit in more than one place, one reading covers the whole word. Numbers and counters, which
 IPADIC splits and reads without sound changes (三百 さんひゃく, 一冊 いちさつ), are read as one
-compound from JMdict (さんびゃく, いっさつ) or joined only where no sound change can occur. A prefix
+compound from counter rules or JMdict (さんびゃく, いっさつ), or joined where no sound change can occur. A prefix
 and the noun after it, which IPADIC also splits (小 しょう + 狐), are one word with JMdict's reading
 when JMdict has the whole (小狐 こぎつね, 小舟 こぶね, 大雨 おおあめ); names and unknown words are
 not joined. Approximate numbers (二、三日, two or three days) take the short readings used in them and
@@ -101,10 +140,10 @@ count the days (にさんにち, never the date みっか); where the reading is
 く or きゅう) they get none. A one-kana reading IPADIC gives a kanji it takes for a suffix after a
 number (三日雨: 雨 read う) is kept only when JMdict has it. When a
 reading cannot be confirmed (personal names, unknown words, number compounds JMdict does not have and
-whose sound may change) the word gets no furigana: 289,526 kanji were left without one rather than
+whose sound may change) the word gets no furigana: 282,272 kanji were left without one rather than
 given a guess.
 
-Each written form of a word with its furigana is stored once (`forms`, 148,801 of them), and a text's
+Each written form of a word with its furigana is stored once (`forms`, 168,812 of them), and a text's
 words point to their forms: readings are not repeated for every occurrence.
 
 ## The pack
@@ -115,14 +154,15 @@ folder. Android first copies the asset out of the APK into app-private storage s
 
 | Table | Holds |
 | --- | --- |
-| `texts` | one row per text: title, author, provenance (source, URL, licence, attribution, edition, processing), estimated level, difficulty and its measurements, length, reading time, counts, primary category, keywords, excerpt, and for texts without kanji their script (`hiragana`, or `kana` with katakana too: 15 and 13 texts). Indexed by level, difficulty, length and author |
+| `texts` | one row per text: title, author, provenance (source, URL, licence, attribution, edition, processing), estimated level, difficulty and its measurements, length, reading time, counts, primary category, keywords, excerpt, and for texts without kanji their script (`hiragana`, or `kana` with katakana too: 18 and 13 texts). Indexed by level, difficulty, length and author |
 | `text_categories`, `text_tags`, `categories` | categories with their evidence (`source` or `content`), tags and keywords |
 | `kanji` | every kanji used, by symbol, with its AKARUI level (null for the 1,607 AKARUI does not teach). The character itself is AKARUI's: the app asks the engine for its meanings and readings |
-| `vocabulary` | 95,966 words by dictionary form, reading and part of speech, whether AKARUI teaches it, its kanji, how common JMdict says it is and a short JMdict gloss. Indexed by form and reading |
-| `forms` | written forms of words with their furigana, indexed by surface for search |
+| `vocabulary` | 96,596 words by dictionary form, reading and part of speech, whether AKARUI teaches it, its kanji, how common JMdict says it is and a short JMdict gloss. Indexed by form and reading |
+| `hiragana_readings` | one optional reading-practice edition per source text, with a searchable title, excerpt, duration, practice band and a sparse JSON map from original UTF-16 starts to visible kana and romaji. Only the reader opens the map |
+| `forms` | written forms with furigana and optional pronunciation, romaji and local meaning, indexed by surface |
 | `text_profiles` | per text, every kanji and word it uses with counts (compact, see below) |
 | `kanji_postings`, `vocabulary_postings` | per kanji and per word, the texts that use it, with counts |
-| `text_content` | the body, its structure (paragraphs, sentences, words and furigana) and translation, compressed; read only when a text is opened |
+| `text_content` | compressed body, structure and ruby; optional translation and JSON alignments (UTF-16 start inclusive, end exclusive); read only when a text is opened |
 
 Profiles, postings and structure are runs of unsigned LEB128 numbers after raw DEFLATE, ids as gaps
 from the previous id, so that the 4.3 million text–kanji and text–word pairs take about 13 MB rather than
@@ -143,35 +183,65 @@ they occur. The app never holds the whole library in memory.
 - `estimated_level` and `difficulty` (0 to 100): AKARUI's estimate for every text, never presented as
   an official JLPT classification.
 
+For kana readers written at Beginner level, duration counts Japanese characters, not spacing
+or punctuation, at the existing 70 characters per minute. The estimate is not a timer.
+
 The score weighs the AKARUI level by which 90% of a text's kanji are covered (35), kanji density (10),
 words JMdict does not mark as common (15), average sentence length (15), classical auxiliaries such as
 ぬ, ず, べし and ごとし (12), passive, causative and conditional forms (5) and length (8). A text cannot
 be estimated more than one level easier than its kanji. Every measurement is stored with the text
 (`difficulty_features`), so a better estimate can be computed later without analysing anything again.
 
-The bands were fitted to AKARUI's own texts: 46 of the 90 fall into the level they were written for,
+The bands were fitted to AKARUI's own texts: 56 of the 93 fall into the level they were written for,
 and all but one of the others one level away (mostly one level harder, as some of the N3 and N4 texts
 use words beyond their level; one N5 text is estimated N3). Children's stories in kana come out as N5 and N4 (新美南吉 「がちょうのたんじょうび」, 「くまのこ」);
 most pre-war literature as N1 or beyond, as expected.
 
 | Level | Aozora Bunko | AKARUI | All |
 | --- | ---: | ---: | ---: |
-| Beginner | 0 | 15 | 15 |
-| N5 | 3 | 33 | 36 |
+| Beginner | 0 | 25 | 25 |
+| N5 | 3 | 26 | 29 |
 | N4 | 5 | 18 | 23 |
 | N3 | 19 | 16 | 35 |
-| N2 | 274 | 8 | 282 |
-| N1 | 1,529 | 0 | 1,529 |
-| Advanced | 1,281 | 0 | 1,281 |
+| N2 | 268 | 8 | 276 |
+| N1 | 1,527 | 0 | 1,527 |
+| Advanced | 1,289 | 0 | 1,289 |
 
 ## Categories
 
 From evidence only. Aozora Bunko's own subject classification (NDC) gives the kind of text and its
-field (913 fiction, 914 essays, 911 poetry, K… children's literature, 4… science, 2… history…: 6,553
+field (913 fiction, 914 essays, 911 poetry, K… children's literature, 4… science, 2… history…: 6,564
 assignments). Topic words used often in the text itself add topics such as animals, food, nature or
-travel (689 assignments). AKARUI's own texts state theirs. A text can have several categories.
+travel (691 assignments). AKARUI's own texts state theirs. A text can have several categories.
 The [build report](../content-packs/reading/build-report.json) lists the counts by category, level
 and source for the current pack.
+
+## Hiragana Only
+
+This is a **display mode**, not a claim that the original words are normally spelled in kana.
+The [pack builder](../tools/reading/pipeline/hiragana.ts) considers every source. It uses the
+edition's own ruby, contextual readings confirmed against the dictionary, and supported counter
+rules. It applies replacements once to whole spans, keeps trailing kana outside each reading,
+and converts katakana too. For example 学校 → がっこう, 食べる → たべる, 三百円 → さんびゃくえん,
+コーヒー → こーひー. The prolonged sound mark and punctuation remain. Missing readings,
+analyzer-only guesses, unsupported digits and unconverted letters exclude an edition, rather
+than leaving a mixed paragraph or guessing a pronunciation based on individual kanji.
+
+Of the 3,204 originals, 105 have a complete edition (74 with kanji, 13 with katakana and
+18 originally in hiragana). Fifty qualify for Beginner practice, four for Beginner Long.
+A learner can read the existing Aozora story *ひよりげた* (`aozora:055356`) this way.
+Its source estimate remains N4. The practice edition measures 25 minutes at Beginner speed.
+The practice band removes the kanji and density scores and measures length separately. Rare words,
+long sentences and grammar still count, and it may be at most two bands easier than the original.
+The source level stays visible and still contributes to ranking, so a simpler original can
+come before a more difficult story even if both are available in the same practice band.
+The difficulty warning, unlike ranking, considers the edition actually being read and its vocabulary. Selection accepts the source or practice level and uses the
+duration of the displayed edition. In the legacy pack, only originally hiragana texts qualify.
+
+Taps, excerpts, translated selections and speech use the visible spelling; original offsets,
+vocabulary IDs, dictionary links and marks are preserved. The UID and reading history are shared.
+Continue Reading remembers the script locally. Opening an edition neither changes Words nor awards
+knowledge of any hidden kanji.
 
 ## Quick Reading
 
@@ -184,22 +254,22 @@ are [Swift](../apps/apple/Sources/Reading/QuickReading.swift),
 1. **Estimate a level.** The engine's read-only `reading.profile` supplies the character strengths used
    in Cards. Fewer than 20 strong kanji suggests Beginner; the next bands start at 20 (N5), 100 (N4),
    300 (N3), 650 (N2), 1,000 (N1) and 2,000 (Advanced).
-2. **Apply the filters.** Topic, difficulty, length and script are optional. An explicit level means
-   that level first. Automatic accepts the estimated level and one easier. Automatic length depends
-   on the target level. The script filter is never relaxed: **Hiragana Only** excludes katakana and
-   kanji; **Hiragana and Katakana** also allows hiragana-only texts.
-3. **Find candidates.** Even one matching text takes priority over broader results. If none remain,
-   try other lengths, then adjacent levels. Repeat without the topic if necessary. As a last resort,
-   try all levels, first with the requested topic, then without it. The result lists only preferences
-   the selected text actually misses. Up to 300 not-yet-shown candidates nearest the target difficulty
-   are scored; previously shown texts do not use up that limit.
+2. **Apply the filters.** Explicit topic, difficulty, length and script are mandatory. **Long**
+   means 15–45 minutes inclusive, also for Beginner. **Hiragana Only** selects complete inline editions;
+   **Hiragana and Katakana** also allows hiragana-only texts. An automatic level accepts the
+   estimated level and one easier. Automatic length prefers its level's usual reading time but can
+   consider other lengths within the other filters.
+3. **Find candidates.** If there is no match, offer alternatives such as Any Topic or Automatic
+   length without changing the settings or substituting a shorter or harder text. Up to 300 unseen
+   candidates nearest the target difficulty are scored; previously shown texts do not use up that limit.
 4. **Score without opening the text.** Known kanji account for 45% (occurrences weighted by strength,
    aiming for 95% familiarity), estimated familiar words 25%, level 15%, length 10% and topics of
-   recently opened, finished texts 5%. A text without kanji gets full kanji coverage. A previously
+   recently opened, finished texts 5%. A text without kanji or shown in hiragana gets full decoding credit for ranking only. A previously
    opened text loses 0.15 points, a finished one 0.6 instead. Ties go to the lower id (the easier text).
-5. **Another Text** skips earlier suggestions for these settings. After all eligible suggestions have
-   been shown, the cycle starts again. A warning identifies texts that may be more challenging than
-   wanted.
+5. **Another Text** skips earlier suggestions by stable text UID. After all eligible suggestions
+   have been shown, the same filtered cycle starts again. Going into the reader and back preserves
+   the suggestion; recording an opening does not re-rank it. Changing a filter starts a new cycle,
+   discarding outstanding results from the previous one. A warning identifies challenging texts.
 
 ## Reading after study
 
@@ -264,7 +334,10 @@ a similar spelling. Spelling coverage remains separate from recall statistics.
 Reading history is separate. Each device keeps its own SQLite database: `reading-history.sqlite` on
 Apple, Windows and Linux, and `reading-history.db` on Android. A row keyed by the text's stable uid
 records first and last opening, open count, the paragraph to resume at and whether the text was marked
-as read. Akarui does **not** include this history in progress backups or folder sync.
+as read. Continue Reading stores the last display mode per UID. Apple adds a `hiragana_only`
+column (default off for existing rows); Android and .NET store the preference separately on
+the device. Neither creates another history entry for the alternate spelling. Akarui does
+**not** include this history in progress backups or folder sync.
 
 The apps load the full history in reverse opening order and index it by uid. Reading shows totals
 for texts in progress (opened, not marked read) and finished (marked read); Android also shows
@@ -277,7 +350,7 @@ Reading's scoring use the whole index, even after hundreds of newer texts have b
 
 [Apple](../apps/apple/Tests/QuickReadingTests.swift) and
 [.NET](../apps/dotnet/Akarui.Shared.Tests/QuickReadingTests.cs) use small SQLite fixtures to check
-that one exact match wins, only the necessary filters change, the script stays fixed and a finished
+that exact matches win, explicit criteria remain fixed even with zero results, and a finished
 text still gets a lower score after 200 newer texts.
 [Android unit tests](../apps/android/app/src/test/java/app/akarui/android/reading/QuickReadingTest.kt)
 exercise the filter search and history index in memory, including a match beyond 300 skipped texts.
@@ -288,9 +361,26 @@ These tests do not require the full pack. The [iOS UI tests](../apps/apple/UITes
 and [Android device tests](../apps/android/app/src/androidTest/java/app/akarui/android/StudyFlowTest.kt)
 that open Quick Reading and the reader do require a bundled pack; see [BUILDING.md](BUILDING.md).
 
+[Reader tests](../tests/unit/readingPassages.test.ts) use the real Japanese tokenizer and
+the Shopping text. [Long story checks](../tests/unit/longHiragana.test.ts) enforce full sentence
+coverage, script and minimum duration. [Android interaction checks](../apps/android/app/src/androidTest/java/app/akarui/android/ReaderPassageTest.kt)
+use the bundled database, including a second occurrence, a soft wrap, an enlarged price with
+furigana and a phrase shorter than a sentence. The [pack test](../apps/android/app/src/androidTest/java/app/akarui/android/QuickReadingPackTest.kt)
+opens every eligible edition and compares source spellings, spans and vocabulary IDs with the
+original. [The end-to-end test](../apps/android/app/src/androidTest/java/app/akarui/android/HiraganaReadingTest.kt)
+opens *ひよりげた* from a beginner recommendation, resumes the same edition, and switches back
+to the original through search.
+
 ## Limitations
 
-- The beginner to N3 range has 109 texts, 82 of them AKARUI's own; public-domain literature is almost
+- 19 of the 3,204 texts have aligned English translations (472 sentences and 404 shorter spans).
+  These include all 16 hiragana-only Akarui originals, the café dialogue, the N5 bakery story
+  and an [Akarui translation of ひよりげた](../content-sources/reading/aozora-translations/055356.json)
+  aligned to the public-domain Aozora edition. All four Beginner Long hiragana choices are covered. For
+  other texts, a word can have a dictionary gloss without its sentence having a translation.
+  No document is uploaded. A missing translation is not a selection failure.
+
+- The beginner to N3 range has 112 texts, 85 of them AKARUI's own; public-domain literature is almost
   all N2 and harder. More graded texts are the main content work left, and Japanese Wikipedia
   (CC BY-SA) the next source to add for informational articles.
 - AKARUI's own texts were drafted with an AI model and have not yet been reviewed by a native speaker.

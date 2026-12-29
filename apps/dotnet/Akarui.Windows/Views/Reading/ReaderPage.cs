@@ -37,6 +37,7 @@ public sealed partial class ReaderPage
     private readonly INavigator navigator;
     private readonly PageStack stack;
     private readonly string uid;
+    private readonly bool hiragana;
     private readonly StackPanel column = new() { Padding = new Thickness(24, 16, 24, 48) };
     private readonly ScrollViewer scroller = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly Grid pageHost = new();
@@ -51,12 +52,13 @@ public sealed partial class ReaderPage
     private bool isUpdatingFinished;
     private StackPanel? footerButtonHost;
 
-    public ReaderPage(AppState app, INavigator navigator, PageStack stack, string uid)
+    public ReaderPage(AppState app, INavigator navigator, PageStack stack, string uid, bool hiragana)
     {
         this.app = app;
         this.navigator = navigator;
         this.stack = stack;
         this.uid = uid;
+        this.hiragana = hiragana;
 
         scroller.Content = AppView.CreateCenteredColumns(column, 760);
         scroller.ViewChanged += (_, _) =>
@@ -70,8 +72,8 @@ public sealed partial class ReaderPage
             RecordPositionNow();
         };
 
-        column.Children.Add(Ui.WithMargin(new ProgressRing { IsActive = true, Width = 32, Height = 32 }, 0, 80, 0, 0));
-        ShowPage("");
+        // The scroller and its header controls must each belong to only one native parent.
+        pageHost.Children.Add(stack.CreatePage("Reading", new ProgressRing { IsActive = true, Width = 32, Height = 32 }));
         Element = pageHost;
     }
 
@@ -81,13 +83,19 @@ public sealed partial class ReaderPage
     private Theme Theme => app.Theme;
     private ReadingPreferences Choices => app.Preferences.Reading;
     private double TextSize => Math.Clamp(Choices.TextSize, SmallestSize, LargestSize);
-    private FuriganaMode Mode => FuriganaModes.FromRaw(Choices.Furigana);
+    private FuriganaMode Mode => hiragana ? FuriganaMode.None : FuriganaModes.FromRaw(Choices.Furigana);
     private bool IsFinished => Reading.Entry(uid)?.FinishedAt is not null;
 
     private void ShowPage(string title)
     {
         pageHost.Children.Clear();
-        pageHost.Children.Add(stack.CreatePage(title, scroller, [CreateOptionsButton(), CreateFinishedButton()]));
+        var content = new Grid();
+        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.Children.Add(scroller);
+        Grid.SetRow(selectionBar, 1);
+        content.Children.Add(selectionBar);
+        pageHost.Children.Add(stack.CreatePage(title, content, [CreateSelectionButton(), CreateOptionsButton(), CreateFinishedButton()]));
     }
 
     public void Leave()
@@ -99,6 +107,13 @@ public sealed partial class ReaderPage
     /// <summary>Ctrl+Plus and Ctrl+Minus change the text size.</summary>
     public bool HandleKey(KeyRoutedEventArgs args)
     {
+        if (selection.IsActive && args.Key == VirtualKey.Escape)
+        {
+            CloseSelection();
+            args.Handled = true;
+            return true;
+        }
+
         var isControlDown = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down);
 
         if (isControlDown && args.Key is VirtualKey.Add or (VirtualKey)187)
@@ -126,11 +141,18 @@ public sealed partial class ReaderPage
         {
             await Reading.OpenAsync();
             var library = Reading.Library ?? throw new InvalidOperationException(Reading.Problem ?? "The reading library cannot be opened.");
-            document = await library.DocumentAsync(uid);
+            document = await library.DocumentAsync(uid, hiragana);
             await Reading.RecordOpeningAsync(document.Summary);
+            var preferences = Choices.WithHiraganaMode(uid, document.Summary.IsHiraganaMode);
+            if (preferences != Choices)
+            {
+                app.SavePreferences(app.Preferences with { Reading = preferences });
+            }
         }
         catch (Exception error) when (error is InvalidOperationException or IOException or Microsoft.Data.Sqlite.SqliteException)
         {
+            pageHost.Children.Clear();
+            pageHost.Children.Add(stack.CreatePage("Reading", scroller));
             column.Children.Clear();
             column.Children.Add(Ui.Heading("This Text Cannot Be Opened", Theme));
             column.Children.Add(Ui.Muted(error.Message, Theme));
@@ -173,7 +195,8 @@ public sealed partial class ReaderPage
             }
 
             var shown = new FuriganaParagraph(paragraph, Theme, TextSize, Mode, Reading.Profile);
-            shown.PieceChosen += (piece, anchor) => _ = ChooseAsync(shown, piece);
+            shown.ShowSelection(selection.Range);
+            shown.PieceChosen += (piece, startSentence) => _ = ChooseAsync(shown, piece, startSentence);
             paragraphs.Add(shown);
             column.Children.Add(shown.Element);
         }
@@ -242,15 +265,22 @@ public sealed partial class ReaderPage
 
     // Words
 
-    private async Task ChooseAsync(FuriganaParagraph paragraph, ReadingPiece piece)
+    private async Task ChooseAsync(FuriganaParagraph paragraph, ReadingPiece piece, bool startSentence)
     {
-        chosenParagraph?.ShowChosen(null);
+        if (document is null) return;
+        if (selection.Select(document.Passages, piece, startSentence))
+        {
+            ShowSelection();
+            return;
+        }
+
+        chosenParagraph?.ShowSelection(null);
         chosenParagraph = paragraph;
-        paragraph.ShowChosen(piece);
+        paragraph.ShowSelection(piece.Range);
 
         await WordDialog.ShowAsync(app, navigator, piece);
 
-        paragraph.ShowChosen(null);
+        paragraph.ShowSelection(null);
 
         if (chosenParagraph == paragraph)
         {

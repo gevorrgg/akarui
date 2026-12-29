@@ -10,17 +10,31 @@ class NavigationTest {
 
     @Test
     fun lessonsFollowLearnOnEveryWindowSize() {
-        assertEquals(listOf("Learn", "Lessons", "Cards", "Progress", "Settings"), Page.compactPages.map { it.title })
-        val wide = listOf("Learn", "Lessons", "Cards", "Exercises", "Reading", "Progress", "Settings")
-        assertEquals(wide, Page.sidebarPages.map { it.title })
-        assertEquals(wide, Page.entries.map { it.title })
+        val titles = listOf("Learn", "Lessons", "Reading", "Cards", "Profile")
+        assertEquals(titles, Page.compactPages.map { it.title })
+        assertEquals(titles, Page.sidebarPages.map { it.title })
+        assertEquals(titles, Page.entries.map { it.title })
+    }
+
+    @Test
+    fun profileOwnsNestedPagesEvenAfterRecreationOrAnUpgrade() {
+        val profile = home.visit(Page.Profile)
+        for (child in ProfileDetail.entries) {
+            val detail = profile.openDetail(child)
+            assertEquals(Page.Profile, detail.page)
+            assertEquals(profile, detail.back())
+            assertEquals(detail, restoredDestination(listOf("Learn", "Profile", child.name)))
+            assertEquals(detail, restoredDestination(listOf("Learn", child.name)))
+        }
+        assertEquals(profile, restoredDestination(listOf("Learn", "Progress")))
+        assertEquals(profile, home.openDetail(ProfileDetail.Exercises, exerciseSettings = true).back())
     }
 
     @Test
     fun backRetracesTabsBeforeTheSystemCanLeaveTheApp() {
         val cards = home.visit(Page.Cards)
         val lessons = cards.visit(Page.Decks)
-        val settings = lessons.visit(Page.Settings)
+        val settings = lessons.visit(Page.Profile)
         assertEquals(lessons, settings.back())
         assertEquals(cards, lessons.back())
         assertEquals(home, cards.back())
@@ -36,9 +50,9 @@ class NavigationTest {
     }
 
     @Test
-    fun jumpingToStudyDaysDoesNotChangeTheNextOrdinaryProgressVisit() {
-        val calendar = home.visit(Page.Progress, opensStudyDays = true)
+    fun jumpingToStudyDaysDoesNotChangeTheNextOrdinaryProfileVisit() {
+        val calendar = home.visit(Page.Profile, opensStudyDays = true)
         assertEquals(home, calendar.back())
-        assertEquals(false, calendar.back()?.visit(Page.Progress)?.opensStudyDays)
+        assertEquals(false, calendar.back()?.visit(Page.Profile)?.opensStudyDays)
     }
 }

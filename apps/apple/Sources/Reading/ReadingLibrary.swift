@@ -7,6 +7,7 @@ actor ReadingLibrary {
     static let packName = "akarui-reading"
 
     private let file: ReadingPackFile
+    private let hasHiraganaTable: Bool
     private var kanjiSymbols: [Int: String] = [:]
     private var kanjiIds: [String: Int] = [:]
     private var akaruiKanjiLevels: [String: Int] = [:]
@@ -22,7 +23,13 @@ actor ReadingLibrary {
     }
 
     init(url: URL) throws {
-        file = try ReadingPackFile(url: url)
+        let pack = try ReadingPackFile(url: url)
+        var supportsProjection = false
+        try pack.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hiragana_readings'") { _ in
+            supportsProjection = true
+        }
+        file = pack
+        hasHiraganaTable = supportsProjection
     }
 
     static func openBundled() throws -> ReadingLibrary {
@@ -78,10 +85,9 @@ actor ReadingLibrary {
 
     // Lists
 
-    private static let summaryColumns = """
-        id, uid, title, subtitle, title_english, author, origin, estimated_level, assigned_level, difficulty,
-        characters, reading_minutes, unique_kanji, primary_category, excerpt
-        """
+    private func edition(_ script: ReadingScript) -> ReadingEdition {
+        ReadingEdition(script: script, hasHiraganaTable: hasHiraganaTable)
+    }
 
     private static func readSummary(_ row: ReadingPackFile.Row) -> ReadingTextSummary {
         ReadingTextSummary(
@@ -99,58 +105,54 @@ actor ReadingLibrary {
             readingMinutes: row.int(11),
             uniqueKanji: row.int(12),
             primaryCategory: row.optionalText(13),
-            excerpt: row.text(14)
+            excerpt: row.text(14),
+            hiraganaLevel: row.optionalInt(15).flatMap(ReadingLevel.init(rawValue:))
         )
     }
 
     /// One page of the library, easiest first, or of search results, best first.
     func page(_ filter: ReadingFilter, offset: Int, limit: Int) throws -> (texts: [ReadingTextSummary], total: Int) {
         let search = filter.search.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        if !search.isEmpty {
-            let ranked = try searchTextIds(search)
-            let allowed = try filteredIds(level: filter.level, category: filter.category, script: filter.script, among: ranked)
-            let pageIds = Array(allowed.dropFirst(offset).prefix(limit))
-            let summaries = try summaries(ids: pageIds)
-            return (pageIds.compactMap { id in summaries[id] }, allowed.count)
-        }
-
-        var conditions: [String] = []
+        let edition = edition(filter.script)
+        var conditions = edition.conditions(levels: [filter.level].compactMap { $0 })
         var values: [ReadingPackFile.Value] = []
-
-        if let level = filter.level {
-            conditions.append("estimated_level = ?")
-            values.append(.integer(Int64(level.rawValue)))
-        }
 
         if let category = filter.category {
             conditions.append("id IN (SELECT text_id FROM text_categories WHERE category = ?)")
             values.append(.text(category))
         }
 
-        if let script = filter.script.condition {
-            conditions.append(script)
-        }
-
         let whereClause = conditions.isEmpty ? "" : "WHERE " + conditions.joined(separator: " AND ")
+        if !search.isEmpty {
+            var ranked = try searchTextIds(search, includeHiragana: edition.usesProjection)
+            if !conditions.isEmpty || edition.usesProjection {
+                var allowed = Set<Int>()
+                try file.query("SELECT id FROM \(edition.tables) \(whereClause)", values) { row in allowed.insert(row.int(0)) }
+                ranked = ranked.filter(allowed.contains)
+            }
+            let pageIds = Array(ranked.dropFirst(offset).prefix(limit))
+            let summaries = try summaries(ids: pageIds, script: filter.script)
+            return (pageIds.compactMap { id in summaries[id] }, ranked.count)
+        }
         var total = 0
-        try file.query("SELECT COUNT(*) FROM texts \(whereClause)", values) { row in total = row.int(0) }
+        try file.query("SELECT COUNT(*) FROM \(edition.tables) \(whereClause)", values) { row in total = row.int(0) }
 
         var texts: [ReadingTextSummary] = []
         // Ids follow difficulty, easiest first (see the build).
-        try file.query("SELECT \(Self.summaryColumns) FROM texts \(whereClause) ORDER BY id LIMIT ? OFFSET ?", values + [.integer(Int64(limit)), .integer(Int64(offset))]) { row in
+        try file.query("SELECT \(edition.columns) FROM \(edition.tables) \(whereClause) ORDER BY id LIMIT ? OFFSET ?", values + [.integer(Int64(limit)), .integer(Int64(offset))]) { row in
             texts.append(Self.readSummary(row))
         }
 
         return (texts, total)
     }
 
-    func summaries(ids: [Int]) throws -> [Int: ReadingTextSummary] {
+    func summaries(ids: [Int], script: ReadingScript = .any) throws -> [Int: ReadingTextSummary] {
+        let edition = edition(script)
         var found: [Int: ReadingTextSummary] = [:]
 
         for chunk in ids.chunked(into: 500) {
             let marks = chunk.map { _ in "?" }.joined(separator: ",")
-            try file.query("SELECT \(Self.summaryColumns) FROM texts WHERE id IN (\(marks))", chunk.map { .integer(Int64($0)) }) { row in
+            try file.query("SELECT \(edition.columns) FROM \(edition.tables) WHERE id IN (\(marks))", chunk.map { .integer(Int64($0)) }) { row in
                 let summary = Self.readSummary(row)
                 found[summary.id] = summary
             }
@@ -159,44 +161,19 @@ actor ReadingLibrary {
         return found
     }
 
-    func summary(uid: String) throws -> ReadingTextSummary? {
+    func summary(uid: String, hiraganaOnly: Bool = false) throws -> ReadingTextSummary? {
+        let edition = edition(hiraganaOnly ? .hiragana : .any)
         var found: ReadingTextSummary?
-        try file.query("SELECT \(Self.summaryColumns) FROM texts WHERE uid = ?", [.text(uid)]) { row in found = Self.readSummary(row) }
+        let conditions = (["uid = ?"] + edition.conditions(levels: [])).joined(separator: " AND ")
+        try file.query("SELECT \(edition.columns) FROM \(edition.tables) WHERE \(conditions)", [.text(uid)]) { row in found = Self.readSummary(row) }
         return found
-    }
-
-    private func filteredIds(level: ReadingLevel?, category: String?, script: ReadingScript, among ranked: [Int]) throws -> [Int] {
-        guard level != nil || category != nil || script != .any else {
-            return ranked
-        }
-
-        var allowed = Set<Int>()
-        var conditions: [String] = []
-        var values: [ReadingPackFile.Value] = []
-
-        if let level {
-            conditions.append("estimated_level = ?")
-            values.append(.integer(Int64(level.rawValue)))
-        }
-
-        if let category {
-            conditions.append("id IN (SELECT text_id FROM text_categories WHERE category = ?)")
-            values.append(.text(category))
-        }
-
-        if let script = script.condition {
-            conditions.append(script)
-        }
-
-        try file.query("SELECT id FROM texts WHERE " + conditions.joined(separator: " AND "), values) { row in allowed.insert(row.int(0)) }
-        return ranked.filter(allowed.contains)
     }
 
     // Search: titles and authors, then the words and kanji the texts contain.
 
     /// Texts that match every part of the search (parts are separated by spaces), best first: a
     /// match in the title or author first, then by how often the words or kanji occur.
-    private func searchTextIds(_ search: String) throws -> [Int] {
+    private func searchTextIds(_ search: String, includeHiragana: Bool) throws -> [Int] {
         try loadKanji()
         let parts = search.split(whereSeparator: \.isWhitespace).map(String.init)
         var scores: [Int: Double] = [:]
@@ -208,6 +185,11 @@ actor ReadingLibrary {
 
             try file.query("SELECT id FROM texts WHERE title LIKE ? OR author LIKE ? OR title_english LIKE ? OR subtitle LIKE ? OR author_reading LIKE ?", Array(repeating: .text(pattern), count: 5)) { row in
                 partScores[row.int(0), default: 0] += 1_000_000
+            }
+            if includeHiragana {
+                try file.query("SELECT text_id FROM hiragana_readings WHERE title LIKE ? OR excerpt LIKE ?", [.text(pattern), .text(pattern)]) { row in
+                    partScores[row.int(0), default: 0] += 1_000_000
+                }
             }
 
             for vocabularyId in try matchingVocabulary(part) {
@@ -313,11 +295,13 @@ actor ReadingLibrary {
     /// Quick Reading's candidates: texts of these levels, in this length and topic, nearest the
     /// target difficulty first.
     func candidates(levels: [ReadingLevel], minutes: ClosedRange<Int>?, category: String?, script: ReadingScript = .any, targetDifficulty: Double, limit: Int) throws -> [ReadingTextSummary] {
-        var conditions = ["estimated_level IN (\(levels.map { String($0.rawValue) }.joined(separator: ",")))"]
+        guard !levels.isEmpty else { return [] }
+        let edition = edition(script)
+        var conditions = edition.conditions(levels: levels)
         var values: [ReadingPackFile.Value] = []
 
         if let minutes {
-            conditions.append("reading_minutes BETWEEN ? AND ?")
+            conditions.append("\(edition.minutes) BETWEEN ? AND ?")
             values += [.integer(Int64(minutes.lowerBound)), .integer(Int64(minutes.upperBound))]
         }
 
@@ -326,13 +310,11 @@ actor ReadingLibrary {
             values.append(.text(category))
         }
 
-        if let script = script.condition {
-            conditions.append(script)
-        }
-
         var texts: [ReadingTextSummary] = []
-        let sql = "SELECT \(Self.summaryColumns) FROM texts WHERE \(conditions.joined(separator: " AND ")) ORDER BY ABS(difficulty - ?), id LIMIT ?"
-        try file.query(sql, values + [.real(targetDifficulty), .integer(Int64(limit))]) { row in texts.append(Self.readSummary(row)) }
+        let order = edition.usesProjection ? "difficulty, id" : "ABS(difficulty - ?), id"
+        if !edition.usesProjection { values.append(.real(targetDifficulty)) }
+        let sql = "SELECT \(edition.columns) FROM \(edition.tables) WHERE \(conditions.joined(separator: " AND ")) ORDER BY \(order) LIMIT ?"
+        try file.query(sql, values + [.integer(Int64(limit))]) { row in texts.append(Self.readSummary(row)) }
         return texts
     }
 
@@ -367,8 +349,8 @@ actor ReadingLibrary {
         return found
     }
 
-    func document(uid: String) throws -> ReadingDocument {
-        guard let summary = try summary(uid: uid) else {
+    func document(uid: String, hiraganaOnly: Bool = false) throws -> ReadingDocument {
+        guard let summary = try summary(uid: uid, hiraganaOnly: hiraganaOnly) else {
             throw DatabaseError(message: "This text is no longer in the library.")
         }
 
@@ -376,11 +358,16 @@ actor ReadingLibrary {
         var structure = Data()
         var readings = Data()
         var translation: String?
-        try file.query("SELECT body, structure, readings, translation FROM text_content WHERE text_id = ?", [.integer(Int64(summary.id))]) { row in
-            body = try PackDecoding.inflate(row.data(0))
-            structure = try PackDecoding.inflate(row.data(1))
-            readings = try PackDecoding.inflate(row.data(2))
-            translation = row.optionalText(3)
+        var alignments: [ReadingPassages.Alignment] = []
+        // The first eight columns are common to both editions (including byte counts).
+        try file.query("SELECT * FROM text_content WHERE text_id = ?", [.integer(Int64(summary.id))]) { row in
+            body = try PackDecoding.inflate(row.data(1))
+            structure = try PackDecoding.inflate(row.data(3))
+            readings = try PackDecoding.inflate(row.data(5))
+            translation = row.optionalText(7)
+            if let json = row.optionalText(8) {
+                alignments = try JSONDecoder().decode([ReadingPassages.Alignment].self, from: Data(json.utf8))
+            }
         }
 
         let bodyUnits = Array((String(data: body, encoding: .utf8) ?? "").utf16)
@@ -389,16 +376,23 @@ actor ReadingLibrary {
         let decoded = PackedTextStructure.decode(structure)
         let forms = try loadForms(Set(decoded.words.filter(\.hasForm).map(\.formID)))
         var builder = ReadingParagraphBuilder(body: bodyUnits, structure: decoded, sourceReadings: sourceReadings, forms: forms)
+        if summary.isHiraganaEdition {
+            try file.query("SELECT projection FROM hiragana_readings WHERE text_id = ?", [.integer(Int64(summary.id))]) { row in
+                builder.projection = try JSONDecoder().decode([String: HiraganaSpelling].self, from: Data(row.text(0).utf8))
+            }
+        }
         let paragraphs = builder.build()
 
         return ReadingDocument(
             summary: summary,
             paragraphs: paragraphs,
-            sentenceCount: decoded.sentenceCount,
+            sentenceCount: decoded.sentences.count,
             provenance: try provenance(of: summary.id),
             keywords: try keywords(of: summary.id),
             categories: try categories(ofText: summary.id),
-            translation: translation
+            translation: translation,
+            passages: ReadingPassages(body: bodyUnits, sentences: decoded.sentences, alignments: alignments,
+                                      changes: builder.spellingChanges)
         )
     }
 
@@ -443,13 +437,16 @@ actor ReadingLibrary {
 
         for chunk in Array(ids).chunked(into: 500) {
             let marks = chunk.map { _ in "?" }.joined(separator: ",")
-            try file.query("SELECT id, vocabulary_id, surface, ruby, confidence FROM forms WHERE id IN (\(marks))", chunk.map { .integer(Int64($0)) }) { row in
+            try file.query("SELECT * FROM forms WHERE id IN (\(marks))", chunk.map { .integer(Int64($0)) }) { row in
                 let ruby = (row.optionalText(3) ?? "").split(separator: ";").compactMap { part -> (offset: Int, length: Int, reading: String)? in
                     let fields = part.split(separator: ",", maxSplits: 2).map(String.init)
                     guard fields.count == 3, let offset = Int(fields[0]), let length = Int(fields[1]) else { return nil }
                     return (offset, length, fields[2])
                 }
-                forms[row.int(0)] = ReadingForm(vocabularyId: row.optionalInt(1), surface: row.text(2), ruby: ruby, confidence: row.optionalInt(4))
+                forms[row.int(0)] = ReadingForm(
+                    vocabularyId: row.optionalInt(1), surface: row.text(2), ruby: ruby, confidence: row.optionalInt(4),
+                    pronunciation: row.optionalText(5), romaji: row.optionalText(6), meaning: row.optionalText(7)
+                )
             }
         }
 

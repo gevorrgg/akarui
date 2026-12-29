@@ -50,6 +50,7 @@ export interface SourceText {
   statedCategories: string[];
   tags: string[];
   translation?: string;
+  alignments?: { start: number; end: number; translation: string; sentence: boolean }[];
   /** When the source last changed this text, to notice updates. */
   sourceRevision: string;
 }
@@ -76,6 +77,10 @@ export interface Token {
   /** Null for punctuation, spaces and symbols. */
   vocabulary: VocabularyKey | null;
   isContentWord: boolean;
+  /** The occurrence, not the lemma used for history and practice. */
+  pronunciation?: string;
+  romaji?: string;
+  meaning?: string;
   /** Furigana of this word alone, offsets within it; null when it needs none or has none confirmed. */
   ruby: { offset: number; length: number; reading: string }[] | null;
   rubyConfidence: FuriganaConfidence | null;

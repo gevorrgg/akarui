@@ -52,6 +52,10 @@ struct ReadingTextSummary: Identifiable, Hashable, Sendable {
     let uniqueKanji: Int
     let primaryCategory: String?
     let excerpt: String
+    /// The kana edition is a rendering of the same text. The badge, source
+    /// difficulty, vocabulary and progress still describe the original.
+    var hiraganaLevel: ReadingLevel? = nil
+    var isHiraganaEdition: Bool { hiraganaLevel != nil }
 }
 
 /// What the library list shows: a search, a level, a category, newest pages loaded as it scrolls.
@@ -116,6 +120,10 @@ struct ReadingForm: Sendable {
     let ruby: [(offset: Int, length: Int, reading: String)]
     /// 0 source, 1 dictionary, 2 analyzer.
     let confidence: Int?
+    /// These belong to the occurrence, not to the headword used for progress and bookmarks.
+    let pronunciation: String?
+    let romaji: String?
+    let meaning: String?
 }
 
 struct ReadingVocabulary: Identifiable, Hashable, Sendable {
@@ -133,10 +141,27 @@ struct ReadingVocabulary: Identifiable, Hashable, Sendable {
 /// parts of it. Offsets are UTF-16 units within the piece.
 struct ReadingPiece: Identifiable, Sendable {
     let id: Int
+    let start: Int
     let text: String
     let ruby: [(offset: Int, length: Int, reading: String, isFromSource: Bool)]
-    let vocabularyId: Int?
+    let form: ReadingForm?
     let kanji: [String]
+    var projection: HiraganaSpelling?
+
+    var displayText: String { projection?.text ?? text }
+    var romaji: String? { projection?.romaji ?? form?.romaji }
+    var range: Range<Int> { start..<(start + text.utf16.count) }
+    var vocabularyId: Int? { form?.vocabularyId }
+
+    /// Do not read out an infinitive for a conjugated form or part of a source ruby group.
+    var pronunciation: String? {
+        if let projection { return projection.text }
+        if let reading = ruby.first, reading.offset == 0, reading.length == text.utf16.count,
+           !reading.reading.isEmpty, reading.isFromSource || form?.pronunciation == nil {
+            return reading.reading
+        }
+        return form?.pronunciation
+    }
 }
 
 struct ReadingParagraph: Identifiable, Sendable {
@@ -155,6 +180,7 @@ struct ReadingDocument: Sendable {
     let keywords: [String]
     let categories: [String]
     let translation: String?
+    let passages: ReadingPassages
 }
 
 /// What the learner knows, from the engine (`reading.profile`).

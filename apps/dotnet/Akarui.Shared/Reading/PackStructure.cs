@@ -17,7 +17,8 @@ public static class PackStructure
     public sealed class Decoded
     {
         public List<Paragraph> Paragraphs { get; } = [];
-        public int SentenceCount { get; set; }
+        public List<ReadingRange> Sentences { get; } = [];
+        public int SentenceCount => Sentences.Count;
         public List<Token> Tokens { get; } = [];
         public List<ExplicitRuby> ExplicitRuby { get; } = [];
     }
@@ -36,15 +37,16 @@ public static class PackStructure
             decoded.Paragraphs.Add(new Paragraph(value / 2, value % 2 == 1));
         }
 
-        decoded.SentenceCount = reader.Next();
-
-        for (var index = 0; index < decoded.SentenceCount; index++)
+        var sentenceCount = reader.Next();
+        var end = 0;
+        for (var index = 0; index < sentenceCount; index++)
         {
-            reader.Next();
-            reader.Next();
+            var start = end + reader.Next();
+            end = start + reader.Next();
+            decoded.Sentences.Add(new ReadingRange(start, end));
         }
 
-        var end = 0;
+        end = 0;
         var tokenCount = reader.Next();
 
         for (var index = 0; index < tokenCount; index++)
@@ -98,7 +100,7 @@ public static class PackStructure
             var pieces = new List<ReadingPiece>();
             var position = paragraphStart;
 
-            void AddPiece(int start, int end, int? vocabularyId, IReadOnlyList<Ruby> ruby)
+            void AddPiece(int start, int end, ReadingForm? form, IReadOnlyList<Ruby> ruby)
             {
                 if (end <= start)
                 {
@@ -106,11 +108,15 @@ public static class PackStructure
                 }
 
                 var pieceText = Text(start, end - start);
-                pieces.Add(new ReadingPiece(pieceNumber, pieceText, ruby, vocabularyId, ReaderProfile.KanjiIn(pieceText)));
+                // A source reading may cover several tokens. Never attribute just the first lemma
+                // (including its marks or translation) to the combined surface.
+                var pronunciation = ruby.Count == 1 && ruby[0].IsFromSource && ruby[0].Offset == 0 && ruby[0].Length == pieceText.Length
+                    ? ruby[0].Reading : form?.Pronunciation;
+                pieces.Add(new ReadingPiece(
+                    pieceNumber, pieceText, ruby, form?.VocabularyId, ReaderProfile.KanjiIn(pieceText), start,
+                    pronunciation, pronunciation == form?.Pronunciation ? form?.Romaji : null, form?.Meaning));
                 pieceNumber += 1;
             }
-
-            int? VocabularyOf(int form) => form >= 0 && forms.TryGetValue(form, out var found) ? found.VocabularyId : null;
 
             while (tokenIndex < tokens.Count && tokens[tokenIndex].Start < paragraphEnd)
             {
@@ -127,7 +133,6 @@ public static class PackStructure
                 }
 
                 var pieceEnd = token.Start + token.Length;
-                var pieceVocabulary = VocabularyOf(token.Form);
                 var ruby = new List<Ruby>();
                 var lastToken = tokenIndex;
                 var explicitIndex = rubyIndex;
@@ -142,7 +147,6 @@ public static class PackStructure
                     {
                         lastToken += 1;
                         pieceEnd = Math.Max(pieceEnd, tokens[lastToken].Start + tokens[lastToken].Length);
-                        pieceVocabulary ??= VocabularyOf(tokens[lastToken].Form);
                     }
 
                     var reading = explicitIndex < explicitReadings.Count ? explicitReadings[explicitIndex] : "";
@@ -150,12 +154,13 @@ public static class PackStructure
                     explicitIndex += 1;
                 }
 
-                if (ruby.Count == 0 && token.Form >= 0 && forms.TryGetValue(token.Form, out var form))
+                var form = lastToken == tokenIndex ? forms.GetValueOrDefault(token.Form) : null;
+                if (ruby.Count == 0 && form is not null)
                 {
                     ruby = form.Ruby.ToList();
                 }
 
-                AddPiece(token.Start, Math.Min(pieceEnd, paragraphEnd), pieceVocabulary, ruby);
+                AddPiece(token.Start, Math.Min(pieceEnd, paragraphEnd), form, ruby);
                 position = Math.Min(pieceEnd, paragraphEnd);
                 tokenIndex = lastToken + 1;
                 rubyIndex = explicitIndex;

@@ -3,6 +3,7 @@
     <style name="Theme.Akarui.Launch" parent="Theme.Akarui">
         <item name="android:windowSplashScreenBackground">@color/page</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_brush</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/launch_wordmark</item>
         <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
     </style>
 </resources>

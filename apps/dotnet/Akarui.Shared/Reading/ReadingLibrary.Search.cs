@@ -12,7 +12,7 @@ public sealed partial class ReadingLibrary
     /// Texts that match every part of the search (parts are separated by spaces), best first: a match
     /// in the title or author first, then by how often the words or kanji occur.
     /// </summary>
-    private List<int> SearchTextIds(string search)
+    private List<int> SearchTextIds(string search, bool projected)
     {
         LoadKanji();
         var parts = search.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
@@ -28,6 +28,11 @@ public sealed partial class ReadingLibrary
 
             QueryMarked("SELECT id FROM texts WHERE title LIKE ? OR author LIKE ? OR title_english LIKE ? OR subtitle LIKE ? OR author_reading LIKE ?",
                 [pattern, pattern, pattern, pattern, pattern], row => Add(row.GetInt32(0), 1_000_000));
+
+            if (projected)
+            {
+                QueryMarked("SELECT text_id FROM hiragana_readings WHERE title LIKE ?", [pattern], row => Add(row.GetInt32(0), 1_000_000));
+            }
 
             foreach (var vocabularyId in MatchingVocabulary(part))
             {

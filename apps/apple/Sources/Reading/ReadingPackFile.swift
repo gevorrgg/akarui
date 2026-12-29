@@ -75,7 +75,11 @@ final class ReadingPackFile {
         }
 
         func optionalText(_ column: Int32) -> String? {
-            sqlite3_column_type(statement, column) == SQLITE_NULL ? nil : text(column)
+            // Older offline packs lack the appended contextual and passage columns.
+            guard column < sqlite3_column_count(statement), sqlite3_column_type(statement, column) != SQLITE_NULL else {
+                return nil
+            }
+            return text(column)
         }
 
         func int(_ column: Int32) -> Int {

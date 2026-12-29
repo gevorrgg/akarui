@@ -10,7 +10,7 @@ using Microsoft.UI.Xaml.Media;
 namespace Akarui.Windows.Views.Reading;
 
 /// <summary>
-/// A word from a text: its dictionary form and reading, what it means, and each of its kanji with what
+/// A word as written in a text, its pronunciation and meaning, and each of its kanji with what
 /// the learner knows of it, to add to My list or open.
 /// </summary>
 public sealed class WordDialog
@@ -19,7 +19,7 @@ public sealed class WordDialog
     private readonly INavigator navigator;
     private readonly ReadingPiece piece;
     private readonly ContentDialog dialog;
-    private readonly TextBlock lemmaText;
+    private readonly TextBlock surfaceText;
     private readonly TextBlock readingText;
     private readonly StackPanel wordMeaning = Ui.Column(4);
     private readonly StackPanel kanjiHost = Ui.Column(0);
@@ -40,7 +40,7 @@ public sealed class WordDialog
         this.app = app;
         this.navigator = navigator;
         this.piece = piece;
-        lemmaText = Ui.Japanese(piece.Text, Theme, 30);
+        surfaceText = Ui.Japanese(piece.Text, Theme, 30);
         readingText = Ui.Japanese("", Theme, 17, Theme.Muted);
 
         var column = Ui.Column(14, WordHeading(), wordMeaning, kanjiHost, addAllHost);
@@ -90,11 +90,11 @@ public sealed class WordDialog
         var heading = new Grid { ColumnSpacing = 10 };
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        heading.Children.Add(Ui.Row(10, lemmaText, readingText));
+        heading.Children.Add(Ui.Column(4, surfaceText, readingText));
 
         if (app.Speech.IsAvailable)
         {
-            var speaker = Ui.IconButton(Glyphs.Speaker, $"Say {piece.Text}", (_, _) => app.Say(piece.Text));
+            var speaker = Ui.IconButton(Glyphs.Speaker, $"Say {piece.Text}", (_, _) => app.Say(piece.Speech));
             speaker.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(speaker, 1);
             heading.Children.Add(speaker);
@@ -110,9 +110,10 @@ public sealed class WordDialog
     {
         var library = app.Reading.Library;
 
-        if (piece.VocabularyId is int id && library is not null && await library.VocabularyAsync(id) is ReadingVocabulary word)
+        var word = piece.VocabularyId is int id && library is not null ? await library.VocabularyAsync(id) : null;
+        ShowWord(word);
+        if (word is not null)
         {
-            ShowWord(word);
             await AddWordMarksAsync(word);
         }
 
@@ -147,24 +148,27 @@ public sealed class WordDialog
         }
     }
 
-    private void ShowWord(ReadingVocabulary word)
+    private void ShowWord(ReadingVocabulary? word)
     {
-        lemmaText.Text = word.Lemma;
-
-        if (word.Reading is string reading && reading != word.Lemma)
+        var description = WordWording.Describe(piece, word);
+        if (description.Reading is string reading)
         {
             readingText.Text = reading;
             readingText.Visibility = Visibility.Visible;
         }
 
-        wordMeaning.Children.Add(Ui.Muted(WordWording.KindOfWord(word, piece.Text), Theme));
-
-        if (word.Gloss is string gloss)
+        if (!string.IsNullOrWhiteSpace(piece.Romaji))
         {
-            wordMeaning.Children.Add(Ui.Text(gloss, Theme, Ui.BodyLargeSize));
+            wordMeaning.Children.Add(Ui.Muted(piece.Romaji, Theme));
         }
 
-        if (word.IsAkaruiWord)
+        wordMeaning.Children.Add(Ui.Text(description.Meaning, Theme, Ui.BodyLargeSize));
+        if (description.Details.Length > 0)
+        {
+            wordMeaning.Children.Add(Ui.Muted(description.Details, Theme, Ui.CaptionSize));
+        }
+
+        if (word?.IsAkaruiWord == true)
         {
             wordMeaning.Children.Add(Ui.Row(6, Ui.Icon(Glyphs.Learn, 12), Ui.Muted("One of AKARUI's study words", Theme, Ui.CaptionSize)));
         }

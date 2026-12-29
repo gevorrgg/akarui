@@ -153,6 +153,9 @@ export function runStandardScenario(app: HarnessApp): void {
   studyKanaRow(app);
   markOneWord(app);
   studyVocabulary(app);
+  // The same persisted identity, independent of the current session type, on every native host.
+  app.call('identity.get');
+  app.call('identity.save', { name: 'Aki', avatarId: 'tanuki' });
 }
 
 /** Replay the same saved search as an exam, then reuse the entry in a personal word lesson. */

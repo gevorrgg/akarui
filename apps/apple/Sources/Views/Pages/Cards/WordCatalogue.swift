@@ -6,14 +6,19 @@ struct WordCatalogue: View {
     @Environment(\.dynamicTypeSize) private var textSize
     let cards: BrowseState
     @Binding var offset: Int
-    @Binding var position: ScrollPosition
+    let viewport: PageViewport
     let open: (String) -> Void
 
     var body: some View {
         GeometryReader { space in
             let width = min(820, space.size.width - 32)
             ScrollView {
-                LazyVStack(spacing: 0) {
+                #if os(iOS)
+                let spacing: CGFloat = 8
+                #else
+                let spacing: CGFloat = 0
+                #endif
+                LazyVStack(spacing: spacing) {
                     if cards.entries.isEmpty {
                         CenteredMessage(text: cards.emptyText)
                     } else {
@@ -21,7 +26,9 @@ struct WordCatalogue: View {
                             CatalogueWordRow(entry: entry, columnWidth: columnWidth(for: width)) {
                                 open(entry.id)
                             }
+                            #if os(macOS)
                             Divider()
+                            #endif
                         }
                         if cards.resultCount > CardQuery.pageSize {
                             pageControls
@@ -33,7 +40,7 @@ struct WordCatalogue: View {
                 .padding(.bottom, 20)
                 .frame(maxWidth: .infinity)
             }
-            .scrollPosition($position)
+            .pageViewport(viewport)
             .scrollDismissesKeyboard(.immediately)
             .accessibilityIdentifier("cards.words")
         }
@@ -47,7 +54,7 @@ struct WordCatalogue: View {
         HStack(spacing: 20) {
             Button {
                 offset = max(0, offset - CardQuery.pageSize)
-                position.scrollTo(edge: .top)
+                viewport.reset()
             } label: {
                 Label("Previous page", systemImage: "chevron.left").frame(minWidth: 44, minHeight: 44)
             }
@@ -61,7 +68,7 @@ struct WordCatalogue: View {
 
             Button {
                 offset += CardQuery.pageSize
-                position.scrollTo(edge: .top)
+                viewport.reset()
             } label: {
                 Label("Next page", systemImage: "chevron.right").frame(minWidth: 44, minHeight: 44)
             }
@@ -98,7 +105,14 @@ private struct CatalogueWordRow: View {
             .accessibilityValue(entry.strength?.formatted(.percent) ?? "")
             CardMarkButtons(mark: entry.mark, spacing: 8)
         }
+        #if os(iOS)
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .padding(.vertical, 10)
+        .background(akarui.colors.surface, in: RoundedRectangle(cornerRadius: Radius.option, style: .continuous))
+        #else
         .padding(.vertical, 6)
+        #endif
     }
 
     @ViewBuilder

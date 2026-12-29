@@ -144,7 +144,7 @@ class EngineConnection private constructor(
 
     private suspend fun handle(command: String, arguments: JsonObject): JsonElement {
         val request = JsonObject(arguments + mapOf("command" to JsonPrimitive(command), "now" to JsonPrimitive(readClock())))
-        val response = respond(request.toString(), isMarkWrite = command == "marks.set")
+        val response = respond(request.toString(), command)
         val isSuccessful = response.getValue("ok").jsonPrimitive.content == "true"
 
         if (!isSuccessful) {
@@ -159,7 +159,7 @@ class EngineConnection private constructor(
     }
 
     /** Hands a whole request to the engine and saves the changes of its response, which it returns. */
-    private suspend fun respond(requestJson: String, isMarkWrite: Boolean = false): JsonObject {
+    private suspend fun respond(requestJson: String, command: String? = null): JsonObject {
         val response = try {
             pendingRequest = requestJson
             val responseJson = quickJs.evaluate<String>("akaruiEngine.handle(akaruiTakeRequest())", "request.js")
@@ -174,17 +174,22 @@ class EngineConnection private constructor(
             progress.applyTogether(ProgressChange.readAll(changes))
         } catch (error: Exception) {
             // Still inside requestLock: nothing else can consume the engine's undo checkpoint.
-            needsReload = !isMarkWrite || !undoUncommittedMark(error)
+            needsReload = when (command) {
+                "marks.set" -> !undoRejectedWrite("marks.rollback", error)
+                "identity.save" -> !undoRejectedWrite("identity.rollback", error)
+                else -> true
+            }
             throw error
         }
-        afterCommit?.invoke(this)
+        // Identity alone cannot change a widget, the lesson plan or the cached dashboard.
+        if (command != "identity.save") afterCommit?.invoke(this)
         return response
     }
 
-    /** Restore exactly the mark that Room rejected, without throwing away the active question. */
-    private suspend fun undoUncommittedMark(original: Exception): Boolean {
+    /** Restore exactly the change that Room rejected, without throwing away the active question. */
+    private suspend fun undoRejectedWrite(rollback: String, original: Exception): Boolean {
         return try {
-            handle("marks.rollback", JsonObject(emptyMap())).jsonObject["rolledBack"] == JsonPrimitive(true)
+            handle(rollback, JsonObject(emptyMap())).jsonObject["rolledBack"] == JsonPrimitive(true)
         } catch (failure: Exception) {
             original.addSuppressed(failure)
             false

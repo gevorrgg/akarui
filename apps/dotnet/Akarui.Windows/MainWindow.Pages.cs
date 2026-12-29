@@ -14,7 +14,7 @@ public sealed partial class MainWindow
 {
     private void OnNavigationChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        var page = args.IsSettingsSelected ? "settings" : (string)((NavigationViewItem)args.SelectedItem).Tag;
+        if (args.SelectedItem is not NavigationViewItem { Tag: string page }) return;
         if (page == currentPage && currentView is not null and not SessionView) return;
         ShowPage(page);
     }
@@ -28,9 +28,14 @@ public sealed partial class MainWindow
 
         currentPage = page;
         var view = CreateView(page);
-        var position = Array.IndexOf(PageOrder, page);
+        var selection = DesktopPages.SidebarSelection(page);
+        profileButton.IsChecked = selection == "profile";
+        if (selection == "profile") navigation.SelectedItem = null;
+        var position = Array.IndexOf(PageOrder, selection) + (selection == page ? 0 : 1);
         ShowView(view, position);
     }
+
+    private ProfileView? profileView;
 
     private AppView CreateView(string page)
     {
@@ -40,7 +45,7 @@ public sealed partial class MainWindow
             "decks" => new DecksView(app!, this),
             "reading" => new ReadingView(app!, this),
             "exercises" => new ExercisesView(app!, this),
-            "progress" => new ProgressView(app!, this),
+            "profile" => profileView ??= new ProfileView(app!, this),
             "settings" => new SettingsView(app!, this),
             _ => new LearnView(app!, this),
         };
@@ -118,10 +123,10 @@ public sealed partial class MainWindow
     /// <summary>Shows a page by name, choosing it in the menu (which shows it).</summary>
     public void ShowPageNamed(string page)
     {
-        if (page == "settings")
+        page = DesktopPages.Destination(page);
+        if (DesktopPages.SidebarSelection(page) == "profile")
         {
-            navigation.SelectedItem = navigation.SettingsItem;
-
+            ShowPage(page);
             return;
         }
 
@@ -157,7 +162,7 @@ public sealed partial class MainWindow
 
             // The page stays as it was, unless what it shows was changed; then it is brought up to date in place.
             var isStillOnSamePage = currentView == viewBefore;
-            var isOnBrowsingPage = currentView is CardsView or LearnView or ProgressView or DecksView;
+            var isOnBrowsingPage = currentView is CardsView or LearnView or ProfileView or DecksView;
             var showsOldState = dialog.HasChangedCharacter && isStillOnSamePage && isOnBrowsingPage;
 
             if (showsOldState)

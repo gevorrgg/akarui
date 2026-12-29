@@ -58,6 +58,8 @@ export class EngineContext {
   running: RunningSession | null = null;
   /** Valid only until the host either rolls back a failed mark write or sends its next command. */
   undoMark?: () => void;
+  /** An editing transaction may fail after the engine has returned a new profile. */
+  undoIdentity?: () => void;
   lastExam: { plan: ExamPlan; missed: string[]; missedWords?: string[] } | null = null;
   /** A correction launched from the summary must still work if a flag was removed during feedback. */
   lastMissedWords = new Set<string>();

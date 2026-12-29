@@ -57,7 +57,7 @@ struct ReadingSuggestion: View {
             }
         }
         .task { await findText() }
-        .sheet(isPresented: $readingNow) {
+        .sheet(isPresented: $readingNow, onDismiss: reading.closeDocument) {
             if let suggestion {
                 NavigationStack {
                     Reader(uid: suggestion.uid) { symbol in navigator.open(character: symbol) }

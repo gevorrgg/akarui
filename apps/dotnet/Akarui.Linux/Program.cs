@@ -1,4 +1,5 @@
 using Akarui.Linux.Services;
+using Akarui.Shared;
 
 namespace Akarui.Linux;
 
@@ -57,7 +58,7 @@ public static class Program
     /// <summary>What to show at start, from the desktop file's actions or the command line.</summary>
     public sealed record LaunchRequest(string Page, bool StartsSession, string? OpenSymbol, string? ReadText = null)
     {
-        /// <summary>akarui [--learn] [--page learn|cards|decks|reading|exercises|progress|settings] [--open 字] [--read text-uid]</summary>
+        /// <summary>akarui [--learn] [--page learn|decks|reading|cards|profile|exercises|settings] [--open 字] [--read text-uid]</summary>
         public static LaunchRequest Read(string[] arguments)
         {
             var page = "learn";
@@ -76,7 +77,7 @@ public static class Program
                 }
                 else if (argument == "--page" && hasValue)
                 {
-                    page = arguments[++index];
+                    page = DesktopPages.Destination(arguments[++index]);
                 }
                 else if (argument == "--open" && hasValue)
                 {
