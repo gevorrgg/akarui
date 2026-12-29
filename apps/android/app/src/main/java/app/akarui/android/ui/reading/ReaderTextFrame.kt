@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -41,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import app.akarui.android.reading.ReadingDocument
 import app.akarui.android.reading.ReadingState
 import app.akarui.android.ui.components.MutedText
+import app.akarui.android.ui.components.primaryButtonColors
 import app.akarui.android.ui.theme.Akarui
 
 // What stands before and after a text in the reader.
@@ -97,9 +97,7 @@ internal fun ReaderTextFooter(document: ReadingDocument, isFinished: Boolean, to
 
 @Composable
 private fun MarkAsReadWideButton(isFinished: Boolean, toggleFinished: () -> Unit) {
-    val colors = Akarui.colors
-
-    Button(onClick = toggleFinished, colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) {
+    Button(onClick = toggleFinished, colors = primaryButtonColors()) {
         Icon(if (isFinished) Icons.Outlined.CheckCircle else Icons.Outlined.TaskAlt, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(if (isFinished) "Read" else "Mark as Read")

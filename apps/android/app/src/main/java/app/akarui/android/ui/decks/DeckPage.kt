@@ -68,6 +68,7 @@ import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.CenteredMessage
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.MutedText
+import app.akarui.android.ui.components.primaryButtonColors
 import app.akarui.android.ui.components.WordRow
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
@@ -295,7 +296,7 @@ private fun DeckActions(deck: DeckDetail, start: () -> Unit, toggleStudy: () -> 
         Button(
             onClick = start,
             enabled = hasCards,
-            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+            colors = primaryButtonColors(),
         ) {
             Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))

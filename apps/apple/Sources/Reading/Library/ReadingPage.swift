@@ -75,6 +75,14 @@ private struct ReadingLibraryLoader: ViewModifier {
 
 /// The sizes the Reading page's sections share.
 enum ReadingPageLayout {
+    static var usesMobileControls: Bool {
+        #if os(iOS)
+        true
+        #else
+        false
+        #endif
+    }
+
     /// The space between the page's sections (Quick Reading, Continue Reading, the library), less
     /// the list's own spacing where they sit in it.
     static let sectionSpacing: CGFloat = 32

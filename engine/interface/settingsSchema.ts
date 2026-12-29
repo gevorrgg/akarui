@@ -122,9 +122,10 @@ export function describeSettings(): SettingsSection[] {
         setting('appearance', 'palette', 'Colours', {
           type: 'palette',
           choices: [
-            { value: 'blue', label: 'Blue' }, { value: 'red', label: 'Red' }, { value: 'persimmon', label: 'Persimmon' },
-            { value: 'yuzu', label: 'Yuzu' }, { value: 'sakura', label: 'Sakura' }, { value: 'azuki', label: 'Azuki' },
-            { value: 'matcha', label: 'Matcha' }, { value: 'indigo', label: 'Indigo' },
+            { value: 'blue', label: 'Blue' }, { value: 'indigo', label: 'Indigo' },
+            { value: 'purple', label: 'Purple' }, { value: 'sakura', label: 'Sakura' },
+            { value: 'azuki', label: 'Azuki' }, { value: 'red', label: 'Red' },
+            { value: 'persimmon', label: 'Persimmon' }, { value: 'matcha', label: 'Matcha' },
           ],
         }),
         setting('appearance', 'colorMode', 'Theme', {
@@ -243,6 +244,8 @@ export function validateSavedSettings(settings: Settings): string | null {
 
   for (const description of allControls()) {
     const value = Reflect.get(settings[description.group], description.key);
+    // Retired colours still belong to saved profiles and incoming backups, not the picker.
+    if (description.control.type === 'palette' && value === 'yuzu') continue;
     const problem = validateValue(description, value);
 
     if (problem) {

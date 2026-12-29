@@ -7,7 +7,7 @@ struct QuickReadingPanel: View {
     #if os(macOS)
     private static let padding: CGFloat = 24
     #else
-    private static let padding: CGFloat = 20
+    private static let padding: CGFloat = 16
     #endif
 
     @Environment(AppState.self) private var state
@@ -22,22 +22,22 @@ struct QuickReadingPanel: View {
     private var suggestions: QuickReadingSession { reading.suggestions }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            // The button beside the title, or under it when they do not fit side by side (iPhone).
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 16) {
-                    QuickReadingHeading()
-                    Spacer()
-                    findButton
-                }
-                VStack(alignment: .leading, spacing: 14) {
-                    QuickReadingHeading()
-                    findButton
-                }
+        VStack(alignment: .leading, spacing: ReadingPageLayout.usesMobileControls ? 12 : 16) {
+            if ReadingPageLayout.usesMobileControls {
+                QuickReadingHeading()
+            } else {
+                headingWithAction
             }
 
             QuickReadingSettingsMenus(topic: $topic, difficulty: $difficulty, length: $length, script: $script)
                 .onChange(of: settings, initial: true) { suggestions.use(settings) }
+
+            if ReadingPageLayout.usesMobileControls {
+                findButton
+                    .buttonStyle(PrimaryButtonStyle(usesMobileGlass: true))
+                    .frame(maxWidth: 360)
+                    .frame(maxWidth: .infinity)
+            }
 
             if let pickedText = suggestions.choice {
                 Divider()
@@ -58,6 +58,22 @@ struct QuickReadingPanel: View {
         .animation(akarui.animation(.easeOut(duration: 0.2)), value: suggestions.choice?.text.uid)
     }
 
+    private var headingWithAction: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 16) {
+                QuickReadingHeading()
+                Spacer()
+                findButton
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                QuickReadingHeading()
+                findButton
+            }
+        }
+        .prominentAction()
+        .controlSize(.large)
+    }
+
     private var findButton: some View {
         let isFirstPick = suggestions.choice == nil
         return Button {
@@ -66,9 +82,8 @@ struct QuickReadingPanel: View {
         } label: {
             Label(isFirstPick ? "Find a Text" : "Another Text", systemImage: isFirstPick ? "text.magnifyingglass" : "arrow.clockwise")
                 .padding(.horizontal, 6)
+                .frame(maxWidth: ReadingPageLayout.usesMobileControls ? .infinity : nil)
         }
-        .prominentAction()
-        .controlSize(.large)
         .keyboardShortcut("g", modifiers: .command)
         .help(isFirstPick ? "Pick a text for you from the library (⌘G)" : "Pick the next best text for you (⌘G)")
         .disabled(reading.library == nil || suggestions.isChoosing)
@@ -105,15 +120,15 @@ private struct QuickReadingHeading: View {
             Text("Quick Reading")
                 .font(.librarySection)
                 .foregroundStyle(akarui.colors.ink)
-            Text("Picks a text from the library that suits what you know now.")
+            Text(ReadingPageLayout.usesMobileControls ? "Find a text that fits your level." : "Picks a text from the library that suits what you know now.")
+                .font(ReadingPageLayout.usesMobileControls ? .subheadline : nil)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
-/// Topic, difficulty, length and script: on one line, in two lines of two, or, on a narrow
-/// screen, a row each with the name before the menu.
+/// Each mobile setting has a full touch target. Mac adapts the menus to the window.
 private struct QuickReadingSettingsMenus: View {
     @Environment(ReadingState.self) private var reading
     @Binding var topic: String
@@ -122,6 +137,22 @@ private struct QuickReadingSettingsMenus: View {
     @Binding var script: String
 
     var body: some View {
+        if ReadingPageLayout.usesMobileControls {
+            VStack(spacing: 0) {
+                topicMenu
+                Divider()
+                difficultyMenu
+                Divider()
+                lengthMenu
+                Divider()
+                scriptMenu
+            }
+        } else {
+            adaptiveMenus
+        }
+    }
+
+    private var adaptiveMenus: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 18) {
                 LabeledMenu(label: "Topic") { topicMenu }
@@ -160,19 +191,23 @@ private struct QuickReadingSettingsMenus: View {
     }
 
     private var topicMenu: some View {
-        FilterMenu(title: "Topic", selection: $topic, options: [("", "Any Topic")] + reading.categories.map { ($0.id, $0.name) })
+        FilterMenu(title: "Topic", selection: $topic, options: [("", "Any Topic")] + reading.categories.map { ($0.id, $0.name) },
+                   isSettingRow: ReadingPageLayout.usesMobileControls)
     }
 
     private var difficultyMenu: some View {
-        FilterMenu(title: "Difficulty", selection: $difficulty, options: [(-1, "Automatic")] + ReadingLevel.allCases.map { ($0.rawValue, $0.name) })
+        FilterMenu(title: "Difficulty", selection: $difficulty, options: [(-1, "Automatic")] + ReadingLevel.allCases.map { ($0.rawValue, $0.name) },
+                   isSettingRow: ReadingPageLayout.usesMobileControls)
     }
 
     private var lengthMenu: some View {
-        FilterMenu(title: "Length", selection: $length, options: QuickReadingLength.allCases.map { ($0.rawValue, $0.name) })
+        FilterMenu(title: "Length", selection: $length, options: QuickReadingLength.allCases.map { ($0.rawValue, $0.name) },
+                   isSettingRow: ReadingPageLayout.usesMobileControls)
     }
 
     private var scriptMenu: some View {
-        FilterMenu(title: "Script", selection: $script, options: ReadingScript.allCases.map { ($0.rawValue, $0 == .any ? "Any" : $0.name) })
+        FilterMenu(title: "Script", selection: $script, options: ReadingScript.allCases.map { ($0.rawValue, $0 == .any ? "Any" : $0.name) },
+                   isSettingRow: ReadingPageLayout.usesMobileControls)
             .help("Hiragana Only includes offline reading editions. The level badge refers to the original.")
     }
 }

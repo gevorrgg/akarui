@@ -72,11 +72,29 @@ struct RootView: View {
     }
 
     private func application(_ appearance: AkaruiAppearance) -> some View {
-        AppShell()
+        #if os(iOS)
+        let theme = MobileThemeCrossfade(
+            appearance: appearance, followsDevice: state.settings?.appearance.colorMode == "device",
+            reduceMotion: reduceMotion
+        )
+        #endif
+        return AppShell()
             .environment(\.akarui, appearance)
+            #if os(iOS)
+            .preferredColorScheme(theme.preferredColorScheme)
+            .background(theme)
+            #else
             .preferredColorScheme(appearance.colorScheme)
+            #endif
             .tint(appearance.colors.controlTint)
             .animation(appearance.animation(.easeInOut(duration: 0.32)), value: appearance)
+            #if os(iOS)
+            // Keep layout animations, but never interpolate controls under the window fade.
+            .transaction(value: appearance.colors) { transaction in
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+            #endif
     }
 
     /// Progress is written to the sync folder when the app goes to the background.

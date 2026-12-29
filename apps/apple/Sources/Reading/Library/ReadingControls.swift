@@ -1,39 +1,76 @@
 import SwiftUI
 
-/// A choice as macOS shows one in a filter bar: a bordered pull-down button naming what is chosen,
-/// whose menu opens below it with the chosen item ticked. The first option (any, all, automatic)
-/// is set apart from the others by a line.
+/// The same native picker can open from a filter chip or a whole settings row.
 struct FilterMenu<Value: Hashable>: View {
+    @Environment(\.akarui) private var akarui
     let title: String
     @Binding var selection: Value
     let options: [(value: Value, name: String)]
     /// The button's text for a value, when it should differ from the menu's (without counts).
     var buttonText: ((Value) -> String)?
+    var isSettingRow = false
 
     private var shownText: String {
         buttonText?(selection) ?? options.first { $0.value == selection }?.name ?? ""
     }
 
     var body: some View {
-        Menu {
-            Picker(title, selection: $selection) {
-                ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                    Text(option.name).tag(option.value)
-                    let isFirstOfSeveral = index == 0 && options.count > 1
-                    if isFirstOfSeveral {
-                        Divider()
-                    }
-                }
+        Group {
+            if isSettingRow {
+                Menu { picker } label: { settingRow }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+            } else if ReadingPageLayout.usesMobileControls {
+                CompactGlassMenu(title: shownText) { picker }
+            } else {
+                Menu { picker } label: { Text(shownText) }
+                    .menuStyle(.button)
+                    .buttonStyle(.bordered)
+                    .fixedSize()
             }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } label: {
-            Text(shownText)
         }
-        .menuStyle(.button)
-        .buttonStyle(.bordered)
-        .fixedSize()
         .accessibilityLabel(title)
+        .accessibilityValue(shownText)
+    }
+
+    private var picker: some View {
+        Picker(title, selection: $selection) {
+            ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                Text(option.name).tag(option.value)
+                if index == 0 && options.count > 1 { Divider() }
+            }
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+    }
+
+    private var settingRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                Text(title)
+                Spacer(minLength: 0)
+                settingValue
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                settingValue
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 6)
+        }
+        .font(.subheadline)
+        .foregroundStyle(akarui.colors.ink)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private var settingValue: some View {
+        HStack(spacing: 6) {
+            Text(shownText).foregroundStyle(akarui.colors.controlTint)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(akarui.colors.muted)
+        }
     }
 }
 

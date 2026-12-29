@@ -190,7 +190,9 @@ private struct HomeContent: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Today").font(.studySection)
                     Spacer()
-                    Text(home.goalText).monospacedDigit().foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                    dailyGoalText
+                        .monospacedDigit()
+                        .multilineTextAlignment(.trailing)
                 }
                 ProgressView(value: home.goalProgress).accessibilityLabel("Today's goal")
                 #if os(macOS)
@@ -204,6 +206,15 @@ private struct HomeContent: View {
             }
             .padding(.top, compact ? 2 : 8)
         }
+    }
+
+    @ViewBuilder
+    private var dailyGoalText: some View {
+        #if os(iOS)
+        MutedText(home.goalText)
+        #else
+        Text(home.goalText).foregroundStyle(.secondary)
+        #endif
     }
 }
 
@@ -255,7 +266,7 @@ private struct LearningButton: View {
                 .frame(maxWidth: firstLesson ? 184 : 248, minHeight: firstLesson ? 20 : 28)
                 #endif
         }
-        .buttonStyle(.primary)
+        .buttonStyle(PrimaryButtonStyle(usesMobileGlass: true))
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .overlay {

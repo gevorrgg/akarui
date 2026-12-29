@@ -171,14 +171,14 @@ struct SettingFormRow: View {
             #if os(macOS)
             // As the accent colours of System Settings: the label, then one row of swatches.
             LabeledContent {
-                PaletteChoice(value: value, change: change)
+                PaletteChoice(choices: setting.control.choices ?? [], value: value, change: change)
             } label: {
                 label
             }
             #else
             VStack(alignment: .leading, spacing: 8) {
                 label
-                PaletteChoice(value: value, change: change)
+                PaletteChoice(choices: setting.control.choices ?? [], value: value, change: change)
             }
             #endif
         default:
@@ -425,24 +425,27 @@ private let howToAddAVoice = "No Japanese voice yet: add one in Settings › Acc
 struct PaletteChoice: View {
     @Environment(AppState.self) private var state
     @Environment(\.akarui) private var akarui
+    let choices: [Choice]
     let value: JSONValue
     let change: (JSONValue) -> Void
 
     var body: some View {
         #if os(macOS)
-        HStack(spacing: 4) {
-            ForEach(state.tokens.paletteNames, id: \.self) { paletteName in
-                swatch(paletteName)
-            }
-        }
+        HStack(spacing: 4) { swatches }
         #else
-        WrappingRow(spacing: 6, lineSpacing: 6, isLeading: true) {
-            ForEach(state.tokens.paletteNames, id: \.self) { paletteName in
-                swatch(paletteName)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Distribute the available width without wrapping or shrinking the entire control.
+        HStack(spacing: 0) { swatches }
+            .frame(maxWidth: .infinity, alignment: .leading)
         #endif
+    }
+
+    private var swatches: some View {
+        ForEach(choices, id: \.valueText) { choice in
+            swatch(choice.valueText)
+                #if os(iOS)
+                .frame(maxWidth: 40)
+                #endif
+        }
     }
 
     #if os(macOS)
@@ -452,7 +455,7 @@ struct PaletteChoice: View {
     #endif
 
     private func swatch(_ paletteName: String) -> some View {
-        let accent = state.tokens.colors(palette: paletteName, isDark: akarui.colors.isDark).accent
+        let colors = state.tokens.colors(palette: paletteName, isDark: akarui.colors.isDark)
         let isChosen = paletteName == value.text
 
         return Button {
@@ -460,11 +463,12 @@ struct PaletteChoice: View {
         } label: {
             // The chosen colour has a ring of its own colour around it, a little apart, as on the Mac.
             Circle()
-                .fill(accent)
+                .fill(colors.accentFill)
                 .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
-                .frame(width: swatchSize, height: swatchSize)
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: swatchSize, maxHeight: swatchSize)
                 .padding(3)
-                .overlay(Circle().strokeBorder(isChosen ? accent : .clear, lineWidth: 2))
+                .overlay(Circle().strokeBorder(isChosen ? colors.accent : .clear, lineWidth: 2))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)

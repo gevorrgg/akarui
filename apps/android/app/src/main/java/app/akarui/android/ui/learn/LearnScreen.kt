@@ -41,6 +41,7 @@ import app.akarui.android.ui.components.Loaded
 import app.akarui.android.ui.components.JapaneseText
 import app.akarui.android.ui.components.LinkButton
 import app.akarui.android.ui.components.MutedText
+import app.akarui.android.ui.components.primaryButtonColors
 import app.akarui.android.ui.components.PageHeader
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.ShowLoaded
@@ -158,6 +159,7 @@ private fun Course(state: AppState, navigator: Navigator, home: HomeState, compa
             }
             Button(
                 onClick = { navigator.startSession(focus = focus) },
+                colors = primaryButtonColors(),
                 modifier = Modifier.widthIn(max = if (firstLesson) 240.dp else 304.dp)
                     .fillMaxWidth().heightIn(min = if (firstLesson) 48.dp else 56.dp),
             ) {

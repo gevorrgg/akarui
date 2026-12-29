@@ -9,6 +9,7 @@ struct QuickPracticeGrid: View {
         PracticeGridLayout(columns: typeSize.isAccessibilitySize ? 1 : 2) {
             ForEach(pins) { PracticeButton(pin: $0) }
         }
+        .mobileGlassGroup()
     }
 }
 
@@ -78,8 +79,10 @@ struct PracticeTile: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var compact: Bool { sizeClass == .compact }
+    private var centersContent: Bool { !editable }
     #else
     private let compact = false
+    private let centersContent = false
     #endif
 
     var body: some View {
@@ -91,7 +94,7 @@ struct PracticeTile: View {
             Text(pin.name)
                 .font((compact ? Font.subheadline : Font.body).weight(.medium))
                 .minimumScaleFactor(0.88)
-                .multilineTextAlignment(.leading)
+                .multilineTextAlignment(centersContent ? .center : .leading)
                 .fixedSize(horizontal: false, vertical: true)
             if editable {
                 Spacer(minLength: 0)
@@ -103,8 +106,11 @@ struct PracticeTile: View {
         }
         .padding(.horizontal, compact ? 10 : 14)
         .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: minimumHeight, maxHeight: .infinity, alignment: .leading)
-        .background(akarui.colors.surfaceTinted(by: hovered ? 0.08 : 0), in: Self.shape)
+        .frame(maxWidth: .infinity, minHeight: minimumHeight, maxHeight: .infinity,
+               alignment: centersContent ? .center : .leading)
+        .mobileGlass(in: Self.shape) {
+            $0.background(akarui.colors.surfaceTinted(by: hovered ? 0.08 : 0), in: Self.shape)
+        }
         .overlay {
             if highlighted {
                 Self.shape.strokeBorder(akarui.colors.controlTint, lineWidth: 2)
@@ -123,9 +129,13 @@ struct PracticePress: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
-            .opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.75 : 1)
-            .animation(reduceMotion ? nil : akarui.animation(.easeOut(duration: 0.1)), value: configuration.isPressed)
+        if MobileGlass.enabled {
+            configuration.label.opacity(isEnabled ? 1 : 0.5)
+        } else {
+            configuration.label
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
+                .opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.75 : 1)
+                .animation(reduceMotion ? nil : akarui.animation(.easeOut(duration: 0.1)), value: configuration.isPressed)
+        }
     }
 }

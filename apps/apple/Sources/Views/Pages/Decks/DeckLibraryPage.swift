@@ -96,18 +96,22 @@ struct DeckLibraryPage: View {
     /// Only the category selector participates in horizontal centring. The status
     /// belongs to the displayed response, never to an in-flight destination.
     private var levelControls: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: compactHeader ? 0 : 7) {
             selector(PageChoice(label: "Script", choices: lessonCategories, chosenValue: browser.category) {
                 if browser.category != $0 { browser.category = $0 }
             })
             if let progress = browser.library?.progress {
                 VStack(spacing: 3) {
                     Text(verbatim: progress.label)
+                        #if os(iOS)
+                        .font(.caption.monospacedDigit())
+                        #else
                         .font(.subheadline.monospacedDigit())
+                        #endif
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     LessonProgressLine(fraction: progress.fraction)
-                        .frame(maxWidth: 154)
+                        .frame(maxWidth: compactHeader ? 126 : 154)
                         .accessibilityHidden(true)
                 }
                 .help(progress.explanation)
@@ -121,7 +125,9 @@ struct DeckLibraryPage: View {
 
     @ViewBuilder
     private func selector(_ choice: PageChoice) -> some View {
-        if isPhone || textSize > .large {
+        if compactHeader {
+            choice.asMenu.controlSize(.small)
+        } else if textSize > .large {
             choice.asMenu
         } else {
             ViewThatFits(in: .horizontal) {
@@ -170,7 +176,7 @@ struct DeckLibraryPage: View {
     // MARK: - State
 
     /// Compact displays use menus rather than long runs of segments.
-    private var isPhone: Bool {
+    private var compactHeader: Bool {
         #if os(iOS)
         sizeClass == .compact
         #else

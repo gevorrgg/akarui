@@ -9,13 +9,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
 import app.akarui.android.ui.components.ChoiceDropdown
@@ -113,7 +112,7 @@ private fun SettingControlView(setting: SettingDescription, value: JsonElement, 
         "multiple-choice" -> CheckboxListControl(setting.control, value, change)
         "slider" -> SliderControl(setting, value, change)
         "voice" -> VoiceMenu(state, setting.control.choices.orEmpty(), value, change)
-        "palette" -> PaletteSwatches(state, value, change)
+        "palette" -> PaletteSwatches(state, setting.control.choices.orEmpty(), value, change)
         else -> MutedText("Unknown control ${setting.control.type}")
     }
 }
@@ -239,26 +238,33 @@ private fun VoiceMenu(state: AppState, recordedVoices: List<Choice>, value: Json
 }
 
 /** A round swatch of each palette's accent, in the current light or dark look; the chosen one is ringed. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PaletteSwatches(state: AppState, value: JsonElement, change: (JsonElement) -> Unit) {
+private fun PaletteSwatches(state: AppState, choices: List<Choice>, value: JsonElement, change: (JsonElement) -> Unit) {
     val chosenPalette = value.jsonPrimitive.content
     val isDark = Akarui.colors.isDark
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (paletteName in state.tokens.paletteNames) {
-            val accent = state.tokens.colors(paletteName, isDark).accent
+    Row(Modifier.widthIn(max = 360.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        for (choice in choices) {
+            val paletteName = choice.valueText
+            val accent = state.tokens.colors(paletteName, isDark).accentFill
             val ringColor = if (paletteName == chosenPalette) Akarui.colors.ink else Color.Transparent
 
             Box(
                 Modifier
-                    .size(36.dp)
-                    .border(3.dp, ringColor, CircleShape)
-                    .padding(4.dp)
-                    .background(accent, CircleShape)
-                    .clickable { change(JsonPrimitive(paletteName)) }
-                    .semantics { contentDescription = "$paletteName colours" },
-            )
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clickable { change(choice.value) }
+                    .semantics { contentDescription = choice.label }
+                    .padding(horizontal = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.widthIn(max = 36.dp).fillMaxWidth().aspectRatio(1f)
+                        .border(3.dp, ringColor, CircleShape)
+                        .padding(4.dp)
+                        .background(accent, CircleShape),
+                )
+            }
         }
     }
 }

@@ -150,10 +150,8 @@ private fun Modifier.fadeOverflow(scroll: ScrollState): Modifier {
 @Composable
 internal fun CapsuleFace(active: Boolean, square: Boolean = false, content: @Composable (Color) -> Unit) {
     val colors = Akarui.colors
-    val blue = if (colors.isDark) Color(0xFF76C5FF) else Color(0xFF0065C9)
-    val sky = if (colors.isDark) Color(0xFF173855) else Color(0xFFE2F1FF)
     val height = with(LocalDensity.current) { maxOf(36.dp, 20.sp.toDp() + 14.dp) }
-    val fill = if (active) sky else colors.surface
+    val fill = if (active) colors.accentSoft else colors.surface
     val background = if (Akarui.appearance.usesAnimations) {
         animateColorAsState(fill, tween(140), label = "Filter selection").value
     } else fill
@@ -161,5 +159,5 @@ internal fun CapsuleFace(active: Boolean, square: Boolean = false, content: @Com
         (if (square) Modifier.size(height) else Modifier.heightIn(min = height))
             .background(background, CircleShape),
         contentAlignment = Alignment.Center,
-    ) { content(if (active) blue else colors.muted) }
+    ) { content(if (active) colors.accent else colors.muted) }
 }

@@ -112,6 +112,13 @@ fun JapaneseText(text: String, fontSize: TextUnit, modifier: Modifier = Modifier
     )
 }
 
+/** Solid actions may use a deeper fill than the accent used for links and icons. */
+@Composable
+fun primaryButtonColors() = ButtonDefaults.buttonColors(
+    containerColor = Akarui.colors.accentFill,
+    contentColor = Akarui.colors.onAccent,
+)
+
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Button(
@@ -120,7 +127,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         enabled = enabled,
         shape = RoundedCornerShape(50),
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Akarui.colors.accent, contentColor = Akarui.colors.onAccent),
+        colors = primaryButtonColors(),
     ) {
         Text(text, fontWeight = FontWeight.SemiBold)
     }

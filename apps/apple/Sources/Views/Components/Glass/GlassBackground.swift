@@ -1,6 +1,40 @@
 import SwiftUI
 
+/// iPhone and iPad share mobile materials in every size class. Mac keeps its window surfaces.
+@MainActor
+enum MobileGlass {
+    static var enabled: Bool {
+        #if os(iOS)
+        if #available(iOS 26, *) { return true }
+        #endif
+        return false
+    }
+}
+
 extension View {
+    /// Replace the opaque surface rather than layering glass on top of it.
+    @ViewBuilder
+    func mobileGlass<Fallback: View>(
+        in shape: some Shape, enabled: Bool = true, tint: Color? = nil, interactive: Bool = true,
+        @ViewBuilder otherwise: (Self) -> Fallback
+    ) -> some View {
+        if #available(iOS 26, macOS 26, *), enabled, MobileGlass.enabled {
+            glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
+        } else {
+            otherwise(self)
+        }
+    }
+
+    /// Share one backdrop pass, without merging adjacent controls into a single shape.
+    @ViewBuilder
+    func mobileGlassGroup() -> some View {
+        if #available(iOS 26, macOS 26, *), MobileGlass.enabled {
+            GlassEffectContainer(spacing: 0) { self }
+        } else {
+            self
+        }
+    }
+
     /// Puts Liquid Glass behind the view, in the given shape, as on the system's own search fields
     /// and toolbar buttons. Before iOS 26 and macOS 26, which have no glass, it is the surface
     /// colour with a thin edge.
@@ -11,7 +45,9 @@ extension View {
 
 private struct GlassBackground<Shape: InsettableShape>: ViewModifier {
     @Environment(\.akarui) private var akarui
+    #if os(macOS)
     @Environment(\.colorScheme) private var colorScheme
+    #endif
     let shape: Shape
 
     func body(content: Content) -> some View {
@@ -19,10 +55,12 @@ private struct GlassBackground<Shape: InsettableShape>: ViewModifier {
             content
                 .contentShape(shape)
                 .glassEffect(.regular.interactive(), in: shape)
+                #if os(macOS)
                 // Built anew when light or dark changes: glass that is already there takes about
                 // 1.5 s to settle into the new look, while the page around it changes at once, so
                 // the theme fade either waited for it or let it change in view afterwards.
                 .id(colorScheme)
+                #endif
         } else {
             content
                 .background(shape.fill(akarui.colors.surface))

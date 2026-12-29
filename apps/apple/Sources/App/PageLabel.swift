@@ -11,9 +11,12 @@ struct PageLabel: View {
     // selection. Pre-tinted images cannot follow it. CardsTab is a template in the asset catalog.
     var body: some View {
         if let systemImage = page.systemImage {
-            Label(page.title, systemImage: systemImage)
-                // The tab bar fills its symbols; outlined, they are lighter, as the drawn 字 of Cards is.
-                .environment(\.symbolVariants, .none)
+            Label {
+                Text(page.title)
+            } icon: {
+                symbol(named: systemImage)
+            }
+            .environment(\.symbolVariants, .none)
         } else {
             #if os(macOS)
             Label {
@@ -25,6 +28,16 @@ struct PageLabel: View {
             Label(page.title, image: "CardsTab")
             #endif
         }
+    }
+
+    /// Configure only the stroke weight. The tab bar still owns all tint changes during a drag.
+    private func symbol(named name: String) -> Image {
+        #if os(iOS)
+        if let icon = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(weight: .light)) {
+            return Image(uiImage: icon).renderingMode(.template)
+        }
+        #endif
+        return Image(systemName: name)
     }
 
     #if os(macOS)

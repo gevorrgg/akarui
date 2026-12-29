@@ -128,7 +128,7 @@ private struct CommonSpanRow: View {
 
     private var background: Color {
         if isChosen {
-            return akarui.colors.accent
+            return akarui.colors.accentFill
         }
         return isHovered ? akarui.colors.surface : .clear
     }
@@ -305,7 +305,7 @@ private struct DayCell: View {
     @ViewBuilder
     private var firstOrLastDayCircle: some View {
         if isFirstOrLastMarked {
-            Circle().fill(akarui.colors.accent).padding(2)
+            Circle().fill(akarui.colors.accentFill).padding(2)
         }
     }
 

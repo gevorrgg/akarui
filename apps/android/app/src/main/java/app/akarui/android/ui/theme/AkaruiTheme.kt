@@ -74,6 +74,7 @@ fun AkaruiTheme(appearance: AkaruiAppearance, content: @Composable () -> Unit) {
         muted = animated(target.muted, animation).value,
         ghost = animated(target.ghost, animation).value,
         accent = animated(target.accent, animation).value,
+        accentFill = animated(target.accentFill, animation).value,
         accentSoft = animated(target.accentSoft, animation).value,
         onAccent = animated(target.onAccent, animation).value,
     )

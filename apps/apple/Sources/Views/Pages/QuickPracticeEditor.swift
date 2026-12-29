@@ -123,6 +123,7 @@ struct QuickPracticeEditor: View {
                     .transition(.opacity)
             }
         }
+        .mobileGlassGroup()
     }
 
     private func slot(_ pin: PracticePin) -> some View {

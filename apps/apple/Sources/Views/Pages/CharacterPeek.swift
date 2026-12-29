@@ -247,8 +247,8 @@ private struct PeekOverlay: View {
     }
 }
 
-/// Only the opaque rounded shape casts a shadow. Shadowing a hierarchy casts
-/// separate dark silhouettes behind letters and controls and clips them to their layers.
+/// Glass owns its shadow. On opaque surfaces only the rounded shape casts one,
+/// never separate silhouettes behind the text and controls.
 struct PeekSurface: ViewModifier {
     // Four blur radii leave the falloff below an 8-bit alpha step, including the drop.
     static let bleed: CGFloat = 64
@@ -256,8 +256,8 @@ struct PeekSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        content
-            .background {
+        content.mobileGlass(in: shape, interactive: false) { face in
+            face.background {
                 // A shape's implicit shadow can be rasterised at its own rectangular
                 // bounds during an opacity/scale transition. Give the blur a real canvas
                 // of its own, with the rounded path inset on all four edges.
@@ -269,6 +269,7 @@ struct PeekSurface: ViewModifier {
                 .padding(-Self.bleed)
             }
             .overlay { shape.strokeBorder(appearance.colors.ghost, lineWidth: 1) }
+        }
     }
 }
 

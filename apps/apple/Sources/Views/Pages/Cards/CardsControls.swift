@@ -25,6 +25,7 @@ struct CardsControls: View {
                     #endif
                 }
             }
+            .mobileGlassGroup()
             ZStack {
                 if let cards {
                     CardsCountLine(cards: cards, isCurrent: isCurrent)
@@ -69,22 +70,19 @@ private struct SavedFilter: View {
             active.toggle()
         } label: {
             let books = Image(systemName: "books.vertical").font(.callout.weight(.medium))
-            if TabletFilterFace.isPreferred {
-                books.modifier(TabletFilterFace(active: active, iconOnly: true))
-            } else {
-                books
-                    .foregroundStyle(active ? akarui.colors.accent : akarui.colors.ink.opacity(0.85))
-                    .frame(width: height, height: height)
-                    .background {
-                        if active { Circle().fill(akarui.colors.accentSoft).padding(GlassChoiceSize.inset) }
-                    }
-                    .glassBackground(in: Circle())
-                    .hoverHighlight(radius: height / 2)
-                    #if os(iOS)
-                    .frame(minWidth: 44, minHeight: 44)
-                    #endif
-                    .contentShape(Rectangle())
-            }
+            books
+                .foregroundStyle(active ? akarui.colors.filterSelectionText : akarui.colors.ink.opacity(0.85))
+                .frame(width: height, height: height)
+                .background {
+                    if active { Circle().fill(akarui.colors.filterSelectionFill).padding(GlassChoiceSize.inset) }
+                }
+                .mobileGlass(in: Circle()) {
+                    $0.glassBackground(in: Circle()).hoverHighlight(radius: height / 2)
+                }
+                #if os(iOS)
+                .frame(minWidth: 44, minHeight: 44)
+                #endif
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Show Saved")

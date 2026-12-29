@@ -27,6 +27,7 @@ import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.DiscardChanges
 import app.akarui.android.ui.components.MutedText
+import app.akarui.android.ui.components.primaryButtonColors
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -87,7 +88,11 @@ internal fun WordLessonEditor(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     if (!largeText) Heading(title, Modifier.weight(1f))
                     TextButton(onClick = ::cancel, enabled = !saving) { Text("Cancel") }
-                    Button(onClick = ::commit, enabled = !saving && name.isNotBlank() && words.isNotEmpty()) { Text("Save") }
+                    Button(
+                        onClick = ::commit,
+                        enabled = !saving && name.isNotBlank() && words.isNotEmpty(),
+                        colors = primaryButtonColors(),
+                    ) { Text("Save") }
                 }
                 val results = rememberWordSearch(state, search.trim(), offset)
                 LazyColumn(

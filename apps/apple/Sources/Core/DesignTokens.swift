@@ -9,15 +9,15 @@ struct AkaruiColors: Equatable {
     let muted: Color
     let ghost: Color
     let accent: Color
+    /// A palette may specify a solid selection colour independently of its links and icons.
+    let solidAccent: Color?
+    var accentFill: Color { solidAccent ?? accent }
     let accentSoft: Color
     let onAccent: Color
-    /// The track of a switch that is on: the light mode's accent in both modes. The dark accents are
-    /// pale, and on them the white knob of a switch all but disappears.
+    /// The light-mode accent keeps the white switch knob visible in both modes.
     let switchTrack: Color
 
-    /// What the system's controls are tinted with: default and prominent buttons, pickers. On the
-    /// Mac the deeper light mode accent, as on switches, since a whole button of the pale dark mode
-    /// accent glares out of the page; elsewhere the accent itself.
+    /// Mac uses the deeper switch colour for prominent controls. Mobile tint also colours links.
     var controlTint: Color {
         #if os(macOS)
         switchTrack
@@ -29,15 +29,15 @@ struct AkaruiColors: Equatable {
     /// The fill of the one strong button of a screen and the text on it.
     var primaryFill: Color {
         #if os(macOS)
-        switchTrack
+        solidAccent ?? switchTrack
         #else
-        accent
+        accentFill
         #endif
     }
 
     var onPrimaryFill: Color {
         #if os(macOS)
-        .white
+        solidAccent == nil ? .white : onAccent
         #else
         onAccent
         #endif
@@ -69,8 +69,6 @@ struct DesignTokens {
         return DesignTokens(root: root)
     }
 
-    var paletteNames: [String] { root["palettes"]?.objectValue.keys.sorted() ?? [] }
-
     func colors(palette paletteName: String, isDark: Bool) -> AkaruiColors {
         let mode = isDark ? "dark" : "light"
         let palettes = root["palettes"] ?? .null
@@ -81,6 +79,7 @@ struct DesignTokens {
 
         func paletteColor(_ name: String) -> Color { Self.parseColor(palette[name]?.text ?? "#000000") }
         let lightAccent = Self.parseColor(chosenPalette["light"]?["accent"]?.text ?? "#000000")
+        let fill = palette["accentFill"].map { Self.parseColor($0.text) }
         func semanticColor(_ name: String) -> Color { Self.parseColor(semantic[name]?.text ?? "#000000") }
 
         // With the red palette, mistakes are purple so that they do not look like selections.
@@ -96,8 +95,9 @@ struct DesignTokens {
         // (in light the window background is already white, the same as controlBackgroundColor).
         let surface = Color(white: isDark ? 0.17 : 0.955)
         #else
-        let page = paletteColor("page")
-        let surface = paletteColor("surface")
+        // Keep the dark canvas black across palettes. Raised surfaces stay distinct.
+        let page = isDark ? Color.black : paletteColor("page")
+        let surface = isDark ? Color(white: 0.095) : paletteColor("surface")
         #endif
 
         return AkaruiColors(
@@ -108,6 +108,7 @@ struct DesignTokens {
             muted: paletteColor("muted"),
             ghost: paletteColor("ghost"),
             accent: paletteColor("accent"),
+            solidAccent: fill,
             accentSoft: paletteColor("accentSoft"),
             onAccent: paletteColor("onAccent"),
             switchTrack: lightAccent,

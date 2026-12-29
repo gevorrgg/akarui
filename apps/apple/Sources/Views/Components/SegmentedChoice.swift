@@ -12,17 +12,13 @@ struct SegmentedChoice: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            if TabletFilterFace.isPreferred {
-                GlassChoice(choices: choices, chosenValue: chosenValue, label: "Filter", choose: choose)
-            } else {
-                HStack(spacing: 2) {
-                    ForEach(choices, id: \.valueText) { choice in
-                        segment(choice)
-                    }
+            HStack(spacing: 2) {
+                ForEach(choices, id: \.valueText) { choice in
+                    segment(choice)
                 }
-                .padding(3)
-                .background(RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous).fill(akarui.colors.ink.opacity(0.06)))
             }
+            .padding(3)
+            .background(RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous).fill(akarui.colors.ink.opacity(0.06)))
         }
         .scrollIndicators(.hidden)
     }

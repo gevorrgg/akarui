@@ -1,37 +1,5 @@
 import SwiftUI
 
-/// iPad keeps separate capsules even in a compact window. Phone filters use
-/// the same sliding, palette-aware glass selection in either orientation.
-struct TabletFilterFace: ViewModifier {
-    static var isPreferred: Bool {
-        #if os(iOS)
-        UIDevice.current.userInterfaceIdiom == .pad
-        #else
-        false
-        #endif
-    }
-
-    @Environment(\.akarui) private var akarui
-    @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 36
-    let active: Bool
-    var iconOnly = false
-
-    func body(content: Content) -> some View {
-        let colors = akarui.colors
-        let blue = colors.isDark ? Color(red: 0.46, green: 0.77, blue: 1) : Color(red: 0, green: 0.396, blue: 0.788)
-        let sky = colors.isDark ? Color(red: 0.09, green: 0.22, blue: 0.33) : Color(red: 0.886, green: 0.945, blue: 1)
-        let side = max(36, height)
-        content
-            .foregroundStyle(active ? blue : colors.muted)
-            .padding(.horizontal, iconOnly ? 0 : 9)
-            .frame(minWidth: iconOnly ? side : 44, minHeight: side)
-            .background(active ? sky : colors.surface, in: Capsule())
-            .overlay { if active { Capsule().strokeBorder(blue.opacity(0.24), lineWidth: 1) } }
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-    }
-}
-
 /// Adjacent icon filters use the same glass surface and selected inset.
 struct GlassChoiceSize: DynamicProperty {
     static let inset: CGFloat = 4
@@ -64,24 +32,19 @@ struct GlassChoice: View {
 
     var body: some View {
         Group {
-            if TabletFilterFace.isPreferred {
-                choicesRow
-            } else {
-                #if os(iOS)
-                // Keep the glass aligned with Saved without clipping the larger touch targets.
-                choicesRow
-                    .padding(.horizontal, GlassChoiceSize.inset)
-                    .background {
-                        Color.clear
-                            .frame(height: size.capsule)
-                            .glassBackground(in: Capsule())
-                    }
-                #else
-                choicesRow
-                    .padding(GlassChoiceSize.inset)
-                    .glassBackground(in: Capsule())
-                #endif
-            }
+            #if os(iOS)
+            // The row must own its glass. A separate clear glass sibling inside a
+            // GlassEffectContainer can sample and refract the labels as backdrop.
+            choicesRow
+                .padding(.horizontal, GlassChoiceSize.inset)
+                .frame(height: size.capsule)
+                .mobileGlass(in: Capsule(), interactive: false) { $0.glassBackground(in: Capsule()) }
+                .frame(minHeight: 44)
+            #else
+            choicesRow
+                .padding(GlassChoiceSize.inset)
+                .glassBackground(in: Capsule())
+            #endif
         }
         .fixedSize()
         .accessibilityElement(children: .contain)
@@ -89,45 +52,45 @@ struct GlassChoice: View {
     }
 
     private var choicesRow: some View {
-        HStack(spacing: TabletFilterFace.isPreferred ? 5 : 2) {
+        HStack(spacing: 2) {
             ForEach(choices, id: \.valueText) { choice in
                 choiceButton(choice, isChosen: choice.valueText == chosenValue)
             }
         }
     }
 
+    #if os(iOS)
+    private let labelFont = Font.subheadline
+    #else
+    private let labelFont = Font.callout
+    #endif
+
     private func choiceButton(_ choice: Choice, isChosen: Bool) -> some View {
         Button {
             withAnimation(reduceMotion ? nil : akarui.animation(.snappy(duration: 0.25))) { choose(choice.valueText) }
         } label: {
-            if TabletFilterFace.isPreferred {
-                Text(choice.label)
-                    .scaledFont(14, weight: .medium)
-                    .modifier(TabletFilterFace(active: isChosen))
-            } else {
-                // Reserve the selected weight even when unselected. Moving the highlight must
-                // never change the width or hit target of a neighbouring segment.
-                ZStack {
-                    Text(choice.label).font(.callout.weight(.semibold)).hidden()
-                    Text(choice.label).font(.callout.weight(isChosen ? .semibold : .regular))
-                }
-                    .foregroundStyle(isChosen ? akarui.colors.accent : akarui.colors.ink.opacity(isEnabled ? 0.85 : 0.4))
-                    .padding(.horizontal, 8)
-                    .frame(height: size.segment)
-                    .background {
-                        if isChosen {
-                            Capsule()
-                                .fill(akarui.colors.accentSoft)
-                                .matchedGeometryEffect(id: "chosen", in: highlight)
-                        }
-                    }
-                    #if os(iOS)
-                    .frame(minHeight: max(44, size.capsule))
-                    .contentShape(Rectangle())
-                    #else
-                    .contentShape(Capsule())
-                    #endif
+            // Reserve the selected weight even when unselected. Moving the highlight must
+            // never change the width or hit target of a neighbouring segment.
+            ZStack {
+                Text(choice.label).font(labelFont.weight(.semibold)).hidden()
+                Text(choice.label).font(labelFont.weight(isChosen ? .semibold : .regular))
             }
+                .foregroundStyle(isChosen ? akarui.colors.filterSelectionText : akarui.colors.ink.opacity(isEnabled ? 0.85 : 0.4))
+                .padding(.horizontal, 8)
+                .frame(height: size.segment)
+                .background {
+                    if isChosen {
+                        Capsule()
+                            .fill(akarui.colors.filterSelectionFill)
+                            .matchedGeometryEffect(id: "chosen", in: highlight)
+                    }
+                }
+                #if os(iOS)
+                .frame(minHeight: max(44, size.capsule))
+                .contentShape(Rectangle())
+                #else
+                .contentShape(Capsule())
+                #endif
         }
         .buttonStyle(.plain)
         .accessibilityLabel(choice.label)
@@ -135,10 +98,64 @@ struct GlassChoice: View {
     }
 }
 
+extension AkaruiColors {
+    /// Tint the glass without obscuring it, including for palettes with a separate button fill.
+    var filterSelectionFill: Color {
+        #if os(iOS)
+        if isDark { return accent.opacity(0.32) }
+        #endif
+        return accentSoft
+    }
+
+    var filterSelectionText: Color {
+        #if os(iOS)
+        if isDark { return ink }
+        #endif
+        return accent
+    }
+}
+
+/// The smaller glass face leaves the full 44 pt tap target to the native menu.
+/// A long selection can wrap without clipping the label or its glass background.
+struct CompactGlassMenu<Options: View>: View {
+    @Environment(\.akarui) private var akarui
+    @ScaledMetric(relativeTo: .footnote) private var faceHeight: CGFloat = 29
+    let title: String
+    var weight: Font.Weight = .medium
+    @ViewBuilder let options: () -> Options
+
+    var body: some View {
+        Menu(content: options) {
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.footnote.weight(weight))
+                    .foregroundStyle(akarui.colors.accent)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(akarui.colors.muted)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .frame(minHeight: max(44, faceHeight))
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true)
+        .background {
+            Color.clear
+                .mobileGlass(in: Capsule(), interactive: false) { $0.glassBackground(in: Capsule()) }
+                .padding(.vertical, max(0, (44 - faceHeight) / 2))
+                .allowsHitTesting(false)
+        }
+    }
+}
+
 /// The same choices where there is little room: a small glass button showing the choice made,
 /// which opens a menu of the others.
 struct GlassChoiceMenu: View {
     @Environment(\.akarui) private var akarui
+    @Environment(\.controlSize) private var controlSize
     let choices: [Choice]
     let chosenValue: String
     /// What is being chosen, for VoiceOver.
@@ -152,29 +169,37 @@ struct GlassChoiceMenu: View {
     }
 
     var body: some View {
-        Menu {
-            Picker(label, selection: Binding(get: { chosenValue }, set: { choose($0) })) {
-                ForEach(choices, id: \.valueText) { choice in
-                    Text(choice.label).tag(choice.valueText)
-                }
+        if controlSize == .small {
+            CompactGlassMenu(title: chosenLabel, weight: .semibold) { picker }
+                .accessibilityLabel(label)
+                .accessibilityValue(chosenLabel)
+        } else {
+            standardMenu
+        }
+    }
+
+    private var picker: some View {
+        Picker(label, selection: Binding(get: { chosenValue }, set: { choose($0) })) {
+            ForEach(choices, id: \.valueText) { choice in
+                Text(choice.label).tag(choice.valueText)
             }
-            .pickerStyle(.inline)
-        } label: {
-            if TabletFilterFace.isPreferred {
-                menuLabel.modifier(TabletFilterFace(active: true))
-            } else {
-                menuLabel
-                    .foregroundStyle(akarui.colors.accent)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: size.menu)
-                    .glassBackground(in: Capsule())
-                    #if os(iOS)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                    #else
-                    .contentShape(Capsule())
-                    #endif
-            }
+        }
+        .pickerStyle(.inline)
+    }
+
+    private var standardMenu: some View {
+        Menu { picker } label: {
+            menuLabel
+                .foregroundStyle(akarui.colors.accent)
+                .padding(.horizontal, 14)
+                .frame(minHeight: size.menu)
+                .glassBackground(in: Capsule())
+                #if os(iOS)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                #else
+                .contentShape(Capsule())
+                #endif
         }
         .menuStyle(.button)
         .buttonStyle(.plain)

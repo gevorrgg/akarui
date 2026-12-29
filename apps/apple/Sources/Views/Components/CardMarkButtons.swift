@@ -21,6 +21,7 @@ struct CardMarkButtons: View {
                    color: scheme == .dark ? Color(red: 0.40, green: 0.70, blue: 1) : Color(red: 0.06, green: 0.37, blue: 0.81),
                    label: "Save", removal: "Remove bookmark")
         }
+        .mobileGlassGroup()
         .fixedSize()
         .task(id: state.marks.externalRevision) {
             // Newly loaded rows have current snapshots. Only controls that were already
@@ -43,9 +44,12 @@ struct CardMarkButtons: View {
                 .font(.body.weight(.medium))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(active ? color : akarui.colors.ink)
+                .frame(width: 38, height: 38)
+                .mobileGlass(in: Circle(), tint: active ? color.opacity(0.14) : nil) {
+                    $0.frame(width: 44, height: 44).hoverHighlight(radius: 22)
+                }
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
-                .hoverHighlight(radius: 22)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))

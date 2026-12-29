@@ -94,18 +94,22 @@ struct JapaneseText: View {
     }
 }
 
-/// The one strong button of a screen: flat accent, fully rounded.
+/// The main action of a screen, with an optional glass surface on iPhone and iPad.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.akarui) private var akarui
     @Environment(\.isEnabled) private var isEnabled
+    var usesMobileGlass = false
 
     func makeBody(configuration: Configuration) -> some View {
+        let glassTint = akarui.colors.primaryFill.opacity(akarui.colors.isDark ? 0.86 : 0.92)
         configuration.label
             .scaledFont(16, weight: .semibold)
             .padding(.horizontal, 28)
             .padding(.vertical, 14)
             .foregroundStyle(akarui.colors.onPrimaryFill)
-            .background(Capsule().fill(akarui.colors.primaryFill.opacity(configuration.isPressed ? 0.85 : 1)))
+            .mobileGlass(in: Capsule(), enabled: usesMobileGlass, tint: glassTint) { label in
+                label.background(Capsule().fill(akarui.colors.primaryFill.opacity(configuration.isPressed ? 0.85 : 1)))
+            }
             .opacity(isEnabled ? 1 : 0.45)
             .contentShape(Capsule())
     }

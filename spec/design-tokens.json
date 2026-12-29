@@ -2,46 +2,50 @@
   "description": "The visual language of Akarui on every platform. Each native app copies them into its own theme resources; change them here first.",
   "palettes": {
     "blue": {
-      "light": { "page": "#fafcff", "surface": "#ffffff", "ink": "#17233a", "muted": "#55637a", "ghost": "#d2dbe9", "accent": "#125fe0", "accentSoft": "#e4eeff", "onAccent": "#ffffff" },
-      "dark": { "page": "#10141c", "surface": "#1a2130", "ink": "#edf2fa", "muted": "#a0acbf", "ghost": "#3c475a", "accent": "#78adff", "accentSoft": "#1b3157", "onAccent": "#0a1730" }
+      "light": { "page": "#fafcff", "surface": "#ffffff", "ink": "#17233a", "muted": "#55637a", "ghost": "#d2dbe9", "accent": "#005eff", "accentSoft": "#e8f2ff", "onAccent": "#ffffff" },
+      "dark": { "page": "#10141c", "surface": "#1a2130", "ink": "#edf2fa", "muted": "#a0acbf", "ghost": "#3c475a", "accent": "#45a6ff", "accentSoft": "#0b2b54", "onAccent": "#0a1730" }
     },
     "red": {
-      "light": { "page": "#fffbfb", "surface": "#ffffff", "ink": "#2a1d1f", "muted": "#6d5c5f", "ghost": "#e0d3d4", "accent": "#d90f1f", "accentSoft": "#ffeeee", "onAccent": "#ffffff" },
-      "dark": { "page": "#171213", "surface": "#251c1e", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#ff7d80", "accentSoft": "#521d22", "onAccent": "#2a0a0c" }
+      "light": { "page": "#fffbfb", "surface": "#ffffff", "ink": "#2a1d1f", "muted": "#6d5c5f", "ghost": "#e0d3d4", "accent": "#df0029", "accentSoft": "#fff1f3", "onAccent": "#ffffff" },
+      "dark": { "page": "#171213", "surface": "#251c1e", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#ff5966", "accentSoft": "#490e1d", "onAccent": "#2a0a0c" }
     },
     "persimmon": {
-      "light": { "page": "#fdfaf7", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#c03d0b", "accentSoft": "#ffeee5", "onAccent": "#ffffff" },
-      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#f79c66", "accentSoft": "#51301f", "onAccent": "#1f1512" }
+      "light": { "page": "#fdfaf7", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#cb3c00", "accentSoft": "#fff1e7", "onAccent": "#ffffff" },
+      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#ff893a", "accentSoft": "#482100", "onAccent": "#1f1512" }
     },
     "yuzu": {
       "light": { "page": "#fdfbf4", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#8a6100", "accentSoft": "#faefcb", "onAccent": "#ffffff" },
       "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#ebc152", "accentSoft": "#463918", "onAccent": "#1f1512" }
     },
     "sakura": {
-      "light": { "page": "#fefaf9", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#b93a60", "accentSoft": "#fce6eb", "onAccent": "#ffffff" },
-      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#f49cb0", "accentSoft": "#4f2935", "onAccent": "#1f1512" }
+      "light": { "page": "#fefaf9", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#d00070", "accentSoft": "#ffeaf5", "onAccent": "#ffffff" },
+      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#ff73bf", "accentSoft": "#4b1139", "onAccent": "#1f1512" }
     },
     "azuki": {
-      "light": { "page": "#fcf9f6", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#8c2f39", "accentSoft": "#f6e1de", "onAccent": "#ffffff" },
-      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#ec9595", "accentSoft": "#4c2728", "onAccent": "#1f1512" }
+      "light": { "page": "#fcf9f6", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#b91048", "accentSoft": "#ffe7ef", "onAccent": "#ffffff" },
+      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#ff6796", "accentSoft": "#46132e", "onAccent": "#1f1512" }
     },
     "matcha": {
-      "light": { "page": "#fbfaf4", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#527028", "accentSoft": "#eaf0d8", "onAccent": "#ffffff" },
-      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#b9cf80", "accentSoft": "#37411f", "onAccent": "#1f1512" }
+      "light": { "page": "#fbfaf4", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#007c3c", "accentSoft": "#dff9e8", "onAccent": "#ffffff" },
+      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#3adf89", "accentSoft": "#033b28", "onAccent": "#1f1512" }
     },
     "indigo": {
-      "light": { "page": "#faf9f6", "surface": "#ffffff", "ink": "#2b2523", "muted": "#6b615d", "ghost": "#d9d2ce", "accent": "#34507f", "accentSoft": "#e5ebf4", "onAccent": "#ffffff" },
-      "dark": { "page": "#171514", "surface": "#242120", "ink": "#f3efec", "muted": "#aea5a0", "ghost": "#4c4643", "accent": "#a3bde8", "accentSoft": "#2c394f", "onAccent": "#1f1512" }
+      "light": { "page": "#f9faff", "surface": "#ffffff", "ink": "#191938", "muted": "#595c77", "ghost": "#d7dcf0", "accent": "#4449f8", "accentSoft": "#ecedff", "onAccent": "#ffffff" },
+      "dark": { "page": "#111225", "surface": "#1b1e36", "ink": "#f2f3ff", "muted": "#aeb4d7", "ghost": "#414668", "accent": "#9195ff", "accentSoft": "#20245a", "onAccent": "#090b30" }
+    },
+    "purple": {
+      "light": { "page": "#fcfaff", "surface": "#ffffff", "ink": "#211835", "muted": "#645875", "ghost": "#ded6ed", "accent": "#5742b7", "accentFill": "#9d8cf0", "accentSoft": "#efecff", "onAccent": "#14102b" },
+      "dark": { "page": "#07050c", "surface": "#120e1a", "ink": "#f6efff", "muted": "#b6a7cf", "ghost": "#4b3b60", "accent": "#9d8cf0", "accentFill": "#9d8cf0", "accentSoft": "#251e43", "onAccent": "#14102b" }
     }
   },
   "semantic": {
-    "light": { "good": "#2c6e3a", "goodSoft": "#e2f2e2", "fair": "#855800", "fairSoft": "#f9e8bd", "missed": "#b0243f", "missedSoft": "#fce3e7" },
-    "dark": { "good": "#93d69b", "goodSoft": "#1f3a26", "fair": "#eec468", "fairSoft": "#43351a", "missed": "#f79aa9", "missedSoft": "#47232b" },
+    "light": { "good": "#007844", "goodSoft": "#dff9e8", "fair": "#905700", "fairSoft": "#fff0c4", "missed": "#d30c43", "missedSoft": "#ffebf1" },
+    "dark": { "good": "#45e694", "goodSoft": "#073d29", "fair": "#ffd046", "fairSoft": "#413005", "missed": "#ff668c", "missedSoft": "#4e0e25" },
     "note": "With the red palette, mistakes are purple (light #7d2a96 / #f4e4fa, dark #dba6f2 / #402350) so that they do not look like selections."
   },
   "activity": {
-    "light": ["#17233a14", "#bfe5b8", "#83cb80", "#45a254", "#20703a"],
-    "dark": ["#edf2fa14", "#1f4429", "#2f6f3c", "#4ea65a", "#8ede90"]
+    "light": ["#17233a14", "#b0f4cb", "#6de79e", "#21bb68", "#00874a"],
+    "dark": ["#edf2fa14", "#08472f", "#087344", "#14b860", "#59ef96"]
   },
   "spacing": { "unit": 4, "scale": [4, 8, 12, 16, 24, 32, 48, 64], "gap": { "comfortable": 16, "compact": 10 }, "rowHeight": { "comfortable": 52, "compact": 42 } },
   "radius": { "control": 12, "option": 19, "card": 28, "pill": 999 },

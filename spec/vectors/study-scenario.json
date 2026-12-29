@@ -1735,16 +1735,12 @@
             "label": "Blue"
            },
            {
-            "value": "red",
-            "label": "Red"
+            "value": "indigo",
+            "label": "Indigo"
            },
            {
-            "value": "persimmon",
-            "label": "Persimmon"
-           },
-           {
-            "value": "yuzu",
-            "label": "Yuzu"
+            "value": "purple",
+            "label": "Purple"
            },
            {
             "value": "sakura",
@@ -1755,12 +1751,16 @@
             "label": "Azuki"
            },
            {
-            "value": "matcha",
-            "label": "Matcha"
+            "value": "red",
+            "label": "Red"
            },
            {
-            "value": "indigo",
-            "label": "Indigo"
+            "value": "persimmon",
+            "label": "Persimmon"
+           },
+           {
+            "value": "matcha",
+            "label": "Matcha"
            }
           ]
          }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -32,6 +31,7 @@ import app.akarui.android.AppState
 import app.akarui.android.protocol.DeckDetail
 import app.akarui.android.protocol.DeckEditorLabels
 import app.akarui.android.ui.components.MutedText
+import app.akarui.android.ui.components.primaryButtonColors
 import app.akarui.android.ui.components.rememberEditorSheetState
 import app.akarui.android.ui.theme.Akarui
 import kotlinx.coroutines.launch
@@ -118,7 +118,7 @@ internal fun DeckEditor(
                 Button(
                     onClick = ::saveAndClose,
                     enabled = name.isNotBlank() && !isSaving,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                    colors = primaryButtonColors(),
                 ) { Text("Save") }
             }
 

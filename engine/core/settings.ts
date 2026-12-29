@@ -1,7 +1,7 @@
 import type { KanaGroup, KanjiLevel, Script } from '../content/types.ts';
 import type { ReviewPolicy } from './memory.ts';
 
-export type Palette = 'blue' | 'red' | 'persimmon' | 'matcha' | 'sakura' | 'yuzu' | 'azuki' | 'indigo';
+export type Palette = 'blue' | 'red' | 'persimmon' | 'matcha' | 'sakura' | 'yuzu' | 'azuki' | 'indigo' | 'purple';
 export type ColorMode = 'device' | 'light' | 'dark';
 
 export interface StudySettings extends ReviewPolicy {

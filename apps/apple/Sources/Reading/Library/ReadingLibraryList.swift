@@ -234,9 +234,25 @@ private struct LibraryHeader: View {
         }
     }
 
-    /// One line, centred on the levels; the menus go under the levels when the window is narrow; on
-    /// a phone the levels scroll sideways, edge to edge.
+    /// On iPhone and iPad the three menus wrap as units instead of scrolling levels offscreen.
+    @ViewBuilder
     private var filters: some View {
+        if ReadingPageLayout.usesMobileControls {
+            CenteredFlowLayout(spacing: 8, lineSpacing: 0, leadingAligned: true) {
+                FilterMenu(
+                    title: "Level",
+                    selection: $savedLevel,
+                    options: [(-1, "All Levels")] + ReadingLevel.allCases.map { ($0.rawValue, $0.name) }
+                )
+                filterMenus
+            }
+            .mobileGlassGroup()
+        } else {
+            wideFilters
+        }
+    }
+
+    private var wideFilters: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 12) {
                 levelChoice

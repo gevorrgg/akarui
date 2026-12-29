@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Akarui.Shared;
 using Akarui.Shared.Protocol;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -22,6 +23,7 @@ public sealed class Theme
     public required Color Muted { get; init; }
     public required Color Ghost { get; init; }
     public required Color Accent { get; init; }
+    public required Color AccentFill { get; init; }
     public required Color AccentSoft { get; init; }
     public required Color OnAccent { get; init; }
     public required Color Good { get; init; }
@@ -105,6 +107,7 @@ public sealed class Theme
             Muted = ReadColor(palette, "muted"),
             Ghost = ReadColor(palette, "ghost"),
             Accent = ReadColor(palette, "accent"),
+            AccentFill = ParseColor(ThemeTokens.ReadAccentFill(palette)),
             AccentSoft = ReadColor(palette, "accentSoft"),
             OnAccent = ReadColor(palette, "onAccent"),
             Good = ReadColor(semantic, "good"),
@@ -122,13 +125,13 @@ public sealed class Theme
         };
     }
 
-    /// <summary>The accent of a palette, for the swatches in the settings.</summary>
+    /// <summary>Show the palette's solid fill in the settings swatch.</summary>
     public static Color AccentOf(string paletteName, bool isDark)
     {
         var mode = isDark ? "dark" : "light";
         var palette = FindPalette(LoadTokens().RootElement, paletteName).GetProperty(mode);
 
-        return ReadColor(palette, "accent");
+        return ParseColor(ThemeTokens.ReadAccentFill(palette));
     }
 
     /// <summary>With the red palette, mistakes are purple so that they do not look like selections.</summary>
@@ -179,28 +182,30 @@ public sealed class Theme
     {
         var hoverAccent = Mix(Accent, IsDark ? Colors.White : Colors.Black, 0.1);
         var pressedAccent = Mix(Accent, IsDark ? Colors.White : Colors.Black, 0.2);
+        var hoverFill = Mix(AccentFill, IsDark ? Colors.White : Colors.Black, 0.1);
+        var pressedFill = Mix(AccentFill, IsDark ? Colors.White : Colors.Black, 0.2);
         var accentBrushes = new Dictionary<string, Color>
         {
-            ["AccentButtonBackground"] = Accent,
-            ["AccentButtonBackgroundPointerOver"] = hoverAccent,
-            ["AccentButtonBackgroundPressed"] = pressedAccent,
+            ["AccentButtonBackground"] = AccentFill,
+            ["AccentButtonBackgroundPointerOver"] = hoverFill,
+            ["AccentButtonBackgroundPressed"] = pressedFill,
             ["AccentButtonForeground"] = OnAccent,
             ["AccentButtonForegroundPointerOver"] = OnAccent,
             ["AccentButtonForegroundPressed"] = OnAccent,
-            ["AccentButtonBorderBrush"] = Accent,
-            ["AccentButtonBorderBrushPointerOver"] = hoverAccent,
-            ["AccentButtonBorderBrushPressed"] = pressedAccent,
-            ["ToggleButtonBackgroundChecked"] = Accent,
-            ["ToggleButtonBackgroundCheckedPointerOver"] = hoverAccent,
-            ["ToggleButtonBackgroundCheckedPressed"] = pressedAccent,
+            ["AccentButtonBorderBrush"] = AccentFill,
+            ["AccentButtonBorderBrushPointerOver"] = hoverFill,
+            ["AccentButtonBorderBrushPressed"] = pressedFill,
+            ["ToggleButtonBackgroundChecked"] = AccentFill,
+            ["ToggleButtonBackgroundCheckedPointerOver"] = hoverFill,
+            ["ToggleButtonBackgroundCheckedPressed"] = pressedFill,
             ["ToggleButtonForegroundChecked"] = OnAccent,
             ["ToggleButtonForegroundCheckedPointerOver"] = OnAccent,
             ["ToggleButtonForegroundCheckedPressed"] = OnAccent,
-            ["ToggleButtonBorderBrushChecked"] = Accent,
-            ["ToggleSwitchFillOn"] = Accent,
-            ["ToggleSwitchFillOnPointerOver"] = hoverAccent,
-            ["ToggleSwitchFillOnPressed"] = pressedAccent,
-            ["ToggleSwitchStrokeOn"] = Accent,
+            ["ToggleButtonBorderBrushChecked"] = AccentFill,
+            ["ToggleSwitchFillOn"] = AccentFill,
+            ["ToggleSwitchFillOnPointerOver"] = hoverFill,
+            ["ToggleSwitchFillOnPressed"] = pressedFill,
+            ["ToggleSwitchStrokeOn"] = AccentFill,
             ["ToggleSwitchKnobFillOn"] = OnAccent,
             ["ToggleSwitchKnobFillOnPointerOver"] = OnAccent,
             ["ToggleSwitchKnobFillOnPressed"] = OnAccent,
@@ -210,10 +215,10 @@ public sealed class Theme
             ["SliderTrackValueFill"] = Accent,
             ["SliderTrackValueFillPointerOver"] = hoverAccent,
             ["SliderTrackValueFillPressed"] = pressedAccent,
-            ["CheckBoxCheckBackgroundFillChecked"] = Accent,
-            ["CheckBoxCheckBackgroundFillCheckedPointerOver"] = hoverAccent,
-            ["CheckBoxCheckBackgroundFillCheckedPressed"] = pressedAccent,
-            ["CheckBoxCheckBackgroundStrokeChecked"] = Accent,
+            ["CheckBoxCheckBackgroundFillChecked"] = AccentFill,
+            ["CheckBoxCheckBackgroundFillCheckedPointerOver"] = hoverFill,
+            ["CheckBoxCheckBackgroundFillCheckedPressed"] = pressedFill,
+            ["CheckBoxCheckBackgroundStrokeChecked"] = AccentFill,
             ["CheckBoxCheckGlyphForegroundChecked"] = OnAccent,
             ["RadioButtonOuterEllipseCheckedFill"] = Accent,
             ["RadioButtonOuterEllipseCheckedFillPointerOver"] = hoverAccent,

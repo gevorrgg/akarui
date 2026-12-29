@@ -132,11 +132,37 @@ private extension View {
 @MainActor @Observable
 private final class TabletSidebar {
     @ObservationIgnored weak var controller: UITabBarController? {
-        didSet { updateProfileTab() }
+        didSet {
+            if let controller, controller !== oldValue {
+                styleMobileTabs(controller.tabBar)
+            }
+            updateProfileTab()
+        }
     }
 
     var showingHeader = false {
         didSet { updateProfileTab() }
+    }
+
+    /// Keep the active tint and the glass itself under UIKit's control. Glass can
+    /// override the resting colour for contrast, so reduce the font weight as well.
+    private func styleMobileTabs(_ bar: UITabBar) {
+        func styled(_ appearance: UITabBarAppearance) -> UITabBarAppearance {
+            let layouts = [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance,
+                           appearance.compactInlineLayoutAppearance]
+            for layout in layouts {
+                let size: CGFloat = layout === appearance.stackedLayoutAppearance ? 11 : 12
+                layout.normal.iconColor = .secondaryLabel
+                layout.normal.titleTextAttributes[.foregroundColor] = UIColor.secondaryLabel
+                layout.normal.titleTextAttributes[.font] = UIFont.systemFont(ofSize: size, weight: .light)
+                layout.selected.titleTextAttributes[.font] = UIFont.systemFont(ofSize: size, weight: .medium)
+            }
+            return appearance
+        }
+
+        bar.standardAppearance = styled(bar.standardAppearance)
+        if let edge = bar.scrollEdgeAppearance { bar.scrollEdgeAppearance = styled(edge) }
+        bar.unselectedItemTintColor = .secondaryLabel
     }
 
     /// SwiftUI's customization is a default preference rather than a live presentation

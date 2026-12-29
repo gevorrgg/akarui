@@ -15,6 +15,7 @@ public sealed record ThemeColors(
     string Muted,
     string Ghost,
     string Accent,
+    string AccentFill,
     string AccentSoft,
     string OnAccent,
     string Good,
@@ -67,6 +68,7 @@ public static class ThemeTokens
             Muted: Read(palette, "muted"),
             Ghost: Read(palette, "ghost"),
             Accent: Read(palette, "accent"),
+            AccentFill: ReadAccentFill(palette),
             AccentSoft: Read(palette, "accentSoft"),
             OnAccent: Read(palette, "onAccent"),
             Good: Read(semantic, "good"),
@@ -83,13 +85,17 @@ public static class ThemeTokens
             UsesAnimations: appearance.UsesAnimations);
     }
 
-    /// <summary>The accent of a palette, for the swatches in the settings.</summary>
+    /// <summary>The solid button colour, which may be deeper than the accent used for text.</summary>
+    public static string ReadAccentFill(JsonElement palette) =>
+        palette.TryGetProperty("accentFill", out var fill) ? fill.GetString()! : Read(palette, "accent");
+
+    /// <summary>Show the palette's solid fill in the settings swatch.</summary>
     public static string AccentOf(string paletteName, bool isDark)
     {
         var mode = isDark ? "dark" : "light";
         var palette = FindPalette(LoadTokens().RootElement, paletteName).GetProperty(mode);
 
-        return Read(palette, "accent");
+        return ReadAccentFill(palette);
     }
 
     /// <summary>With the red palette, mistakes are purple so that they do not look like selections.</summary>

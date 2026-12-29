@@ -169,32 +169,33 @@ public sealed partial class SettingsView
     }
 
     /// <summary>Round swatches in each palette's accent colour.</summary>
-    private WrapPanel CreatePaletteChoice(SettingDescription setting)
+    private Grid CreatePaletteChoice(SettingDescription setting)
     {
         var currentPalette = ReadValue(setting).GetString();
-        var swatches = new WrapPanel { Spacing = 12 };
+        var swatches = new Grid { ColumnSpacing = 4, MaxWidth = 352, HorizontalAlignment = HorizontalAlignment.Left };
 
         foreach (var choice in setting.Control.Choices!)
         {
             var isChosen = choice.ValueText == currentPalette;
             var circle = new Ellipse { Width = 28, Height = 28, Fill = new SolidColorBrush(Theme.AccentOf(choice.ValueText, Theme.IsDark)) };
-            var label = Ui.Text(choice.Label, Theme, Ui.CaptionSize);
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-
             var button = new Button
             {
-                Content = Ui.Column(4, Ui.Centered(circle), label),
-                Padding = new Thickness(8, 8, 8, 6),
-                MinWidth = 76,
-                CornerRadius = new CornerRadius(Theme.ControlRadius),
+                Content = circle,
+                Padding = new Thickness(3),
+                MinWidth = 0,
+                Height = 38,
+                CornerRadius = new CornerRadius(19),
                 BorderThickness = new Thickness(2),
                 BorderBrush = new SolidColorBrush(isChosen ? Theme.Accent : Microsoft.UI.Colors.Transparent),
-                Background = new SolidColorBrush(isChosen ? Theme.AccentSoft : Microsoft.UI.Colors.Transparent),
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             };
 
+            ToolTipService.SetToolTip(button, choice.Label);
             AutomationProperties.SetName(button, choice.Label);
             AutomationProperties.SetItemStatus(button, isChosen ? "Chosen" : "");
             button.Click += async (_, _) => await ChangeAsync(setting, choice.Value);
+            Grid.SetColumn(button, swatches.ColumnDefinitions.Count);
+            swatches.ColumnDefinitions.Add(new ColumnDefinition());
             swatches.Children.Add(button);
         }
 

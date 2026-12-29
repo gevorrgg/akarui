@@ -40,7 +40,7 @@ public sealed partial class CardsView
         };
         AutomationProperties.SetName(toggle, "Show Saved");
         ToolTipService.SetToolTip(toggle, "Show Saved");
-        toggle.Resources["ToggleButtonBackgroundChecked"] = Theme.AccentBrush;
+        toggle.Resources["ToggleButtonBackgroundChecked"] = Theme.Brush(Theme.AccentFill);
         toggle.Resources["ToggleButtonForegroundChecked"] = Theme.OnAccentBrush;
         toggle.Click += async (_, _) =>
         {

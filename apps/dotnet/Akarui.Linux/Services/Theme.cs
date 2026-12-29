@@ -83,7 +83,7 @@ public sealed class Theme(ThemeColors colors)
         var c = Colors;
         var css = new StringBuilder();
 
-        css.AppendLine($"@define-color accent_bg_color {c.Accent};");
+        css.AppendLine($"@define-color accent_bg_color {c.AccentFill};");
         css.AppendLine($"@define-color accent_fg_color {c.OnAccent};");
         css.AppendLine($"@define-color accent_color {c.Accent};");
         css.AppendLine($"@define-color success_color {c.Good};");
@@ -149,7 +149,7 @@ public sealed class Theme(ThemeColors colors)
             }
             menubutton.course-indicator > button { padding: 0 3px; }
             progressbar.lesson-progress, progressbar.lesson-progress trough { min-width: 62px; }
-            .rating:checked { background: {{c.Accent}}; color: {{c.OnAccent}}; }
+            .rating:checked { background: {{c.AccentFill}}; color: {{c.OnAccent}}; }
             .swatch { min-width: 30px; min-height: 30px; border-radius: 15px; padding: 0; }
             .swatch:checked { box-shadow: 0 0 0 3px {{c.Page}}, 0 0 0 5px {{c.Ink}}; }
             .blank { border-bottom: 2px solid {{c.Accent}}; min-width: 40px; }

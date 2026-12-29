@@ -18,6 +18,7 @@ data class AkaruiColors(
     val muted: Color,
     val ghost: Color,
     val accent: Color,
+    val accentFill: Color,
     val accentSoft: Color,
     val onAccent: Color,
     val good: Color,
@@ -34,9 +35,6 @@ data class AkaruiColors(
  * Android draws from exactly the same values as Windows, Linux and the Apple apps.
  */
 class DesignTokens(private val root: JsonObject) {
-    val paletteNames: List<String>
-        get() = root.getValue("palettes").jsonObject.keys.toList()
-
     fun colors(paletteName: String, isDark: Boolean): AkaruiColors {
         val mode = if (isDark) "dark" else "light"
         val palettes = root.getValue("palettes").jsonObject
@@ -60,6 +58,7 @@ class DesignTokens(private val root: JsonObject) {
             muted = palette("muted"),
             ghost = palette("ghost"),
             accent = palette("accent"),
+            accentFill = if ("accentFill" in palette) palette("accentFill") else palette("accent"),
             accentSoft = palette("accentSoft"),
             onAccent = palette("onAccent"),
             good = semantic("good"),

@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,6 +49,7 @@ import app.akarui.android.reading.ReadingState
 import app.akarui.android.ui.components.ChoiceDropdown
 import app.akarui.android.ui.components.FilterCapsules
 import app.akarui.android.ui.components.MutedText
+import app.akarui.android.ui.components.primaryButtonColors
 import app.akarui.android.ui.theme.Akarui
 import app.akarui.android.ui.theme.Radius
 import kotlinx.coroutines.CoroutineStart
@@ -187,7 +187,7 @@ private fun FindTextButton(hasChoice: Boolean, isChoosing: Boolean, enabled: Boo
     Button(
         onClick = find,
         enabled = enabled,
-        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+        colors = primaryButtonColors(),
     ) {
         if (isChoosing) {
             CircularProgressIndicator(Modifier.size(18.dp), color = colors.onAccent, strokeWidth = 2.dp)
