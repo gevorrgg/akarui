@@ -95,6 +95,47 @@ enum JapaneseLineBreaking {
     }
 }
 
+#if os(macOS)
+extension EnvironmentValues {
+    @Entry var readerHover: ReaderHover?
+}
+
+/// Scroll state must not invalidate every word in a long paragraph. Only the
+/// word under the pointer has a highlight to clear when scrolling begins.
+@MainActor
+final class ReaderHover {
+    private var scrolling = false
+    private var active: (word: Int, highlight: Binding<Bool>)?
+
+    func setScrolling(_ scrolling: Bool) {
+        self.scrolling = scrolling
+        if scrolling { clearHighlight() }
+    }
+
+    func update(word: Int, inside: Bool, highlight: Binding<Bool>) {
+        guard !scrolling else { return }
+        if inside {
+            guard active?.word != word || !highlight.wrappedValue else { return }
+            clearHighlight()
+            active = (word, highlight)
+            highlight.wrappedValue = true
+        } else if active?.word == word {
+            clearHighlight()
+        }
+    }
+
+    func reset() {
+        scrolling = false
+        clearHighlight()
+    }
+
+    private func clearHighlight() {
+        active?.highlight.wrappedValue = false
+        active = nil
+    }
+}
+#endif
+
 /// A word with its furigana. Words with kanji, or known to the dictionary, open their details when
 /// clicked.
 private struct FuriganaWord: View {
@@ -107,6 +148,11 @@ private struct FuriganaWord: View {
     let select: (ReadingPiece) -> Void
     @State private var isShowingDetails = false
     @State private var isHovered = false
+    #if os(macOS)
+    @Environment(\.readerHover) private var hover
+    @FocusState private var isWordFocused: Bool
+    @State private var openedWithPointer = false
+    #endif
 
     private var canBeLookedUp: Bool {
         piece.form != nil || !piece.kanji.isEmpty || piece.text.contains { $0.isLetter || $0.isNumber }
@@ -130,7 +176,11 @@ private struct FuriganaWord: View {
             .onEnded { result in
                 switch result {
                 case .first: select(piece)
-                case .second: activate()
+                case .second:
+                    #if os(macOS)
+                    openedWithPointer = selection == nil
+                    #endif
+                    activate()
                 }
             }
     }
@@ -142,9 +192,26 @@ private struct FuriganaWord: View {
                 .background(RoundedRectangle(cornerRadius: 4).fill(selected || isHovered || isShowingDetails ? akarui.colors.accentSoft : .clear))
                 .simultaneousGesture(wordGesture)
                 .focusable()
+                #if os(macOS)
+                .focused($isWordFocused)
+                .onChange(of: isShowingDetails) { _, isPresented in
+                    // A popover can consume the outside click before it reaches the page.
+                    // Return focus only for keyboard and accessibility lookups.
+                    guard !isPresented, openedWithPointer else { return }
+                    openedWithPointer = false
+                    isHovered = false
+                    isWordFocused = false
+                }
+                #endif
                 .onKeyPress(.return) { activate(); return .handled }
                 .onKeyPress(.space) { select(piece); return .handled }
+                #if os(macOS)
+                .onHover { inside in
+                    hover?.update(word: piece.start, inside: inside, highlight: $isHovered)
+                }
+                #else
                 .onHover { isHovered = $0 }
+                #endif
                 .popover(isPresented: $isShowingDetails, arrowEdge: .bottom) {
                     WordDetails(piece: piece, openCharacter: { symbol in
                         isShowingDetails = false

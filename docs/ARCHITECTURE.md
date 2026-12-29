@@ -110,17 +110,40 @@ Restoring a nonempty history assigns a new selection context to the Mac sidebar 
 so a split-view selection cannot implicitly pop the incoming workspace. An outgoing
 stack cannot write another section's history. No delayed replay is needed.
 
-Each window keeps the browser models, not five live overlapping pages. They own
-the query, last matching response, disclosures and resting scroll position. Reading
-retains only the document currently on its stack, keyed by UID and edition. Switching
-sections is not a second opening of the document. Leaving it releases that copy.
+Each window keeps browser models with the query, last matching response, disclosures
+and resting scroll position. Mac mounts each root on its first visit and reuses it
+during browsing. Inactive roots do not receive input, publish shortcuts or refresh
+their queries. Only loaders and commands observe selection, not every card. Backgrounding,
+starting a session or changing progress releases inactive roots. Reading
+retains only the current document, keyed by UID and edition. On Mac the first text
+route selects the Reading root's content, keeping the live word layout and scroll
+position across sidebar changes. Only deeper routes go on the native detail stack.
+The window owns the title; the visible reader supplies Back and its text controls.
+Mobile tabs keep the complete native stack. Switching sections is not a second
+opening of the document. Going back to the library releases that copy.
+The reader resolves its practice action in parallel with text decoding and publishes
+the header counts with the first paragraph. Opening a book no longer inserts rows
+above the restored position. Exercise settings reuse the active profile already
+present in the catalogue rather than fetching it again on each stack change.
+Scrolling and deceleration suppress word hover without invalidating every word.
+The Mac word popover measures the loaded entry at its wrapping width, including
+both insets, and scrolls only when the entry exceeds the height limit.
 The window's Peek host cancels a hold when another section or a session takes over.
 
 The [Mac window bridge](../apps/apple/Sources/App/MacWindow/MacWindowBridge.swift)
 is mounted outside the stack so pushing a destination cannot detach it. It resolves
-the native split controller on attachment. The detail column owns its interruptible
-dissolve; the window owns resize policy and session toolbar visibility. The sidebar
-list adjusts its own content inset, never a system layout constraint.
+the native split controller on attachment. The window owns resize policy and session
+toolbar visibility. The sidebar list adjusts its own content inset, never a system
+layout constraint.
+
+On Mac the detail column dissolves between committed locations (section and complete
+visible history, including the reader). A push, Back or a sidebar change replaces
+the same interruptible transition, without moving the toolbar or animating list layout.
+A cold destination can reveal its first result separately; a refresh of a visible
+page is not navigation. Settings and the exam dictionary sheet observe their own
+histories. On iOS and iPadOS the native stack owns push, pop and interactive Back.
+On Android the word card animates over the retained library in both directions.
+Only the current surface accepts input or exposes controls to accessibility.
 
 Appearance transitions still use a whole-window capture including real system glass.
 The [toolbar geometry](../apps/apple/Sources/App/MacWindow/MacToolbarGeometry.swift)
@@ -164,10 +187,16 @@ library on a kana shelf. Older indexes fall back to the original lesson file.
 Topic row spellings and short glosses are generated offline alongside the topic
 references. Only a request for specific lesson details needs its full word records.
 
-`npm run decks` generates `word-index.json`: compact searchable rows with no examples.
-The engine caches one index per context. Cards and the lesson picker page it; a detail
-request resolves full dictionary data, and exams use the entire matching scope. The
-automatic planner instead uses the inverted per-sign lists. Course cohorts are immutable
+`npm run decks` writes the compact course index to `word-index.json`. In the
+`npm run data` pipeline, `npm run data:dictionary` then builds `dictionary.json`
+from additional common JMdict spellings, excluding those already in the course.
+Hosts bundle both with the other content files. The optional `dictionaryFile`
+in `index.json` lets the engine use older, course-only content packs too.
+
+Cards and the custom lesson picker request a page of results from the engine,
+not the dictionary itself. A search ranks both sources together before paging;
+exams use the entire matching scope. The automatic planner still uses the
+course's inverted per-sign lists, not the reference dictionary. Course cohorts are immutable
 ordered references in `general.wordCourse`. At admission, not on browse, the engine
 stores the last spelling prerequisite as `afterSymbol`. The optional `topicId`
 links an eligible subset to a shared lesson from the [offline catalogue](WORD-TOPICS.md).

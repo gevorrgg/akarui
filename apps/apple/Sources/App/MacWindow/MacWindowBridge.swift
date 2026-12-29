@@ -5,7 +5,6 @@ import SwiftUI
 /// AppKit integration for the one persistent detail column. Selection changes
 /// are independent of view mounting, layout, and appearance changes.
 struct MacWindowBridge: NSViewRepresentable {
-    let visit: Int
     @Environment(\.akarui) private var appearance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isCoveredBySession) private var studying
@@ -13,12 +12,11 @@ struct MacWindowBridge: NSViewRepresentable {
     func makeNSView(context: Context) -> ColumnAnchor { ColumnAnchor() }
 
     func updateNSView(_ anchor: ColumnAnchor, context: Context) {
-        anchor.update(visit: visit, animated: appearance.usesAnimations && !reduceMotion, studying: studying)
+        anchor.update(animated: appearance.usesAnimations && !reduceMotion, studying: studying)
     }
 
     final class ColumnAnchor: NSView {
         private weak var detail: NSSplitViewItem?
-        private var lastVisit: Int?
         private var sidebar: MacSidebarWidth?
         private let toolbar = MacStudyToolbar()
         private let chrome = MacWindowChrome()
@@ -45,7 +43,7 @@ struct MacWindowBridge: NSViewRepresentable {
         /// background as well. Resolve the two AppKit columns only when mounted.
         @objc private func connect() {
             guard detail == nil, let window, let root = window.contentView,
-                  let split = sidebarController(in: root),
+                  let split = root.akaruiSplitController,
                   let column = split.splitViewItems.last, column.behavior != .sidebar else { return }
             NotificationCenter.default.removeObserver(self)
             detail = column
@@ -57,32 +55,17 @@ struct MacWindowBridge: NSViewRepresentable {
             #endif
         }
 
-        private func sidebarController(in root: NSView) -> NSSplitViewController? {
-            if let split = root as? NSSplitView, let controller = split.delegate as? NSSplitViewController,
-               controller.splitViewItems.first?.behavior == .sidebar {
-                return controller
-            }
-            for child in root.subviews {
-                if let controller = sidebarController(in: child) { return controller }
-            }
-            return nil
-        }
-
         private func synchronize() {
             sidebar?.animateChanges = animated
             sidebar?.isStudying = studying
             toolbar.update(window: window, studying: studying)
         }
 
-        func update(visit: Int, animated: Bool, studying: Bool) {
+        func update(animated: Bool, studying: Bool) {
             self.animated = animated
             self.studying = studying
             if detail == nil, window != nil { connect() }
             synchronize()
-            defer { lastVisit = visit }
-            guard let lastVisit, visit != lastVisit || !animated || studying,
-                  let layer = detail?.viewController.view.layer else { return }
-            MacPageTransition.updateTransition(on: layer, enabled: animated && !studying)
         }
 
         #if DEBUG
@@ -100,6 +83,64 @@ struct MacWindowBridge: NSViewRepresentable {
             }
         }
         #endif
+    }
+}
+
+private extension NSView {
+    var akaruiSplitController: NSSplitViewController? {
+        if let split = self as? NSSplitView, let controller = split.delegate as? NSSplitViewController,
+           controller.splitViewItems.first?.behavior == .sidebar {
+            return controller
+        }
+        for child in subviews {
+            if let controller = child.akaruiSplitController { return controller }
+        }
+        return nil
+    }
+}
+
+/// Observe a location at the stable host, not in the page being removed.
+/// AppKit can replace a stack destination before its SwiftUI exit transition runs.
+struct MacNavigationFade<Location: Equatable>: NSViewRepresentable {
+    enum Surface { case detail, sheet, destination }
+    let location: Location
+    var surface: Surface = .detail
+    @Environment(\.akarui) private var appearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isCoveredBySession) private var studying
+
+    func makeNSView(context: Context) -> Anchor { Anchor() }
+
+    func updateNSView(_ anchor: Anchor, context: Context) {
+        let enabled = appearance.usesAnimations && !reduceMotion && (surface != .detail || !studying)
+        anchor.update(location, surface: surface, enabled: enabled)
+    }
+
+    final class Anchor: NSView {
+        private var previous: Location?
+        private weak var column: NSView?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            column = nil
+        }
+
+        func update(_ location: Location, surface: Surface, enabled: Bool) {
+            defer { previous = location }
+            guard let previous, previous != location || !enabled, let root = window?.contentView else { return }
+            if column == nil {
+                switch surface {
+                case .destination where window?.sheetParent != nil:
+                    column = root
+                case .detail, .destination:
+                    column = root.akaruiSplitController?.splitViewItems.last?.viewController.view
+                case .sheet:
+                    column = root
+                }
+            }
+            guard let layer = column?.layer else { return }
+            MacPageTransition.updateTransition(on: layer, enabled: enabled)
+        }
     }
 }
 
@@ -121,8 +162,8 @@ enum MacPageTransition {
         }
         let transition = CATransition()
         transition.type = .fade
-        transition.duration = interrupted ? 0.12 : 0.20
-        transition.timingFunction = CAMediaTimingFunction(name: interrupted ? .easeOut : .easeInEaseOut)
+        transition.duration = interrupted ? 0.10 : 0.16
+        transition.timingFunction = CAMediaTimingFunction(name: .easeOut)
         transition.setValue(true, forKey: marker)
         layer.add(transition, forKey: kCATransition)
     }

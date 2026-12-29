@@ -16,6 +16,26 @@ final class WordLibraryUITests: XCTestCase {
         app.terminate()
     }
 
+    func testSearchOutsideTheCourseOpensAWordCard() {
+        launch(page: "Cards")
+        window.buttons["Words"].click()
+        let rows = window.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'word.entry.'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 8))
+        app.pressCommand(withKeyCode: UInt16(kVK_ANSI_F))
+        let search = window.textFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 8))
+        app.typeText("honjitsu")
+        let row = window.buttons["word.entry.本日"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        XCTAssertEqual(search.value as? String, "honjitsu")
+        capture("honjitsu-search")
+        row.click()
+        XCTAssertTrue(window.buttons["Practise Word"].waitForExistence(timeout: 8))
+        capture("honjitsu-detail")
+        goBack()
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+    }
+
     func testSavedScopeSearchAndExam() {
         launch(page: "Cards")
         let saved = window.buttons["Show Saved"]

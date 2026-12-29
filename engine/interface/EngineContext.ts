@@ -27,13 +27,14 @@ export interface JudgedAnswer {
   hasGivenUp: boolean;
 }
 
-export type PracticeFlow = Pick<Session, 'script' | 'progress' | 'pendingIntroductions' | 'getNextStep' | 'recordAnswer' | 'markWordAsKnown'
+export type PracticeFlow = Pick<Session, 'script' | 'progress' | 'pendingIntroductions' | 'getNextStep' | 'recordAnswer' | 'dismissGradedQuestion' | 'markWordAsKnown'
   | 'markAsKnown' | 'results' | 'introducedCharacters' | 'introducedWords' | 'isKanaLessonBlockedByLimit'>;
 
 export interface RunningSession {
   session: PracticeFlow | Exam;
-  /** Confirmed cards and ungraded checks, local to this session's progress bar. */
-  completedIntroductions: number;
+  /** Confirmed cards, introduction checks and questions marked known are visible but ungraded. */
+  completedUngradedSteps: number;
+  markedKnownCount: number;
   startedAt: number;
   isQuick: boolean;
   emptyText?: string;
@@ -68,7 +69,10 @@ export class EngineContext {
 
   constructor(host: EngineHost) {
     this.host = host;
-    this.library = new ContentLibrary(() => Promise.reject(new Error('The engine reads content through its host.')));
+    this.library = new ContentLibrary(
+      () => Promise.reject(new Error('The engine reads content through its host.')),
+      file => this.readContentFile(file),
+    );
     this.storage = new RecordingStorage(() => this.readSavedReviews());
   }
 

@@ -1,6 +1,5 @@
 package app.akarui.android.ui.cards
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.akarui.android.AppState
@@ -27,11 +25,8 @@ import app.akarui.android.ui.theme.Akarui
 /** One dictionary identity from Cards, Reading, lessons or exam mistakes, with system Back. */
 @Composable
 internal fun WordDetailPage(state: AppState, navigator: Navigator, id: String, back: () -> Unit) {
-    BackHandler(onBack = back)
-    val focus = LocalFocusManager.current
     val progress by state.progressVersion.collectAsStateWithLifecycle()
     val loaded by rememberLoaded(id, progress) {
-        focus.clearFocus()
         state.engine.send("word.detail", arguments("id" to id), WordPresentation.serializer())
     }
     Column(

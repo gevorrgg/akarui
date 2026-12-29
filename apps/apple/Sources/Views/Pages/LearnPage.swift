@@ -5,7 +5,7 @@ import SwiftUI
 final class LearnBrowser {
     let viewport = PageViewport()
     var home: Loaded<HomeState>
-    @ObservationIgnored var lastLoad = PageFreshness()
+    @ObservationIgnored var lastLoad = PageFreshness<String>()
 
     init(initial: HomeState?) {
         home = initial.map(Loaded.ready) ?? .loading
@@ -15,12 +15,15 @@ final class LearnBrowser {
 /// Continue the course or start a favourite exercise without changing the study plan.
 struct LearnPage: View {
     @Environment(AppState.self) private var state
+    @IsShownPage private var isShown: Bool
     let browser: LearnBrowser
 
     var body: some View {
         LoadedView(loaded: browser.home) { shownHome in
             HomeContent(home: shownHome, viewport: browser.viewport, didSavePractice: updatePractice)
-                .task(id: reloadKey, priority: .background) { await prepareFirstVisits() }
+                .task(id: isShown ? reloadKey : nil, priority: .background) {
+                    if isShown { await prepareFirstVisits() }
+                }
         }
         #if os(iOS)
         .toolbar {
@@ -31,7 +34,8 @@ struct LearnPage: View {
             }
         }
         #endif
-        .task(id: reloadKey) {
+        .task(id: isShown ? reloadKey : nil) {
+            guard isShown else { return }
             let requested = reloadKey
             guard !browser.lastLoad.contains(requested) else { return }
             let updated = await Loaded.run { try await state.home() }
@@ -248,6 +252,7 @@ private struct KnownAlphabetButton: View {
 /// Start the saved profile directly. Only Exercise Settings changes that preference.
 private struct LearningButton: View {
     @Environment(Navigator.self) private var navigator
+    @IsShownPage private var isShown: Bool
     @Environment(\.akarui) private var akarui
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
@@ -275,6 +280,6 @@ private struct LearningButton: View {
         }
         .onHover { hovered = $0 }
         .animation(reduceMotion ? nil : akarui.animation(.easeOut(duration: 0.12)), value: hovered)
-        .keyboardShortcut(.defaultAction)
+        .keyboardShortcut(isShown ? .defaultAction : nil)
     }
 }

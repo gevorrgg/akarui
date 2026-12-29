@@ -19,7 +19,7 @@ struct ExerciseSettingsPage: View {
     private var activeSessionTypeID: String { loaded.profiles.activeProfileId }
 
     var body: some View {
-        WithSessionType(id: activeSessionTypeID) { editing in
+        WithSessionType(id: activeSessionTypeID, catalogue: loaded) { editing in
             Form {
                 ActiveSessionTypeSection(profiles: loaded.profiles, editing: editing)
                 SessionShapeSection(editing: editing, sessionTypeID: activeSessionTypeID)

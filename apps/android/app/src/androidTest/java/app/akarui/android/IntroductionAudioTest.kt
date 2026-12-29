@@ -40,6 +40,29 @@ class IntroductionAudioTest {
         assertEquals(listOf("ア"), requests.toList())
     }
 
+    @Test fun markingKnownCancelsSpeechAndRejectsLateAnswersFromThePreviousQuestion() = runBlocking {
+        state.speech.onRequest = { requests.add(it) }
+        withContext(Dispatchers.Main) {
+            val controller = SessionController(state)
+            controller.start(listOf("日", "月"))
+            controller.goOn()
+            val drawing = checkNotNull(controller.step)
+            assertTrue(drawing.isQuestion && drawing.canMarkKnown)
+            controller.markAsKnown(drawing)
+            val next = checkNotNull(controller.step)
+            assertEquals("月", next.card?.symbol)
+            val pending = launch(start = CoroutineStart.UNDISPATCHED) { controller.introductionAppeared(next) }
+            controller.giveUp(drawing)
+            controller.markAsKnown(drawing)
+            assertSame(next, controller.step)
+            assertNull(controller.feedback)
+            controller.markAsKnown(next)
+            assertEquals(false, controller.step?.summary?.isEmpty)
+            pending.join()
+            assertTrue(requests.isEmpty())
+        }
+    }
+
     @Test fun theVisibleWordWaitsAndManualPlayOrLeavingWins() = runBlocking {
         state.speech.onRequest = { requests.add(it) }
         withContext(Dispatchers.Main) {

@@ -46,6 +46,13 @@ final class StudyFlowUITests: XCTestCase {
         let milk = words["reading.word.62"].firstMatch
         let request = words["reading.word.71"].firstMatch
         XCTAssertTrue(scrollTo(request))
+        // The selection tray covers the last lines on compact phones. XCTest can
+        // still report a covered word as hittable. Make room before the hold.
+        if request.frame.maxY > app.frame.midY {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
         XCTAssertEqual(milk.label, "ぎゅうにゅう")
         milk.press(forDuration: 0.7)
         let clear = app.buttons["Clear Selection"].firstMatch
@@ -874,21 +881,24 @@ final class StudyFlowUITests: XCTestCase {
             minimize.tap()
         }
         XCTAssertTrue(theme.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        assertIPadTopTabs()
-        XCTAssertTrue(app.buttons["person.crop.circle"].firstMatch.isSelected)
+        assertIPadTopTabs(selected: "Profile")
         keepScreenshot("profile-ipad-settings", screen: true)
         goBack()
         XCTAssertTrue(gear.waitForExistence(timeout: 5))
         keepScreenshot("profile-ipad-tabs", screen: true)
     }
 
-    private func assertIPadTopTabs() {
+    private func assertIPadTopTabs(selected: String? = nil) {
         let labels = ["Learn", "Lessons", "Reading", "Cards", "Profile"]
         // The native back button in Settings also has the label "Profile".
         let buttons = labels.map { label in
             app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'BackButton'", label)).firstMatch
         }
         for button in buttons { XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 5)) }
+        if let selected {
+            // The tab's identifier can change with its symbol or sidebar customization.
+            XCTAssertEqual(buttons.filter { $0.isSelected }.map { $0.label }, [selected])
+        }
         let positions = buttons.map { $0.frame.midX }
         XCTAssertEqual(positions, positions.sorted())
         XCTAssertEqual(Set(positions).count, labels.count)

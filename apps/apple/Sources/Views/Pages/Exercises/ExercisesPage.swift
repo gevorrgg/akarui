@@ -47,24 +47,44 @@ struct SessionTypeEditing: Sendable {
     }
 }
 
-/// Reads a session type from the engine, again whenever any session type changes, and gives its
-/// content the means to change it.
+/// The exercise catalogue follows edits and already contains the active session
+/// type. Fetch separately only if a retained route points at a different type.
 struct WithSessionType<Content: View>: View {
     @Environment(AppState.self) private var state
     let id: String
+    let catalogue: ExercisesState
     @ViewBuilder let content: (SessionTypeEditing) -> Content
     @State private var detail: Loaded<SessionTypeDetail> = .loading
     @State private var sessionType: SessionType?
+
+    private enum Source: Equatable {
+        case catalogue(SessionTypeDetail)
+        case retained(id: String, revision: Int)
+    }
+
+    private var source: Source {
+        if catalogue.profiles.activeProfileId == id { return .catalogue(catalogue.active) }
+        return .retained(id: id, revision: state.sessionTypesVersion)
+    }
 
     var body: some View {
         LoadedView(loaded: detail) { detail in
             content(SessionTypeEditing(detail: detail, sessionType: sessionType ?? SessionType(json: detail.profile), save: save))
         }
-        .task(id: "\(id)|\(state.sessionTypesVersion)") {
-            let reloaded = await Loaded.run {
-                try await state.engine.send("profile.get", ["id": .string(id)], as: SessionTypeDetail.self)
+        .revealDestination(ready: detail.value != nil)
+        // Let the stack mount before constructing a large native form.
+        .task(id: source) {
+            let reloaded: Loaded<SessionTypeDetail>
+            switch source {
+            case .catalogue(let active):
+                reloaded = .ready(active)
+            case .retained(let id, _):
+                reloaded = await Loaded.run {
+                    try await state.engine.send("profile.get", ["id": .string(id)], as: SessionTypeDetail.self)
+                }
             }
 
+            guard !Task.isCancelled else { return }
             if case .ready(let newDetail) = reloaded {
                 sessionType = SessionType(json: newDetail.profile)
             }

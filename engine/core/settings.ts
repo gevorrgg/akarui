@@ -101,7 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   sound: {
     playsAutomatically: true,
-    speed: 0.9,
+    speed: 1,
     repetitions: 1,
     voiceName: 'female',
     playsEffects: false,

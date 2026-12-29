@@ -132,6 +132,17 @@ final class Navigator {
     #if os(macOS)
     var openSearchFields: Set<AppPage> = []
     private(set) var sidebarContext = 0
+
+    /// The rendered destination changes on Back as well as on a sidebar visit.
+    /// Include the book itself, even though it is not a native stack entry.
+    struct Location: Equatable {
+        let section: AppPage
+        let path: [PageRoute]
+    }
+
+    var location: Location {
+        Location(section: page, path: history(for: page).wrappedValue)
+    }
     #endif
     var cardsPath: [PageRoute] = []
     var lessonsPath: [PageRoute] = []
@@ -146,6 +157,19 @@ final class Navigator {
             withTransaction(transaction) { self[keyPath: key] = routes }
         })
     }
+
+    #if os(macOS)
+    /// The library and its open text share one retained Mac root. Only pages
+    /// above the book (such as a character detail) need a native stack entry.
+    func detailPath(for owner: AppPage) -> Binding<[PageRoute]> {
+        let history = history(for: owner)
+        guard owner == .reading, let book = readingPath.first, case .text = book else { return history }
+        return Binding(get: { Array(history.wrappedValue.dropFirst()) }, set: { routes, transaction in
+            guard self.readingPath.first == book else { return }
+            history.transaction(transaction).wrappedValue = [book] + routes
+        })
+    }
+    #endif
 
     func push(_ route: PageRoute, in owner: AppPage) {
         guard page == owner, let key = historyKey(for: owner) else { return }
@@ -233,7 +257,7 @@ final class Navigator {
         if page != .profile { pendingStudyDays = false }
         guard page != previousPage else { return }
         #if os(macOS)
-        if hasHistory(in: previousPage) || hasHistory(in: page) { sidebarContext += 1 }
+        if !detailPath(for: previousPage).wrappedValue.isEmpty || !detailPath(for: page).wrappedValue.isEmpty { sidebarContext += 1 }
         #endif
         pendingEntrance = nil
         guard study == nil,
@@ -247,8 +271,6 @@ final class Navigator {
 }
 
 extension EnvironmentValues {
-    /// Whether the page is the one shown, rather than one kept in the sidebar's other tabs.
-    @Entry var isShownPage = true
     /// Whether a study session covers the pages: then their toolbar controls (the Mac's sidebar
     /// button and page title) are taken away, as they would have nothing to act on.
     @Entry var isCoveredBySession = false

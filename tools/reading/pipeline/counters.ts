@@ -1,3 +1,4 @@
+import { ITEM_COUNTS } from '../../../engine/content/itemCounts.ts';
 import { toRomaji } from '../../../engine/core/kana.ts';
 
 /** Single tap targets, not vocabulary headwords. Only join an entire, unambiguous numeral and counter. */
@@ -79,10 +80,10 @@ for (const counter of Object.keys(counters)) {
     if (count.pronunciation !== 'にほん') specialCounts.set(count.pronunciation, count);
   }
 }
-for (const [index, pronunciation] of ['ひとつ', 'ふたつ', 'みっつ', 'よっつ', 'いつつ', 'むっつ', 'ななつ', 'やっつ', 'ここのつ'].entries()) {
-  const count = { surface: '', pronunciation, romaji: toRomaji(pronunciation), meaning: String(index + 1) + (index ? ' items' : ' item') };
+for (const { text, reading: pronunciation, quantity } of ITEM_COUNTS) {
+  const count = { surface: '', pronunciation, romaji: toRomaji(pronunciation), meaning: quantity + (quantity === 1 ? ' item' : ' items') };
   specialCounts.set(pronunciation, count);
-  specialCounts.set(writtenDigits[index + 1] + 'つ', count);
+  specialCounts.set(text, count);
 }
 
 export function readCount(surface: string): CountedExpression | undefined {

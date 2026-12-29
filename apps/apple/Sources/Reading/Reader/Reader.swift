@@ -5,10 +5,16 @@ import SwiftUI
 /// Clicking a word shows what it is and its kanji, each of which can be added to My list or opened.
 /// The reader remembers where the learner was, and Mark as Read records the text as finished.
 struct Reader: View {
+    @Environment(AppState.self) private var state
     @Environment(ReadingState.self) private var reading
     @Environment(\.akarui) private var akarui
     let uid: String
     var hiraganaOnly = false
+    #if os(macOS)
+    var inLibrary = false
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.isCoveredBySession) private var studying
+    #endif
     let openCharacter: (String) -> Void
 
     @AppStorage("reading.furigana") private var furiganaModeName = FuriganaMode.newKanji.rawValue
@@ -20,15 +26,25 @@ struct Reader: View {
         presentedDocument ?? reading.retainedDocument(uid: uid, hiraganaOnly: hiraganaOnly)
     }
     @State private var problem: String?
-    /// The paragraph at the top of the screen, saved as the place to come back to.
-    @State private var topParagraph: Int?
-    @State private var hasRestoredPosition = false
     @State private var selection: PassageSelection?
 
-    var body: some View {
+    @ViewBuilder private var titledPage: some View {
+        #if os(macOS)
+        if inLibrary {
+            // The window owns the title even while the reader is kept offscreen.
+            page
+        } else {
+            page.navigationTitle(document?.summary.title ?? "")
+        }
+        #else
+        page.navigationTitle(document?.summary.title ?? "")
+        #endif
+    }
+
+    private var page: some View {
         Group {
             if let document {
-                textPage(document)
+                text(of: document)
             } else if let problem {
                 ContentUnavailableView("This Text Cannot Be Opened", systemImage: "doc.questionmark", description: Text(problem))
             } else {
@@ -37,16 +53,33 @@ struct Reader: View {
         }
         .background(akarui.colors.page)
         .softWindowTop()
-        .navigationTitle(document?.summary.title ?? "")
+    }
+
+    var body: some View {
+        titledPage
+        .revealDestination(ready: document != nil || problem != nil)
         .toolbar {
-            ReaderToolbar(
-                furiganaModeName: $furiganaModeName,
-                textSize: $textSize,
-                isFinished: isFinished,
-                isTextOpen: document != nil,
-                allowsFurigana: !hiraganaOnly,
-                toggleFinished: toggleFinished
-            )
+            #if os(macOS)
+            if inLibrary && showsToolbar {
+                ToolbarItem(placement: .navigation) {
+                    Button { navigator.readingPath.removeAll() } label: {
+                        Label("Back", systemImage: "chevron.backward")
+                    }
+                    .keyboardShortcut("[", modifiers: .command)
+                    .help("Back (⌘[)")
+                }
+            }
+            #endif
+            if showsToolbar {
+                ReaderToolbar(
+                    furiganaModeName: $furiganaModeName,
+                    textSize: $textSize,
+                    isFinished: isFinished,
+                    isTextOpen: document != nil,
+                    allowsFurigana: !hiraganaOnly,
+                    toggleFinished: toggleFinished
+                )
+            }
         }
         #if os(iOS)
         // The text has the whole screen, as in Books.
@@ -55,18 +88,43 @@ struct Reader: View {
         .task(id: PageRoute.text(uid, hiraganaOnly: hiraganaOnly)) { await openDocument() }
     }
 
+    private var showsToolbar: Bool {
+        #if os(macOS)
+        !inLibrary || (navigator.page == .reading && !studying)
+        #else
+        true
+        #endif
+    }
+
     private var isFinished: Bool { reading.entry(uid)?.finishedAt != nil }
 
     private var furiganaMode: FuriganaMode { FuriganaMode(rawValue: furiganaModeName) ?? .newKanji }
 
-    private func textPage(_ document: ReadingDocument) -> some View {
+    private func openDocument() async {
+        do {
+            let opened = try await reading.openDocument(uid: uid, hiraganaOnly: hiraganaOnly, engine: state.engine)
+            guard !Task.isCancelled else { return }
+            presentedDocument = opened
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            problem = error.localizedDescription
+        }
+    }
+
+    private func toggleFinished() {
+        Task { await reading.setFinished(uid, !isFinished) }
+    }
+
+    private func text(of document: ReadingDocument) -> some View {
         ScrollViewReader { scroller in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: textSize * 0.7) {
                     ReaderTextHeader(document: document, textSize: textSize)
                         .padding(.bottom, 12)
 
-                    ReadingPractice(text: document.summary)
+                    ReadingPractice(kanji: document.kanji, words: document.lemmas, initialWords: document.practiceWords)
 
                     ForEach(document.paragraphs) { paragraph in
                         ReaderParagraph(paragraph: paragraph, textSize: textSize, furiganaMode: furiganaMode,
@@ -83,14 +141,42 @@ struct Reader: View {
                 .padding(.horizontal, 32)
                 .padding(.vertical, 24)
                 .frame(maxWidth: .infinity)
+                #if os(macOS)
+                .clearReadingFocusOnBackgroundClick { selection = nil }
+                #endif
             }
-            .scrollPosition(id: $topParagraph, anchor: .top)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let selection {
+                if showsToolbar, let selection {
                     ReadingSelectionBar(passages: document.passages, selection: selection) { self.selection = nil }
                 }
             }
             .toolbarHaze()
+            .modifier(ReaderPosition(uid: uid, scroller: scroller))
+        }
+    }
+}
+
+/// Only this modifier observes the top paragraph. Do not reconstruct the text,
+/// its word gestures and furigana for every position crossed during a scroll.
+private struct ReaderPosition: ViewModifier {
+    @Environment(ReadingState.self) private var reading
+    let uid: String
+    let scroller: ScrollViewProxy
+    /// The paragraph at the top of the screen, saved as the place to come back to.
+    @State private var topParagraph: Int?
+    @State private var hasRestoredPosition = false
+    #if os(macOS)
+    @State private var hover = ReaderHover()
+    #endif
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition(id: $topParagraph, anchor: .top)
+            #if os(macOS)
+            .environment(\.readerHover, hover)
+            .onScrollPhaseChange { _, phase in hover.setScrolling(phase != .idle) }
+            .onDisappear { hover.reset() }
+            #endif
             .onAppear { scrollToSavedPosition(scroller) }
             .onChange(of: topParagraph) { _, paragraph in
                 guard let paragraph, hasRestoredPosition else {
@@ -98,20 +184,6 @@ struct Reader: View {
                 }
                 reading.recordPosition(uid, paragraph: paragraph)
             }
-        }
-    }
-
-    private func openDocument() async {
-        do {
-            let opened = try await reading.openDocument(uid: uid, hiraganaOnly: hiraganaOnly)
-            guard !Task.isCancelled else { return }
-            presentedDocument = opened
-        } catch is CancellationError {
-            return
-        } catch {
-            guard !Task.isCancelled else { return }
-            problem = error.localizedDescription
-        }
     }
 
     /// Back where the learner last was, if they had read on.
@@ -121,10 +193,6 @@ struct Reader: View {
             scroller.scrollTo(savedParagraph, anchor: .top)
         }
         hasRestoredPosition = true
-    }
-
-    private func toggleFinished() {
-        Task { await reading.setFinished(uid, !isFinished) }
     }
 }
 

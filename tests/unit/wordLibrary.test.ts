@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { WORD_TOPICS } from '../../engine/content/wordTopics.ts';
 import { mergeWordCourse } from '../../engine/core/wordCourse.ts';
 import { getPerfectAnswer } from '../../engine/questions/evaluateAnswer.ts';
+import { meaningsOverlap, scoreMeaning } from '../../engine/questions/meanings.ts';
 import { HarnessApp } from '../../tools/engineHarness.ts';
 import { START } from './helpers.ts';
 
@@ -97,6 +98,31 @@ describe('one catalogue, four categories', () => {
 });
 
 describe('Vocabulary lessons', () => {
+  test('the つ series counts items in search, details, lessons and practice, not bare digits', () => {
+    const app = open();
+    const labels = ['one item', 'two items', 'three items', 'four items', 'five items', 'six items', 'seven items', 'eight items', 'nine items'];
+    for (const [index, numeral] of [...'一二三四五六七八九'].entries()) {
+      const text = numeral + 'つ';
+      const meaning = labels[index];
+      expect(app.call('word.detail', { id: 'word:' + text })).toMatchObject({ text, meaning });
+      expect(app.call('browse', { ...words, search: meaning }).entries).toContainEqual(expect.objectContaining({ text, meaning }));
+      expect(app.call('word.detail', { id: 'word:' + numeral }).meanings).not.toContain(meaning);
+    }
+    const id = 'topic-words-counting';
+    expect(app.call('deck', { id }).words.map((word: { meaning: string }) => word.meaning)).toEqual(labels.slice(0, 5));
+    expect(app.call('session.start', { wordDeckId: id, seed: 3 }).word).toMatchObject({
+      text: '一つ', reading: 'ひとつ', meaning: 'one item', kanji: [{ symbol: '一', meaning: 'one' }],
+    });
+    expect(app.call('session.continue').question.prompt.text).toBe('one item');
+  });
+
+  test('different counts remain valid alternatives and cannot be mistaken for typos', () => {
+    expect(meaningsOverlap(['two items'], ['three items'])).toBe(false);
+    expect(meaningsOverlap(['two items'], ['two'])).toBe(true);
+    for (const answer of ['two items', 'two things', '2 items', 'two']) expect(scoreMeaning(answer, ['two items'])).toBe(1);
+    expect(scoreMeaning('nine items', ['five items'])).toBe(0);
+  });
+
   test('one real word and its gloss identify a topic, a path row and custom search results without editing notes', () => {
     const app = open();
     const title = 'Basic greetings';

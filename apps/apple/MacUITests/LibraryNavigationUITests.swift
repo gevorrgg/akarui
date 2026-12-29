@@ -9,7 +9,7 @@ final class LibraryNavigationUITests: XCTestCase {
     func testSidebarOrderSelectionAndDestinations() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-AkaruiTestProgress", "sidebar-\(UUID().uuidString)"]
+        app.launchArguments = ["-AkaruiTestProgress", "sidebar-\(UUID().uuidString)", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         defer { app.terminate() }
         let window = app.windows.firstMatch
@@ -37,10 +37,78 @@ final class LibraryNavigationUITests: XCTestCase {
             let selected = sidebar.cells.containing(.staticText, identifier: title).firstMatch
             XCTAssertTrue(selected.isSelected, title)
             XCTAssertTrue(window.toolbars.firstMatch.staticTexts[title].waitForExistence(timeout: 8), title)
+            if title == "Reading" {
+                capture(window, "reading-focused")
+                window.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.38)).click()
+                capture(window, "reading-unfocused")
+                XCTAssertTrue(selected.isSelected, "Leaving keyboard focus must not navigate away.")
+            }
             if title == "Lessons" { XCTAssertTrue(window.descendants(matching: .any)["New Lesson"].firstMatch.exists) }
             if title == "Cards" { XCTAssertTrue(window.buttons["Start Exam"].exists) }
             if title == "Learn" { XCTAssertTrue(window.buttons["Start Learning"].exists) }
         }
+    }
+
+    /// A word still extends a selection, but the empty margin returns to normal reading.
+    func testReadingClickOutsideClearsSelection() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AkaruiTestProgress", UUID().uuidString, "-ApplePersistenceIgnoreState", "YES", "-AkaruiStartPage", "Reading",
+                               "-AkaruiOpenReadingText", "akarui:hiragana-011", "-reading.textSize", "18"]
+        app.launch()
+        defer { app.terminate() }
+        let window = app.windows.firstMatch
+        let words = window.descendants(matching: .any)
+        let milk = words["reading.word.62"].firstMatch
+        let request = words["reading.word.71"].firstMatch
+        XCTAssertTrue(milk.waitForExistence(timeout: 30))
+        let point = milk.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        point.click(forDuration: 0.7, thenDragTo: point.withOffset(CGVector(dx: 1, dy: 0)))
+        let clear = window.buttons["Clear Selection"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        request.click()
+        XCTAssertTrue(window.staticTexts["Some milk too, please."].firstMatch.waitForExistence(timeout: 5))
+        let margin = window.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.4))
+        margin.click()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+        request.click()
+        let details = app.staticTexts["kudasai"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        margin.click()
+        XCTAssertTrue(details.waitForNonExistence(timeout: 5))
+        capture(window, "reading-after-outside-click")
+    }
+
+    func testWordPopoverFitsTheLoadedMeaning() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AkaruiTestProgress", UUID().uuidString, "-ApplePersistenceIgnoreState", "YES",
+                               "-AkaruiStartPage", "Reading", "-AkaruiOpenReadingText", "aozora:048061"]
+        app.launch()
+        defer { app.terminate() }
+        let window = app.windows.firstMatch
+        let word = window.buttons["reading.word.3"].firstMatch
+        XCTAssertTrue(word.waitForExistence(timeout: 30))
+        word.click()
+        let meaning = app.staticTexts["time; season; period"].firstMatch
+        XCTAssertTrue(meaning.waitForExistence(timeout: 8))
+        let popover = app.popovers.firstMatch
+        XCTAssertTrue(popover.waitForExistence(timeout: 3))
+        let lastLine = app.staticTexts["Noun"].firstMatch
+        XCTAssertTrue(lastLine.waitForExistence(timeout: 3))
+        XCTAssertGreaterThanOrEqual(popover.frame.maxY - lastLine.frame.maxY, 12)
+        capture(popover, "reading-word-bottom-inset")
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.4)).click()
+        XCTAssertTrue(popover.waitForNonExistence(timeout: 3))
+        window.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(window.buttons["Start Learning"].waitForExistence(timeout: 5))
+        XCTAssertTrue(word.waitForNonExistence(timeout: 3))
+        window.typeKey("3", modifierFlags: .command)
+        XCTAssertTrue(word.waitForExistence(timeout: 5))
+        XCTAssertTrue(word.isHittable)
+        capture(window, "reading-return-to-document")
+        window.typeKey("[", modifierFlags: .command)
+        XCTAssertTrue(window.buttons["Find a Text"].waitForExistence(timeout: 5))
     }
 
     func testChangingScriptsBetweenCardsAndLessons() {

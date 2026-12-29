@@ -58,6 +58,13 @@ export class IntroductionRound {
     return this.cards.introducedCharacters.filter(({ symbol }) => this.options.learner.getProgress(symbol)?.learnedAt === null);
   }
 
+  /** The queue contains the remaining guided, independent and choice checks for this card only. */
+  skip(): void {
+    this.pending.length = 0;
+    this.repeatingChoice = false;
+    this.lastSkippedSymbol = null;
+  }
+
   /** Estimate only future checks, without generating distractors or advancing the random stream.
    * Confirmed cards use the actual queue, so skipping a known card removes its remaining work. */
   get pendingChecks(): number {

@@ -31,7 +31,6 @@ public sealed partial class SessionView : AppView
     private QuestionView? questionView;
     private FeedbackPanel? feedbackPanel;
     private Gtk.Button? continueButton;
-    private Gtk.Button? giveUpButton;
     private bool isWorking;
 
     public SessionView(AppState app, INavigator navigator, IReadOnlyList<string>? onlySymbols, SessionFocus? focus = null, string sourcePage = "learn") : base(app, navigator)
@@ -110,7 +109,6 @@ public sealed partial class SessionView : AppView
         questionView = null;
         feedbackPanel = null;
         continueButton = null;
-        giveUpButton = null;
         feedbackArea.SetChild(null);
         ShowProgress(step.Progress);
         ShowMark(step.Mark, startsStep: true);
@@ -224,12 +222,10 @@ public sealed partial class SessionView : AppView
     /// <summary>A new character or word to look at before it is asked: "Got it" goes on, "I know this already" skips it to the reviews.</summary>
     private void ShowIntroduction(SessionStep step, Gtk.Box card)
     {
-        var knownButton = Ui.QuietButton("I know this already", async () => await RunAsync(MarkAsKnownAsync));
-        knownButton.SetTooltipText("Skip it: it will come back only as a review");
         continueButton = Ui.PrimaryButton("Got it", async () => await RunAsync(() => ContinueAsync()));
         continueButton.SetTooltipText("Got it (Enter)");
 
-        var buttons = Ui.Row(10, knownButton, continueButton);
+        var buttons = Ui.Row(10, KnownButton(step), continueButton);
         buttons.SetHalign(Gtk.Align.Center);
 
         if (step.SpeakNow is string text && step.SpeakAfterMs is int delay)
@@ -251,23 +247,41 @@ public sealed partial class SessionView : AppView
         await ShowStepAsync(await session.ContinueAsync(wasRight));
     }
 
-    private async Task MarkAsKnownAsync()
+    private Gtk.Button KnownButton(SessionStep step)
     {
+        var button = Ui.QuietButton("I know this already", async () => await RunAsync(() => MarkAsKnownAsync(step)));
+        button.SetTooltipText("Mark this as known and skip it for the rest of this session");
+        return button;
+    }
+
+    private async Task MarkAsKnownAsync(SessionStep step)
+    {
+        if (session.Step != step || session.Feedback is not null)
+        {
+            return;
+        }
+
+        if (questionView is not null)
+        {
+            App.Speech.Stop();
+        }
         await ShowStepAsync(await session.MarkAsKnownAsync());
     }
 
-    /// <summary>A question with "I don’t know" below it; the question view reports the answer.</summary>
+    /// <summary>Only the engine can offer a skip for an unambiguous practice target.</summary>
     private void ShowQuestion(SessionStep step)
     {
         var context = new QuestionContext(App, Navigator, step);
         var view = QuestionView.Create(context);
-        view.Answered += async answer => await RunAsync(() => AnswerAsync(answer));
+        // A timer or writing pad can finish just as its question is skipped.
+        view.Answered += answer => questionView == view ? RunAsync(() => AnswerAsync(answer)) : Task.CompletedTask;
         questionView = view;
 
-        giveUpButton = Ui.QuietButton("I don’t know", async () => await RunAsync(GiveUpAsync));
-        giveUpButton.SetHalign(Gtk.Align.Center);
+        var giveUp = Ui.QuietButton("I don’t know", async () => await RunAsync(GiveUpAsync));
+        var buttons = step.CanMarkKnown ? Ui.Row(10, KnownButton(step), giveUp) : Ui.Row(0, giveUp);
+        buttons.SetHalign(Gtk.Align.Center);
 
-        ShowStepContent(null, step.Title, view.Widget, giveUpButton);
+        ShowStepContent(null, step.Title, view.Widget, buttons);
         view.FocusFirstControl();
         SayIfAsked(step.SpeakNow);
     }
@@ -294,7 +308,6 @@ public sealed partial class SessionView : AppView
     /// <summary>Marks the answer right or wrong in the question, then shows Continue and, after a miss, the correct answer.</summary>
     private void ShowFeedback(Feedback feedback)
     {
-        giveUpButton?.SetVisible(false);
         questionView?.ShowResult(feedback);
         ShowProgress(feedback.Progress);
         ShowMark(feedback.Mark);
@@ -401,8 +414,8 @@ public sealed partial class SessionView : AppView
             return true;
         }
 
-        // Space activates a focused mark, not a shortcut to reveal the flashcard.
-        if (key == Gdk.Constants.KEY_space && Navigator.Window.GetFocus() is Gtk.ToggleButton)
+        // Space activates the focused button (including marks and skips), not the flashcard.
+        if (key == Gdk.Constants.KEY_space && Navigator.Window.GetFocus() is Gtk.Button)
         {
             return false;
         }

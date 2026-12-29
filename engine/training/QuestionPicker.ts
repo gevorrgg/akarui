@@ -345,7 +345,7 @@ export class QuestionPicker {
       confusions: learner.confusions,
       traps: learner.traps,
       recentWordTexts: new Set(recentWordTexts),
-      shownWordTexts: new Set(learner.shownWordTexts),
+      shownWordTexts: this.scope.practiceWordTexts,
       preferredReadings: learner.allPreferredReadings,
     };
   }
@@ -353,7 +353,8 @@ export class QuestionPicker {
   private generate(exercise: Exercise, { character, skill, wordText }: Candidate, context: ExerciseContext): Question | null {
     const difficulty = exercise.isAboutEverydayWords ? this.getWordDifficulty(wordText!) : this.getQuestionDifficulty(character.symbol, skill);
 
-    return exercise.generate({ ...context, onlyWordText: wordText }, character, { skill, difficulty });
+    const question = exercise.generate({ ...context, onlyWordText: wordText }, character, { skill, difficulty });
+    return question && !this.scope.excludes(question, exercise.id) ? question : null;
   }
 
   private getWordDifficulty(wordText: string): number {

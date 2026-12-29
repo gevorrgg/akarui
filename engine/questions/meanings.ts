@@ -1,3 +1,7 @@
+import { ITEM_COUNTS } from '../content/itemCounts.ts';
+
+const countsByMeaning = new Map(ITEM_COUNTS.map(count => [count.meaning, count]));
+
 function normalizeMeaning(meaning: string): string {
   return meaning
     .toLowerCase()
@@ -49,6 +53,14 @@ export function scoreMeaning(given: string, acceptedMeanings: string[]): number 
     return 0;
   }
 
+  // Accept the original short dictionary answer too. Fuzzy matching on the
+  // longer gloss would incorrectly accept "nine items" for "five items".
+  const count = accepted.length === 1 ? countsByMeaning.get(accepted[0]) : undefined;
+  if (count) {
+    const quantity = answer.replace(/ (?:item|thing)s?$/, '');
+    return quantity === count.numberWord || quantity === String(count.quantity) ? 1 : 0;
+  }
+
   const isExact = accepted.some(meaning => withoutPluralEnding(meaning) === withoutPluralEnding(answer));
 
   if (isExact) {
@@ -61,7 +73,11 @@ export function scoreMeaning(given: string, acceptedMeanings: string[]): number 
 }
 
 function getSignificantWords(meanings: string[]): Set<string> {
-  const words = meanings.flatMap(meaning => meaning.toLowerCase().replace(/\(.*?\)/g, '').split(/[^a-z]+/));
+  // The shared noun "items" does not make different quantities interchangeable.
+  const words = meanings.flatMap(meaning => {
+    const count = countsByMeaning.get(meaning);
+    return count ? [count.numberWord] : meaning.toLowerCase().replace(/\(.*?\)/g, '').split(/[^a-z]+/);
+  });
   const significantWords = words.filter(word => word.length > 2 && word !== 'the');
 
   return new Set(significantWords);

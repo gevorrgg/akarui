@@ -16,7 +16,8 @@ import type { EngineContext } from '../EngineContext.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readString } from '../requests.ts';
 import { difficultWords } from './repeats.ts';
-import { dictionaryText, matchWordQuery, wordCatalogue, wordDetail } from './wordBrowser.ts';
+import { dictionaryText, wordDetail } from './wordBrowser.ts';
+import { wordCatalogue, wordMatchRank } from './wordSearch.ts';
 
 const editor = { label: 'Words', placeholder: 'Search the dictionary', hint: 'Choose words in learning order. Progress is shared across lessons.' };
 
@@ -89,11 +90,11 @@ export function summarizeWords(context: EngineContext) {
 
 /** The same reading, spelling, romaji and translation index serves both parts of Lessons. */
 export function wordLessonMatcher(context: EngineContext, search: string) {
-  const matches = matchWordQuery(search);
+  const rankMatch = wordMatchRank(search);
   const catalogue = wordCatalogue(context);
   const term = search.toLowerCase();
   return (lesson: VocabularyLesson) => [lesson.name, lesson.description ?? '', lesson.levelName].join(' ').toLowerCase().includes(term)
-    || lesson.texts.some(text => catalogue.has(text) && matches(catalogue.get(text)!));
+    || lesson.texts.some(text => catalogue.has(text) && rankMatch(catalogue.get(text)!) >= 0);
 }
 
 export function wordLessons(context: EngineContext, search: string) {

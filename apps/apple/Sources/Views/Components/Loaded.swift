@@ -49,16 +49,31 @@ extension Loaded {
 
 /// SwiftUI restarts a tab's task on every appearance, including an unchanged selection.
 /// Accept only successful, current loads and periodically re-evaluate time-based counts.
-struct PageFreshness {
-    private var confirmedKey: String?
+struct PageFreshness<Key: Equatable> {
+    private var confirmedKey: Key?
     private var expires = ContinuousClock.now
 
-    func contains(_ key: String, now: ContinuousClock.Instant = .now) -> Bool {
+    func contains(_ key: Key, now: ContinuousClock.Instant = .now) -> Bool {
         confirmedKey == key && now < expires
     }
 
-    mutating func confirm(_ key: String, now: ContinuousClock.Instant = .now) {
+    mutating func confirm(_ key: Key, now: ContinuousClock.Instant = .now) {
         confirmedKey = key
         expires = now.advanced(by: .seconds(60))
+    }
+}
+
+extension View {
+    /// A cold destination can deliver its first content after the native route
+    /// change has already finished. Never animate refreshes of an existing page.
+    @ViewBuilder func revealDestination(ready: Bool) -> some View {
+        #if os(macOS)
+        // A Group distributes its background to each branch. Keep a single
+        // observer alive when the loading view is replaced by the real page.
+        ZStack { self }
+            .background(MacNavigationFade(location: ready, surface: .destination))
+        #else
+        self
+        #endif
     }
 }

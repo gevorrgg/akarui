@@ -1,14 +1,15 @@
 {
   "name": "akarui",
   "private": true,
-  "version": "3.6.0",
+  "version": "3.6.1",
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && npm run engine",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "data": "node tools/buildData.ts && node tools/buildDecks.ts && node tools/data/topics/build.ts && npm run breakdowns",
+    "data": "node tools/buildData.ts && node tools/buildDecks.ts && npm run data:dictionary && node tools/data/topics/build.ts && npm run breakdowns",
+    "data:dictionary": "node tools/buildDictionary.ts",
     "data:everyday": "node tools/buildEverydayWords.ts",
     "font": "node tools/buildFont.ts",
     "decks": "node tools/buildDecks.ts && node tools/data/topics/build.ts",

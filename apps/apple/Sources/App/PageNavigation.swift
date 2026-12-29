@@ -18,8 +18,19 @@ extension EnvironmentValues {
     @Entry var sectionOwner: AppPage = .learn
 }
 
-/// Own the small presentation models, not a pile of invisible screens. Read
-/// prepared answers on first use, after Learn has had a chance to warm them.
+/// Read the selection only in page loaders, commands and toolbars. Rewriting
+/// an environment flag at the top of the stack also invalidates every row's
+/// layout and button style, even though its owner hasn't changed.
+@propertyWrapper
+struct IsShownPage: DynamicProperty {
+    @Environment(\.sectionOwner) private var owner
+    @Environment(Navigator.self) private var navigator
+
+    @MainActor var wrappedValue: Bool { navigator.page == owner }
+}
+
+/// Window-owned models survive eviction of their views. Borrow prepared
+/// responses on first use, after Learn has had a chance to warm them.
 @MainActor
 final class PageBrowsers {
     private let state: AppState
@@ -44,13 +55,35 @@ struct PageNavigation: View {
     let page: AppPage
     let browsers: PageBrowsers
 
+    private var stackPath: Binding<[PageRoute]> {
+        #if os(macOS)
+        navigator.detailPath(for: page)
+        #else
+        navigator.history(for: page)
+        #endif
+    }
+
+    #if os(macOS)
+    private var documentTitle: String? {
+        guard page == .reading, case let .text(uid, hiraganaOnly) = navigator.readingPath.first else { return nil }
+        return browsers.reading.reading.retainedDocument(uid: uid, hiraganaOnly: hiraganaOnly)?.summary.title
+    }
+    #endif
+
     var body: some View {
-        NavigationStack(path: navigator.history(for: page)) {
+        NavigationStack(path: stackPath) {
+            #if os(macOS)
+            MacPageRoots(page: page, browsers: browsers)
+                .pageTitle(page.title, documentTitle: documentTitle)
+                .navigationDestination(for: PageRoute.self, destination: destination)
+            #else
             PageContent(page: page, browsers: browsers)
                 .navigationDestination(for: PageRoute.self, destination: destination)
+            #endif
         }
+        #if os(iOS)
         .environment(\.sectionOwner, page)
-        .environment(\.isShownPage, navigator.page == page)
+        #endif
         .background(appearance.colors.page)
         .softWindowTop()
     }
@@ -80,13 +113,16 @@ struct PageNavigation: View {
                 }
             )
         case .text(let uid, let hiraganaOnly):
-            Reader(uid: uid, hiraganaOnly: hiraganaOnly) { navigator.readingPath.append(.character($0)) }
+            Reader(uid: uid, hiraganaOnly: hiraganaOnly) { [navigator] in
+                navigator.push(.character($0), in: .reading)
+            }
                 .environment(browsers.reading.reading)
         case .practice(let exercise):
             @Bindable var profile = browsers.profile
             LoadedView(loaded: profile.catalogue) { loaded in
                 ExercisesHome(loaded: loaded, route: exercise, exercises: $profile.exercises)
             }
+            .revealDestination(ready: profile.catalogue.value != nil)
             #if os(macOS)
             .softWindowTop()
             #endif
@@ -98,6 +134,41 @@ struct PageNavigation: View {
     }
 }
 
+#if os(macOS)
+/// Keep only visited roots during active browsing. The one native stack still owns
+/// destinations; inactive roots must never publish commands or toolbar buttons.
+private struct MacPageRoots: View {
+    let page: AppPage
+    let browsers: PageBrowsers
+    @State private var visited = Set<AppPage>()
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.isCoveredBySession) private var studying
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        ZStack {
+            ForEach(AppPage.shownPages) { section in
+                if section == page || visited.contains(section) {
+                    PageContent(page: section, browsers: browsers)
+                        .environment(\.sectionOwner, section)
+                        // Do not propagate a change of isEnabled to hundreds of
+                        // controls. Shortcuts and toolbars opt in via IsShownPage.
+                        .opacity(section == page ? 1 : 0)
+                        .allowsHitTesting(section == page)
+                        .accessibilityHidden(section != page)
+                }
+            }
+        }
+        .onChange(of: page, initial: true) {
+            if !visited.contains(page) { visited.insert(page) }
+        }
+        .onChange(of: studying) { if studying { visited = [page] } }
+        .onChange(of: phase) { if phase == .background { visited = [page] } }
+        .onChange(of: state.progressVersion) { visited = [page] }
+    }
+}
+#endif
+
 private struct PageContent: View {
     let page: AppPage
     let browsers: PageBrowsers
@@ -106,21 +177,15 @@ private struct PageContent: View {
         switch page {
         case .learn:
             LearnPage(browser: browsers.learn)
-                .pageTitle("Learn")
                 #if os(iOS)
+                .pageTitle("Learn")
                 .modifier(TabBodyMotion())
                 .toolbarTitleDisplayMode(.inline)
                 #endif
         case .cards:
             CardsPage(browser: browsers.cards)
-                #if os(macOS)
-                .pageTitle("Cards")
-                #endif
         case .decks:
             DeckLibraryPage(browser: browsers.lessons)
-                #if os(macOS)
-                .pageTitle("Lessons")
-                #endif
         case .reading:
             ReadingPage(browser: browsers.reading)
         case .profile:

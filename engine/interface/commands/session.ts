@@ -18,6 +18,7 @@ import { WordPractice } from '../../training/WordPractice.ts';
 import { resolvePractice } from './quickPractice.ts';
 import { examOptions, startExam } from './exams.ts';
 import { Session, type QuestionStep } from '../../training/Session.ts';
+import { questionTargets } from '../../training/questionTargets.ts';
 import { advanceStudyRoute } from '../../training/studyRoute.ts';
 import type { CommandTable, EngineContext, JudgedAnswer, RunningSession } from '../EngineContext.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
@@ -33,7 +34,7 @@ export function createSessionCommands(context: EngineContext): CommandTable {
     'exam.options': request => examOptions(context, request),
     'session.start': request => startSession(context, request),
     'session.continue': request => continueSession(context, request),
-    'session.mark-known': () => markIntroducedAsKnown(context),
+    'session.mark-known': () => markCurrentTargetAsKnown(context),
     'session.answer': request => answerQuestion(context, request),
     'session.close': () => closeSession(context),
   };
@@ -58,7 +59,7 @@ function startSession(context: EngineContext, original: EngineRequest): unknown 
   context.drawing = null;
   context.running = {
     emptyText: readOptionalText(request, 'emptyText'),
-    session, step: session.getNextStep(), completedIntroductions: 0, judged: null, startedAt: context.now, learnedBefore, automatic,
+    session, step: session.getNextStep(), completedUngradedSteps: 0, markedKnownCount: 0, judged: null, startedAt: context.now, learnedBefore, automatic,
     isQuick: Boolean(request.extraPractice || request.quickId || request.words || request.compare || request.examMistakes),
   };
   return presentStep(context, context.running);
@@ -247,8 +248,8 @@ function getQuestionCount(profile: TrainingProfile, remainingToday: number, symb
 }
 
 function moveToNextStep(context: EngineContext, running: RunningSession): unknown {
-  if (running.step.kind !== 'question' || running.step.introductionCheck) {
-    running.completedIntroductions += 1;
+  if (running.step.kind !== 'question' || running.step.introductionCheck || !running.judged) {
+    running.completedUngradedSteps += 1;
   }
   context.drawing = null;
   running.judged = null;
@@ -292,19 +293,36 @@ function recordAnswer(context: EngineContext, { session }: RunningSession, step:
   session.recordAnswer(step, evaluation, rating, milliseconds, judged.hasGivenUp);
 }
 
-function markIntroducedAsKnown(context: EngineContext): unknown {
+/** Do not accept a client-supplied identity, change a graded answer or skip an exam question. */
+function markCurrentTargetAsKnown(context: EngineContext): unknown {
   const running = context.requireSession();
   const { step, session } = running;
 
-  if (session instanceof Exam) throw new EngineFailure('invalid-request', 'An exam has no introduction.');
+  if (session instanceof Exam || running.judged) {
+    throw new EngineFailure('invalid-request', 'Only unanswered practice items can be marked as known.');
+  }
   if (step.kind === 'introduction') {
     session.markAsKnown(step.character);
   } else if (step.kind === 'word-introduction') {
     session.markWordAsKnown(step.word);
+  } else if (step.kind === 'question') {
+    const target = questionTargets(step.question, step.exercise.id);
+    if ('texts' in target) throw new EngineFailure('invalid-request', 'Choose a single character or word.');
+    if (target.kind === 'word') {
+      const word = context.library.findWord(target.text);
+      if (!word) throw new EngineFailure('invalid-request', 'No word to mark as known.');
+      if (!step.introductionCheck) session.dismissGradedQuestion();
+      session.markWordAsKnown(word);
+    } else {
+      const character = context.findCharacter(target.text);
+      if (!step.introductionCheck) session.dismissGradedQuestion();
+      session.markAsKnown(character);
+    }
   } else {
-    throw new EngineFailure('invalid-request', 'Only a new character or word can be marked as known.');
+    throw new EngineFailure('invalid-request', 'The session has ended.');
   }
 
+  running.markedKnownCount++;
   return moveToNextStep(context, running);
 }
 

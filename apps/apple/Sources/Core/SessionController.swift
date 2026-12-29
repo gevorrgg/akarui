@@ -54,15 +54,19 @@ final class SessionController {
         await show { try await self.state.engine.send("session.continue", request, as: SessionStep.self) }
     }
 
-    func markAsKnown() async {
+    func markAsKnown(_ visibleStep: SessionStep) async {
+        guard step == visibleStep, feedback == nil else { return }
         await show { try await self.state.engine.send("session.mark-known", as: SessionStep.self) }
     }
 
-    func answer(_ answer: JSONValue) async {
+    /// A timer or writing pad can finish while its question is sliding out after a skip.
+    func answer(_ answer: JSONValue, for visibleStep: SessionStep) async {
+        guard step == visibleStep else { return }
         await judge(answer, hasGivenUp: false)
     }
 
-    func giveUp() async {
+    func giveUp(_ visibleStep: SessionStep) async {
+        guard step == visibleStep else { return }
         await judge(.null, hasGivenUp: true)
     }
 

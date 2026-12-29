@@ -59,6 +59,7 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
     @Environment(\.akarui) private var akarui
     @Environment(\.isCoveredBySession) private var isCoveredBySession
     #if os(macOS)
+    @IsShownPage private var isShown: Bool
     @State private var columnWidth: CGFloat = 0
     @Environment(Navigator.self) private var navigator
     @Environment(\.sectionOwner) private var owner
@@ -96,7 +97,7 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
                 columnWidth = $0
             }
             .toolbar {
-                if !isCoveredBySession {
+                if isShown && !isCoveredBySession {
                     if Leading.self != EmptyView.self {
                         if #available(macOS 26, *) {
                             ToolbarItem(placement: .navigation) { leading.frame(maxWidth: wingWidth, alignment: .leading) }
@@ -129,7 +130,7 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
     #if os(macOS)
     private var controlsWithHaze: some View {
         VStack(spacing: 0) {
-            if searchBelowTitle {
+            if isShown && !isCoveredBySession && searchBelowTitle {
                 ExpandingSearchField(text: $search, prompt: prompt, isOpen: searchOpen,
                                      expandedWidth: max(ExpandingSearchField.closedWidth, columnWidth - 32))
                     .padding(.bottom, 8)

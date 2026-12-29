@@ -39,6 +39,7 @@ struct DictionaryWordPage: View {
             }
         }
         .softWindowTop()
+        .revealDestination(ready: word != nil || failure != nil)
         .navigationTitle("Word")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -114,6 +115,7 @@ struct DictionaryWordSheet: View {
                 }
         }
         #if os(macOS)
+        .background(MacNavigationFade(location: path, surface: .sheet))
         .frame(minWidth: 320, idealWidth: 460, maxWidth: 560, minHeight: 300, idealHeight: 480, maxHeight: 520)
         #endif
     }

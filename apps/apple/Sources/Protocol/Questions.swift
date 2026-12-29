@@ -352,6 +352,8 @@ struct SessionStep: Decodable, Hashable, Sendable {
     let introductionCheck: String?
     @DefaultFalse var isRetry: Bool
     @DefaultFalse var isExam: Bool
+    /// The engine identified one unambiguous target that can be skipped without grading.
+    @DefaultFalse var canMarkKnown: Bool = false
     let resources: QuestionResources?
     let drawing: QuestionDrawing?
     let speakNow: String?

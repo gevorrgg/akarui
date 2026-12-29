@@ -5,6 +5,7 @@
  */
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { ITEM_COUNTS } from '../engine/content/itemCounts.ts';
 import type { Character, KanjiLevel, IndexFile, KanjiLevelFile, ReadingKind, Word } from '../engine/content/types.ts';
 import { withoutOkuriganaDot } from '../engine/core/kana.ts';
 import { COMPONENT_NAMES, LEADING_ON_READINGS, PRIMARY_KUN_READINGS } from './data/curated.ts';
@@ -167,6 +168,7 @@ function chooseWords(kanji: Character, candidates: DictionaryWord[], allKanji: M
 
 function toContentWord(word: DictionaryWord, sentences: Word['sentences']): Word {
   const kanjiReadings: Word['kanjiReadings'] = {};
+  const count = ITEM_COUNTS.find(entry => entry.text === word.text && entry.reading === word.reading);
 
   for (const { text, kind, source } of word.segments) {
     const isRegularReading = kind === 'on' || kind === 'kun';
@@ -179,7 +181,7 @@ function toContentWord(word: DictionaryWord, sentences: Word['sentences']): Word
   return {
     text: word.text,
     reading: word.reading,
-    meanings: word.meanings,
+    meanings: count ? [count.meaning] : word.meanings,
     markup: toMarkup(word.segments),
     wordClass: word.wordClass,
     kanjiReadings,

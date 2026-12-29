@@ -22,7 +22,7 @@ final class ProfileUITests: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        app.launchArguments = ["-AkaruiTestProgress", "profile-\(UUID().uuidString)"]
+        app.launchArguments = ["-AkaruiTestProgress", "profile-\(UUID().uuidString)", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         XCTAssertTrue(window.buttons["Start Learning"].waitForExistence(timeout: 30))
     }

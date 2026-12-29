@@ -17,6 +17,7 @@ struct CharacterSheet: View {
             if isPage {
                 content
                     .softWindowTop()
+                    .revealDestination(ready: detail != nil)
                     .navigationTitle(symbol)
                     // Replacing the native back button disables iOS edge-swipe navigation.
                     #if os(macOS)

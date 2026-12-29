@@ -202,7 +202,8 @@ public sealed record SessionStep(
     SessionSummary? Summary,
     bool IsExam = false,
     MarkState? Mark = null,
-    int? SpeakAfterMs = null)
+    int? SpeakAfterMs = null,
+    bool CanMarkKnown = false)
 {
     public bool IsIntroduction => Kind == "introduction";
     public bool IsWordIntroduction => Kind == "word-introduction";

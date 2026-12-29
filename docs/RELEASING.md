@@ -199,13 +199,13 @@ are not in git. **Keep a copy somewhere safe**: if the key is lost, users have t
 1. Commit and push the tested change to main. Check the CI run, write the release notes
    and create a draft for the exact commit to be tagged:
 
-       gh release create v3.6.0 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.6.0" --notes-file notes.md \
+       gh release create v3.6.1 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.6.1" --notes-file notes.md \
          apps/apple/Akarui-macOS.pkg apps/apple/Akarui-iOS-unsigned.ipa apps/android/Akarui-android.apk
 
-2. Tag and push: `git tag -a v3.6.0 -m "Akarui 3.6.0" && git push origin v3.6.0`. The Release workflow builds
+2. Tag and push: `git tag -a v3.6.1 -m "Akarui 3.6.1" && git push origin v3.6.1`. The Release workflow builds
    the Windows and Linux files and attaches them to the draft (about 15 minutes).
 3. Check the nine files above and the installer links in the notes. When ready to publish,
-   run `gh release edit v3.6.0 --draft=false --latest`.
+   run `gh release edit v3.6.1 --draft=false --latest`.
 
 The workflow can also be started by hand for a tag that exists (Actions › Release › Run workflow).
 
@@ -224,8 +224,8 @@ To make the latter for other devices:
   sample into a temporary progress database, opens each page with the launch arguments of
   [BUILDING.md](BUILDING.md#apple) and captures only the launched process's windows
   (`screencapture -l`). The script sets the appearance and the Sound pane for that
-  process, including a separate dark Progress capture.
-- **Android**: push the backup to the emulator's Download folder, restore it in Settings › Restore,
+  process. Capture Profile in both light and dark appearances.
+- **Android**: push the backup to the emulator's Download folder, restore it in Profile › Data › Restore,
   and take `adb exec-out screencap -p`.
 - **Linux**: run the app in Xvfb (the Docker image of [BUILDING.md](BUILDING.md#linux)) and capture
   the window with `import`; `xdotool` clicks through the pages.

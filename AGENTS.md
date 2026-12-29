@@ -1,5 +1,15 @@
 # Akarui — engineering rules
 
+## CRITICAL — Git authorship and release attribution
+
+**Never credit Codex as an author, co-author, committer or tagger.**
+Use the user's existing Git identity for new commits and tags. Never add a
+`Co-authored-by` trailer for Codex or credit it in commit messages, tag annotations,
+release notes or other attribution metadata. Verify the identity and message
+before pushing or publishing.
+
+## Project overview
+
 Akarui teaches kanji, hiragana and katakana. One learning engine, written in TypeScript (`engine/`), runs
 inside every native app: SwiftUI for iPhone, iPad and Mac (`apps/apple`), Jetpack Compose for Android
 (`apps/android`), GTK for Linux and WinUI for Windows (`apps/dotnet`). How the pieces fit is in

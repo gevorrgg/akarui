@@ -309,7 +309,7 @@ export const readingExercises: Exercise[] = [
       }
 
       const possibleSpellings = listPossibleSpellings(symbol, word);
-      const wrongSpellings = possibleSpellings.filter(spelling => !context.library.findWord(spelling)).slice(0, WRONG_OPTION_COUNT);
+      const wrongSpellings = possibleSpellings.filter(spelling => !context.library.findCourseWord(spelling)).slice(0, WRONG_OPTION_COUNT);
 
       if (wrongSpellings.length < WRONG_OPTION_COUNT) {
         return null;

@@ -192,7 +192,7 @@ export const vocabularyExercises: Exercise[] = [
         const formedWord = word.text.replaceAll(symbol, candidate.symbol);
 
         // A kanji that already stands in the word is too easy to rule out.
-        return !word.text.includes(candidate.symbol) && context.library.findWord(formedWord) === undefined;
+        return !word.text.includes(candidate.symbol) && context.library.findCourseWord(formedWord) === undefined;
       });
 
       if (others.length < WRONG_OPTION_COUNT) {

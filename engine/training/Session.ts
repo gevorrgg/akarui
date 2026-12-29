@@ -94,7 +94,7 @@ export class Session {
       pool: this.scope.pool,
       canUse: exerciseId => this.selection.canPlan(exerciseId),
       isPractised: (character, skill, wordText) => this.scope.getPracticedSkills(character).includes(skill)
-        && (wordText !== undefined || this.scope.canReviewCharacter(character, skill)),
+        && (wordText !== undefined ? this.scope.canReviewWord(wordText) : this.scope.canReviewCharacter(character, skill)),
       includesEverydayWords: this.scope.includesEverydayWords,
       prefersShortWriting: profile.adaptsToWeakSkills && !options.includesExtraExercises && !this.selection.exactCounts.length,
       getNow: () => this.now,
@@ -439,21 +439,38 @@ export class Session {
     }
   }
 
+  /** This slot was seen, but it ends without an answer or an FSRS review. */
+  dismissGradedQuestion(): void {
+    this.skippedCount++;
+  }
+
+  /** A reminder may already have a question waiting behind it, including a
+   * matching board whose first symbol differs from the reminder's symbol. */
+  private discardExcludedQuestion(): void {
+    const waiting = this.waitingQuestion;
+    if (waiting && this.scope.excludes(waiting.question, waiting.exercise.id)) {
+      this.waitingQuestion = null;
+      this.dismissGradedQuestion();
+    }
+  }
+
   /** The learner already knew the character that was just shown. */
   markAsKnown(character: Character): void {
     const { learner, library } = this.options;
-    learner.markAsKnown(character.symbol, library.getSkills(character), this.now);
-    this.scope.skipCharacter(character.symbol);
-    // A reminder card may already have a question queued behind it. Discard that
-    // question, not a separate word check that happens to use the same kanji.
-    const waiting = this.waitingQuestion?.question;
-    if (waiting?.symbol === character.symbol && waiting.wordText === undefined) {
-      this.waitingQuestion = null;
-      this.skippedCount++;
+    const skills = library.getSkills(character);
+    const previous = learner.getProgress(character.symbol);
+    if (previous && Object.keys(previous.memories).length) {
+      // An explicit skip during a review must never erase an earlier answer.
+      learner.markMissingSkillsAsKnown(character.symbol, skills, this.now);
+    } else {
+      learner.markAsKnown(character.symbol, skills, this.now);
     }
+    this.introductions.skip();
+    this.scope.skipCharacter(character.symbol);
+    this.discardExcludedQuestion();
     this.pendingRetries = this.pendingRetries.filter(retry => retry.symbol !== character.symbol || retry.wordText !== undefined);
     if (this.newMaterial.characters.includes(character)) {
-      for (const block of this.blocks) {
+      for (const block of this.blocks.slice(this.blockIndex + 1)) {
         if (block.exercise.needsWords || block.exercise.isAboutEverydayWords) continue;
         const explicit = this.selection.exactCounts.some(choice => choice.exercise === block.exercise);
         block.capacity = Math.max(0, block.capacity - (explicit ? MOST_TIMES_IN_CHOSEN_EXERCISE : 1));
@@ -467,6 +484,9 @@ export class Session {
 
   markWordAsKnown(word: Word): void {
     this.wordRound?.skip();
+    this.scope.skipWord(word.text);
+    this.discardExcludedQuestion();
+    this.pendingRetries = this.pendingRetries.filter(retry => retry.wordText !== word.text);
     this.options.learner.markWordAsKnown(word.text, this.now);
     this.agenda.refresh([], word.text);
   }

@@ -1,5 +1,23 @@
 import SwiftUI
 
+#if os(macOS)
+extension View {
+    /// AppKit leaves the last control focused when a click lands on empty scroll content.
+    /// Keep this target behind the controls so menus, words and text selection own their clicks.
+    func clearReadingFocusOnBackgroundClick(clearSelection: @escaping () -> Void = {}) -> some View {
+        background {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    NSApp.currentEvent?.window?.makeFirstResponder(nil)
+                    clearSelection()
+                }
+                .accessibilityHidden(true)
+        }
+    }
+}
+#endif
+
 /// The same native picker can open from a filter chip or a whole settings row.
 struct FilterMenu<Value: Hashable>: View {
     @Environment(\.akarui) private var akarui
@@ -23,10 +41,14 @@ struct FilterMenu<Value: Hashable>: View {
             } else if ReadingPageLayout.usesMobileControls {
                 CompactGlassMenu(title: shownText) { picker }
             } else {
-                Menu { picker } label: { Text(shownText) }
+                Menu { picker } label: {
+                    Text(shownText)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
                     .menuStyle(.button)
                     .buttonStyle(.bordered)
-                    .fixedSize()
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .accessibilityLabel(title)
@@ -78,12 +100,15 @@ struct FilterMenu<Value: Hashable>: View {
 struct LabeledMenu<Content: View>: View {
     let label: String
     @ViewBuilder let content: Content
+    @ScaledMetric private var minimumMenuWidth: CGFloat = 92
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(label)
                 .foregroundStyle(.secondary)
+                .fixedSize()
             content
+                .frame(minWidth: minimumMenuWidth, alignment: .leading)
         }
     }
 }

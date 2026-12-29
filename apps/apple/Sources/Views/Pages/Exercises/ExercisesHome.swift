@@ -46,9 +46,9 @@ struct ExercisesHome: View {
         case .settings:
             ExerciseSettingsPage(loaded: loaded, exercises: exercises)
         case .characters(let id):
-            WithSessionType(id: id) { editing in CharactersPage(editing: editing) }
+            WithSessionType(id: id, catalogue: loaded) { editing in CharactersPage(editing: editing) }
         case .exercises(let id):
-            WithSessionType(id: id) { editing in ExerciseListPage(editing: editing, loaded: loaded) }
+            WithSessionType(id: id, catalogue: loaded) { editing in ExerciseListPage(editing: editing, loaded: loaded) }
         }
     }
 

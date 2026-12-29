@@ -83,7 +83,7 @@ extension LibraryPagesTests {
 
     func testTabsReuseOnlyCurrentSuccessfulLoads() {
         let now = ContinuousClock.now
-        var visit = PageFreshness()
+        var visit = PageFreshness<String>()
         XCTAssertFalse(visit.contains("original", now: now))
         visit.confirm("original", now: now)
         XCTAssertTrue(visit.contains("original", now: now.advanced(by: .seconds(59))))
@@ -111,13 +111,44 @@ extension LibraryPagesTests {
     }
 
     @MainActor
+    func testMacMotionTracksTheVisibleRouteNotJustSidebarChanges() {
+        let navigator = Navigator()
+        navigator.page = .reading
+        let library = navigator.location
+        let visit = navigator.visit
+        navigator.push(.text("aozora:048061", hiraganaOnly: false), in: .reading)
+        let reader = navigator.location
+        XCTAssertNotEqual(library, reader)
+        XCTAssertTrue(navigator.detailPath(for: .reading).wrappedValue.isEmpty)
+        navigator.push(.character("鼻"), in: .reading)
+        XCTAssertNotEqual(navigator.location, reader)
+        navigator.detailPath(for: .reading).wrappedValue = []
+        XCTAssertEqual(navigator.location, reader)
+        navigator.readingPath.removeAll()
+        XCTAssertEqual(navigator.location, library)
+        XCTAssertEqual(navigator.visit, visit)
+        navigator.cardsPath.append(.word("word:学校"))
+        navigator.openSearchFields.insert(.reading)
+        navigator.page = .reading
+        XCTAssertEqual(navigator.location, library, "Background edits and search are not page transitions.")
+
+        navigator.page = .profile
+        navigator.push(.practice(.home), in: .profile)
+        let exercises = navigator.location
+        navigator.push(.practice(.settings), in: .profile)
+        XCTAssertNotEqual(navigator.location, exercises)
+        navigator.profilePath.removeLast()
+        XCTAssertEqual(navigator.location, exercises)
+    }
+
+    @MainActor
     func testMacSidebarDissolveCanBeInterruptedAndCancelled() throws {
         let column = CALayer()
         MacPageTransition.updateTransition(on: column, enabled: true)
         let first = try XCTUnwrap(column.animation(forKey: "transition") as? CATransition)
         XCTAssertTrue(MacPageTransition.owns(first))
         XCTAssertEqual(first.type, .fade)
-        XCTAssertEqual(first.duration, 0.20)
+        XCTAssertEqual(first.duration, 0.16)
 
         MacPageTransition.updateTransition(on: column, enabled: true)
         XCTAssertEqual(column.animationKeys(), ["transition"])
@@ -200,6 +231,26 @@ final class SectionNavigationTests: XCTestCase {
         XCTAssertEqual(navigator.sidebarContext, 2)
         navigator.page = .cards
         XCTAssertEqual(navigator.sidebarContext, 2)
+    }
+
+    func testSwitchingSectionsKeepsTheBookButPoppingItsCharacterDoesNotCloseIt() {
+        let navigator = Navigator()
+        navigator.page = .reading
+        let book = PageRoute.text("aozora:048061", hiraganaOnly: false)
+        navigator.push(book, in: .reading)
+        let detail = navigator.detailPath(for: .reading)
+        XCTAssertTrue(detail.wrappedValue.isEmpty)
+        navigator.page = .learn
+        navigator.page = .reading
+        XCTAssertEqual(navigator.sidebarContext, 0)
+        XCTAssertEqual(navigator.readingPath, [book])
+        navigator.push(.character("鼻"), in: .reading)
+        XCTAssertEqual(detail.wrappedValue, [.character("鼻")])
+        detail.wrappedValue = []
+        XCTAssertEqual(navigator.readingPath, [book])
+        navigator.readingPath = []
+        detail.wrappedValue = [.character("鼻")]
+        XCTAssertTrue(navigator.readingPath.isEmpty, "A late stack write cannot reopen the book.")
     }
 
     func testReadingModeAndLessonSurviveSwitchesWithoutLeakingBetweenWindows() {

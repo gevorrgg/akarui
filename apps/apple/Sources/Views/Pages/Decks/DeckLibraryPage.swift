@@ -8,6 +8,8 @@ final class LessonsBrowser {
     /// already be pointing at a different script while the engine is answering.
     var library: DeckLibrary?
     var searchResults: DeckLibrary?
+    @ObservationIgnored fileprivate var lastLoad = PageFreshness<DeckLibraryPage.ShelfKey>()
+    @ObservationIgnored fileprivate var lastSearch = PageFreshness<DeckLibraryPage.SearchKey>()
     /// A library choice never changes Cards or the script used by Learn.
     var category = "path"
     var searches: [String: String] = [:]
@@ -45,6 +47,7 @@ struct DeckLibraryPage: View {
     #endif
     @Environment(Navigator.self) private var navigator
     @Environment(\.dynamicTypeSize) private var textSize
+    @IsShownPage private var isShown: Bool
     @Bindable var browser: LessonsBrowser
     @State private var creatingIn: String?
     @State private var newLesson: DeckEditor.Fields?
@@ -52,7 +55,9 @@ struct DeckLibraryPage: View {
 
     var body: some View {
         listWithControls
+            #if os(iOS)
             .navigationTitle("Lessons")
+            #endif
             .pageHeader(title: "Lessons", search: searchBinding, prompt: "Search lessons") {
                 if let library = browser.library { CourseProgressButton(completion: library.overall) }
             } trailing: {
@@ -67,13 +72,14 @@ struct DeckLibraryPage: View {
                     .padding(.top, 8)
                     .padding(.bottom, 4)
             }
-            .task(id: creatingIn) {
+            .task(id: isShown ? creatingIn : nil) {
                 guard let script = creatingIn else { return }
                 defer { creatingIn = nil }
+                guard isShown else { return }
                 let shelf = await state.attempt("Opening the lesson editor") {
                     try await state.engine.lessons(script: script)
                 }
-                guard !Task.isCancelled, let shelf, browser.category == "path" else { return }
+                guard !Task.isCancelled, navigator.page == .decks, let shelf, browser.category == "path" else { return }
                 newLesson = DeckEditor.Fields(in: shelf)
             }
             .sheet(item: $newLesson) { fields in
@@ -85,11 +91,11 @@ struct DeckLibraryPage: View {
     private var listWithControls: some View {
         deckList
             .softWindowTop()
-            .task(id: reloadKey) {
-                await loadLibrary()
+            .task(id: isShown ? reloadKey : nil) {
+                if isShown { await loadLibrary() }
             }
-            .task(id: SearchKey(shelf: reloadKey, text: trimmedSearch)) {
-                await searchWhenTypingPauses()
+            .task(id: isShown ? SearchKey(shelf: reloadKey, text: trimmedSearch) : nil) {
+                if isShown { await searchWhenTypingPauses() }
             }
     }
 
@@ -217,13 +223,13 @@ struct DeckLibraryPage: View {
     // MARK: - Talking to the engine
 
     /// Browsing a different script changes the list, not what the learner studies automatically.
-    private struct ShelfKey: Equatable {
+    fileprivate struct ShelfKey: Equatable {
         let category: String
         let study: StudySettings?
         let progress, profiles, personal, words, difficulty: Int
     }
 
-    private struct SearchKey: Equatable {
+    fileprivate struct SearchKey: Equatable {
         let shelf: ShelfKey
         let text: String
     }
@@ -235,12 +241,13 @@ struct DeckLibraryPage: View {
     }
 
     private func loadLibrary() async {
-        let script = browser.category
-        guard !Task.isCancelled else { return }
+        let requested = reloadKey
+        guard !Task.isCancelled, !browser.lastLoad.contains(requested) else { return }
         let loaded = await state.attempt("Loading the lessons") {
-            try await state.engine.lessons(script: script)
+            try await state.engine.lessons(script: requested.category)
         }
-        guard !Task.isCancelled, script == browser.category, let loaded else { return }
+        guard !Task.isCancelled, requested == reloadKey, let loaded else { return }
+        browser.lastLoad.confirm(requested)
         guard let previous = browser.library, previous.script != loaded.script else {
             browser.library = loaded
             return
@@ -264,20 +271,21 @@ struct DeckLibraryPage: View {
     private func searchWhenTypingPauses() async {
         let search = trimmedSearch
         guard !search.isEmpty else {
-            browser.searchResults = nil
+            if browser.searchResults != nil { browser.searchResults = nil }
             return
         }
 
+        let requested = SearchKey(shelf: reloadKey, text: search)
+        if browser.searchResults != nil, browser.lastSearch.contains(requested) { return }
         try? await Task.sleep(for: .milliseconds(200))
-        guard !Task.isCancelled else {
-            return
-        }
+        guard !Task.isCancelled, requested.shelf == reloadKey, trimmedSearch == search else { return }
 
         let script = browser.category
         let found = await state.attempt("Searching the lessons") {
             try await state.engine.lessons(script: script, search: search)
         }
-        if !Task.isCancelled, script == browser.category, trimmedSearch == search, let found {
+        if !Task.isCancelled, requested.shelf == reloadKey, trimmedSearch == search, let found {
+            browser.lastSearch.confirm(requested)
             browser.searchResults = found
         }
     }

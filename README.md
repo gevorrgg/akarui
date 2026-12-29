@@ -82,8 +82,10 @@ Both places use the same progress for each word.
     <td width="50%" valign="top">
       <img src="docs/screenshots/mac-words.png" alt="The searchable Words catalogue in Cards, with four progress filters and the books toggle">
       <h3>Find a word</h3>
-      Search 11,036 entries by spelling, reading, romaji or meaning. Try 美,
-      うつくしい, utsukushii or beautiful. Hold a word to peek, release to dismiss, or tap for pronunciation, examples, kanji and progress by skill.
+      Search 28,809 words offline by spelling, reading, romaji or English meaning.
+      Try <a href="docs/screenshots/mac-honjitsu-search.png">honjitsu</a>, ほんじつ,
+      <a href="docs/screenshots/mac-honjitsu-detail.png">本日</a> or today. Hold a word to peek, release to dismiss,
+      or tap for pronunciation, available examples, kanji and progress by skill.
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/mac-word-topics.png" alt="Short word lessons grouped under Greetings and First conversations">
@@ -177,16 +179,20 @@ release to return to the same spot.
       <h3>Read real Japanese</h3>
       Browse <a href="docs/screenshots/mac-reading.png">3,204 texts</a>, from kana dialogues to stories by Akutagawa and
       Miyazawa Kenji. Quick Reading remembers its suggestion. Practise long stories in hiragana with word-level readings in place of kanji.
-      Tap a word for its pronunciation or select a passage for an offline translation where available.
+      <a href="docs/screenshots/iphone-shopping.png">Tap a word in context</a> for its pronunciation or <a href="docs/screenshots/iphone-passage.png">select a passage</a> for an offline translation where available.
     </td>
   </tr>
 </table>
 
-- **New in 3.6:** Learn, Lessons, Reading, Cards and Profile.
+- **New in 3.6.1:** Save, flag or practise 17,773 more dictionary words without changing
+  your automatic course. “I already know” skips the item for the rest of an exercise.
+- **Five main pages:** Learn, Lessons, Reading, Cards and Profile.
   Profile brings together your calendar, progress, backups and [Exercises](docs/screenshots/mac-exercises.png).
-  See the five tabs on [iPhone](docs/screenshots/iphone-profile.png) and
-  [Android](docs/screenshots/android-profile.png). Use the Profile gear for general
-  settings, or Akarui → Settings (⌘,) on Mac.
+  See Profile on iPhone in [light](docs/screenshots/iphone-profile.png) or
+  [dark](docs/screenshots/iphone-profile-dark.png) mode and on
+  [Android](docs/screenshots/android-profile.png). On iPad, open Profile from the
+  [sidebar](docs/screenshots/ipad-sidebar.png) or the [tab bar](docs/screenshots/ipad-profile.png).
+  Use the Profile gear for general settings, or Akarui → Settings (⌘,) on Mac.
 - **A local profile, not an account.** Akarui gives you a name and one of 20 original
   illustrations. Select your name or picture to edit it, try another suggestion or use a photo.
   Removing your photo reveals the illustration again.
@@ -195,7 +201,8 @@ release to return to the same spot.
   These files include your display name and, if chosen, a small copy of your photo.
 - **Japanese pronunciation.** Type **yon** for 四 and hear よん, not し. In **Settings → Sound → Voice**,
   choose one of [two offline voices](docs/screenshots/mac-settings-sound.png) with 12,287 clips each
-  or an installed Japanese voice. See the voice menu on [iPhone](docs/screenshots/iphone-voices.png),
+  or an installed Japanese voice. For words without a recording, Akarui uses the system's
+  Japanese voice when available. See the voice menu on [iPhone](docs/screenshots/iphone-voices.png),
   [iPad](docs/screenshots/ipad-voices.png), [Android phones](docs/screenshots/android-voices.png)
   and [Android tablets](docs/screenshots/android-tablet-voices.png).
 - **Your next lesson.** Learn distinguishes due reviews from the next row. If similar kana
@@ -279,13 +286,18 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/screenshots/iphone-my-path.png" alt="My Path on iPhone after both alphabets, with the first two number lessons and their counters"></td>
-    <td width="25%"><img src="docs/screenshots/iphone-writing.png" alt="Writing あ from memory on iPhone with the flag and bookmark next to the session counter"></td>
+    <td width="25%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/iphone-my-path-dark.png">
+        <img src="docs/screenshots/iphone-my-path.png" alt="My Path on iPhone after both alphabets, with the first two number lessons and their counters">
+      </picture>
+    </td>
+    <td width="25%"><img src="docs/screenshots/iphone-writing.png" alt="Tracing あ on iPhone with the flag and bookmark next to the session counter"></td>
     <td width="25%"><img src="docs/screenshots/android-learn-words.png" alt="Learn offers いいえ in the first automatic vocabulary lesson on Android"></td>
     <td width="25%"><img src="docs/screenshots/android-classroom-peek.png" alt="Holding the current classroom lesson on Android shows 学生 and its meaning"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><sub>iPhone · My Path and writing from memory</sub></td>
+    <td colspan="2" align="center"><sub>iPhone · My Path and guided writing</sub></td>
     <td colspan="2" align="center"><sub>Android · Your first words and a lesson preview</sub></td>
   </tr>
 </table>
@@ -304,7 +316,8 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
     </tr>
   </table>
   <img src="docs/screenshots/linux-reading.png" alt="The reading library on Linux with GTK 4 and libadwaita" width="100%">
-  <p><a href="docs/screenshots/iphone-topics.png">Word lessons on iPhone</a> ·
+  <p><a href="docs/screenshots/iphone-learn.png">Learn on iPhone</a> ·
+  <a href="docs/screenshots/iphone-topics.png">Word lessons on iPhone</a> ·
   <a href="docs/screenshots/android-my-path.png">My Path on Android</a> ·
   <a href="docs/screenshots/android-guided.png">Guided writing</a> ·
   <a href="docs/screenshots/android-tablet.png">Saved words on Android tablet</a></p>
@@ -367,7 +380,9 @@ XcodeGen on a Mac, the Android SDK or Android Studio for Android. The steps are 
 3. **Recall it later.** FSRS-5 schedules reviews by skill. If you can recognise a character
    but struggle to write it, the two skills need not come back at the same time.
 4. **Put it to use.** Practise vocabulary and read with furigana over unfamiliar kanji.
-   The catalogue includes 11,036 words, including 300 everyday words written in kana.
+   The course covers 11,036 words, including 300 everyday words written in kana.
+   You can practise additional words from the [offline dictionary](docs/WORDS.md)
+   or add them to your own lessons without changing the course.
 
 For a separate test, filter **Cards** by category, kanji level, progress, Saved or search, then choose
 **Start Exam**. Pick a mode and a question count, or **All**. There are no hints or automatic
@@ -441,7 +456,8 @@ See [release screenshots](docs/RELEASING.md#screenshots) for capture and verific
 
 ### Rebuild the content
 
-    npm run data              downloads the datasets once, about 50 MB, and builds the content, lessons and parts
+    npm run data              downloads the datasets once, about 50 MB, and builds content, lessons, dictionary and parts
+    npm run data:dictionary   rebuilds the extra JMdict entries against the current course index
     npm run data:everyday     rebuilds only the everyday words written in kana
     npm run decks             rebuilds the lessons and the widget's offline card catalogue
     npm run breakdowns        rebuilds only the parts of each kanji and their sentences
@@ -470,7 +486,7 @@ permission. The data and voices below keep their own licences and terms.
 | KanjiVG | Strokes and components | CC BY-SA 3.0 |
 | Akarui | Pictures of kanji and sentences about their parts (`tools/data/pictures.ts`, `kanjiStories.ts`) | Part of this project; the strokes on them are from KanjiVG |
 | NINJAL, Word List by Semantic Principles (2004), ver. 1.0 | [Adapted semantic classification](docs/WORD-TOPICS.md) | CC BY-NC-SA 3.0 |
-| KANJIDIC2, JMdict, KRADFILE (EDRDG) | Readings, meanings, words, parts | CC BY-SA 4.0 |
+| KANJIDIC2, [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project), KRADFILE (EDRDG) | Readings, meanings, adapted offline dictionary entries and parts | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Tatoeba / Tanaka Corpus | Sentences | CC BY |
 | kanji-data (David Luz Gouveia) | Assignment of kanji to JLPT levels | Not yet confirmed: check the repository before distributing |
 | Klee One | Character font | SIL OFL, `apps/shared/fonts/OFL.txt` |

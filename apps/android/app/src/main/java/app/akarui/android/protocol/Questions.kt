@@ -351,6 +351,8 @@ data class SessionStep(
     val speakAfterMs: Long? = null,
     val summary: SessionSummary? = null,
     val mark: MarkState? = null,
+    /** The engine identified one unambiguous target that can be skipped without grading. */
+    val canMarkKnown: Boolean = false,
 ) {
     val isIntroduction: Boolean get() = kind == "introduction"
     val isWordIntroduction: Boolean get() = kind == "word-introduction"

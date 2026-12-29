@@ -30,10 +30,12 @@ extension Font {
     static let studySection = Font.callout.weight(.semibold)
     static let librarySection = Font.headline
     static let lessonTopic = Font.footnote.weight(.semibold)
+    static let lessonProgress = Font.footnote.monospacedDigit()
     #else
     static let studySection = Font.headline
     static let librarySection = Font.title2.weight(.semibold)
     static let lessonTopic = Font.subheadline.weight(.semibold)
+    static let lessonProgress = Font.subheadline.monospacedDigit()
     #endif
 }
 

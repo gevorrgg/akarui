@@ -55,7 +55,7 @@ fun QuestionHost(state: AppState, step: SessionStep, feedback: Feedback?, sessio
     val scope = rememberCoroutineScope()
     val question = step.question ?: return
     val context = QuestionContext(state, step, feedback) { answer ->
-        if (step === session.step) scope.launch { session.answer(answer) }
+        scope.launch { session.answer(step, answer) }
     }
 
     when (question) {

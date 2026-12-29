@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -27,6 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.colorResource
 import app.akarui.android.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -195,8 +200,7 @@ private fun AppShell(state: AppState) {
                 transitionSpec = { slideBetween(initialState, targetState, usesAnimations) },
                 // Changing pages keeps the bar in place; only entering and leaving a session moves everything.
                 contentKey = { shown -> shown is Screen.Studying },
-                modifier = Modifier.fillMaxSize().background(Akarui.colors.page)
-                    .then(if (openWordId == null) Modifier else Modifier.clearAndSetSemantics { }),
+                modifier = Modifier.fillMaxSize().background(Akarui.colors.page).pageInteraction(openWordId == null),
                 label = "screen",
             ) { shownScreen ->
                 when (shownScreen) {
@@ -212,14 +216,53 @@ private fun AppShell(state: AppState) {
 
             // Over the pages, under the character sheet: a held tile shows its card here.
             PeekOverlay(peek)
-            // Leave the source composed: Back returns to the same scroll offset, search and filters.
-            openWordId?.let { id -> key(id) { WordDetailPage(state, navigator, id) { openWordId = null } } }
+            WordNavigation(openWordId, back = { openWordId = null }) { id, back ->
+                WordDetailPage(state, navigator, id, back)
+            }
         }
     }
 
     openCharacter?.let { symbol ->
         CharacterSheet(state, navigator, symbol, onDismiss = { openCharacter = null })
     }
+}
+
+/** Leave the source composed so Back restores its search, filters and exact scroll offset.
+ * The destination owns Back, not the outgoing card that Compose keeps for its exit animation.
+ */
+@Composable
+internal fun WordNavigation(wordId: String?, back: () -> Unit, content: @Composable (String, () -> Unit) -> Unit) {
+    val currentId by rememberUpdatedState(wordId)
+    val focus = LocalFocusManager.current
+    val animate = Akarui.appearance.usesAnimations
+    BackHandler(enabled = wordId != null, onBack = back)
+    LaunchedEffect(wordId) {
+        if (wordId != null) focus.clearFocus()
+    }
+    AnimatedContent(
+        targetState = wordId,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = { sideSlide(targetState != null, animate, shareOfWidth = 4, slideMillis = 260, fadeInMillis = 220) },
+        label = "word card",
+    ) { shownId ->
+        if (shownId != null) {
+            Box(Modifier.fillMaxSize().pageInteraction(shownId == currentId)) {
+                content(shownId) { if (shownId == currentId) back() }
+            }
+        }
+    }
+}
+
+/** A covered page or a card sliding out must not receive taps, keyboard focus or TalkBack actions. */
+private fun Modifier.pageInteraction(active: Boolean): Modifier {
+    if (active) return this
+    return clearAndSetSemantics { }
+        .focusProperties { canFocus = false }
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
 }
 
 /** A failure of something the learner did, said plainly. */

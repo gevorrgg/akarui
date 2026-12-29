@@ -2,6 +2,12 @@ import SwiftUI
 
 struct PracticeWords: Decodable, Sendable {
     let words: [String]
+
+    static func available(in words: [String], engine: EngineConnection) async -> [String] {
+        guard !words.isEmpty, !Task.isCancelled else { return [] }
+        let arguments = ["words": JSONValue(words)]
+        return (try? await engine.send("reading.practice", arguments, as: PracticeWords.self))?.words ?? []
+    }
 }
 
 /// Measured word recall is separate from estimated familiarity with the spelling.
@@ -9,10 +15,11 @@ struct ReadingPractice: View {
     @Environment(ReadingState.self) private var reading
     @Environment(AppState.self) private var state
     @Environment(Navigator.self) private var navigator
-    let text: ReadingTextSummary
-    @State private var words: [String] = []
-    @State private var eligible: [String] = []
-    @State private var kanji: [String] = []
+    let kanji: [String]
+    let words: [String]
+    let initialWords: [String]
+    @State private var updatedWords: [String]?
+    private var eligible: [String] { updatedWords ?? initialWords }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -28,13 +35,12 @@ struct ReadingPractice: View {
         }
         .font(.callout)
         .foregroundStyle(.secondary)
-        .task(id: text.id) {
-            guard let library = reading.library else { return }
-            let profiles = try? await library.profiles(ids: [text.id], withVocabulary: false)
-            kanji = profiles?[text.id]?.kanji.map(\.symbol) ?? []
-            words = (try? await library.lemmas(in: text)) ?? []
-            let arguments = ["words": JSONValue(words)]
-            eligible = (try? await state.engine.send("reading.practice", arguments, as: PracticeWords.self))?.words ?? []
+        .onChange(of: state.progressVersion) { _, revision in
+            Task {
+                let available = await PracticeWords.available(in: words, engine: state.engine)
+                guard revision == state.progressVersion else { return }
+                updatedWords = available
+            }
         }
     }
 }

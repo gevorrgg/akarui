@@ -98,12 +98,19 @@ export interface IndexFile {
   /** Optional lazy lookup table generated with the lesson order. */
   characterSearchFile?: string;
   wordSearchFile?: string;
+  /** Extra JMdict entries for explicit lookups, not part of the course or its coverage. */
+  dictionaryFile?: string;
   componentNames: Record<string, string>;
   /** Every kanji of each level in the order of the lessons, so that levels are known before their content is loaded. */
   symbolsByLevel: Record<KanjiLevel, string>;
   /** Lengths in course order. Older packages can still resolve the same groups from decks.json. */
   kanjiLessonSizes?: number[];
 }
+
+/** Compact dictionary card. Spelling is the persistent word ID, just as in the course. */
+export type DictionaryRow = [
+  text: string, reading: string, romaji: string, meanings: string[], wordClass: WordClass, markup: string, otherReadings?: string[],
+];
 
 /** A simpler character or radical inside a kanji. */
 export interface KanjiPartName {

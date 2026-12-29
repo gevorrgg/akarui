@@ -110,5 +110,6 @@ const library = {
 index.kanjiLessonSizes = lessons.map(lesson => [...lesson.symbols].length);
 writeFileSync(`${CONTENT}/decks.json`, JSON.stringify(library));
 writeFileSync(`${CONTENT}/widget-cards.json`, JSON.stringify(createWidgetCatalog(course, library.levels)));
+index.dictionaryFile = 'dictionary.json';
 writeFileSync(`${CONTENT}/index.json`, JSON.stringify(index));
 console.log(`Wrote ${lessons.length} lessons of ${Object.keys(meanings).length} kanji`);

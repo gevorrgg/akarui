@@ -19,11 +19,31 @@ struct ReadingPage: View {
     @Bindable var browser: ReadingBrowser
 
     var body: some View {
+        #if os(macOS)
+        // Rebuilding hundreds of furigana and word gestures on every visit is
+        // much slower than keeping the one open text with the other page roots.
+        if case let .text(uid, hiraganaOnly) = navigator.readingPath.first {
+            Reader(uid: uid, hiraganaOnly: hiraganaOnly, inLibrary: true) { [navigator] in
+                navigator.push(.character($0), in: .reading)
+            }
+            .environment(browser.reading)
+            .id(PageRoute.text(uid, hiraganaOnly: hiraganaOnly))
+        } else {
+            library
+        }
+        #else
+        library
+        #endif
+    }
+
+    private var library: some View {
         ReadingLibraryList(browser: browser) { uid, hiraganaOnly in
             navigator.push(.text(uid, hiraganaOnly: hiraganaOnly), in: .reading)
         }
         .environment(browser.reading)
+        #if os(iOS)
         .pageTitle("Reading")
+        #endif
         .pageHeader(title: "Reading", search: $browser.typedSearch, prompt: "Titles, authors, words, kanji")
     }
 }

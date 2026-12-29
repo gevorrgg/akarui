@@ -4,6 +4,8 @@ import { findKanaRow } from '../content/kanaRows.ts';
 import type { Character, KanaGroup, KanjiLevel, Script } from '../content/types.ts';
 import type { Skill } from '../core/skills.ts';
 import { hasUniqueSound } from '../exercises/kana.ts';
+import type { Question } from '../questions/types.ts';
+import { questionTargets } from './questionTargets.ts';
 import { getStudiedSkills, listNewKanaToday, remainingIntroductions } from './progress.ts';
 import { listChosenSymbols } from './studyList.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
@@ -15,6 +17,7 @@ export class SessionScope {
   /** Keep these kanji in the vocabulary pool, but don't fill spare questions with them. */
   private readonly knownBeforeStudy = new Set<string>();
   private readonly skippedHere = new Set<string>();
+  private readonly skippedWords = new Set<string>();
   /** An explicit lesson uses its own script without changing what the learner normally studies. */
   readonly script: Script;
   /** The characters the learner has met and this session may ask about. */
@@ -45,6 +48,32 @@ export class SessionScope {
   /** A mark on the current card takes effect even inside a manually chosen lesson. */
   skipCharacter(symbol: string): void {
     this.skippedHere.add(symbol);
+  }
+
+  skipWord(text: string): void {
+    this.skippedWords.add(text);
+  }
+
+  /** Check the actual targets: a board can test characters other than its anchor,
+   * and a word can use a known sign without testing the sign itself. */
+  excludes(question: Question, exerciseId: string): boolean {
+    if (!this.skippedHere.size && !this.skippedWords.size) return false;
+    if (question.wordText !== undefined && this.skippedWords.has(question.wordText)) return true;
+    if (question.kind === 'word-sprint') return this.skippedHere.has(question.symbol);
+    const target = questionTargets(question, exerciseId);
+    const skipped = target.kind === 'character' ? this.skippedHere : this.skippedWords;
+    return 'texts' in target ? target.texts.some(text => skipped.has(text)) : skipped.has(target.text);
+  }
+
+  canReviewWord(text: string): boolean {
+    return !this.skippedWords.has(text);
+  }
+
+  /** Exercises may choose a word themselves. Keep the exclusion local to their copy of the pool. */
+  get practiceWordTexts(): Set<string> {
+    const available = new Set(this.options.learner.shownWordTexts);
+    for (const text of this.skippedWords) available.delete(text);
+    return available;
   }
 
   /** Reserve standalone practice for due or missed skills, unless explicitly requested.

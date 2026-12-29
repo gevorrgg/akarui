@@ -238,8 +238,8 @@ struct CloseButton: View {
 extension View {
     /// The name of the page shown. On the Mac it stands centred at the top of the window, as in System
     /// Settings, in place of the app's name; elsewhere it is the usual navigation title.
-    func pageTitle(_ title: String) -> some View {
-        modifier(WindowPageTitle(title: title))
+    func pageTitle(_ title: String, documentTitle: String? = nil) -> some View {
+        modifier(WindowPageTitle(title: title, documentTitle: documentTitle))
     }
 
     /// The top of a Mac window as macOS 26 draws its own apps: no band behind the toolbar; what
@@ -264,19 +264,19 @@ extension View {
 }
 
 private struct WindowPageTitle: ViewModifier {
-    @Environment(\.isShownPage) private var isShown
     let title: String
+    let documentTitle: String?
     @Environment(\.isCoveredBySession) private var isCoveredBySession
 
     func body(content: Content) -> some View {
         #if os(macOS)
         // The title stays for the Window menu and VoiceOver; the toolbar shows it centred instead.
         content
-            .navigationTitle(title)
-            .toolbar(removing: .title)
+            .navigationTitle(documentTitle ?? title)
+            .toolbar(removing: documentTitle == nil ? .title : nil)
             .toolbar {
                 // While a session covers the page the title would float above it, so it goes.
-                if isShown && !isCoveredBySession {
+                if !isCoveredBySession && documentTitle == nil {
                     // Plain text, as a window title: no glass capsule behind it on macOS 26.
                     if #available(macOS 26, *) {
                         ToolbarItem(placement: .principal) {
@@ -299,6 +299,9 @@ private struct WindowPageTitle: ViewModifier {
         Text(title)
             .font(.headline)
             .accessibilityAddTraits(.isHeader)
+            // AppKit caches the accessibility label of a persistent principal item.
+            // Renew the title alone, never the navigation stack or its glass controls.
+            .id(title)
     }
 }
 

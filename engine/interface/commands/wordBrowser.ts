@@ -1,6 +1,6 @@
 /** Compact rows for Cards and the lesson editor. Only a detail request loads the word's examples. */
-import { ALL_LEVELS } from '../../content/ContentLibrary.ts';
-import { isKanji, normalizeReading, toRomaji } from '../../core/kana.ts';
+import { wordCatalogue, wordMatchRank } from './wordSearch.ts';
+import { isKanji } from '../../core/kana.ts';
 import { getStrength, MASTERED_STRENGTH } from '../../core/memory.ts';
 import { isWordKnown } from '../../training/learningPlan.ts';
 import { WORD_SKILLS } from '../../training/practiceWords.ts';
@@ -12,23 +12,6 @@ import { presentWord } from '../presentation.ts';
 import { EngineFailure, type EngineRequest } from '../protocol.ts';
 import { readCardFilter, readOptionalNumber, readOptionalText } from '../requests.ts';
 import { capitalize } from '../wording.ts';
-
-type Row = [text: string, reading: string, meaning: string, terms: string];
-const catalogues = new WeakMap<EngineContext, Map<string, Row>>();
-
-/** A single immutable index, shared by Cards, lessons and exam scopes, not a native view model. */
-export function wordCatalogue(context: EngineContext): Map<string, Row> {
-  const cached = catalogues.get(context);
-  if (cached) return cached;
-  const file = context.library.wordSearchFile;
-  if (!file) context.ensureLevelsLoaded(ALL_LEVELS);
-  const rows: Row[] = file ? context.readContentFile<Row[]>(file) : context.library.getAllWords().map(word =>
-    [word.text, word.reading, word.meanings[0], [word.text, normalizeReading(word.reading), toRomaji(word.reading),
-      ...word.meanings].join(' ').toLowerCase()]);
-  const catalogue = new Map(rows.map(row => [row[0], row]));
-  catalogues.set(context, catalogue);
-  return catalogue;
-}
 
 export function dictionaryText(context: EngineContext, id: string): string {
   const text = id.slice(5);
@@ -63,33 +46,31 @@ export function wordDetail(context: EngineContext, text: string) {
   return { ...presentWord(word), strength: wordStrength(progress, context.now), isIntroduced: Boolean(progress), meanings: word.meanings, kanji, skills, mark: markState(learner, 'word', text) };
 }
 
-export function matchWordQuery(search: string) {
-  const literal = search.toLowerCase();
-  const normalized = normalizeReading(literal);
-  return (row: Row) => row[3].includes(literal) || Boolean(normalized && row[3].includes(normalized));
-}
-
 /** Filtering happens before pagination. The exam uses these same keys, never just the first page. */
 export function wordScope(context: EngineContext, request: EngineRequest) {
   const learner = context.requireLearner();
   const search = readOptionalText(request, 'search').trim();
   const savedOnly = request.savedOnly === true;
   const filter = readCardFilter(request);
-  const matches = matchWordQuery(search);
+  const rankMatch = search ? wordMatchRank(search) : undefined;
   const catalogue = wordCatalogue(context);
-  const texts: string[] = [];
+  const matchesByRank: string[][] = [[], [], [], []];
   let learnedCount = 0;
   let totalCount = 0;
-  for (const row of catalogue.values()) {
-    const text = row[0];
-    if (savedOnly && !learner.isSaved('word:' + text)) continue;
-    if (search && !matches(row)) continue;
-    totalCount++;
-    const progress = learner.getWordProgress(text);
-    const strong = progress && isWordKnown(progress);
-    if (strong) learnedCount++;
-    if (matchesFilter(filter, Boolean(progress), strong ? 1 : 0)) texts.push(text);
+  for (const rows of catalogue.rows(learner, Boolean(search))) {
+    for (const row of rows) {
+      const text = row[0];
+      if (savedOnly && !learner.isSaved('word:' + text)) continue;
+      const rank = rankMatch ? rankMatch(row) : 0;
+      if (rank < 0) continue;
+      totalCount++;
+      const progress = learner.getWordProgress(text);
+      const strong = progress && isWordKnown(progress);
+      if (strong) learnedCount++;
+      if (matchesFilter(filter, Boolean(progress), strong ? 1 : 0)) matchesByRank[rank].push(text);
+    }
   }
+  const texts = search ? matchesByRank.flat() : matchesByRank[0];
   const examKey = JSON.stringify(['words', null, filter, search.toLowerCase(), savedOnly]);
   return { texts, examKey, learnedCount, totalCount, savedOnly, search, filter };
 }

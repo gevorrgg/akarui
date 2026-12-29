@@ -327,8 +327,7 @@ actor ReadingLibrary {
     // Opening a text
 
     /// Read only the selected text's vocabulary, in batches, without decompressing other stories.
-    func lemmas(in text: ReadingTextSummary) throws -> [String] {
-        let identifiers = try profiles(ids: [text.id], withVocabulary: true)[text.id]?.vocabulary.map(\.id) ?? []
+    private func lemmas(for identifiers: [Int]) throws -> [String] {
         var words: [String] = []
         for part in identifiers.chunked(into: 400) {
             let marks = part.map { _ in "?" }.joined(separator: ",")
@@ -349,10 +348,17 @@ actor ReadingLibrary {
         return found
     }
 
-    func document(uid: String, hiraganaOnly: Bool = false) throws -> ReadingDocument {
+    /// Resolve the optional practice action while decoding the text. Inserting
+    /// header rows after the first paragraph is on screen moves the whole book.
+    func document(uid: String, hiraganaOnly: Bool = false,
+                  practice: @Sendable ([String]) async -> [String] = { _ in [] }) async throws -> ReadingDocument {
         guard let summary = try summary(uid: uid, hiraganaOnly: hiraganaOnly) else {
             throw DatabaseError(message: "This text is no longer in the library.")
         }
+
+        let profile = try? profiles(ids: [summary.id], withVocabulary: true)[summary.id]
+        let words = (try? lemmas(for: profile?.vocabulary.map(\.id) ?? [])) ?? []
+        async let practiceWords = practice(words)
 
         var body = Data()
         var structure = Data()
@@ -385,6 +391,9 @@ actor ReadingLibrary {
 
         return ReadingDocument(
             summary: summary,
+            kanji: profile?.kanji.map(\.symbol) ?? [],
+            lemmas: words,
+            practiceWords: await practiceWords,
             paragraphs: paragraphs,
             sentenceCount: decoded.sentences.count,
             provenance: try provenance(of: summary.id),

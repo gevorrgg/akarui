@@ -23,6 +23,7 @@ struct DeckPage: View {
                 LoadingIndicator()
             }
         }
+        .revealDestination(ready: deck != nil)
         .toolbarHaze()
         .softWindowTop()
         .navigationTitle(deck?.name ?? "")

@@ -61,7 +61,8 @@ struct PagesTabView: View {
                     if width > 0 { detailWidth = width }
                 }
         }
-        .background(MacWindowBridge(visit: navigator.visit))
+        .background(MacWindowBridge())
+        .background(MacNavigationFade(location: navigator.location))
         #else
         @Bindable var navigator = navigator
         let profileHeader = ProfileSidebarButton(state: state, navigator: navigator, appearance: akarui,

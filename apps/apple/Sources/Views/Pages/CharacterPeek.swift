@@ -108,7 +108,6 @@ private struct PeekPressedLabel: View {
     let configuration: ButtonStyleConfiguration
     let item: PeekItem
     @State private var frame: CGRect = .zero
-    @Environment(\.isShownPage) private var isShown
 
     var body: some View {
         configuration.label
@@ -118,7 +117,6 @@ private struct PeekPressedLabel: View {
             .onChange(of: configuration.isPressed) { _, isPressed in
                 peek?.pressChanged(isPressed, item: item, frame: frame)
             }
-            .onChange(of: isShown) { if !isShown { endPress() } }
             .onDisappear(perform: endPress)
     }
 

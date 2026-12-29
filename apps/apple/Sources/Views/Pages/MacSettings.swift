@@ -94,6 +94,7 @@ struct MacSettingsWindow: View {
             }
         }
         .background(UnifiedToolbarWindow())
+        .background(MacNavigationFade(location: pane.id))
         .onAppear {
             if !panes.contains(where: { $0.id == paneId }) {
                 paneId = panes[0].id

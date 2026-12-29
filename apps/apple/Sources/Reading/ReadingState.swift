@@ -11,10 +11,11 @@ final class ReadingState {
     private struct Visit {
         let document: ReadingDocument
         let hiraganaOnly: Bool
-        var paragraph: Int?
     }
 
-    @ObservationIgnored private var visit: Visit?
+    private var visit: Visit?
+    // A scroll updates only the bookmark, never observers of the document or window title.
+    @ObservationIgnored private var currentParagraph: Int?
     @ObservationIgnored private var visitRevision = 0
     let suggestions = QuickReadingSession()
     private(set) var library: ReadingLibrary?
@@ -31,21 +32,35 @@ final class ReadingState {
     private(set) var categories: [ReadingCategory] = []
     private(set) var textCount = 0
     private(set) var problem: String?
+    @ObservationIgnored private var opening: Task<Void, Never>?
     /// Goes up when the history changes, so lists showing it reload.
     private(set) var historyVersion = 0
 
     func open() async {
-        guard library == nil, problem == nil else {
-            return
-        }
+        guard library == nil, problem == nil else { return }
+        if let opening { return await opening.value }
+        // The reader and its library may appear together when restoring a document.
+        // Open both SQLite files once, outside the sidebar's layout transaction.
+        let task = Task { await loadLibrary() }
+        opening = task
+        await task.value
+        opening = nil
+    }
 
+    private func loadLibrary() async {
         do {
-            let library = try ReadingLibrary.openBundled()
-            history = try ReadingHistory.openDefault()
-            categories = try await library.categories()
-            textCount = try await library.textCount()
+            let (library, history) = try await Task.detached(priority: .userInitiated) {
+                try (ReadingLibrary.openBundled(), ReadingHistory.openDefault())
+            }.value
+            let categories = try await library.categories()
+            let textCount = try await library.textCount()
+            let entries = await history.snapshot()
+            self.history = history
+            self.categories = categories
+            self.textCount = textCount
+            historySnapshot = entries
+            historyVersion += 1
             self.library = library
-            await reloadHistory()
         } catch {
             problem = error.localizedDescription
         }
@@ -80,17 +95,20 @@ final class ReadingState {
 
     /// Switching sections or inspecting a character does not open the text again.
     /// A cancelled read cannot replace the next visit or increment its open count.
-    func openDocument(uid: String, hiraganaOnly: Bool) async throws -> ReadingDocument {
+    func openDocument(uid: String, hiraganaOnly: Bool, engine: EngineConnection) async throws -> ReadingDocument {
         if let retained = retainedDocument(uid: uid, hiraganaOnly: hiraganaOnly) { return retained }
         let revision = visitRevision
         await open()
         guard let library else { throw DatabaseError(message: problem ?? "The library is unavailable.") }
-        let document = try await library.document(uid: uid, hiraganaOnly: hiraganaOnly)
+        let document = try await library.document(uid: uid, hiraganaOnly: hiraganaOnly) { words in
+            await PracticeWords.available(in: words, engine: engine)
+        }
         try Task.checkCancellation()
         guard revision == visitRevision else { throw CancellationError() }
         if let retained = retainedDocument(uid: uid, hiraganaOnly: hiraganaOnly) { return retained }
 
         let summary = document.summary
+        currentParagraph = nil
         visit = Visit(document: document, hiraganaOnly: hiraganaOnly)
         await history?.recordOpening(uid: summary.uid, title: summary.title, hiraganaOnly: summary.isHiraganaEdition)
         await reloadHistory()
@@ -102,10 +120,11 @@ final class ReadingState {
     func closeDocument() {
         visitRevision += 1
         visit = nil
+        currentParagraph = nil
     }
 
     func savedParagraph(for uid: String) -> Int {
-        if let visit, visit.document.summary.uid == uid, let paragraph = visit.paragraph { return paragraph }
+        if let visit, visit.document.summary.uid == uid, let paragraph = currentParagraph { return paragraph }
         return entry(uid)?.paragraph ?? 0
     }
 
@@ -116,7 +135,7 @@ final class ReadingState {
 
     func recordPosition(_ uid: String, paragraph: Int) {
         guard visit?.document.summary.uid == uid else { return }
-        visit?.paragraph = paragraph
+        currentParagraph = paragraph
         Task { [history] in await history?.recordPosition(uid: uid, paragraph: paragraph) }
     }
 

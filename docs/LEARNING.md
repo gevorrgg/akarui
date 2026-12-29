@@ -131,8 +131,15 @@ independently; a wrong translation is not evidence against a particular characte
 
 ## Known kanji and word selection
 
-“I already know” on a kanji skips its remaining standalone questions in that session, including a
-question already waiting behind a reminder card. In later automatic sessions, a previously marked
+“I know this already” is available on a card or an unanswered single-target practice question,
+including introductory writing. It retires that character or word for the rest of this session,
+including outstanding checks, retries, matching targets and the question behind a reminder.
+It does not answer an exam, mark an entire board, or confer knowledge of the other words
+containing the same character. Prior reviews are preserved and the skipped step does not
+count towards accuracy, FSRS reviews or the daily question goal. A session in which everything
+was marked known finishes normally rather than displaying a “nothing to ask” message.
+
+In later automatic sessions, a previously marked
 kanji is not used to fill spare slots. Its due skills, mistakes, and explicit requests (including
 Repeat more often and targeted drills) remain eligible. The engine recognises the existing mark
 from memories seeded without an exercise; it does not change FSRS, migrate old saves, or grant

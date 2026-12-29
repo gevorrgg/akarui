@@ -2,8 +2,11 @@
 
 ## Where to find a word
 
-- **Cards → Words** searches all 11,036 bundled entries. Type 美, 美しい, うつくしい,
-  ウツクシイ, utsukushii or beautiful. The books button narrows **the current search** to
+- **Cards → Words** shows the 11,036 course words and your personal entries when
+  the search field is empty. Typing also searches 17,773 additional common
+  JMdict spellings, for 28,809 distinct offline entries. Try 本日, ほんじつ,
+  ホンジツ, honjitsu or today. Both kyō and kyou find 今日. Exact matches
+  appear before partial matches. The books button narrows **the current search** to
   Saved, without replacing the category or the All / Learning / Strong / Not started filter.
   Neither spelling coverage nor a kanji's JLPT grade is a vocabulary filter.
 - Hold the text part of a row to **peek** at the spelling, reading and meaning. Release or cancel
@@ -32,6 +35,16 @@
   visible page. A completed exam has its own score, history, retake and mistake practice.
   Only the subsequent practice can teach a word.
 
+## Looking up words outside the course
+
+The custom lesson editor searches the same dictionary as Cards. You can bookmark
+or flag a result, practise it directly, or add it to a lesson. The same spelling
+keeps its marks and learning history whichever way you open it. Looking up a
+word never introduces it. Words you study manually can come back for review,
+but the extra dictionary does not add new lessons or automatic introductions
+to My Path. If a word has no recorded clip, Akarui uses an installed Japanese
+voice when available.
+
 ## Natural spelling, not phonetic substitution
 
 Keep the dictionary spelling for the intended sense. The generator uses JMdict's usage
@@ -42,6 +55,12 @@ an arbitrary reading to a spelling. For example, ありがとう stays in kana, 
 presented as あい, and 日本 and 大人 do not receive invented per-kanji readings.
 For 日本, にほん and にっぽん refer to the same entry. A reading task can accept either;
 dictation still requires the pronunciation that was played. The bundled list is a selection, not every possible headword, sense or regional variant.
+
+The [native つ counts](../engine/content/itemCounts.ts) use the general counting
+sense: 一つ (ひとつ) means *one item*, 二つ (ふたつ) means *two items*, and so on
+through 九つ. Plain 一 and 二 retain their number glosses. A typed meaning can use
+*two things*, *2 items* or the short dictionary answer *two*. The shared noun
+does not prevent different quantities from appearing together in one exercise.
 
 A spelling must be fully available **before automatic introduction**. A contracted
 sound is one prerequisite, a small っ needs つ, and ー needs its lengthened vowel in

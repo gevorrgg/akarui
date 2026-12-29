@@ -24,6 +24,7 @@ struct ReadingLibraryList: View {
     }
 
     @Environment(AppState.self) private var state
+    @IsShownPage private var isShown: Bool
     @Environment(ReadingState.self) private var reading
     @Environment(\.akarui) private var akarui
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -49,10 +50,11 @@ struct ReadingLibraryList: View {
             }
         }
         .softWindowTop()
-        .task(id: filterKey) {
-            await loadFirstPage()
+        .task(id: isShown ? filterKey : nil) {
+            if isShown { await loadFirstPage() }
         }
-        .task(id: knowledge) {
+        .task(id: isShown ? knowledge : nil) {
+            guard isShown else { return }
             // What the learner knows changed: only the rows' known shares change with it.
             if browser.listing.measuredFor != knowledge {
                 browser.listing.knownKanjiShares = [:]
@@ -98,7 +100,7 @@ struct ReadingLibraryList: View {
                         openText(text.uid, text.isHiraganaEdition)
                     }
                     .onAppear {
-                        if text.id == texts.last?.id {
+                        if isShown, text.id == texts.last?.id {
                             Task { await loadMoreTexts() }
                         }
                     }
@@ -114,6 +116,9 @@ struct ReadingLibraryList: View {
             .padding(.top, 20)
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
+            #if os(macOS)
+            .clearReadingFocusOnBackgroundClick()
+            #endif
         }
         .pageViewport(browser.viewport, restore: hasLoaded)
         .background(akarui.colors.page)
@@ -253,26 +258,17 @@ private struct LibraryHeader: View {
     }
 
     private var wideFilters: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 12) {
+        CenteredFlowLayout(spacing: 12, lineSpacing: 10, leadingAligned: true) {
+            ViewThatFits(in: .horizontal) {
                 levelChoice
-                filterMenus
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                levelChoice
-                HStack(spacing: 10) { filterMenus }
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
                 ScrollView(.horizontal) {
                     levelChoice.padding(.horizontal, ReadingPageLayout.pageMargin)
                 }
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
                 .padding(.horizontal, -ReadingPageLayout.pageMargin)
-                HStack(spacing: 10) { filterMenus }
             }
+            HStack(spacing: 10) { filterMenus }
         }
     }
 

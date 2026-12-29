@@ -58,7 +58,7 @@ export const recallExercises: Exercise[] = [
     targetSkills: ['meaning'],
     supportingSkills: { recognition: 0.6 },
     generate(context, character, { skill }) {
-      const wordAlone = context.library.findWord(character.symbol);
+      const wordAlone = context.library.findCourseWord(character.symbol);
 
       return {
         kind: 'typing',

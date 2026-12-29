@@ -112,6 +112,8 @@ private struct AppShell: View {
     @Environment(AppState.self) private var state
     @Environment(Navigator.self) private var navigator
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var isStudying: Bool { navigator.study != nil }
 
     var body: some View {
@@ -126,12 +128,12 @@ private struct AppShell: View {
 
             if let study = navigator.study {
                 SessionScreen(request: study)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
                     .zIndex(1)
                     .accessibilityAddTraits(.isModal)
             }
         }
-        .animation(state.appearance?.animation(.easeOut(duration: 0.28)), value: navigator.study)
+        .animation(state.appearance?.animation(.easeOut(duration: reduceMotion ? 0.12 : 0.28)), value: navigator.study)
         .onChange(of: isStudying) { _, isStudying in
             if !isStudying {
                 Task {

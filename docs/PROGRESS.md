@@ -3,6 +3,22 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Akarui 3.6.1 — offline word search and practice fixes (30 December 2026)
+
+Cards → Words and the custom lesson editor now search 17,773 additional common
+JMdict spellings alongside the course. For example, `honjitsu` finds 本日 (ほんじつ).
+These words support marks, manual practice, custom lessons and reviews without
+expanding the 11,036-word automatic course or changing existing word IDs.
+
+“I already know” retires the selected target for the rest of the exercise.
+Marking the last one finishes the session without inventing an answer.
+The つ counters now distinguish counting things from reciting numbers.
+New profiles start with normal speech speed. Existing preferences are preserved.
+
+Mac navigation keeps page state on return. Reader popovers have room for
+their definitions and word hover pauses during scrolling. The gallery below
+the [README introduction](../README.md#my-path) shows the new navigation.
+
 ## Akarui 3.6.0 — Profile, navigation and offline reading (29 December 2026)
 
 Every installer uses the [reading-2 library](READING.md#building-it). Quick Reading

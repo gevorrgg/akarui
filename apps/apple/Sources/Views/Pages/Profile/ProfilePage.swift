@@ -9,7 +9,8 @@ final class ProfileBrowser {
     let viewport = PageViewport()
     var catalogue: Loaded<ExercisesState> = .loading
     var exercises: [ExerciseInfo] = []
-    @ObservationIgnored fileprivate var lastCatalogue = PageFreshness()
+    @ObservationIgnored fileprivate var lastCatalogue = PageFreshness<String>()
+    @ObservationIgnored fileprivate var lastStatistics = PageFreshness<String>()
 
     init(initial: StatisticsState? = nil) {
         if let initial { statistics = .ready(initial) }
@@ -19,7 +20,7 @@ final class ProfileBrowser {
 struct ProfilePage: View {
     @Environment(AppState.self) private var state
     @Environment(Navigator.self) private var navigator
-    @Environment(\.isShownPage) private var isShown
+    @IsShownPage private var isShown: Bool
     @Bindable var browser: ProfileBrowser
 
     var body: some View {
@@ -33,12 +34,12 @@ struct ProfilePage: View {
                 }
         }
         .modifier(TabBodyMotion())
-        .pageTitle("Profile")
         #if os(iOS)
+        .pageTitle("Profile")
         .toolbarTitleDisplayMode(.inline)
         #endif
-        .task(id: "\(state.progressVersion)|\(state.marks.difficultyRevision)|\(browser.choices.reloadKey)") {
-            await loadStatistics()
+        .task(id: isShown ? statisticsKey : nil) {
+            if isShown { await loadStatistics() }
         }
     }
 
@@ -69,11 +70,19 @@ struct ProfilePage: View {
         .pageViewport(browser.viewport, restore: !navigator.pendingStudyDays)
     }
 
+    private var statisticsKey: String {
+        let study = state.settings.map { String(describing: $0.study) } ?? ""
+        return "\(state.progressVersion)|\(state.marks.difficultyRevision)|\(state.sessionTypesVersion)|\(study)|\(browser.choices.reloadKey)"
+    }
+
     private func loadStatistics() async {
+        let requested = statisticsKey
+        guard !browser.lastStatistics.contains(requested) else { return }
         let request = browser.choices.engineRequest
         let loaded = await Loaded.run { try await state.engine.statistics(request) }
         if case .failed = loaded, browser.statistics.value != nil { return }
-        guard !Task.isCancelled, request == browser.choices.engineRequest else { return }
+        guard !Task.isCancelled, requested == statisticsKey else { return }
+        if loaded.value != nil { browser.lastStatistics.confirm(requested) }
         browser.statistics = loaded
     }
 }

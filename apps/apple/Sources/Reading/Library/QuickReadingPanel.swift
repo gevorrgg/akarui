@@ -11,6 +11,7 @@ struct QuickReadingPanel: View {
     #endif
 
     @Environment(AppState.self) private var state
+    @IsShownPage private var isShown: Bool
     @Environment(ReadingState.self) private var reading
     @Environment(\.akarui) private var akarui
     let openText: (String, Bool) -> Void
@@ -84,7 +85,7 @@ struct QuickReadingPanel: View {
                 .padding(.horizontal, 6)
                 .frame(maxWidth: ReadingPageLayout.usesMobileControls ? .infinity : nil)
         }
-        .keyboardShortcut("g", modifiers: .command)
+        .keyboardShortcut(isShown ? KeyboardShortcut("g", modifiers: .command) : nil)
         .help(isFirstPick ? "Pick a text for you from the library (⌘G)" : "Pick the next best text for you (⌘G)")
         .disabled(reading.library == nil || suggestions.isChoosing)
     }
@@ -152,41 +153,14 @@ private struct QuickReadingSettingsMenus: View {
         }
     }
 
+    /// Lay out each native menu once. Measuring several copies also builds all
+    /// of their picker options on every visit to Reading.
     private var adaptiveMenus: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 18) {
-                LabeledMenu(label: "Topic") { topicMenu }
-                LabeledMenu(label: "Difficulty") { difficultyMenu }
-                LabeledMenu(label: "Length") { lengthMenu }
-                LabeledMenu(label: "Script") { scriptMenu }
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 18) {
-                    LabeledMenu(label: "Topic") { topicMenu }
-                    LabeledMenu(label: "Difficulty") { difficultyMenu }
-                }
-                HStack(spacing: 18) {
-                    LabeledMenu(label: "Length") { lengthMenu }
-                    LabeledMenu(label: "Script") { scriptMenu }
-                }
-            }
-
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
-                settingRow("Topic") { topicMenu }
-                settingRow("Difficulty") { difficultyMenu }
-                settingRow("Length") { lengthMenu }
-                settingRow("Script") { scriptMenu }
-            }
-        }
-    }
-
-    private func settingRow(_ name: String, @ViewBuilder menu: () -> some View) -> some View {
-        GridRow {
-            Text(name)
-                .foregroundStyle(.secondary)
-                .fixedSize()
-            menu()
+        QuickReadingMenuLayout {
+            LabeledMenu(label: "Topic") { topicMenu }
+            LabeledMenu(label: "Difficulty") { difficultyMenu }
+            LabeledMenu(label: "Length") { lengthMenu }
+            LabeledMenu(label: "Script") { scriptMenu }
         }
     }
 
@@ -212,9 +186,59 @@ private struct QuickReadingSettingsMenus: View {
     }
 }
 
+/// Keep all four settings together when possible. Only the selected values
+/// compress; narrower windows use aligned pairs rather than a lone last menu.
+private struct QuickReadingMenuLayout: Layout {
+    private let columnGap: CGFloat = 14
+    private let rowGap: CGFloat = 10
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        let naturalWidth = ideal.reduce(0) { $0 + $1.width } + 3 * columnGap
+        let width = min(proposal.width ?? naturalWidth, naturalWidth)
+        let columns = columnWidths(for: width, subviews: subviews)
+        let rows = CGFloat(subviews.count / columns.count)
+        let height = ideal.map(\.height).max() ?? 0
+        return CGSize(width: width, height: height * rows + rowGap * (rows - 1))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let columns = columnWidths(for: bounds.width, subviews: subviews)
+        let rows = CGFloat(subviews.count / columns.count)
+        let height = (bounds.height - rowGap * (rows - 1)) / rows
+        for (index, menu) in subviews.enumerated() {
+            let column = index % columns.count
+            let left = bounds.minX + columns.prefix(column).reduce(0, +) + CGFloat(column) * columnGap
+            let top = bounds.minY + CGFloat(index / columns.count) * (height + rowGap)
+            menu.place(at: CGPoint(x: left, y: top), proposal: ProposedViewSize(width: columns[column], height: height))
+        }
+    }
+
+    private func columnWidths(for width: CGFloat, subviews: Subviews) -> [CGFloat] {
+        let minimum = subviews.map { $0.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width }
+        var available = width - 3 * columnGap - minimum.reduce(0, +)
+        if available < 0 {
+            let half = (width - columnGap) / 2
+            return minimum.allSatisfy { $0 <= half } ? [half, half] : [width]
+        }
+
+        // Fit short values first so a long script or topic cannot truncate all four.
+        let extra = zip(subviews, minimum).map { max(0, $0.sizeThatFits(.unspecified).width - $1) }
+        var widths = minimum
+        let shortestFirst = extra.indices.sorted { extra[$0] < extra[$1] }
+        for (position, index) in shortestFirst.enumerated() {
+            let addition = min(extra[index], available / CGFloat(extra.count - position))
+            widths[index] += addition
+            available -= addition
+        }
+        return widths
+    }
+}
+
 /// The picked text: its title, level, author and length, its opening, why it was picked, and Read.
 private struct QuickReadingResult: View {
     @Environment(\.akarui) private var akarui
+    @IsShownPage private var isShown: Bool
     let choice: QuickReadingChoice
     let categoryName: String?
     let read: () -> Void
@@ -254,7 +278,7 @@ private struct QuickReadingResult: View {
 
             Button("Read", action: read)
                 .buttonStyle(.bordered)
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(isShown ? .defaultAction : nil)
                 .padding(.top, 4)
         }
     }

@@ -8,6 +8,7 @@ final class CardsBrowser {
     var typedSearch = ""
     var cards: BrowseState?
     var loadedKey: String?
+    @ObservationIgnored fileprivate var lastLoad = PageFreshness<String>()
     var searchOptions: ExamOptions?
     var slidesForward = true
     /// The level and filter choices, kept from the last cards shown, so that the controls stay as
@@ -55,6 +56,7 @@ struct CardsPage: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     @Environment(Navigator.self) private var navigator
+    @IsShownPage private var isShown: Bool
     @Bindable var browser: CardsBrowser
     @State private var examSelection: ExamSelection?
 
@@ -104,11 +106,11 @@ struct CardsPage: View {
             #else
             .background(akarui.colors.page)
             #endif
-            .task(id: reloadKey) {
-                await loadCards()
+            .task(id: isShown ? reloadKey : nil) {
+                if isShown { await loadCards() }
             }
-            .task(id: browser.typedSearch) {
-                await searchWhenTypingPauses()
+            .task(id: isShown ? browser.typedSearch : nil) {
+                if isShown { await searchWhenTypingPauses() }
             }
     }
 
@@ -242,7 +244,7 @@ struct CardsPage: View {
 
     private func loadCards() async {
         let requestedKey = reloadKey
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !browser.lastLoad.contains(requestedKey) else { return }
         let request = browser.query.browseRequest(script: state.libraryScript)
         let examScope = browser.query.engineRequest(script: state.libraryScript)
         let loaded = await state.attempt("Loading the cards") {
@@ -259,6 +261,9 @@ struct CardsPage: View {
 
         rememberChoices(from: loaded)
         acceptEngineCorrections(from: loaded)
+        // The previous query is no longer on screen. If we leave while exam
+        // eligibility is pending, neither query is complete enough to reuse.
+        browser.lastLoad = PageFreshness()
         browser.searchOptions = nil
         browser.loadedKey = reloadKey
         if browser.cards != loaded {
@@ -269,12 +274,16 @@ struct CardsPage: View {
         }
 
         // Render matches first; keep only the launcher disabled while checking eligibility.
-        guard needsOptions(loaded), loaded.resultCount > 0 else { return }
+        guard needsOptions(loaded), loaded.resultCount > 0 else {
+            browser.lastLoad.confirm(reloadKey)
+            return
+        }
         let options = await state.attempt("Checking exam availability") {
             try await state.engine.send("exam.options", examScope, as: ExamOptions.self)
         }
-        guard !Task.isCancelled, reloadKey == requestedKey else { return }
+        guard !Task.isCancelled, reloadKey == requestedKey, let options else { return }
         browser.searchOptions = options
+        browser.lastLoad.confirm(requestedKey)
     }
 
     private func rememberChoices(from loaded: BrowseState) {

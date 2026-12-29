@@ -77,6 +77,7 @@ export class DifficultPractice {
   }
 
   recordAnswer(...args: Parameters<Session['recordAnswer']>) { this.current.recordAnswer(...args); }
+  dismissGradedQuestion() { this.current.dismissGradedQuestion(); }
   markAsKnown(character: Character) { this.current.markAsKnown(character); }
   markWordAsKnown(word: Word) { this.current.markWordAsKnown(word); }
 }

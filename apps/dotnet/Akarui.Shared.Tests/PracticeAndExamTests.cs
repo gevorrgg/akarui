@@ -5,6 +5,25 @@ namespace Akarui.Shared.Tests;
 
 public sealed class PracticeAndExamTests
 {
+    [Fact]
+    public async Task MarkingTheCurrentExerciseAndLastIntroductionKnownCompletesTheLessonWithoutGrading()
+    {
+        using var scratch = new ScratchDirectory();
+        using var database = ProgressDatabase.Open(scratch.PathOf("progress.sqlite"));
+        var (engine, _) = await EngineTestSetup.StartAsync(database, () => EngineTestSetup.ScenarioStart);
+        using var connection = engine;
+        var session = new StudySession(engine);
+        Assert.Equal("日", (await session.StartAsync(["日", "月"])).Card?.Symbol);
+        var exercise = await session.ContinueAsync();
+        Assert.True(exercise.IsQuestion && exercise.CanMarkKnown);
+        Assert.Equal("月", (await session.MarkAsKnownAsync()).Card?.Symbol);
+        var completed = await session.MarkAsKnownAsync();
+        Assert.True(completed.IsSummary);
+        Assert.False(completed.Summary!.IsEmpty);
+        Assert.Empty(completed.Summary.AccuracyText);
+        Assert.Equal(0, database.CountReviews());
+    }
+
     [Theory]
     [InlineData(null, "1 of 3")]
     [InlineData(0, "1 of 3")]
@@ -272,6 +291,7 @@ public sealed class PracticeAndExamTests
             {
                 Assert.True(step.IsQuestion);
                 Assert.True(step.IsExam);
+                Assert.False(step.CanMarkKnown);
                 Assert.False(step.IsRetry);
                 now += 2000;
                 Assert.Null(step.Mark);

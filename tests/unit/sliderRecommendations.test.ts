@@ -14,6 +14,13 @@ function openSettings(previous?: HarnessApp): HarnessApp {
 }
 
 describe('recommended slider values', () => {
+  test('speech starts at normal speed without overwriting an existing slower preference', () => {
+    const app = openSettings();
+    expect(app.call('settings').values.sound.speed).toBe(1);
+    app.call('settings.change', { group: 'sound', key: 'speed', value: 0.9 });
+    expect(openSettings(app).call('settings').values.sound.speed).toBe(0.9);
+  });
+
   test('every slider keeps its original default after the learner moves it and reopens the app', () => {
     const app = openSettings();
     const { sections, values } = app.call('settings');

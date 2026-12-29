@@ -54,8 +54,14 @@ export class LearnedWords {
   markAsKnown(text: string, memory: Memory, now: number): void {
     const existing = this.find(text);
     const shownAt = existing?.shownAt ?? now;
-    const memories = { reading: memory, meaning: memory };
-    this.save({ ...existing, text, shownAt, ...memories, unaidedDayCount: 1, lastUnaidedDay: toDayKey(now) });
+    // The action can also be taken on a review. Only seed skills without real evidence.
+    this.save({
+      ...existing, text, shownAt,
+      reading: existing?.reading ?? memory,
+      meaning: existing?.meaning ?? memory,
+      unaidedDayCount: Math.max(1, existing?.unaidedDayCount ?? 0),
+      lastUnaidedDay: existing?.lastUnaidedDay || toDayKey(now),
+    });
   }
 
   /** @param review Its evidence is already adjusted for a miss. */

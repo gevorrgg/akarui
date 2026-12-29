@@ -174,6 +174,9 @@ struct ReadingParagraph: Identifiable, Sendable {
 /// An opened text: its paragraphs in pieces, ready to draw.
 struct ReadingDocument: Sendable {
     let summary: ReadingTextSummary
+    let kanji: [String]
+    let lemmas: [String]
+    let practiceWords: [String]
     let paragraphs: [ReadingParagraph]
     let sentenceCount: Int
     let provenance: ReadingProvenance

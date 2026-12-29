@@ -9,7 +9,7 @@ final class StudySessionWindowUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-AkaruiTestProgress", "session-\(UUID().uuidString)"]
+        app.launchArguments = ["-AkaruiTestProgress", "session-\(UUID().uuidString)", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         XCTAssertTrue(app.buttons["Start Learning"].waitForExistence(timeout: 30), "The main window should open.")
     }
@@ -33,11 +33,33 @@ final class StudySessionWindowUITests: XCTestCase {
         XCTAssertFalse(toolbar.buttons["Show Sidebar"].exists || toolbar.buttons["Hide Sidebar"].exists)
         XCTAssertFalse(toolbar.staticTexts["Learn"].exists, "The page's title should leave with it.")
         XCTAssertTrue(window.buttons["_XCUI:CloseWindow"].exists, "The window should keep its close button.")
+        let bookmark = window.buttons["Save"].firstMatch
+        let flag = window.buttons["Mark as difficult"].firstMatch
+        XCTAssertTrue(bookmark.waitForExistence(timeout: 8))
+        XCTAssertTrue(flag.exists)
+        XCTAssertGreaterThanOrEqual(bookmark.frame.minX - flag.frame.maxX, 7)
         keepScreenshot(of: window, named: "session")
 
         window.buttons["End the session"].click()
         XCTAssertTrue(toolbar.buttons[toggleName].waitForExistence(timeout: 5), "The sidebar button should come back.")
         XCTAssertTrue(toolbar.staticTexts["Learn"].exists, "The page's title should come back.")
+    }
+
+    func testAlreadyKnownOnExerciseSkipsThePadAndCompletesTheRow() {
+        let window = app.windows.firstMatch
+        clickButton("Start Learning")
+        clickButton("Got it")
+        XCTAssertTrue(window.descendants(matching: .any)["Writing pad"].firstMatch.waitForExistence(timeout: 8))
+        clickButton("I know this already")
+        for symbol in ["い", "う", "え", "お"] {
+            XCTAssertTrue(window.buttons["Got it"].waitForExistence(timeout: 5))
+            XCTAssertTrue(window.staticTexts[symbol].firstMatch.waitForExistence(timeout: 5))
+            clickButton("I know this already")
+        }
+        XCTAssertTrue(window.staticTexts["Session Complete"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(window.buttons["I don't know"].exists)
+        XCTAssertFalse(window.staticTexts["Nothing to ask"].exists)
+        clickButton("Done")
     }
 
     /// A mark edit must leave both the SwiftUI pad and its engine-side stroke history alive.

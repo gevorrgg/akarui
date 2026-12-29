@@ -35,13 +35,15 @@ export class WordPractice {
   private readonly focus: 'general' | 'listening' | 'collection' | 'course' | 'lesson';
   private readonly cards: CardsToShow;
   private readonly pool: PracticeWord[];
-  private readonly retries: Retry[] = [];
+  private retries: Retry[] = [];
   private readonly timesAsked = new Map<WordMode, number>();
   private readonly attempts = new Map<string, number>();
   private readonly introductions: WordIntroductionRound;
   private nextTarget = 0;
 
-  constructor(options: TrainingOptions, count: number, words?: string[], focus: WordPractice['focus'] = 'general') {
+  constructor(options: TrainingOptions, count: number, requestedWords?: string[], focus: WordPractice['focus'] = 'general') {
+    // A word may be referenced more than once, but has one introduction and one retirement.
+    const words = requestedWords && [...new Set(requestedWords)];
     this.focus = focus;
     const collection = focus === 'collection';
     this.options = options;
@@ -183,12 +185,19 @@ export class WordPractice {
     }
   }
 
+  dismissGradedQuestion(): void {
+    this.count--;
+  }
+
   markWordAsKnown(word: Word): void {
     this.options.learner.markWordAsKnown(word.text, this.now);
     this.introductions.skip();
+    this.retries = this.retries.filter(retry => retry.target.word.text !== word.text);
     const index = this.pool.findIndex(target => target.word.text === word.text);
     if (index < 0) return;
+    const next = this.nextTarget % this.pool.length;
     this.pool.splice(index, 1);
+    this.nextTarget = index < next ? next - 1 : next;
     // The other words keep their retrievals, not the skipped word's share.
     if (this.focus === 'course') this.count = Math.min(this.count, this.pool.length);
     if (this.focus === 'lesson' || this.focus === 'collection') {

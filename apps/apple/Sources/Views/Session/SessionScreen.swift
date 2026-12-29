@@ -97,7 +97,8 @@ struct SessionScreen: View {
     /// Every new step gets a fresh identity, so it slides in even when it looks like the last one.
     private func stepIdentity(_ step: SessionStep) -> String {
         let answeredCount = step.progress?.answeredCount ?? 0
-        let subject = step.question?.symbol ?? step.card?.symbol ?? step.word?.text ?? ""
+        let questionTarget = step.question?.basics.wordText ?? step.question?.symbol
+        let subject = questionTarget ?? step.card?.symbol ?? step.word?.text ?? ""
         return "\(step.kind)|\(step.introductionCheck ?? "")|\(answeredCount)|\(subject)|\(step.isRetry)"
     }
 
@@ -232,18 +233,20 @@ private struct AnswerBar: View {
             .disabled(session.isBusy)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else if step.isIntroduction || step.isWordIntroduction {
-            HStack(spacing: 12) {
-                Button("I know this already") { Task { await session.markAsKnown() } }
-                    .buttonStyle(.quiet)
+            CenteredFlowLayout(spacing: 12, lineSpacing: 8) {
+                knownButton.buttonStyle(.quiet)
                 Button("Got it") { Task { await session.goOn() } }
                     .buttonStyle(.primary)
                     .keyboardShortcut(.defaultAction)
             }
             .disabled(session.isBusy)
         } else if step.isQuestion {
-            Button("I don't know") { Task { await session.giveUp() } }
-                .buttonStyle(.textAction)
-                .disabled(session.isBusy)
+            CenteredFlowLayout(spacing: 12, lineSpacing: 4) {
+                if step.canMarkKnown { knownButton }
+                Button("I don't know") { Task { await session.giveUp(step) } }
+            }
+            .buttonStyle(.textAction)
+            .disabled(session.isBusy)
         } else if step.isSummary {
             Button("Done") { navigator.closeSession() }
                 .buttonStyle(.primary)
@@ -253,6 +256,11 @@ private struct AnswerBar: View {
         if let failure = session.failure {
             MutedText(failure, size: 13)
         }
+    }
+
+    private var knownButton: some View {
+        Button("I know this already") { Task { await session.markAsKnown(step) } }
+            .help("Mark this as known and skip it for the rest of this session")
     }
 }
 
@@ -265,9 +273,11 @@ private struct SummaryView: View {
             PageTitle(summary.exam == nil && !summary.isEmpty ? "Session Complete" : summary.title).multilineTextAlignment(.center)
             if let exam = summary.exam {
                 ExamResults(exam: exam, duration: summary.durationText)
-            } else if !summary.isEmpty {
+            } else if !summary.isEmpty && !summary.accuracyText.isEmpty {
                 Text(summary.accuracyText).font(.largeTitle.bold()).monospacedDigit()
                 Text(summary.title + " · " + summary.durationText).font(.headline)
+            } else if !summary.isEmpty && !summary.durationText.isEmpty {
+                MutedText(summary.durationText)
             }
             MutedText(summary.emptyText ?? summary.text).multilineTextAlignment(.center)
 

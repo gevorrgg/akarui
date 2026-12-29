@@ -6,6 +6,7 @@ import { readTags, splitElements, type SourceFiles } from './sources.ts';
 export interface DictionaryWord {
   text: string;
   reading: string;
+  otherReadings?: string[];
   meanings: string[];
   wordClass: WordClass;
   segments: Segment[];
@@ -67,7 +68,39 @@ function findReadingFor(text: string, readingElements: string[]): string | null 
   return matchingElement ? readTags(matchingElement, 'reb')[0] : null;
 }
 
-function readCommonWords(sources: SourceFiles): RawWord[] {
+type VocabularyScope = 'course' | 'dictionary';
+
+/** JMdict sometimes lists ２日 before 二日. Use its attested common kanji spelling for lookup,
+ * without changing the source frequencies or vocabulary used to build the course. */
+function preferredSpelling(forms: string[], scope: VocabularyScope): string {
+  const primary = forms[0];
+  if (scope === 'course' || !/[０-９]/.test(primary)) return primary;
+
+  return forms.find(form => !/[０-９]/.test(form) && form.includes('<ke_pri>')) ?? primary;
+}
+
+/** A gloss may apply to only one of the listed spellings or pronunciations. */
+function senseApplies(sense: string, text: string, reading: string): boolean {
+  if (!sense.includes('<stag')) return true;
+  const spellings = readTags(sense, 'stagk');
+  const readings = readTags(sense, 'stagr');
+  return (!spellings.length || spellings.includes(text)) && (!readings.length || readings.includes(reading));
+}
+
+/** Only index alternative pronunciations that JMdict marks as common for this
+ * spelling and sense. Do not fold a different homograph into the same card.
+ */
+function otherCommonReadings(text: string, primary: string, sense: string, elements: string[]): string[] {
+  const readings: string[] = [];
+  for (const element of elements) {
+    if (!element.includes('<re_pri>') || UNSUITABLE_USAGE.test(element)) continue;
+    const reading = findReadingFor(text, [element]);
+    if (reading && reading !== primary && senseApplies(sense, text, reading)) readings.push(reading);
+  }
+  return readings;
+}
+
+function readCommonWords(sources: SourceFiles, scope: VocabularyScope): RawWord[] {
   const entries = splitElements(sources.readCompressedText('JMdict_e.gz'), 'entry');
   const words: RawWord[] = [];
 
@@ -78,7 +111,7 @@ function readCommonWords(sources: SourceFiles): RawWord[] {
     const usageNotes = (firstSense.match(/<misc>&[^;]+;/g) ?? []).join(' ');
     const isWrittenInKana = kanjiElements.length === 0 || usageNotes.includes('&uk;');
 
-    const mainElement = isWrittenInKana ? readingElements[0] : kanjiElements[0];
+    const mainElement = isWrittenInKana ? readingElements[0] : preferredSpelling(kanjiElements, scope);
     const [text] = readTags(mainElement, isWrittenInKana ? 'reb' : 'keb');
     const priorityMarks = readTags(mainElement, isWrittenInKana ? 're_pri' : 'ke_pri');
     const reading = isWrittenInKana ? text : findReadingFor(text, readingElements);
@@ -90,10 +123,14 @@ function readCommonWords(sources: SourceFiles): RawWord[] {
     if (!isCommon || !isSuitable || !reading || meanings.length === 0) {
       continue;
     }
+    if (scope === 'dictionary' && !senseApplies(firstSense, text, reading)) continue;
+    const alternatives = scope === 'dictionary' && !isWrittenInKana
+      ? otherCommonReadings(text, reading, firstSense, readingElements) : [];
 
     words.push({
       text,
       reading,
+      ...(alternatives.length && { otherReadings: alternatives }),
       meanings: meanings.slice(0, 3),
       wordClass: getWordClass(firstSense),
       rarity: getRarity(priorityMarks, text),
@@ -108,8 +145,8 @@ function readCommonWords(sources: SourceFiles): RawWord[] {
 export class CommonWords {
   private readonly words: RawWord[];
 
-  constructor(sources: SourceFiles) {
-    this.words = readCommonWords(sources);
+  constructor(sources: SourceFiles, scope: VocabularyScope = 'course') {
+    this.words = readCommonWords(sources, scope);
   }
 
   countKanjiUses(): Map<string, number> {

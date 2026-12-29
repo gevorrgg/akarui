@@ -3,7 +3,7 @@ import type { Skill } from '../core/skills.ts';
 import { composeKanaStrokes } from './combinedKanaStrokes.ts';
 import { FIRST_WORDS } from './firstWords.ts';
 import type {
-  BreakdownsFile, Character, EverydayWordsFile, IndexFile, KanaFile, KanjiBreakdown, KanjiLevel, KanjiLevelFile, KanjiPicture, PicturesFile, Script, Word,
+  BreakdownsFile, Character, DictionaryRow, EverydayWordsFile, IndexFile, KanaFile, KanjiBreakdown, KanjiLevel, KanjiLevelFile, KanjiPicture, PicturesFile, Script, Word,
 } from './types.ts';
 
 /** Reads one content file by name. The browser fetches it; tests read it from disk. */
@@ -52,7 +52,12 @@ export class ContentLibrary {
   private readonly levelBySymbol = new Map<string, KanjiLevel>();
   private index: IndexFile = { componentNames: {}, symbolsByLevel: { 5: '', 4: '', 3: '', 2: '', 1: '', 0: '' } };
 
-  constructor(readContent: ContentReader) {
+  private referenceRows?: Map<string, DictionaryRow>;
+
+  private readonly readDictionary?: (file: string) => DictionaryRow[];
+
+  constructor(readContent: ContentReader, readDictionary?: (file: string) => DictionaryRow[]) {
+    this.readDictionary = readDictionary;
     this.readContent = readContent;
   }
 
@@ -213,12 +218,33 @@ export class ContentLibrary {
     return combined;
   }
 
-  findWord(text: string): Word | undefined {
+  /** Looking up a word must never add it to the lists that feed automatic introductions. */
+  get dictionary(): ReadonlyMap<string, DictionaryRow> {
+    if (!this.referenceRows) {
+      const file = this.index.dictionaryFile;
+      const rows = file && this.readDictionary ? this.readDictionary(file) : [];
+      this.referenceRows = new Map(rows.map(row => [row[0], row]));
+    }
+    return this.referenceRows;
+  }
+
+  /** Speculative course lookups must not load a dictionary or change after a search. */
+  findCourseWord(text: string): Word | undefined {
     return this.words.get(text);
   }
 
+  /** Resolve a specific card, including a saved word from an earlier launch. */
+  findWord(text: string): Word | undefined {
+    const courseWord = this.words.get(text);
+    if (courseWord) return courseWord;
+    const row = this.dictionary.get(text);
+    if (!row) return undefined;
+    const [, reading, , meanings, wordClass, markup, otherReadings] = row;
+    return { text, reading, otherReadings, meanings, wordClass, markup, sentences: [], kanjiReadings: {} };
+  }
+
   getWord(text: string): Word {
-    const word = this.words.get(text);
+    const word = this.findWord(text);
 
     if (!word) {
       throw new Error(`The word "${text}" has not been loaded.`);
@@ -383,7 +409,7 @@ export function getMainPronunciation(library: ContentLibrary, character: Charact
   }
 
   const { on, kun } = getDisplayedReadings(character, preferred);
-  const wordAlone = library.findWord(character.symbol);
+  const wordAlone = library.findCourseWord(character.symbol);
   const isKunChosenByLearner = preferred.kun !== undefined;
   const isLedByOn = character.leadingReading === 'on' && !isKunChosenByLearner;
   const isLedByKun = character.leadingReading === 'kun' || isKunChosenByLearner;

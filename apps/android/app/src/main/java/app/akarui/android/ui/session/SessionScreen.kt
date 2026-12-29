@@ -282,12 +282,18 @@ private fun AnswerBar(state: AppState, navigator: Navigator, session: SessionCon
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            QuietButton("I know this already", onClick = { scope.launch { session.markAsKnown() } }, enabled = !session.isBusy)
+            QuietButton("I know this already", onClick = { scope.launch { session.markAsKnown(step) } }, enabled = !session.isBusy)
             PrimaryButton("Got it", onClick = { scope.launch { session.goOn() } }, enabled = !session.isBusy)
         }
 
-        step.isQuestion -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            LinkButton("I don't know", onClick = { scope.launch { session.giveUp() } })
+        step.isQuestion -> FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (step.canMarkKnown) {
+                LinkButton("I know this already", onClick = { scope.launch { session.markAsKnown(step) } })
+            }
+            LinkButton("I don't know", onClick = { scope.launch { session.giveUp(step) } })
         }
 
         step.isSummary -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

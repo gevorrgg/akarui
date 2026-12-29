@@ -1522,7 +1522,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -1598,7 +1598,7 @@
       },
       "sound": {
        "playsAutomatically": true,
-       "speed": 0.9,
+       "speed": 1,
        "repetitions": 1,
        "voiceName": "female",
        "playsEffects": false
@@ -1886,7 +1886,7 @@
           "maximum": 1.3,
           "step": 0.1,
           "format": "speed",
-          "recommended": 0.9
+          "recommended": 1
          }
         },
         {
@@ -2430,7 +2430,7 @@
       },
       "sound": {
        "playsAutomatically": true,
-       "speed": 0.9,
+       "speed": 1,
        "repetitions": 1,
        "voiceName": "female",
        "playsEffects": false
@@ -2711,7 +2711,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -4037,7 +4037,7 @@
        {
         "text": "一つ",
         "reading": "ひとつ",
-        "meaning": "one",
+        "meaning": "one item",
         "segments": [
          {
           "text": "一",
@@ -4222,6 +4222,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 1,
       "totalCount": 36,
@@ -4291,7 +4292,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -4910,7 +4911,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -5374,6 +5375,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 2,
       "totalCount": 36,
@@ -5443,7 +5445,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -6237,6 +6239,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 3,
       "totalCount": 36,
@@ -6330,7 +6333,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -6709,7 +6712,7 @@
        {
         "text": "二つ",
         "reading": "ふたつ",
-        "meaning": "two",
+        "meaning": "two items",
         "segments": [
          {
           "text": "二",
@@ -6780,6 +6783,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 5,
       "totalCount": 36,
@@ -6953,7 +6957,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -7613,7 +7617,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -7705,6 +7709,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 6,
       "totalCount": 36,
@@ -7878,7 +7883,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -9030,6 +9035,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 7,
       "totalCount": 36,
@@ -9229,7 +9235,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -9312,7 +9318,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -9639,7 +9645,7 @@
        {
         "text": "四つ",
         "reading": "よっつ",
-        "meaning": "four, 4",
+        "meaning": "four items",
         "segments": [
          {
           "text": "四",
@@ -9799,6 +9805,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 9,
       "totalCount": 36,
@@ -9920,7 +9927,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -11074,7 +11081,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -12746,6 +12753,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 10,
       "totalCount": 36,
@@ -12867,7 +12875,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -13806,6 +13814,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 11,
       "totalCount": 36,
@@ -13955,7 +13964,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -14219,7 +14228,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -14302,7 +14311,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -14649,7 +14658,7 @@
        {
         "text": "六つ",
         "reading": "むっつ",
-        "meaning": "six",
+        "meaning": "six items",
         "segments": [
          {
           "text": "六",
@@ -14721,6 +14730,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 13,
       "totalCount": 36,
@@ -14862,7 +14872,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -15629,7 +15639,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -16687,6 +16697,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 14,
       "totalCount": 36,
@@ -16828,7 +16839,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -18337,6 +18348,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 15,
       "totalCount": 36,
@@ -18508,7 +18520,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -18684,7 +18696,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -18767,7 +18779,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -19016,7 +19028,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -19326,7 +19338,7 @@
        {
         "text": "六つ",
         "reading": "むっつ",
-        "meaning": "six",
+        "meaning": "six items",
         "segments": [
          {
           "text": "六",
@@ -19479,7 +19491,7 @@
        {
         "text": "九つ",
         "reading": "ここのつ",
-        "meaning": "nine",
+        "meaning": "nine items",
         "segments": [
          {
           "text": "九",
@@ -19871,7 +19883,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -19918,6 +19930,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 18,
       "totalCount": 34,
@@ -20029,7 +20042,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -20774,7 +20787,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -21756,6 +21769,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 19,
       "totalCount": 34,
@@ -21867,7 +21881,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -23296,6 +23310,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 20,
       "totalCount": 34,
@@ -23437,7 +23452,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -23561,7 +23576,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -23825,7 +23840,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -23980,7 +23995,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -24186,7 +24201,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -24487,7 +24502,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -24622,7 +24637,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -24824,7 +24839,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -24964,6 +24979,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 22,
       "totalCount": 34,
@@ -25067,7 +25083,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -25368,7 +25384,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -25523,7 +25539,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -25637,7 +25653,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -25747,6 +25763,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 23,
       "totalCount": 34,
@@ -25954,7 +25971,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -26037,7 +26054,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -26306,7 +26323,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -26430,7 +26447,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -26875,7 +26892,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -26967,6 +26984,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 24,
       "totalCount": 34,
@@ -27112,7 +27130,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -27288,7 +27306,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -27371,7 +27389,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -27620,7 +27638,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -28065,7 +28083,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -28157,6 +28175,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 25,
       "totalCount": 34,
@@ -28312,7 +28331,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -28544,7 +28563,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -28658,7 +28677,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -28730,7 +28749,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -29212,7 +29231,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -29304,6 +29323,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 26,
       "totalCount": 35,
@@ -29372,7 +29392,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -30023,7 +30043,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -30487,6 +30507,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 27,
       "totalCount": 35,
@@ -30607,7 +30628,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -31822,7 +31843,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -33494,6 +33515,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 28,
       "totalCount": 35,
@@ -33604,7 +33626,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -34406,7 +34428,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -35388,6 +35410,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 29,
       "totalCount": 35,
@@ -35543,7 +35566,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -35703,7 +35726,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -35972,7 +35995,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -36086,7 +36109,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -36479,7 +36502,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -36571,6 +36594,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 30,
       "totalCount": 36,
@@ -36743,7 +36767,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -37460,7 +37484,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -38250,6 +38274,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 31,
       "totalCount": 35,
@@ -38324,7 +38349,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -38842,7 +38867,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -38934,6 +38959,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 32,
       "totalCount": 35,
@@ -39050,7 +39076,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -39450,7 +39476,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -39542,6 +39568,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 33,
       "totalCount": 35,
@@ -39697,7 +39724,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -39857,7 +39884,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -40096,7 +40123,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -40240,7 +40267,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -40640,7 +40667,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -40732,6 +40759,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 34,
       "totalCount": 36,
@@ -40910,7 +40938,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -41310,7 +41338,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -41402,6 +41430,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 35,
       "totalCount": 37,
@@ -41528,7 +41557,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -42016,7 +42045,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -42498,7 +42527,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -44123,7 +44152,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -44181,6 +44210,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 1,
       "totalCount": 7,
@@ -44543,7 +44573,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -44702,6 +44732,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 3,
       "totalCount": 7,
@@ -45070,7 +45101,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -45323,6 +45354,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 5,
       "totalCount": 7,
@@ -45430,6 +45462,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 6,
       "totalCount": 7,
@@ -45808,7 +45841,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -46267,7 +46300,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -47576,6 +47609,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 0,
       "totalCount": 16,
@@ -47650,7 +47684,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -47885,6 +47919,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 1,
       "totalCount": 16,
@@ -48011,7 +48046,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -48522,7 +48557,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -48625,6 +48660,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 2,
       "totalCount": 16,
@@ -48741,7 +48777,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -49164,7 +49200,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -49267,6 +49303,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 3,
       "totalCount": 16,
@@ -49445,7 +49482,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -49879,7 +49916,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -50022,7 +50059,7 @@
        {
         "text": "一つ",
         "reading": "ひとつ",
-        "meaning": "one",
+        "meaning": "one item",
         "segments": [
          {
           "text": "一",
@@ -50565,7 +50602,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -50623,6 +50660,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 5,
       "totalCount": 18,
@@ -50706,7 +50744,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -51033,7 +51071,7 @@
        {
         "text": "四つ",
         "reading": "よっつ",
-        "meaning": "four, 4",
+        "meaning": "four items",
         "segments": [
          {
           "text": "四",
@@ -51569,7 +51607,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -51627,6 +51665,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 7,
       "totalCount": 19,
@@ -51765,7 +51804,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -52045,7 +52084,7 @@
        {
         "text": "九つ",
         "reading": "ここのつ",
-        "meaning": "nine",
+        "meaning": "nine items",
         "segments": [
          {
           "text": "九",
@@ -52481,7 +52520,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -52539,6 +52578,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 9,
       "totalCount": 20,
@@ -52665,7 +52705,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -52775,6 +52815,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 10,
       "totalCount": 20,
@@ -52953,7 +52994,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -53405,7 +53446,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -53508,6 +53549,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 11,
       "totalCount": 21,
@@ -53592,7 +53634,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -54147,7 +54189,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -54250,6 +54292,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 12,
       "totalCount": 21,
@@ -54388,7 +54431,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -54928,7 +54971,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -55031,6 +55074,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 13,
       "totalCount": 21,
@@ -55156,7 +55200,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -55608,7 +55652,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -55711,6 +55755,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 14,
       "totalCount": 21,
@@ -55889,7 +55934,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -56352,7 +56397,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -56599,7 +56644,7 @@
        {
         "text": "二つ",
         "reading": "ふたつ",
-        "meaning": "two",
+        "meaning": "two items",
         "segments": [
          {
           "text": "二",
@@ -57035,7 +57080,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -57093,6 +57138,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 16,
       "totalCount": 23,
@@ -57282,7 +57328,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -57403,6 +57449,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 17,
       "totalCount": 23,
@@ -57593,7 +57640,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -58045,7 +58092,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -58148,6 +58195,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 18,
       "totalCount": 23,
@@ -58268,7 +58316,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -59549,7 +59597,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -61232,6 +61280,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 19,
       "totalCount": 23,
@@ -61410,7 +61459,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -61873,7 +61922,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -61976,6 +62025,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 20,
       "totalCount": 24,
@@ -62086,7 +62136,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -62958,7 +63008,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -63951,6 +64001,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 21,
       "totalCount": 24,
@@ -64019,7 +64070,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -64765,7 +64816,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -65240,6 +65291,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 22,
       "totalCount": 24,
@@ -65412,7 +65464,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -66199,7 +66251,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -67000,6 +67052,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 23,
       "totalCount": 24,
@@ -67178,7 +67231,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -67641,7 +67694,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -68180,7 +68233,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -69592,7 +69645,7 @@
        {
         "text": "三つ",
         "reading": "みっつ",
-        "meaning": "three",
+        "meaning": "three items",
         "segments": [
          {
           "text": "三",
@@ -69736,6 +69789,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 1,
       "totalCount": 26,
@@ -69862,7 +69916,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -70801,7 +70855,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -71928,6 +71982,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 2,
       "totalCount": 26,
@@ -72054,7 +72109,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -73735,6 +73790,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 3,
       "totalCount": 26,
@@ -73891,7 +73947,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -74135,7 +74191,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -74218,7 +74274,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -74467,7 +74523,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -74747,7 +74803,7 @@
        {
         "text": "八つ",
         "reading": "やっつ",
-        "meaning": "eight",
+        "meaning": "eight items",
         "segments": [
          {
           "text": "八",
@@ -74905,6 +74961,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 5,
       "totalCount": 26,
@@ -75016,7 +75073,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -75734,7 +75791,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -75837,6 +75894,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 6,
       "totalCount": 26,
@@ -75948,7 +76006,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -76899,6 +76957,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 7,
       "totalCount": 26,
@@ -77040,7 +77099,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -77252,7 +77311,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -77396,7 +77455,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -77525,7 +77584,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -77973,6 +78032,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 9,
       "totalCount": 26,
@@ -78928,7 +78988,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -79729,6 +79789,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 10,
       "totalCount": 26,
@@ -80402,6 +80463,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 11,
       "totalCount": 26,
@@ -80815,7 +80877,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -80929,7 +80991,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -81043,7 +81105,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -81396,7 +81458,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -81578,7 +81640,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -82068,6 +82130,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 13,
       "totalCount": 26,
@@ -82213,7 +82276,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -82455,7 +82518,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -82584,7 +82647,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -82766,7 +82829,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -82876,6 +82939,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 14,
       "totalCount": 26,
@@ -83221,7 +83285,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -83470,7 +83534,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -83672,7 +83736,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -84088,7 +84152,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -84191,6 +84255,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 15,
       "totalCount": 27,
@@ -84351,7 +84416,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -84595,7 +84660,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -84730,7 +84795,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -84932,7 +84997,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -85446,7 +85511,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -85549,6 +85614,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 16,
       "totalCount": 27,
@@ -85659,7 +85725,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -86401,7 +86467,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -87010,6 +87076,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 17,
       "totalCount": 27,
@@ -87135,7 +87202,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -88120,7 +88187,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -89247,6 +89314,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 18,
       "totalCount": 27,
@@ -89664,7 +89732,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -89736,7 +89804,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -90037,7 +90105,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -90486,7 +90554,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -90589,6 +90657,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 19,
       "totalCount": 28,
@@ -91567,7 +91636,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -92368,6 +92437,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 20,
       "totalCount": 28,
@@ -92484,7 +92554,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -93009,7 +93079,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -93112,6 +93182,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 21,
       "totalCount": 28,
@@ -93290,7 +93361,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -93739,7 +93810,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -93842,6 +93913,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 22,
       "totalCount": 28,
@@ -94291,7 +94363,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -94426,7 +94498,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -94643,7 +94715,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -95171,7 +95243,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -95274,6 +95346,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 23,
       "totalCount": 29,
@@ -95348,7 +95421,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -95900,7 +95973,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -96003,6 +96076,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 24,
       "totalCount": 29,
@@ -96134,7 +96208,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -96662,7 +96736,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -96765,6 +96839,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 25,
       "totalCount": 29,
@@ -96891,7 +96966,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -97417,7 +97492,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -97520,6 +97595,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 26,
       "totalCount": 29,
@@ -97969,7 +98045,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -98052,7 +98128,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -98291,7 +98367,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -98751,7 +98827,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -98854,6 +98930,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 27,
       "totalCount": 30,
@@ -98970,7 +99047,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -99397,7 +99474,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -99500,6 +99577,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 28,
       "totalCount": 30,
@@ -100204,7 +100282,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -100307,6 +100385,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 29,
       "totalCount": 31,
@@ -100514,7 +100593,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -100654,7 +100733,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -100836,7 +100915,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -100980,7 +101059,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -101418,7 +101497,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -101521,6 +101600,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 30,
       "totalCount": 31,
@@ -101970,7 +102050,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -102095,7 +102175,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -102307,7 +102387,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -102767,7 +102847,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -102870,6 +102950,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 31,
       "totalCount": 33,
@@ -103025,7 +103106,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -103185,7 +103266,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -103454,7 +103535,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -103583,7 +103664,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -104089,7 +104170,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -104192,6 +104273,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 32,
       "totalCount": 34,
@@ -104295,7 +104377,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -104544,7 +104626,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -104776,7 +104858,7 @@
          {
           "text": "六つ",
           "reading": "むっつ",
-          "meaning": "six",
+          "meaning": "six items",
           "segments": [
            {
             "text": "六",
@@ -104905,7 +104987,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -105433,7 +105515,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -105536,6 +105618,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 33,
       "totalCount": 35,
@@ -105681,7 +105764,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -105805,7 +105888,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -106022,7 +106105,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -106792,7 +106875,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -106895,6 +106978,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 34,
       "totalCount": 35,
@@ -107292,7 +107376,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -107509,7 +107593,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -107691,7 +107775,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -108151,7 +108235,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -108680,7 +108764,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -110376,7 +110460,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -110446,6 +110530,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 1,
       "totalCount": 18,
@@ -110852,7 +110937,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -111026,6 +111111,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 3,
       "totalCount": 18,
@@ -111432,7 +111518,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -111606,6 +111692,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 5,
       "totalCount": 18,
@@ -112012,7 +112099,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -112186,6 +112273,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 7,
       "totalCount": 18,
@@ -112607,7 +112695,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -112777,6 +112865,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 9,
       "totalCount": 20,
@@ -112962,6 +113051,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 11,
       "totalCount": 20,
@@ -113383,7 +113473,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -113687,6 +113777,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 13,
       "totalCount": 20,
@@ -113815,6 +113906,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 14,
       "totalCount": 20,
@@ -114231,7 +114323,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -114346,6 +114438,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 15,
       "totalCount": 20,
@@ -114783,7 +114876,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -114898,6 +114991,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 16,
       "totalCount": 20,
@@ -115314,7 +115408,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -115429,6 +115523,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 17,
       "totalCount": 20,
@@ -115866,7 +115961,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -115981,6 +116076,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 18,
       "totalCount": 20,
@@ -116397,7 +116493,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -116512,6 +116608,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 19,
       "totalCount": 20,
@@ -116949,7 +117046,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -117461,7 +117558,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -122223,7 +122320,7 @@
       },
       "sound": {
        "playsAutomatically": true,
-       "speed": 0.9,
+       "speed": 1,
        "repetitions": 1,
        "voiceName": "female",
        "playsEffects": false
@@ -122595,7 +122692,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -125697,7 +125794,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -127390,7 +127487,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -128124,7 +128221,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -128252,6 +128349,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 0,
       "totalCount": 8,
@@ -128597,7 +128695,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -128898,7 +128996,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -129038,7 +129136,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -129313,7 +129411,7 @@
        {
         "text": "三つ",
         "reading": "みっつ",
-        "meaning": "three",
+        "meaning": "three items",
         "segments": [
          {
           "text": "三",
@@ -129884,7 +129982,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -129962,6 +130060,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 2,
       "totalCount": 9,
@@ -130105,7 +130204,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -130283,6 +130382,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 3,
       "totalCount": 9,
@@ -130472,7 +130572,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -130986,7 +131086,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -131109,6 +131209,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 4,
       "totalCount": 9,
@@ -131247,7 +131348,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -131849,7 +131950,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -132691,7 +132792,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -132769,6 +132870,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 6,
       "totalCount": 11,
@@ -133137,6 +133239,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 7,
       "totalCount": 11,
@@ -133205,7 +133308,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -134002,7 +134105,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -134497,6 +134600,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 8,
       "totalCount": 11,
@@ -134669,7 +134773,7 @@
          {
           "text": "二つ",
           "reading": "ふたつ",
-          "meaning": "two",
+          "meaning": "two items",
           "segments": [
            {
             "text": "二",
@@ -135518,7 +135622,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -136339,6 +136443,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 9,
       "totalCount": 11,
@@ -136477,7 +136582,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -137079,7 +137184,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -137202,6 +137307,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 10,
       "totalCount": 12,
@@ -138278,7 +138384,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -139099,6 +139205,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 11,
       "totalCount": 13,
@@ -139224,7 +139331,7 @@
          {
           "text": "三つ",
           "reading": "みっつ",
-          "meaning": "three",
+          "meaning": "three items",
           "segments": [
            {
             "text": "三",
@@ -140274,7 +140381,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -141421,6 +141528,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 12,
       "totalCount": 14,
@@ -141531,7 +141639,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -142360,7 +142468,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -142989,6 +143097,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 13,
       "totalCount": 14,
@@ -143127,7 +143236,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -143707,7 +143816,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -143830,6 +143939,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 14,
       "totalCount": 16,
@@ -143940,7 +144050,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -144874,7 +144984,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -145887,6 +145997,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 15,
       "totalCount": 17,
@@ -146007,7 +146118,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -147350,7 +147461,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -149135,7 +149246,7 @@
        {
         "text": "八つ",
         "reading": "やっつ",
-        "meaning": "eight",
+        "meaning": "eight items",
         "segments": [
          {
           "text": "八",
@@ -149742,7 +149853,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -149820,6 +149931,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 17,
       "totalCount": 19,
@@ -149950,7 +150062,7 @@
          {
           "text": "八つ",
           "reading": "やっつ",
-          "meaning": "eight",
+          "meaning": "eight items",
           "segments": [
            {
             "text": "八",
@@ -150158,6 +150270,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 18,
       "totalCount": 19,
@@ -150296,7 +150409,7 @@
          {
           "text": "四つ",
           "reading": "よっつ",
-          "meaning": "four, 4",
+          "meaning": "four items",
           "segments": [
            {
             "text": "四",
@@ -150887,7 +151000,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -151010,6 +151123,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 19,
       "totalCount": 21,
@@ -151136,7 +151250,7 @@
          {
           "text": "九つ",
           "reading": "ここのつ",
-          "meaning": "nine",
+          "meaning": "nine items",
           "segments": [
            {
             "text": "九",
@@ -151650,7 +151764,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -151773,6 +151887,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 20,
       "totalCount": 22,
@@ -151857,7 +151972,7 @@
          {
           "text": "一つ",
           "reading": "ひとつ",
-          "meaning": "one",
+          "meaning": "one item",
           "segments": [
            {
             "text": "一",
@@ -152496,7 +152611,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -153053,7 +153168,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -153516,7 +153631,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -153604,7 +153719,7 @@
     "ok": true,
     "result": {
      "fileName": "akarui-backup-2026-01-09.json",
-     "text": "{\"app\":\"akarui\",\"version\":4,\"exportedAt\":\"2026-01-09T09:05:50.000Z\",\"characters\":[{\"symbol\":\"一\",\"introducedAt\":1767603604000,\"learnedAt\":1767603834000,\"memories\":{\"recognition\":{\"stability\":12.250381975655007,\"difficulty\":5.240222459196022,\"lastReviewedAt\":1767949436000,\"reviewCount\":10,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"writing\":{\"stability\":13.236171805141016,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949436000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":3},\"meaning\":{\"stability\":11.513632081061523,\"difficulty\":5.2467030953459695,\"lastReviewedAt\":1767949436000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"kunyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767776454000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1},\"onyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767776502000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"二\",\"introducedAt\":1767603638000,\"learnedAt\":1767603874000,\"memories\":{\"recognition\":{\"stability\":8.441675152563079,\"difficulty\":5.248598359808922,\"lastReviewedAt\":1767949446000,\"reviewCount\":9,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"writing\":{\"stability\":13.235372596758262,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949446000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":3},\"meaning\":{\"stability\":1.1836047174379858,\"difficulty\":9.205944799824325,\"lastReviewedAt\":1767949446000,\"reviewCount\":11,\"lapseCount\":5,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"kunyomi\":{\"stability\":8.385951490640268,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949402000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":2},\"onyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767776556000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"四\",\"introducedAt\":1767603672000,\"learnedAt\":1767603924000,\"memories\":{\"recognition\":{\"stability\":2.614621131770991,\"difficulty\":8.333684840359242,\"lastReviewedAt\":1767949516000,\"reviewCount\":12,\"lapseCount\":3,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"writing\":{\"stability\":11.682404221699922,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949516000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":3},\"meaning\":{\"stability\":12.928991947362727,\"difficulty\":5.25604820979994,\"lastReviewedAt\":1767949516000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"kunyomi\":{\"stability\":0.12440846263668061,\"difficulty\":8.960209357995787,\"lastReviewedAt\":1767949540000,\"reviewCount\":5,\"lapseCount\":4,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":false,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":0},\"onyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767776512000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"六\",\"introducedAt\":1767603706000,\"markedKnown\":true,\"learnedAt\":1767603740000,\"memories\":{\"recognition\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"meaning\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"writing\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"onyomi\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"kunyomi\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"listening\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"vocabulary\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"}}},{\"symbol\":\"九\",\"introducedAt\":1767603744000,\"learnedAt\":1767603854000,\"memories\":{\"recognition\":{\"stability\":13.576116507966477,\"difficulty\":5.2374407643956635,\"lastReviewedAt\":1767949550000,\"reviewCount\":11,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":4},\"writing\":{\"stability\":13.237558717859581,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949506000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":3},\"meaning\":{\"stability\":11.515632515077774,\"difficulty\":5.2467030953459695,\"lastReviewedAt\":1767949506000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"onyomi\":{\"stability\":8.391917670367063,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949550000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":2},\"kunyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767776522000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"三\",\"introducedAt\":1767862804000,\"learnedAt\":1767862962000,\"memories\":{\"recognition\":{\"stability\":4.0416090043927495,\"difficulty\":5.264505924266703,\"lastReviewedAt\":1767949476000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"writing\":{\"stability\":5.872574892878666,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949476000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"meaning\":{\"stability\":2.6091275153520233,\"difficulty\":5.26919875321832,\"lastReviewedAt\":1767949476000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"kunyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949392000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"八\",\"introducedAt\":1767862838000,\"learnedAt\":1767862952000,\"memories\":{\"recognition\":{\"stability\":4.330413956684235,\"difficulty\":5.264505924266703,\"lastReviewedAt\":1767949530000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":2},\"writing\":{\"stability\":5.873177153489589,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949486000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"meaning\":{\"stability\":2.609474744056945,\"difficulty\":5.26919875321832,\"lastReviewedAt\":1767949486000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"onyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949530000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"十\",\"introducedAt\":1767862872000,\"learnedAt\":1767863072000,\"memories\":{\"recognition\":{\"stability\":0.430860070603531,\"difficulty\":9.264164101605562,\"lastReviewedAt\":1767949466000,\"reviewCount\":11,\"lapseCount\":6,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":1},\"writing\":{\"stability\":4.275232862962395,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949466000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"meaning\":{\"stability\":4.05794855030041,\"difficulty\":5.278647825906381,\"lastReviewedAt\":1767949466000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"onyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949426000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}}],\"words\":[{\"text\":\"九九\",\"shownAt\":1767690004000,\"reading\":{\"stability\":1.9039287641496885,\"difficulty\":7.18302850875222,\"lastReviewedAt\":1767949364000,\"reviewCount\":2,\"lapseCount\":1,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"compound-reading\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":0,\"lastUnaidedDay\":\"\"},{\"text\":\"一二\",\"shownAt\":1767690018000,\"reading\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767690058000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-06\"},{\"text\":\"十一\",\"shownAt\":1767949204000,\"reading\":{\"stability\":0.23158466188243923,\"difficulty\":7.905217614207286,\"lastReviewedAt\":1767949344000,\"reviewCount\":2,\"lapseCount\":2,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":false,\"lastExerciseId\":\"compound-reading\",\"rightDayCount\":0},\"meaning\":null,\"unaidedDayCount\":0,\"lastUnaidedDay\":\"\"},{\"text\":\"十九\",\"shownAt\":1767949218000,\"reading\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949314000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"十八\",\"shownAt\":1767949232000,\"reading\":{\"stability\":2.06245,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949324000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"compound-reading\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":0,\"lastUnaidedDay\":\"\"},{\"text\":\"十六\",\"shownAt\":1767949246000,\"reading\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949334000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"十四\",\"shownAt\":1767949274000,\"reading\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949354000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-09\"}],\"general\":{\"version\":4,\"days\":{\"2026-01-05\":{\"answerCount\":14,\"correctCount\":11,\"activeMilliseconds\":0,\"introducedCount\":4,\"introducedWordCount\":0,\"learnedCount\":5},\"2026-01-06\":{\"answerCount\":2,\"correctCount\":1,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":2,\"learnedCount\":0},\"2026-01-07\":{\"answerCount\":20,\"correctCount\":15,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":0,\"learnedCount\":0},\"2026-01-08\":{\"answerCount\":22,\"correctCount\":16,\"activeMilliseconds\":0,\"introducedCount\":3,\"introducedWordCount\":0,\"learnedCount\":3},\"2026-01-09\":{\"answerCount\":24,\"correctCount\":18,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":5,\"learnedCount\":0}},\"exercises\":{\"kanji-meaning\":{\"answerCount\":19,\"correctCount\":10,\"totalMilliseconds\":114000,\"followUpCount\":5,\"followUpSurprise\":0.6341520526307964},\"write-meaning\":{\"answerCount\":16,\"correctCount\":16,\"totalMilliseconds\":96000,\"followUpCount\":16,\"followUpSurprise\":0.5760087628743835},\"trace\":{\"answerCount\":2,\"correctCount\":2,\"totalMilliseconds\":12000,\"followUpCount\":2,\"followUpSurprise\":0.20566734924611252},\"type-meaning\":{\"answerCount\":19,\"correctCount\":14,\"totalMilliseconds\":114000,\"followUpCount\":18,\"followUpSurprise\":0.8449509092689629},\"type-word\":{\"answerCount\":5,\"correctCount\":4,\"totalMilliseconds\":30000,\"followUpCount\":0,\"followUpSurprise\":0},\"type-reading\":{\"answerCount\":17,\"correctCount\":13,\"totalMilliseconds\":102000,\"followUpCount\":3,\"followUpSurprise\":-0.7999673971283138},\"compound-reading\":{\"answerCount\":4,\"correctCount\":2,\"totalMilliseconds\":24000,\"followUpCount\":0,\"followUpSurprise\":0}},\"traps\":{},\"confusions\":{},\"notes\":{},\"preferredReadings\":{},\"profiles\":[{\"id\":\"smart\",\"name\":\"Smart session\",\"description\":\"A bit of everything, more of what you forget\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":20,\"writing\":20,\"listening\":15,\"vocabulary\":15,\"structure\":5,\"recall\":10},\"adaptsToWeakSkills\":true,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"writer\",\"name\":\"Handwriting\",\"description\":\"From guided strokes to writing from memory\",\"questionCount\":20,\"categoryShares\":{\"recognition\":10,\"reading\":5,\"writing\":75,\"listening\":0,\"vocabulary\":0,\"structure\":10,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":60,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"reader\",\"name\":\"Reading\",\"description\":\"Readings and words in context\",\"questionCount\":20,\"categoryShares\":{\"recognition\":10,\"reading\":45,\"writing\":0,\"listening\":5,\"vocabulary\":30,\"structure\":0,\"recall\":10},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"listener\",\"name\":\"Listening\",\"description\":\"Ears first, text second\",\"questionCount\":20,\"categoryShares\":{\"recognition\":0,\"reading\":10,\"writing\":5,\"listening\":75,\"vocabulary\":10,\"structure\":0,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"five-way\",\"name\":\"Five-way mix\",\"description\":\"Writing 30, reading 25, listening 20, recognition 15, words 10\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":25,\"writing\":30,\"listening\":20,\"vocabulary\":10,\"structure\":0,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"rescue\",\"name\":\"Weak spots\",\"description\":\"Only what you have missed before\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":20,\"writing\":20,\"listening\":15,\"vocabulary\":15,\"structure\":5,\"recall\":10},\"adaptsToWeakSkills\":true,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":60,\"source\":\"missed\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false}],\"activeProfileId\":\"smart\",\"settings\":{\"study\":{\"script\":\"kanji\",\"levels\":[5],\"kanaGroups\":[\"basic\",\"voiced\",\"combined\"],\"newPerDay\":10,\"questionsPerDay\":200,\"desiredRetention\":0.9,\"relearningMinutes\":0,\"longestIntervalDays\":365,\"questionsBeforeRetry\":3,\"followsKanaCourse\":false},\"exercises\":{\"liked\":[],\"disliked\":[],\"dislikedHandling\":\"less\",\"favorsLiked\":true},\"appearance\":{\"colorMode\":\"device\",\"palette\":\"blue\",\"characterFont\":\"textbook\",\"characterSize\":\"medium\",\"layout\":\"comfortable\",\"usesAnimations\":true},\"sound\":{\"playsAutomatically\":true,\"speed\":0.9,\"repetitions\":1,\"voiceName\":\"female\",\"playsEffects\":false},\"card\":{\"showsMeaning\":true,\"showsReadings\":true,\"showsRomaji\":false,\"readingOrder\":\"kun-first\"},\"drawing\":{\"showsGrid\":true,\"helpsWithOrder\":true,\"showsDirection\":true,\"judging\":\"adaptive\",\"strictness\":\"normal\",\"canvasSize\":\"medium\",\"clearsAutomatically\":false}},\"decks\":[],\"repeatMarks\":{\"日\":{\"isMarked\":true,\"changedAt\":1767949368000}},\"identity\":{\"name\":\"Floating Carp\",\"avatarId\":\"koi\",\"createdAt\":1767603600000},\"wordCourse\":[{\"id\":\"course-九九\",\"texts\":[\"九九\"],\"createdAt\":1767690000000,\"topicId\":\"topic-words-set-3064-fh9-fh9\",\"afterSymbol\":\"九\"},{\"id\":\"course-十一-十九-十八-十六-十四\",\"texts\":[\"十一\",\"十九\",\"十八\",\"十六\",\"十四\"],\"createdAt\":1767949200000,\"afterSymbol\":\"十\"}],\"profileChangedAt\":{\"profile-mk6nemyo\":1767949550000}},\"reviews\":[{\"symbol\":\"一\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603794000},{\"symbol\":\"二\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603804000},{\"symbol\":\"九\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603814000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603824000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767603834000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767603844000},{\"symbol\":\"九\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767603854000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603864000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767603874000},{\"symbol\":\"一\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603884000},{\"symbol\":\"九\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603894000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603904000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603914000},{\"symbol\":\"四\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603924000},{\"symbol\":\"一\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767776410000},{\"symbol\":\"四\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767776420000},{\"symbol\":\"九\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767776430000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":0,\"reviewedAt\":1767776440000},{\"symbol\":\"一\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776454000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776468000},{\"symbol\":\"九\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776482000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":0,\"reviewedAt\":1767776492000},{\"symbol\":\"一\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776502000},{\"symbol\":\"四\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776512000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776522000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":0,\"reviewedAt\":1767776532000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776546000},{\"symbol\":\"二\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776556000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767776566000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":0,\"reviewedAt\":1767776576000},{\"symbol\":\"九\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767776586000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767776596000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767776606000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":0,\"reviewedAt\":1767776616000},{\"symbol\":\"八\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767862922000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767862932000},{\"symbol\":\"三\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767862942000},{\"symbol\":\"八\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862952000},{\"symbol\":\"三\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862962000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767862972000},{\"symbol\":\"十\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767862982000},{\"symbol\":\"八\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767862992000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863002000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767863012000},{\"symbol\":\"一\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863022000},{\"symbol\":\"三\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863032000},{\"symbol\":\"四\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863042000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767863052000},{\"symbol\":\"九\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863062000},{\"symbol\":\"十\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863072000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767863082000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767863092000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767863102000},{\"symbol\":\"一\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767863112000},{\"symbol\":\"九\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767863122000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767863132000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767949378000},{\"symbol\":\"三\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949392000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949402000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767949412000},{\"symbol\":\"十\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949426000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949436000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949446000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767949456000},{\"symbol\":\"十\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949466000},{\"symbol\":\"三\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949476000},{\"symbol\":\"八\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949486000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767949496000},{\"symbol\":\"九\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949506000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949516000},{\"symbol\":\"八\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949530000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767949540000},{\"symbol\":\"九\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949550000}]}",
+     "text": "{\"app\":\"akarui\",\"version\":4,\"exportedAt\":\"2026-01-09T09:05:50.000Z\",\"characters\":[{\"symbol\":\"一\",\"introducedAt\":1767603604000,\"learnedAt\":1767603834000,\"memories\":{\"recognition\":{\"stability\":12.250381975655007,\"difficulty\":5.240222459196022,\"lastReviewedAt\":1767949436000,\"reviewCount\":10,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"writing\":{\"stability\":13.236171805141016,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949436000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":3},\"meaning\":{\"stability\":11.513632081061523,\"difficulty\":5.2467030953459695,\"lastReviewedAt\":1767949436000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"kunyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767776454000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1},\"onyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767776502000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"二\",\"introducedAt\":1767603638000,\"learnedAt\":1767603874000,\"memories\":{\"recognition\":{\"stability\":8.441675152563079,\"difficulty\":5.248598359808922,\"lastReviewedAt\":1767949446000,\"reviewCount\":9,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"writing\":{\"stability\":13.235372596758262,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949446000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":3},\"meaning\":{\"stability\":1.1836047174379858,\"difficulty\":9.205944799824325,\"lastReviewedAt\":1767949446000,\"reviewCount\":11,\"lapseCount\":5,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"kunyomi\":{\"stability\":8.385951490640268,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949402000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":2},\"onyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767776556000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"四\",\"introducedAt\":1767603672000,\"learnedAt\":1767603924000,\"memories\":{\"recognition\":{\"stability\":2.614621131770991,\"difficulty\":8.333684840359242,\"lastReviewedAt\":1767949516000,\"reviewCount\":12,\"lapseCount\":3,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"writing\":{\"stability\":11.682404221699922,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949516000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":3},\"meaning\":{\"stability\":12.928991947362727,\"difficulty\":5.25604820979994,\"lastReviewedAt\":1767949516000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"kunyomi\":{\"stability\":0.12440846263668061,\"difficulty\":8.960209357995787,\"lastReviewedAt\":1767949540000,\"reviewCount\":5,\"lapseCount\":4,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":false,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":0},\"onyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767776512000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"六\",\"introducedAt\":1767603706000,\"markedKnown\":true,\"learnedAt\":1767603740000,\"memories\":{\"recognition\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"meaning\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"writing\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"onyomi\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"kunyomi\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"listening\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"},\"vocabulary\":{\"stability\":15.69105,\"difficulty\":3.2245015893713678,\"lastReviewedAt\":1767603740000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"\"}}},{\"symbol\":\"九\",\"introducedAt\":1767603744000,\"learnedAt\":1767603854000,\"memories\":{\"recognition\":{\"stability\":13.576116507966477,\"difficulty\":5.2374407643956635,\"lastReviewedAt\":1767949550000,\"reviewCount\":11,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":4},\"writing\":{\"stability\":13.237558717859581,\"difficulty\":5.263544986114632,\"lastReviewedAt\":1767949506000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":3},\"meaning\":{\"stability\":11.515632515077774,\"difficulty\":5.2467030953459695,\"lastReviewedAt\":1767949506000,\"reviewCount\":6,\"lapseCount\":0,\"unaidedSuccessCount\":3,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":4},\"onyomi\":{\"stability\":8.391917670367063,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949550000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":2},\"kunyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767776522000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"三\",\"introducedAt\":1767862804000,\"learnedAt\":1767862962000,\"memories\":{\"recognition\":{\"stability\":4.0416090043927495,\"difficulty\":5.264505924266703,\"lastReviewedAt\":1767949476000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"writing\":{\"stability\":5.872574892878666,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949476000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"meaning\":{\"stability\":2.6091275153520233,\"difficulty\":5.26919875321832,\"lastReviewedAt\":1767949476000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"kunyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949392000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"八\",\"introducedAt\":1767862838000,\"learnedAt\":1767862952000,\"memories\":{\"recognition\":{\"stability\":4.330413956684235,\"difficulty\":5.264505924266703,\"lastReviewedAt\":1767949530000,\"reviewCount\":5,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":2},\"writing\":{\"stability\":5.873177153489589,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949486000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":2,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"meaning\":{\"stability\":2.609474744056945,\"difficulty\":5.26919875321832,\"lastReviewedAt\":1767949486000,\"reviewCount\":3,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"onyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949530000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}},{\"symbol\":\"十\",\"introducedAt\":1767862872000,\"learnedAt\":1767863072000,\"memories\":{\"recognition\":{\"stability\":0.430860070603531,\"difficulty\":9.264164101605562,\"lastReviewedAt\":1767949466000,\"reviewCount\":11,\"lapseCount\":6,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":1},\"writing\":{\"stability\":4.275232862962395,\"difficulty\":5.272967931287446,\"lastReviewedAt\":1767949466000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"meaning\":{\"stability\":4.05794855030041,\"difficulty\":5.278647825906381,\"lastReviewedAt\":1767949466000,\"reviewCount\":2,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"write-meaning\",\"rightDayCount\":2},\"onyomi\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949426000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-reading\",\"rightDayCount\":1}}}],\"words\":[{\"text\":\"九九\",\"shownAt\":1767690004000,\"reading\":{\"stability\":1.9039287641496885,\"difficulty\":7.18302850875222,\"lastReviewedAt\":1767949364000,\"reviewCount\":2,\"lapseCount\":1,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"compound-reading\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":0,\"lastUnaidedDay\":\"\"},{\"text\":\"一二\",\"shownAt\":1767690018000,\"reading\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767690058000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-06\"},{\"text\":\"十一\",\"shownAt\":1767949204000,\"reading\":{\"stability\":0.23158466188243923,\"difficulty\":7.905217614207286,\"lastReviewedAt\":1767949344000,\"reviewCount\":2,\"lapseCount\":2,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":false,\"lastExerciseId\":\"compound-reading\",\"rightDayCount\":0},\"meaning\":null,\"unaidedDayCount\":0,\"lastUnaidedDay\":\"\"},{\"text\":\"十九\",\"shownAt\":1767949218000,\"reading\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949314000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"十八\",\"shownAt\":1767949232000,\"reading\":{\"stability\":2.06245,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949324000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":0,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"compound-reading\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":0,\"lastUnaidedDay\":\"\"},{\"text\":\"十六\",\"shownAt\":1767949246000,\"reading\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949334000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-09\"},{\"text\":\"十四\",\"shownAt\":1767949274000,\"reading\":{\"stability\":3.173,\"difficulty\":5.282434422319005,\"lastReviewedAt\":1767949354000,\"reviewCount\":1,\"lapseCount\":0,\"unaidedSuccessCount\":1,\"wasLastAnswerCorrect\":true,\"lastExerciseId\":\"type-word\",\"rightDayCount\":1},\"meaning\":null,\"unaidedDayCount\":1,\"lastUnaidedDay\":\"2026-01-09\"}],\"general\":{\"version\":4,\"days\":{\"2026-01-05\":{\"answerCount\":14,\"correctCount\":11,\"activeMilliseconds\":0,\"introducedCount\":4,\"introducedWordCount\":0,\"learnedCount\":5},\"2026-01-06\":{\"answerCount\":2,\"correctCount\":1,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":2,\"learnedCount\":0},\"2026-01-07\":{\"answerCount\":20,\"correctCount\":15,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":0,\"learnedCount\":0},\"2026-01-08\":{\"answerCount\":22,\"correctCount\":16,\"activeMilliseconds\":0,\"introducedCount\":3,\"introducedWordCount\":0,\"learnedCount\":3},\"2026-01-09\":{\"answerCount\":24,\"correctCount\":18,\"activeMilliseconds\":0,\"introducedCount\":0,\"introducedWordCount\":5,\"learnedCount\":0}},\"exercises\":{\"kanji-meaning\":{\"answerCount\":19,\"correctCount\":10,\"totalMilliseconds\":114000,\"followUpCount\":5,\"followUpSurprise\":0.6341520526307964},\"write-meaning\":{\"answerCount\":16,\"correctCount\":16,\"totalMilliseconds\":96000,\"followUpCount\":16,\"followUpSurprise\":0.5760087628743835},\"trace\":{\"answerCount\":2,\"correctCount\":2,\"totalMilliseconds\":12000,\"followUpCount\":2,\"followUpSurprise\":0.20566734924611252},\"type-meaning\":{\"answerCount\":19,\"correctCount\":14,\"totalMilliseconds\":114000,\"followUpCount\":18,\"followUpSurprise\":0.8449509092689629},\"type-word\":{\"answerCount\":5,\"correctCount\":4,\"totalMilliseconds\":30000,\"followUpCount\":0,\"followUpSurprise\":0},\"type-reading\":{\"answerCount\":17,\"correctCount\":13,\"totalMilliseconds\":102000,\"followUpCount\":3,\"followUpSurprise\":-0.7999673971283138},\"compound-reading\":{\"answerCount\":4,\"correctCount\":2,\"totalMilliseconds\":24000,\"followUpCount\":0,\"followUpSurprise\":0}},\"traps\":{},\"confusions\":{},\"notes\":{},\"preferredReadings\":{},\"profiles\":[{\"id\":\"smart\",\"name\":\"Smart session\",\"description\":\"A bit of everything, more of what you forget\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":20,\"writing\":20,\"listening\":15,\"vocabulary\":15,\"structure\":5,\"recall\":10},\"adaptsToWeakSkills\":true,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"writer\",\"name\":\"Handwriting\",\"description\":\"From guided strokes to writing from memory\",\"questionCount\":20,\"categoryShares\":{\"recognition\":10,\"reading\":5,\"writing\":75,\"listening\":0,\"vocabulary\":0,\"structure\":10,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":60,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"reader\",\"name\":\"Reading\",\"description\":\"Readings and words in context\",\"questionCount\":20,\"categoryShares\":{\"recognition\":10,\"reading\":45,\"writing\":0,\"listening\":5,\"vocabulary\":30,\"structure\":0,\"recall\":10},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"listener\",\"name\":\"Listening\",\"description\":\"Ears first, text second\",\"questionCount\":20,\"categoryShares\":{\"recognition\":0,\"reading\":10,\"writing\":5,\"listening\":75,\"vocabulary\":10,\"structure\":0,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"five-way\",\"name\":\"Five-way mix\",\"description\":\"Writing 30, reading 25, listening 20, recognition 15, words 10\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":25,\"writing\":30,\"listening\":20,\"vocabulary\":10,\"structure\":0,\"recall\":0},\"adaptsToWeakSkills\":false,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":50,\"source\":\"new-and-known\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false},{\"id\":\"rescue\",\"name\":\"Weak spots\",\"description\":\"Only what you have missed before\",\"questionCount\":20,\"categoryShares\":{\"recognition\":15,\"reading\":20,\"writing\":20,\"listening\":15,\"vocabulary\":15,\"structure\":5,\"recall\":10},\"adaptsToWeakSkills\":true,\"enabledSkills\":[\"recognition\",\"meaning\",\"onyomi\",\"kunyomi\",\"writing\",\"listening\",\"vocabulary\"],\"disabledExerciseIds\":[],\"exerciseFrequencies\":{},\"exactQuestionCounts\":{},\"difficulty\":\"adaptive\",\"recallShare\":60,\"source\":\"missed\",\"customSymbols\":\"\",\"order\":\"recommended\",\"maximumStrokes\":0,\"skipsMastered\":false}],\"activeProfileId\":\"smart\",\"settings\":{\"study\":{\"script\":\"kanji\",\"levels\":[5],\"kanaGroups\":[\"basic\",\"voiced\",\"combined\"],\"newPerDay\":10,\"questionsPerDay\":200,\"desiredRetention\":0.9,\"relearningMinutes\":0,\"longestIntervalDays\":365,\"questionsBeforeRetry\":3,\"followsKanaCourse\":false},\"exercises\":{\"liked\":[],\"disliked\":[],\"dislikedHandling\":\"less\",\"favorsLiked\":true},\"appearance\":{\"colorMode\":\"device\",\"palette\":\"blue\",\"characterFont\":\"textbook\",\"characterSize\":\"medium\",\"layout\":\"comfortable\",\"usesAnimations\":true},\"sound\":{\"playsAutomatically\":true,\"speed\":1,\"repetitions\":1,\"voiceName\":\"female\",\"playsEffects\":false},\"card\":{\"showsMeaning\":true,\"showsReadings\":true,\"showsRomaji\":false,\"readingOrder\":\"kun-first\"},\"drawing\":{\"showsGrid\":true,\"helpsWithOrder\":true,\"showsDirection\":true,\"judging\":\"adaptive\",\"strictness\":\"normal\",\"canvasSize\":\"medium\",\"clearsAutomatically\":false}},\"decks\":[],\"repeatMarks\":{\"日\":{\"isMarked\":true,\"changedAt\":1767949368000}},\"identity\":{\"name\":\"Floating Carp\",\"avatarId\":\"koi\",\"createdAt\":1767603600000},\"wordCourse\":[{\"id\":\"course-九九\",\"texts\":[\"九九\"],\"createdAt\":1767690000000,\"topicId\":\"topic-words-set-3064-fh9-fh9\",\"afterSymbol\":\"九\"},{\"id\":\"course-十一-十九-十八-十六-十四\",\"texts\":[\"十一\",\"十九\",\"十八\",\"十六\",\"十四\"],\"createdAt\":1767949200000,\"afterSymbol\":\"十\"}],\"profileChangedAt\":{\"profile-mk6nemyo\":1767949550000}},\"reviews\":[{\"symbol\":\"一\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603794000},{\"symbol\":\"二\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603804000},{\"symbol\":\"九\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767603814000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603824000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767603834000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767603844000},{\"symbol\":\"九\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767603854000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603864000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767603874000},{\"symbol\":\"一\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603884000},{\"symbol\":\"九\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603894000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767603904000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603914000},{\"symbol\":\"四\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767603924000},{\"symbol\":\"一\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767776410000},{\"symbol\":\"四\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767776420000},{\"symbol\":\"九\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767776430000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":0,\"reviewedAt\":1767776440000},{\"symbol\":\"一\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776454000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776468000},{\"symbol\":\"九\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776482000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":0,\"reviewedAt\":1767776492000},{\"symbol\":\"一\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776502000},{\"symbol\":\"四\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776512000},{\"symbol\":\"九\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776522000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":0,\"reviewedAt\":1767776532000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776546000},{\"symbol\":\"二\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767776556000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767776566000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":0,\"reviewedAt\":1767776576000},{\"symbol\":\"九\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767776586000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767776596000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767776606000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":0,\"reviewedAt\":1767776616000},{\"symbol\":\"八\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767862922000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767862932000},{\"symbol\":\"三\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767862942000},{\"symbol\":\"八\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862952000},{\"symbol\":\"三\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767862962000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767862972000},{\"symbol\":\"十\",\"skill\":\"writing\",\"exerciseId\":\"trace\",\"score\":1,\"reviewedAt\":1767862982000},{\"symbol\":\"八\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767862992000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863002000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767863012000},{\"symbol\":\"一\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863022000},{\"symbol\":\"三\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863032000},{\"symbol\":\"四\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863042000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767863052000},{\"symbol\":\"九\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863062000},{\"symbol\":\"十\",\"skill\":\"meaning\",\"exerciseId\":\"type-meaning\",\"score\":1,\"reviewedAt\":1767863072000},{\"symbol\":\"二\",\"skill\":\"meaning\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767863082000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767863092000},{\"symbol\":\"四\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767863102000},{\"symbol\":\"一\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767863112000},{\"symbol\":\"九\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767863122000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":0,\"reviewedAt\":1767863132000},{\"symbol\":\"十\",\"skill\":\"recognition\",\"exerciseId\":\"kanji-meaning\",\"score\":1,\"reviewedAt\":1767949378000},{\"symbol\":\"三\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949392000},{\"symbol\":\"二\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949402000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767949412000},{\"symbol\":\"十\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949426000},{\"symbol\":\"一\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949436000},{\"symbol\":\"二\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949446000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767949456000},{\"symbol\":\"十\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949466000},{\"symbol\":\"三\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949476000},{\"symbol\":\"八\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949486000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767949496000},{\"symbol\":\"九\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949506000},{\"symbol\":\"四\",\"skill\":\"writing\",\"exerciseId\":\"write-meaning\",\"score\":1,\"reviewedAt\":1767949516000},{\"symbol\":\"八\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949530000},{\"symbol\":\"四\",\"skill\":\"kunyomi\",\"exerciseId\":\"type-reading\",\"score\":0,\"reviewedAt\":1767949540000},{\"symbol\":\"九\",\"skill\":\"onyomi\",\"exerciseId\":\"type-reading\",\"score\":1,\"reviewedAt\":1767949550000}]}",
      "characterCount": 8
     },
     "changes": []
@@ -153688,7 +153803,7 @@
       },
       "sound": {
        "playsAutomatically": true,
-       "speed": 0.9,
+       "speed": 1,
        "repetitions": 1,
        "voiceName": "female",
        "playsEffects": false
@@ -154060,7 +154175,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -154737,6 +154852,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 1,
       "totalCount": 22,
@@ -156170,7 +156286,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -158428,6 +158544,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 2,
       "totalCount": 22,
@@ -161655,6 +161772,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 3,
       "totalCount": 22,
@@ -161848,6 +161966,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 5,
       "totalCount": 24,
@@ -162056,6 +162175,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 7,
       "totalCount": 24,
@@ -163492,7 +163612,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -165712,6 +165832,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 8,
       "totalCount": 24,
@@ -168913,6 +169034,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 9,
       "totalCount": 24,
@@ -169141,6 +169263,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 11,
       "totalCount": 24,
@@ -170467,7 +170590,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -172495,6 +172618,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 12,
       "totalCount": 24,
@@ -175394,6 +175518,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 13,
       "totalCount": 24,
@@ -175829,6 +175954,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 15,
       "totalCount": 24,
@@ -176877,7 +177003,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -177045,6 +177171,7 @@
       "difficult": false,
       "saved": true
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 1,
       "totalCount": 3,
@@ -177468,7 +177595,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -177911,7 +178038,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -178408,7 +178535,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -178498,6 +178625,7 @@
       "difficult": true,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 2,
       "totalCount": 3,
@@ -179073,7 +179201,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -179678,7 +179806,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -180200,7 +180328,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -180851,7 +180979,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -181507,7 +181635,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -181683,6 +181811,7 @@
       "difficult": false,
       "saved": false
      },
+     "canMarkKnown": true,
      "progress": {
       "answeredCount": 1,
       "totalCount": 8,
@@ -182104,7 +182233,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -182593,7 +182722,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false
@@ -183079,7 +183208,7 @@
         },
         "sound": {
          "playsAutomatically": true,
-         "speed": 0.9,
+         "speed": 1,
          "repetitions": 1,
          "voiceName": "female",
          "playsEffects": false

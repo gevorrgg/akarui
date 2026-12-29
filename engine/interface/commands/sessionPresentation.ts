@@ -22,12 +22,12 @@ import { courseFocus } from './homePreview.ts';
 
 /** Count visible steps, not just graded reviews. Feedback previews the just-completed
  * step; Continue commits it once. An introduction never changes the daily goal. */
-function presentProgress({ session, step, judged, completedIntroductions }: RunningSession) {
+function presentProgress({ session, step, judged, completedUngradedSteps }: RunningSession) {
   const graded = session.progress;
   const pending = session instanceof Exam ? 0 : session.pendingIntroductions;
   const currentCheck = step.kind === 'question' && step.introductionCheck ? 1 : 0;
-  const totalCount = graded.totalCount + completedIntroductions + pending + currentCheck;
-  const answeredCount = graded.answeredCount + completedIntroductions + (judged ? 1 : 0);
+  const totalCount = graded.totalCount + completedUngradedSteps + pending + currentCheck;
+  const answeredCount = graded.answeredCount + completedUngradedSteps + (judged ? 1 : 0);
   const share = answeredCount / Math.max(1, totalCount);
 
   return { answeredCount, totalCount, share, label: `${answeredCount} / ${totalCount}` };
@@ -268,6 +268,14 @@ export function presentSummary(context: EngineContext, session: PracticeFlow, ru
   };
 
   if (results.length === 0) {
+    if (running.markedKnownCount) {
+      const count = running.markedKnownCount;
+      return {
+        ...details, isEmpty: false, title: 'Session complete',
+        text: `${count} ${count === 1 ? 'item' : 'items'} marked as known.`,
+        newSymbols: [], newWords: [], missedSymbols: [], categories: [],
+      };
+    }
     if (running.emptyText) {
       return { ...details, isEmpty: true, title: 'No cards', text: running.emptyText, emptyText: running.emptyText,
         newSymbols: [], newWords: [], missedSymbols: [], categories: [] };

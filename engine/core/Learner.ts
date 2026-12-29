@@ -481,9 +481,12 @@ export class Learner {
 
   /** For a word the learner could already read when it was shown. It does not count as one of today's new words. */
   markWordAsKnown(text: string, now: number): void {
-    const wasShown = this.isWordShown(text);
+    const previous = this.getWordProgress(text);
+    const introducedToday = previous && toDayKey(previous.shownAt) === toDayKey(now);
     this.words.markAsKnown(text, createKnownMemory(now), now);
-    this.changeDay(now, day => ({ introducedWordCount: Math.max(0, day.introducedWordCount - (wasShown ? 1 : 0)) }));
+    if (introducedToday && !previous.reading && !previous.meaning) {
+      this.changeDay(now, day => ({ introducedWordCount: Math.max(0, day.introducedWordCount - 1) }));
+    }
     this.announceChange();
   }
 

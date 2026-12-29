@@ -67,7 +67,7 @@ struct QuestionHost: View {
 
     private var context: QuestionContext {
         QuestionContext(state: state, step: step, feedback: feedback, session: session) { answer in
-            Task { await session.answer(answer) }
+            Task { await session.answer(answer, for: step) }
         }
     }
 

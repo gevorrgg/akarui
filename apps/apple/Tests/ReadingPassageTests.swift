@@ -1,7 +1,29 @@
+import SwiftUI
 import XCTest
 @testable import Akarui_macOS
 
 final class ReadingPassageTests: XCTestCase {
+    @MainActor
+    func testHoverStaysOffDuringScrollAndMomentum() {
+        let hover = ReaderHover()
+        var first = false
+        var second = false
+        let firstHighlight = Binding(get: { first }, set: { first = $0 })
+        let secondHighlight = Binding(get: { second }, set: { second = $0 })
+        hover.update(word: 7, inside: true, highlight: firstHighlight)
+        XCTAssertTrue(first)
+        hover.setScrolling(true)
+        XCTAssertFalse(first)
+        hover.update(word: 11, inside: true, highlight: secondHighlight)
+        XCTAssertFalse(second)
+        hover.setScrolling(false)
+        hover.update(word: 11, inside: true, highlight: secondHighlight)
+        hover.update(word: 7, inside: false, highlight: firstHighlight)
+        XCTAssertTrue(second)
+        hover.reset()
+        XCTAssertFalse(second)
+    }
+
     func testSentenceGapsAreRelativeToThePreviousEnd() {
         // Two paragraphs of three and two UTF-16 units, separated by one line break.
         let structure = PackedTextStructure.decode(Data([1, 2, 6, 4, 2, 0, 3, 1, 2, 0, 0]))
@@ -97,7 +119,10 @@ final class ReadingPassageTests: XCTestCase {
         XCTAssertEqual(summary.hiraganaLevel, .beginner)
         let matched = try await library.page(.init(search: summary.title, level: .n4, script: .hiragana), offset: 0, limit: 20)
         XCTAssertTrue(matched.texts.contains { $0.uid == uid })
-        let original = try await library.document(uid: uid)
+        let original = try await library.document(uid: uid) { words in Array(words.prefix(2)) }
+        XCTAssertFalse(original.kanji.isEmpty)
+        XCTAssertFalse(original.lemmas.isEmpty)
+        XCTAssertEqual(original.practiceWords, Array(original.lemmas.prefix(2)))
         let edition = try await library.document(uid: uid, hiraganaOnly: true)
         let source = original.paragraphs.flatMap(\.pieces)
         let kana = edition.paragraphs.flatMap(\.pieces)

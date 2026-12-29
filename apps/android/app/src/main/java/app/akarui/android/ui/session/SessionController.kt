@@ -62,11 +62,19 @@ class SessionController(private val state: AppState) {
         state.engine.send("session.continue", request, SessionStep.serializer())
     }
 
-    suspend fun markAsKnown() = show { state.engine.send("session.mark-known", arguments(), SessionStep.serializer()) }
+    suspend fun markAsKnown(visibleStep: SessionStep) {
+        if (step !== visibleStep || feedback != null) return
+        show { state.engine.send("session.mark-known", arguments(), SessionStep.serializer()) }
+    }
 
-    suspend fun answer(answer: JsonElement) = judge(answer, hasGivenUp = false)
+    /** A departing timer or pad must never answer the question after a skip. */
+    suspend fun answer(visibleStep: SessionStep, answer: JsonElement) {
+        if (step === visibleStep) judge(answer, hasGivenUp = false)
+    }
 
-    suspend fun giveUp() = judge(JsonNull, hasGivenUp = true)
+    suspend fun giveUp(visibleStep: SessionStep) {
+        if (step === visibleStep) judge(JsonNull, hasGivenUp = true)
+    }
 
     /**
      * End and refresh exactly once. System Back saves the same work without briefly showing

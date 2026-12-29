@@ -203,7 +203,7 @@ completion even though no memory or daily counter changed.
 | --- | --- | --- |
 | `session.start` | `symbols` (optional: only these), `seed` (optional), `profileId` (optional: another session type than the active one), `level` (optional: 5 to 1, or 0, only the kanji of that level, new and known, in the session type's mix), `category` or `exerciseId` (optional: only that kind of exercise, or only that exercise, even if it is switched off) | a step |
 | `session.continue` | `wasRight` (optional, after an answer with `canBeOverruled`: the typed answer was right after all) | the next step, after a card or after an answer. The engine rates the answer. A card counts as shown only now, or with `session.mark-known`; closing the session on it leaves it new |
-| `session.mark-known` | | the next step, the character or word on the card counted as known |
+| `session.mark-known` | | the next step after marking the current introduction or eligible unanswered practice question as known |
 | `session.answer` | `answer`, `hasGivenUp`, `milliseconds` | feedback |
 | `session.close` | | `{ kind: "summary" }` or `{ kind: "closed" }` |
 
@@ -228,8 +228,16 @@ for each. The stages are `guided` (trace), `independent` (write from memory), `s
 and `mix` (matching). The first three repeat for each new card. A wrong choice returns to the card
 and its choice. The board follows the last card if there are at least two distinct pairs.
 
+Offer **I know this already** on introductions and on unanswered `question` steps with
+`canMarkKnown: true`. Do not infer eligibility from the prompt or send a target ID. The
+engine distinguishes a sign in context from a whole word. Exams, answered questions
+and multi-target exercises are ineligible. Marking advances once without feedback or
+an answer record. A round completed only by marking items has a normal summary:
+`isEmpty: false`, `title: "Session complete"` and empty `accuracyText`. Omit the
+accuracy figure in this case; do not display zero percent.
+
 Render `progress.label` and `progress.share` from both the step and feedback. The numerator
-`answeredCount` includes confirmed cards and completed ungraded checks. Feedback includes the
+`answeredCount` includes confirmed cards, completed ungraded checks and questions marked known. Feedback includes the
 current answer; Continue does not count it twice. The denominator `totalCount` includes planned
 introductions and can adjust for skips and retries. These UI counts are not graded statistics.
 A confirmation still saves the character as introduced. The checks do not change memories,
@@ -333,8 +341,8 @@ base64 encoding. The native UI clips the preview to a circle. Cancel discards th
 ### Slider recommendations
 
 Every `settings.sections[].settings[].control` of type `slider` has a numeric `recommended`
-in the same units as the saved setting. Format it just like the current value: e.g. `0.9`
-is **90%** for retention but **0.9×** for speech. `profile.get.recommended` has `recallShare`
+in the same units as the saved setting. Format it just like the current value: retention defaults to
+**90%** (`0.9`) and speech to **1.0×** (`1`). Keep any saved speech speed. `profile.get.recommended` has `recallShare`
 and `categoryShares` keyed by category, in percentage points (50 means 50%). These use the
 original preset or, for a custom session type, the balanced mix. Do not normalize them against
 edited weights. Always show “Recommended: …” and keep the thumb on the saved value.
@@ -354,6 +362,13 @@ describe that turn. Automatic launch needs no extra arguments.
   `tiles`: each row has `text, reading, meaning, strength, isIntroduced, mark`.
   `matchedCount` is the size before paging. `lastExamText` refers to the matching
   category, level if applicable, filter, search and bookmark scope.
+- `browse {script:"words", search:"honjitsu"}` searches the course and the
+  bundled reference dictionary. Exact matches rank ahead of partial matches
+  before paging. An empty query shows course and personal entries, not the
+  entire reference dictionary. Use this same command in the custom lesson
+  picker. A reference result has a regular ID such as `word:本日` for
+  `word.detail`, marks, practice and custom lessons. Browsing these entries
+  does not enrol them in automatic study.
 - `decks {script:"words"}` returns ordered topic sections (stable IDs, including the original 101–125) and `custom`.
   Display each section's lessons inline, not in a level picker. A search matches topic,
   lesson, spelling, reading, romaji and gloss across these sections and custom lessons.

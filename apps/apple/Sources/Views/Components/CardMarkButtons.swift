@@ -7,8 +7,12 @@ struct CardMarkButtons: View {
     @Environment(\.akarui) private var akarui
     @Environment(\.colorScheme) private var scheme
     let mark: CardMark
-    /// Lists leave a visible gap between round targets. The session bar retains its compact width.
+    // Mac draws the full 44-point background. Mobile glass is inset inside the same target.
+    #if os(macOS)
+    var spacing: CGFloat = 8
+    #else
     var spacing: CGFloat = 0
+    #endif
     @State private var observedRevision: Int?
 
     var body: some View {

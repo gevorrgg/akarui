@@ -17,6 +17,9 @@ struct WordDetails: View {
     /// The character pages of the word's kanji that AKARUI teaches.
     @State private var kanjiDetails: [String: CharacterDetail] = [:]
     @State private var kanjiNotTaught: Set<String> = []
+    #if os(macOS)
+    @State private var contentHeight: CGFloat?
+    #endif
 
     /// The word's kanji that have a character page and can be studied.
     private var studyableKanji: [String] {
@@ -24,18 +27,29 @@ struct WordDetails: View {
     }
 
     var body: some View {
-        // Fit short entries at their natural height. Long meanings and multiple
-        // kanji scroll inside the popover or half-height phone sheet.
+        presentation.task(id: piece.id) { await loadDetails() }
+    }
+
+    @ViewBuilder private var presentation: some View {
+        #if os(macOS)
+        // The glossary arrives after the popover opens. Measure at the actual
+        // wrapping width, including both insets, instead of fitting the updated
+        // entry into the initial heading's height.
+        ScrollView {
+            details
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { contentHeight = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: 360, height: min(contentHeight ?? 120, 400))
+        .presentationSizing(.fitted)
+        #else
         ViewThatFits(in: .vertical) {
             details.fixedSize(horizontal: false, vertical: true)
             ScrollView { details }.frame(idealHeight: 400)
         }
-        #if os(macOS)
-        .frame(width: 360, alignment: .leading)
-        #else
         .frame(minWidth: 280, idealWidth: 360, maxWidth: .infinity, alignment: .topLeading)
         #endif
-        .task(id: piece.id) { await loadDetails() }
     }
 
     private var details: some View {
@@ -46,18 +60,8 @@ struct WordDetails: View {
                 WordMeaning(word: word, piece: piece)
             }
 
-            HStack {
-                if mark != nil || !practiceWords.isEmpty {
-                    Button("Practise Word") {
-                        dismiss()
-                        let focus = mark.map { SessionFocus(wordId: $0.id) } ?? SessionFocus(words: practiceWords)
-                        navigator.startSession(focus: focus)
-                    }
-                }
-                if let mark {
-                    Spacer(minLength: 0)
-                    CardMarkButtons(mark: mark, spacing: 8)
-                }
+            if mark != nil || !practiceWords.isEmpty {
+                wordActions
             }
             if let mark, let word {
                 AddWordToLesson(wordId: mark.id, text: word.lemma)
@@ -83,6 +87,20 @@ struct WordDetails: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var wordActions: some View {
+        HStack {
+            Button("Practise Word") {
+                dismiss()
+                let focus = mark.map { SessionFocus(wordId: $0.id) } ?? SessionFocus(words: practiceWords)
+                navigator.startSession(focus: focus)
+            }
+            if let mark {
+                Spacer(minLength: 0)
+                CardMarkButtons(mark: mark, spacing: 8)
+            }
+        }
     }
 
     /// Old packs only give a lemma reading. It is safe to use only for the identical spelling.
@@ -138,8 +156,7 @@ struct WordDetails: View {
                 guard !Task.isCancelled else { return }
                 mark = result?.mark
             }
-            let arguments = ["words": JSONValue([word?.lemma ?? piece.text])]
-            practiceWords = (try? await state.engine.send("reading.practice", arguments, as: PracticeWords.self))?.words ?? []
+            practiceWords = await PracticeWords.available(in: [word?.lemma ?? piece.text], engine: state.engine)
         } else {
             hasReadVocabulary = true
         }
