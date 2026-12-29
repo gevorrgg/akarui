@@ -25,9 +25,9 @@ The two natural voices and the reading library are content packs, not kept in gi
 
     npm run packs
 
-The public `reading-1` pack is a compatibility fallback. For inline hiragana, contextual readings, passage translations
-and long beginner texts, [build the current reading library](READING.md#building-it) before packaging.
-`npm run packs` preserves a locally built pack when its SHA-256 matches the build report.
+The public `reading-2` pack includes inline hiragana, contextual readings, passage translations
+and long beginner texts. `npm run packs` preserves a [locally built pack](READING.md#building-it)
+when its SHA-256 matches the build report.
 
 Run this before generating the Xcode project or building an APK. Each app offers the bundled voices
 in **Settings → Sound → Voice** and uses Japanese system speech for missing clips. A development

@@ -24,17 +24,17 @@ read-only. None of them downloads, generates or tokenizes texts at run time.
 
 ## Building it
 
-**The published `reading-1` pack predates contextual word forms, aligned passage translations,
-inline hiragana editions and the long hiragana stories.** Until an updated pack is published, a clean checkout (including a
-packaging runner) needs a source build for those features. Before building the native apps:
+Run `npm run packs` for the published [reading-2](https://github.com/gevorrgg/akarui/releases/tag/reading-2)
+library. It includes contextual word forms, aligned passage translations for 19 texts,
+105 inline hiragana editions and three new long hiragana stories. To build from source instead:
 
     npm run reading:acquire   once: the Aozora Bunko catalogue and ~3,900 text archives (about 100 MB)
     npm run reading           the pack, from the cache and content-sources/reading (about 3 minutes)
     npm run packs             verifies the local reading build and downloads the voices
 
 `npm run packs` and `npm run packs -- --reading-only` preserve an exact match for the SHA-256
-in the adjacent build report. If the file is absent or does not match, the downloader warns and
-uses the verified public `reading-1` instead. Rebuild after changing sources or analysis rules.
+in the adjacent build report. If the file is absent or does not match, the downloader
+uses the verified public `reading-2` instead. Rebuild after changing sources or analysis rules.
 Without a reading pack the rest of the app works, but the library is unavailable.
 
 `npm run reading` also downloads JMdict into `tools/.cache` if `npm run data` has not. It needs the

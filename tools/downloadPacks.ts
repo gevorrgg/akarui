@@ -6,7 +6,7 @@
  *   npm run packs -- --reading-only   (for work on the reading library alone)
  *
  *   content-packs/speech    both natural voices, voices-1 plus the recorded starter words from tools/speech/starter
- *   content-packs/reading   a verified local source build, otherwise the published reading-1 library
+ *   content-packs/reading   a verified local source build, otherwise the published reading-2 library
  *
  * Each file is checked against its SHA-256 before it is kept; files already in place and intact are
  * not downloaded again.
@@ -48,7 +48,10 @@ const PACK_FILES: PackFile[] = [
     sha256: 'e79985c97a186bbff4551e7085e05102e1f54ceadb1300f59440f6c3b7b334e6',
     withStarterWords: '61a4d6fc37f5a2f728164dae48f054e348f384241f1ba9e5ec65adf885586a2d',
   },
-  { release: 'reading-1', folder: 'content-packs/reading', name: 'akarui-reading.sqlite', sha256: '77eb2ed9ecbdda048d4af8adcacad5a13150dd0099f77760adedaa48f4650656' },
+  {
+    release: 'reading-2', folder: 'content-packs/reading', name: 'akarui-reading.sqlite',
+    sha256: 'dd4f5d9344214ccf30a8d3afa11bde23cdc0dca7fb2961ca5230654770907208',
+  },
 ];
 
 function sha256(bytes: Uint8Array): string {
@@ -79,18 +82,12 @@ async function download({ release, folder, name, sha256: expectedHash, withStart
   const file = join(folder, name);
   const local = existsSync(file) ? readFileSync(file) : null;
   const localHash = local && sha256(local);
-  if (release === 'reading-1') {
-    if (verifiedReadingBuild(folder, localHash)) {
-      console.log(`${name}: verified local reading build`);
-      return;
-    }
-    console.warn(
-      'WARNING: using the legacy reading-1 library. It lacks the new passage translations, contextual forms, ' +
-      'inline hiragana editions and long beginner texts. To include them, run npm run reading:acquire once, then npm run reading before packaging.',
-    );
-  }
   if (localHash === (withStarterWords ?? expectedHash)) {
     console.log(`${name}: already here`);
+    return;
+  }
+  if (name === 'akarui-reading.sqlite' && verifiedReadingBuild(folder, localHash)) {
+    console.log(`${name}: verified local reading build`);
     return;
   }
 

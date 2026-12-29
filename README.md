@@ -30,7 +30,7 @@
 
 ## My Path
 
-**New in 3.5:** Learn and Lessons now share one course. As soon as you know enough
+Learn and Lessons share one course. As soon as you know enough
 characters to read a word, you can meet it in a lesson. You don't have to finish
 an alphabet or a kanji level first.
 
@@ -182,7 +182,7 @@ release to return to the same spot.
   </tr>
 </table>
 
-- **Five destinations.** Learn, Lessons, Reading, Cards and Profile. In the development build,
+- **New in 3.6:** Learn, Lessons, Reading, Cards and Profile.
   Profile brings together your calendar, progress, backups and [Exercises](docs/screenshots/mac-exercises.png).
   See the five tabs on [iPhone](docs/screenshots/iphone-profile.png) and
   [Android](docs/screenshots/android-profile.png). Use the Profile gear for general

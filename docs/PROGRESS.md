@@ -3,7 +3,16 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
-## Unreleased — Profile and five destinations (29 December 2026)
+## Akarui 3.6.0 — Profile, navigation and offline reading (29 December 2026)
+
+Every installer uses the [reading-2 library](READING.md#building-it). Quick Reading
+remembers suggestions and respects explicit lengths. Of the 3,204 texts, 105 have
+complete hiragana editions and 19 have aligned English translations. The reader
+shows contextual forms, pronunciation and counter readings.
+
+The refreshed palettes include purple and retain saved Yuzu preferences. On
+iPhone and iPad the glass controls and page change theme together. Android
+keeps filters visible in portrait and hides them on scroll in landscape.
 
 Learn still opens first. Reading is in the middle of the five tabs. Profile sits above
 the study links in the Mac and iPad sidebars and at the bottom on Windows and Linux.

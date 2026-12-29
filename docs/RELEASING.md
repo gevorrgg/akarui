@@ -16,10 +16,11 @@ that the README's links to `releases/latest/download/<name>` always give the new
 Every app carries the reading library and both recorded voices. Verify the APK and IPA contain
 the library, both CAF files and their matching indexes. Android must store the CAF files uncompressed
 so the player can seek directly to a clip. Keep recordings out of the widget extensions. The packs live in their own
-releases, `voices-1` and `reading-1`, and `npm run packs` downloads them (the workflow does too). For 3.5.3 the downloader
+releases, `voices-1` and `reading-2`, and `npm run packs` downloads them (the workflow does too). Since 3.5.3 the downloader
 checks the original voices, appends the small checked-in starter recordings and validates the
 combined audio and index hashes. It can reuse an already verified result. The published
-`voices-1` files remain unchanged. After rebuilding a base pack, upload it as a new release (`voices-2`, `reading-2`) and update the file names and
+`voices-1` files remain unchanged. After rebuilding a base pack, upload it as a new release
+(`voices-2`, `reading-3`) with `--latest=false` and update the file names and
 SHA-256 in `tools/downloadPacks.ts`.
 
 ## 1. Version
@@ -198,13 +199,13 @@ are not in git. **Keep a copy somewhere safe**: if the key is lost, users have t
 1. Commit and push the tested change to main. Check the CI run, write the release notes
    and create a draft for the exact commit to be tagged:
 
-       gh release create v3.5.3 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.5.3" --notes-file notes.md \
+       gh release create v3.6.0 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.6.0" --notes-file notes.md \
          apps/apple/Akarui-macOS.pkg apps/apple/Akarui-iOS-unsigned.ipa apps/android/Akarui-android.apk
 
-2. Tag and push: `git tag -a v3.5.3 -m "Akarui 3.5.3" && git push origin v3.5.3`. The Release workflow builds
+2. Tag and push: `git tag -a v3.6.0 -m "Akarui 3.6.0" && git push origin v3.6.0`. The Release workflow builds
    the Windows and Linux files and attaches them to the draft (about 15 minutes).
 3. Check the nine files above and the installer links in the notes. When ready to publish,
-   run `gh release edit v3.5.3 --draft=false --latest`.
+   run `gh release edit v3.6.0 --draft=false --latest`.
 
 The workflow can also be started by hand for a tag that exists (Actions › Release › Run workflow).
 
