@@ -3,8 +3,12 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
-## Unreleased
+## Akarui 3.6.2 — mobile layouts and course reset (30 December 2026)
 
+- Learn puts the next lesson and Quick Practice together on Android, iPhone and iPad.
+  The five main pages on iPhone and iPad use native headers and grouped content.
+  Wider iPad windows can show Quick Reading alongside the library and arrange
+  whole kana families in columns.
 - Erase all progress restarts the automatic Hiragana → Katakana → Kanji course
   even after reaching kanji or choosing a manual script. Other preferences stay intact.
 - Profile's **Scripts and JLPT levels** disclosure starts open on every platform.

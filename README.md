@@ -184,7 +184,10 @@ release to return to the same spot.
   </tr>
 </table>
 
-- **New in 3.6.1:** Save, flag or practise 17,773 more dictionary words without changing
+- **New in 3.6.2:** See the next lesson and Quick Practice on [iPhone](docs/screenshots/iphone-learn.png)
+  and [Android](docs/screenshots/android-learn.png). On a wide [iPad](docs/screenshots/ipad-library.png),
+  browse the library beside Quick Reading. Collapse **Scripts and JLPT levels** in Profile on any platform.
+- **Offline dictionary:** Save, flag or practise 17,773 more dictionary words without changing
   your automatic course. “I already know” skips the item for the rest of an exercise.
 - **Five main pages:** Learn, Lessons, Reading, Cards and Profile.
   Profile brings together your calendar, progress, backups and [Exercises](docs/screenshots/mac-exercises.png).

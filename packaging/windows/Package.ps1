@@ -6,14 +6,14 @@
   Publishes the WinUI app self-contained, adds the package images (made from the app icon) and
   the manifest, packs the folder with makeappx and, when a certificate is given, signs it.
 
-  .\packaging\windows\Package.ps1 -Version 3.6.1.0 -Architecture x64
+  .\packaging\windows\Package.ps1 -Version 3.6.2.0 -Architecture x64
   .\packaging\windows\Package.ps1 -CertificatePath my.pfx -CertificatePassword (Read-Host -AsSecureString)
 
   Needs the .NET 10 SDK and the Windows SDK (makeappx.exe, signtool.exe). For local testing a
   self-signed certificate works once it is trusted on the machine (Trusted People store).
 #>
 param(
-    [string]$Version = "3.6.1.0",
+    [string]$Version = "3.6.2.0",
     [ValidateSet("x64", "arm64")] [string]$Architecture = "x64",
     [string]$Publisher = "CN=Akarui",
     [string]$CertificatePath = "",
