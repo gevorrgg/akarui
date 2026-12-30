@@ -4,6 +4,7 @@ import SwiftUI
 struct GlassChoiceSize: DynamicProperty {
     static let inset: CGFloat = 4
     @ScaledMetric(relativeTo: .subheadline) private var scaledMenu: CGFloat = 34
+    @ScaledMetric(relativeTo: .footnote) var compactMenu: CGFloat = 29
     #if os(iOS)
     @ScaledMetric(relativeTo: .callout) private var scaledSegment: CGFloat = 30
     var segment: CGFloat { max(30, scaledSegment) }
@@ -119,7 +120,7 @@ extension AkaruiColors {
 /// A long selection can wrap without clipping the label or its glass background.
 struct CompactGlassMenu<Options: View>: View {
     @Environment(\.akarui) private var akarui
-    @ScaledMetric(relativeTo: .footnote) private var faceHeight: CGFloat = 29
+    private var size = GlassChoiceSize()
     let title: String
     var weight: Font.Weight = .medium
     @ViewBuilder let options: () -> Options
@@ -136,7 +137,7 @@ struct CompactGlassMenu<Options: View>: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .frame(minHeight: max(44, faceHeight))
+            .frame(minHeight: max(44, size.compactMenu))
             .contentShape(Rectangle())
         }
         .menuStyle(.button)
@@ -145,7 +146,7 @@ struct CompactGlassMenu<Options: View>: View {
         .background {
             Color.clear
                 .mobileGlass(in: Capsule(), interactive: false) { $0.glassBackground(in: Capsule()) }
-                .padding(.vertical, max(0, (44 - faceHeight) / 2))
+                .padding(.vertical, max(0, (44 - size.compactMenu) / 2))
                 .allowsHitTesting(false)
         }
     }
@@ -253,5 +254,47 @@ struct PageChoice: Identifiable {
         let oldPosition = values.firstIndex(of: oldValue) ?? 0
         let newPosition = values.firstIndex(of: newValue) ?? 0
         return newPosition >= oldPosition
+    }
+}
+
+/// Keep phone filters compact in either orientation. In wider iPad windows
+/// measure the whole group, including Saved, before offering all the segments.
+struct LibraryFilter<Accessory: View>: View {
+    let choice: PageChoice
+    @ViewBuilder var accessory: (_ expanded: Bool) -> Accessory
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    #else
+    @Environment(\.dynamicTypeSize) private var textSize
+    #endif
+
+    var body: some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone || widthClass == .compact {
+            group(expanded: false).controlSize(.small)
+        } else {
+            automatic
+        }
+        #else
+        if textSize > .large {
+            group(expanded: false)
+        } else {
+            automatic
+        }
+        #endif
+    }
+
+    private var automatic: some View {
+        ViewThatFits(in: .horizontal) {
+            group(expanded: true)
+            group(expanded: false)
+        }
+    }
+
+    private func group(expanded: Bool) -> some View {
+        HStack(spacing: 8) {
+            if expanded { choice.asGlassChoice } else { choice.asMenu }
+            accessory(expanded)
+        }
     }
 }

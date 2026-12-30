@@ -1,7 +1,7 @@
 #!/bin/bash
 # Package the same self-contained publish as the AppImage. Run on Linux after
 # build-appimage.sh, or supply the root of a previously extracted AppImage.
-#   bash packaging/linux/build-deb.sh build-appimage/Akarui.AppDir 3.6.2 Akarui-linux-amd64.deb
+#   bash packaging/linux/build-deb.sh build-appimage/Akarui.AppDir 3.7.0 Akarui-linux-amd64.deb
 set -euo pipefail
 export LC_ALL=C
 

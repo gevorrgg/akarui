@@ -1,29 +1,27 @@
 import SwiftUI
 
-/// Filters wrap as centred groups. Only oversized groups need menus, with the count
-/// and the last exam on their own centred line regardless of the action widths.
-struct CardsControls: View {
+/// Filters wrap as centred groups. The count and the last exam keep their own
+/// centred line regardless of the action widths.
+struct CardsControls<SearchAction: View>: View {
     let pageChoices: [PageChoice]
     @Binding var savedOnly: Bool
     let cards: BrowseState?
     let isCurrent: Bool
     let slideTransition: AnyTransition
     let hasRoomForGlassChoices: Bool
-    @Environment(\.dynamicTypeSize) private var textSize
+    @ViewBuilder let searchAction: () -> SearchAction
 
     var body: some View {
-        VStack(spacing: hasRoomForGlassChoices ? 12 : 6) {
+        VStack(spacing: countSpacing) {
             CenteredFlowLayout(spacing: hasRoomForGlassChoices ? 16 : 8, lineSpacing: 8) {
                 ForEach(pageChoices) { choice in
-                    #if os(iOS)
-                    ViewThatFits(in: .horizontal) {
-                        filterGroup(choice, expanded: true)
-                        filterGroup(choice, expanded: false)
+                    LibraryFilter(choice: choice) { expanded in
+                        if choice.id == "Show" {
+                            SavedFilter(active: $savedOnly, expanded: expanded)
+                        }
                     }
-                    #else
-                    filterGroup(choice, expanded: hasRoomForGlassChoices && textSize <= .large)
-                    #endif
                 }
+                searchAction()
             }
             .mobileGlassGroup()
             ZStack {
@@ -35,21 +33,14 @@ struct CardsControls: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
-    /// Measure Saved alongside the choices so its shape always matches the visible control.
-    private func filterGroup(_ choice: PageChoice, expanded: Bool) -> some View {
-        HStack(spacing: 8) {
-            if expanded {
-                choice.asGlassChoice
-            } else {
-                choice.asMenu
-            }
-            if choice.id == "Show" {
-                SavedFilter(active: $savedOnly, expanded: expanded)
-            }
-        }
+    private var countSpacing: CGFloat {
+        #if os(iOS)
+        6
+        #else
+        12
+        #endif
     }
 }
 
@@ -57,19 +48,22 @@ struct CardsControls: View {
 /// and visible height; the transparent tap target on touch screens is larger.
 private struct SavedFilter: View {
     @Environment(\.akarui) private var akarui
+    @Environment(\.controlSize) private var controlSize
     @Binding var active: Bool
     let expanded: Bool
     private var size = GlassChoiceSize()
 
     private var height: CGFloat {
-        expanded ? size.capsule : size.menu
+        if expanded { return size.capsule }
+        return controlSize == .small ? size.compactMenu : size.menu
     }
 
     var body: some View {
         Button {
             active.toggle()
         } label: {
-            let books = Image(systemName: "books.vertical").font(.callout.weight(.medium))
+            let books = Image(systemName: "books.vertical")
+                .font((controlSize == .small ? Font.footnote : .callout).weight(.medium))
             books
                 .foregroundStyle(active ? akarui.colors.filterSelectionText : akarui.colors.ink.opacity(0.85))
                 .frame(width: height, height: height)

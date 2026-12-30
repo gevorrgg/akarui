@@ -83,7 +83,7 @@ struct CardsPage: View {
             .background(akarui.colors.page)
             #endif
             .balancedPageHeader(title: "Cards", search: $browser.typedSearch, prompt: state.libraryScript == "words" ? "Writing, reading or meaning" : "Meaning, reading or kanji") {
-                ExamLauncher(open: showExam).disabled(!canOpenExam)
+                if !examInFilters { examButton }
             } controls: {
                 CardsControls(
                     pageChoices: pageChoices,
@@ -95,7 +95,13 @@ struct CardsPage: View {
                     isCurrent: isCurrent,
                     slideTransition: slideTransition,
                     hasRoomForGlassChoices: hasRoomForGlassChoices
-                )
+                ) {
+                    #if os(iOS)
+                    if #available(iOS 26, *), examInFilters {
+                        examButton.buttonStyle(.glass).controlSize(.small)
+                    }
+                    #endif
+                }
                 .padding(.horizontal, 16)
                 .padding(.top, controlsTopPadding)
                 .padding(.bottom, 10)
@@ -134,6 +140,21 @@ struct CardsPage: View {
     }
 
     // MARK: - Layout
+
+    /// Compact search takes over the whole toolbar. Keep the exam available
+    /// alongside the filters without asking the learner to clear the query.
+    private var examInFilters: Bool {
+        #if os(iOS)
+        if #available(iOS 26, *) {
+            return !browser.typedSearch.isEmpty && (UIDevice.current.userInterfaceIdiom == .phone || sizeClass != .regular)
+        }
+        #endif
+        return false
+    }
+
+    private var examButton: some View {
+        ExamLauncher(open: showExam).disabled(!canOpenExam)
+    }
 
     /// The Mac, and iPad at full or half width: room for the choices side by side.
     private var hasRoomForGlassChoices: Bool {

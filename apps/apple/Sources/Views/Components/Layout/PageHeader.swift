@@ -153,7 +153,7 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
                         ToolbarItem(placement: .topBarTrailing) { trailing }
                     }
                 }
-                .headerBar(appearance: akarui) { controls }
+                .headerBar(appearance: akarui, belowLargeTitle: !wideToolbar) { controls }
         } else {
             library
                 .simultaneousGesture(TapGesture().onEnded { tapsElsewhere += 1 })
@@ -226,8 +226,9 @@ private extension View {
     /// Places the header's bar above the scrolling content when there is one to show; the content
     /// scrolls on under it into the bar's haze.
     ///
-    /// - iOS 26: a system bar (`safeAreaBar`), under which the system's soft edge also fades the
-    ///   content out.
+    /// - iOS 26: a system bar under an inline title. The collapsing large title is part of
+    ///   the scroll surface; a second system edge above the filters can blur the title itself.
+    ///   Use a content inset there, with its background confined to the filters.
     /// - Mac: a plain inset, drawn with the page. The system's bar is drawn apart from the page, and
     ///   in a window that is not the active one (the main window while Settings is in front) it took
     ///   on a new theme half a second after the page, so it jumped in view after the theme fade.
@@ -236,13 +237,19 @@ private extension View {
     /// Either way the bar follows a new theme at once, without animating its colours.
     /// - Parameter appearance: The app's look, whose changes the bar follows at once.
     @ViewBuilder
-    func headerBar<Bar: View>(appearance: AkaruiAppearance, @ViewBuilder _ bar: () -> Bar) -> some View {
+    func headerBar<Bar: View>(appearance: AkaruiAppearance, belowLargeTitle: Bool = false,
+                              @ViewBuilder _ bar: () -> Bar) -> some View {
         #if os(macOS)
         safeAreaInset(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }
         #else
         // An empty safeAreaBar can reserve the full proposed height above a scroll view.
         if Bar.self == EmptyView.self {
             self
+        } else if belowLargeTitle {
+            safeAreaInset(edge: .top, spacing: 0) {
+                bar().background(appearance.colors.page, ignoresSafeAreaEdges: [])
+                    .animation(nil, value: appearance)
+            }
         } else if #available(iOS 26, *) {
             safeAreaBar(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }
         } else {

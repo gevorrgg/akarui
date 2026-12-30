@@ -61,9 +61,10 @@ struct RowLabel: View {
     let title: String
     var detail = ""
     var detailLineLimit: Int? = nil
+    var spacing: CGFloat = 2
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: spacing) {
             Text(title)
 
             if !detail.isEmpty {

@@ -27,8 +27,12 @@ struct LearnedCountLine: View {
         if let learned, let total, total > 0 {
             (Text("\(learned)").foregroundStyle(akarui.colors.ink).fontWeight(.semibold)
                 + Text(" of \(total) learned").foregroundStyle(akarui.colors.muted))
+                #if os(iOS)
+                .font(.studyProgress)
+                #else
                 .font(.system(size: 13))
                 .monospacedDigit()
+                #endif
         }
     }
 }

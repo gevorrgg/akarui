@@ -3,6 +3,18 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Akarui 3.7.0 — iPhone and iPad library controls (30 December 2026)
+
+- Lessons and Cards use drop-down menus on iPhone in either orientation and in
+  compact iPad windows. Wider iPad layouts show segments when the entire group
+  fits, including the Saved button. On iOS 26, **Start Exam** moves beside the
+  filters when a search takes over the compact toolbar. The learner can start
+  an exam on the results without clearing the query.
+- Lesson descriptions retain the 13 pt default with more space under each title.
+  Supporting counts share a Dynamic Type scale across Learn, Lessons, Cards and
+  Profile. The filter bar no longer blurs the large Lessons title. Reading keeps
+  its existing layout and controls.
+
 ## Akarui 3.6.2 — mobile layouts and course reset (30 December 2026)
 
 - Learn puts the next lesson and Quick Practice together on Android, iPhone and iPad.

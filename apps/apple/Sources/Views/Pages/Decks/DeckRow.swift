@@ -75,10 +75,13 @@ struct DeckRow: View {
     }
 
     private var lessonLabel: some View {
-        RowLabel(title: deck.name, detail: detail, detailLineLimit: captionLines)
-            #if os(iOS)
+        #if os(iOS)
+        let label = RowLabel(title: deck.name, detail: detail, detailLineLimit: captionLines, spacing: 4)
             .font(.callout.weight(.semibold))
-            #endif
+        #else
+        let label = RowLabel(title: deck.name, detail: detail, detailLineLimit: captionLines)
+        #endif
+        return label
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -130,7 +133,7 @@ struct DeckRow: View {
     /// "12/20": learned of all.
     private var learnedFraction: some View {
         Text("\(deck.learnedCount)/\(deck.count)")
-            .font(.lessonProgress)
+            .font(.studyProgress)
             .fixedSize()
             .foregroundStyle(.secondary)
             .help("\(deck.learnedCount) of \(deck.count) learned")

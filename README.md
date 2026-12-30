@@ -107,9 +107,9 @@ Both places use the same progress for each word.
 Hold a word to preview its meaning without leaving the list. Tap the flag or bookmark
 beside it to change just that mark.
 
-In **Lessons**, the ring at the top left counts completed lessons across the
+In **Lessons**, the ring in the toolbar counts completed lessons across the
 whole built-in course. Select it for the [exact count out of 1,841 lessons](docs/screenshots/iphone-overall.png).
-The thin line below the tabs shows the current stage or library, not JLPT exam readiness. Switching tabs or searching
+The thin line below the selector shows the current stage or library, not JLPT exam readiness. Switching shelves or searching
 does not change the ring. Hold a lesson to [see its words and meanings](docs/screenshots/mac-lesson-peek.png);
 release to return to the same spot.
 
@@ -184,7 +184,11 @@ release to return to the same spot.
   </tr>
 </table>
 
-- **New in 3.6.2:** See the next lesson and Quick Practice on [iPhone](docs/screenshots/iphone-learn.png)
+- **New in 3.7.0:** Choose a lesson shelf or filter [Cards on iPhone](docs/screenshots/iphone-cards.png)
+  with compact menus. On [iPad](docs/screenshots/ipad-cards.png), the choices appear side by side
+  where they fit. On narrow screens, [Start Exam moves beside the filters](docs/screenshots/iphone-search-exam.png)
+  as you type, so you can practise the matching cards without clearing your search.
+- **Learn on mobile:** See the next lesson and Quick Practice on [iPhone](docs/screenshots/iphone-learn.png)
   and [Android](docs/screenshots/android-learn.png). On a wide [iPad](docs/screenshots/ipad-library.png),
   browse the library beside Quick Reading. Collapse **Scripts and JLPT levels** in Profile on any platform.
 - **Offline dictionary:** Save, flag or practise 17,773 more dictionary words without changing
@@ -213,7 +217,7 @@ release to return to the same spot.
   When the [next row is ready](docs/screenshots/android-row-ready.png), Continue Learning opens
   [its first new card](docs/screenshots/android-row-start.png). The counter includes the cards
   and checks you actually see, not unused space in the question budget.
-- **Your study streak.** Tap the flame at the top left of Learn on a phone or tablet to open
+- **Your study streak.** Tap the flame at the top of Learn on a phone or tablet to open
   the full calendar in Profile. Learn keeps just the daily goal below your shortcuts.
 - **Native controls.** Use a pen, finger, mouse or keyboard. Choose a light or [dark appearance](docs/screenshots/mac-profile-dark.png)
   and one of eight accent colours. On Mac, the [sidebar hides in narrow windows](docs/screenshots/mac-narrow-saved-words.png);
@@ -295,12 +299,17 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
         <img src="docs/screenshots/iphone-my-path.png" alt="My Path on iPhone after both alphabets, with the first two number lessons and their counters">
       </picture>
     </td>
-    <td width="25%"><img src="docs/screenshots/iphone-writing.png" alt="Tracing あ on iPhone with the flag and bookmark next to the session counter"></td>
+    <td width="25%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/iphone-cards-dark.png">
+        <img src="docs/screenshots/iphone-cards.png" alt="Cards on iPhone with the Kanji, N5 and All menus, Saved and Start Exam">
+      </picture>
+    </td>
     <td width="25%"><img src="docs/screenshots/android-learn-words.png" alt="Learn offers いいえ in the first automatic vocabulary lesson on Android"></td>
     <td width="25%"><img src="docs/screenshots/android-classroom-peek.png" alt="Holding the current classroom lesson on Android shows 学生 and its meaning"></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><sub>iPhone · My Path and guided writing</sub></td>
+    <td colspan="2" align="center"><sub>iPhone · My Path and Cards</sub></td>
     <td colspan="2" align="center"><sub>Android · Your first words and a lesson preview</sub></td>
   </tr>
 </table>
@@ -309,17 +318,30 @@ or iPad app, make sure your signing tool keeps and signs the widget extension.
   <summary>iPad, Android tablet and Linux screenshots</summary>
   <table>
     <tr>
-      <td width="46%" align="center"><img src="docs/screenshots/ipad-my-path.png" alt="My Path on iPad with both alphabets known and JLPT N5 expanded"><br><sub>iPad · The first kanji stage</sub></td>
-      <td width="54%" align="center">
-        <img src="docs/screenshots/android-topics-tablet.png" alt="The themed word library in a wide Android window">
-        <br><sub>Android tablet · Word lessons</sub><br><br>
-        <img src="docs/screenshots/linux-my-path.png" alt="My Path on Linux: counters follow the digits used to write them">
-        <br><sub>Linux · My Path</sub>
+      <td width="50%" align="center">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ipad-my-path-dark.png">
+          <img src="docs/screenshots/ipad-my-path.png" alt="My Path on iPad with both alphabets known and JLPT N5 expanded">
+        </picture>
+        <br><sub>iPad · The first kanji stage</sub>
       </td>
+      <td width="50%" align="center">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ipad-cards-dark.png">
+          <img src="docs/screenshots/ipad-cards.png" alt="Cards on iPad with script, level and progress filters">
+        </picture>
+        <br><sub>iPad · Filter the cards for an exam</sub>
+      </td>
+    </tr>
+    <tr>
+      <td align="center"><img src="docs/screenshots/android-topics-tablet.png" alt="The themed word library in a wide Android window"><br><sub>Android tablet · Word lessons</sub></td>
+      <td align="center"><img src="docs/screenshots/linux-my-path.png" alt="My Path on Linux: counters follow the digits used to write them"><br><sub>Linux · My Path</sub></td>
     </tr>
   </table>
   <img src="docs/screenshots/linux-reading.png" alt="The reading library on Linux with GTK 4 and libadwaita" width="100%">
   <p><a href="docs/screenshots/iphone-learn.png">Learn on iPhone</a> ·
+  <a href="docs/screenshots/iphone-writing.png">Guided writing on iPhone</a> ·
+  <a href="docs/screenshots/ipad-profile-dark.png">Profile on iPad in dark mode</a> ·
   <a href="docs/screenshots/iphone-topics.png">Word lessons on iPhone</a> ·
   <a href="docs/screenshots/android-my-path.png">My Path on Android</a> ·
   <a href="docs/screenshots/android-guided.png">Guided writing</a> ·

@@ -72,7 +72,7 @@ final class TabNavigationUITests: XCTestCase {
         let search = application.buttons["Search"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 8))
         search.tap()
-        let field = application.textFields["Writing, reading or meaning"].firstMatch
+        let field = application.wordSearchField
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         field.typeText("utsukushii\n")
         let row = application.buttons["word.entry.美しい"].firstMatch

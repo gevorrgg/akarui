@@ -7,8 +7,9 @@ struct ExamLauncher: View {
     var body: some View {
         #if os(iOS)
         if #available(iOS 26, *) {
-            Button("Start Exam", systemImage: "checklist.checked", action: open)
-                .labelStyle(.titleAndIcon)
+            // A toolbar may collapse Label to its glyph even with titleAndIcon.
+            // Keep the action readable without relying on the checklist symbol.
+            Button("Start Exam", action: open)
         } else {
             compactButton
         }
@@ -25,8 +26,14 @@ struct ExamLauncher: View {
                     .lineLimit(1)
                     .fixedSize()
                     .padding(.horizontal, 14)
+                #if os(iOS)
+                Text("Exam")
+                    .font(.subheadline.weight(.medium))
+                    .padding(.horizontal, 8)
+                #else
                 Image(systemName: "checklist.checked")
                     .frame(width: ExpandingSearchField.closedWidth)
+                #endif
             }
             .frame(height: ExpandingSearchField.closedWidth)
             .glassBackground(in: Capsule())

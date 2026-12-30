@@ -316,7 +316,7 @@ private struct PathHeading: View {
                 Spacer(minLength: 0)
                 if let learned = level.learnedCount, let total = level.totalCount {
                     Text(verbatim: level.progressText ?? "\(learned)/\(total)")
-                        .font(.lessonProgress)
+                        .font(.studyProgress)
                         .foregroundStyle(.secondary)
                         .fixedSize()
                         .accessibilityLabel(level.progressText ?? "\(learned) of \(total) learned")

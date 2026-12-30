@@ -199,13 +199,13 @@ are not in git. **Keep a copy somewhere safe**: if the key is lost, users have t
 1. Commit and push the tested change to main. Check the CI run, write the release notes
    and create a draft for the exact commit to be tagged:
 
-       gh release create v3.6.2 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.6.2" --notes-file notes.md \
+       gh release create v3.7.0 --draft --target "$(git rev-parse HEAD)" --title "Akarui 3.7.0" --notes-file notes.md \
          apps/apple/Akarui-macOS.pkg apps/apple/Akarui-iOS-unsigned.ipa apps/android/Akarui-android.apk
 
-2. Tag and push: `git tag -a v3.6.2 -m "Akarui 3.6.2" && git push origin v3.6.2`. The Release workflow builds
+2. Tag and push: `git tag -a v3.7.0 -m "Akarui 3.7.0" && git push origin v3.7.0`. The Release workflow builds
    the Windows and Linux files and attaches them to the draft (about 15 minutes).
 3. Check the nine files above and the installer links in the notes. When ready to publish,
-   run `gh release edit v3.6.2 --draft=false --latest`.
+   run `gh release edit v3.7.0 --draft=false --latest`.
 
 The workflow can also be started by hand for a tag that exists (Actions › Release › Run workflow).
 

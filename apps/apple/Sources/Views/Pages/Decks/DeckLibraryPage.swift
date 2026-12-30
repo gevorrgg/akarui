@@ -42,11 +42,7 @@ struct DeckLibraryPage: View {
     @Environment(AppState.self) private var state
     @Environment(\.akarui) private var akarui
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    #endif
     @Environment(Navigator.self) private var navigator
-    @Environment(\.dynamicTypeSize) private var textSize
     @IsShownPage private var isShown: Bool
     @Bindable var browser: LessonsBrowser
     @State private var creatingIn: String?
@@ -106,22 +102,16 @@ struct DeckLibraryPage: View {
     /// Only the category selector participates in horizontal centring. The status
     /// belongs to the displayed response, never to an in-flight destination.
     private var levelControls: some View {
-        VStack(spacing: compactHeader ? 0 : 7) {
-            selector(PageChoice(label: "Script", choices: lessonCategories, chosenValue: browser.category) {
-                if browser.category != $0 { browser.category = $0 }
-            })
+        VStack(spacing: selectorSpacing) {
+            LibraryFilter(choice: categoryChoice) { _ in EmptyView() }
             if let progress = browser.library?.progress {
                 VStack(spacing: 3) {
                     Text(verbatim: progress.label)
-                        #if os(iOS)
-                        .font(.caption.monospacedDigit())
-                        #else
-                        .font(.subheadline.monospacedDigit())
-                        #endif
+                        .font(.studyProgress)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     LessonProgressLine(fraction: progress.fraction)
-                        .frame(maxWidth: compactHeader ? 126 : 154)
+                        .frame(maxWidth: 154)
                         .accessibilityHidden(true)
                 }
                 .help(progress.explanation)
@@ -133,17 +123,17 @@ struct DeckLibraryPage: View {
         .padding(.horizontal, 16)
     }
 
-    @ViewBuilder
-    private func selector(_ choice: PageChoice) -> some View {
-        if compactHeader {
-            choice.asMenu.controlSize(.small)
-        } else if textSize > .large {
-            choice.asMenu
-        } else {
-            ViewThatFits(in: .horizontal) {
-                choice.asGlassChoice
-                choice.asMenu
-            }
+    private var selectorSpacing: CGFloat {
+        #if os(iOS)
+        6
+        #else
+        7
+        #endif
+    }
+
+    private var categoryChoice: PageChoice {
+        PageChoice(label: "Script", choices: lessonCategories, chosenValue: browser.category) {
+            if browser.category != $0 { browser.category = $0 }
         }
     }
 
@@ -184,15 +174,6 @@ struct DeckLibraryPage: View {
     }
 
     // MARK: - State
-
-    /// Compact displays use menus rather than long runs of segments.
-    private var compactHeader: Bool {
-        #if os(iOS)
-        sizeClass == .compact
-        #else
-        false
-        #endif
-    }
 
     private var searchBinding: Binding<String> {
         let current = browser.category

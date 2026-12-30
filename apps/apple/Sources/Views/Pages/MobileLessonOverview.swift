@@ -59,9 +59,8 @@ struct MobileLessonOverview: View {
                     .accessibilityValue(home.lessonProgress.formatted(.percent))
             }
             Text(home.sessionText)
-                .font(.footnote)
+                .font(.studyProgress)
                 .foregroundStyle(.secondary)
-                .monospacedDigit()
                 .padding(.top, compact ? 3 : 8)
             if home.hasReachedLimit { Text(home.limitText).font(.footnote).foregroundStyle(.secondary) }
         }

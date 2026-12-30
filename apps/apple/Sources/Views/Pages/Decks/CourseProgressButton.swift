@@ -22,7 +22,7 @@ struct CourseProgressButton: View {
             HStack(spacing: 6) {
                 ring
                 Text(verbatim: completion.label)
-                    .font(.subheadline.monospacedDigit().weight(.medium))
+                    .font(.studyProgress.weight(.medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
             }

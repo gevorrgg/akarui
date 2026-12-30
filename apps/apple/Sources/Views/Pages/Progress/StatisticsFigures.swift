@@ -28,7 +28,7 @@ struct TotalFigure: View {
                 .minimumScaleFactor(0.6)
 
             Text(detail)
-                .font(.caption)
+                .font(.statisticCaption)
                 .foregroundStyle(akarui.colors.muted)
                 #if os(macOS)
                 .lineLimit(2)
@@ -98,7 +98,11 @@ struct CoverageRing: View {
                 .rotationEffect(.degrees(-90))
 
             Text(percentText)
+                #if os(iOS)
+                .font(.headline)
+                #else
                 .font(.system(size: 17, weight: .semibold))
+                #endif
                 .monospacedDigit()
                 .foregroundStyle(akarui.colors.ink)
                 .minimumScaleFactor(0.7)
@@ -115,12 +119,16 @@ struct CoverageRing: View {
                 .foregroundStyle(akarui.colors.ink)
 
             Text("\(count.formatted()) of \(total.formatted())")
+                #if os(iOS)
+                .font(.studyProgress)
+                #else
                 .font(.callout)
                 .monospacedDigit()
+                #endif
                 .foregroundStyle(akarui.colors.ink)
 
             Text(detail)
-                .font(.caption)
+                .font(.statisticCaption)
                 .foregroundStyle(akarui.colors.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -142,11 +150,11 @@ struct ShareRow: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(name).font(.body.weight(.medium))
                     Spacer(minLength: 8)
-                    Text(detail).font(.footnote).foregroundStyle(.secondary)
+                    Text(detail).font(.studyProgress).foregroundStyle(.secondary)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).font(.body.weight(.medium))
-                    Text(detail).font(.footnote).foregroundStyle(.secondary)
+                    Text(detail).font(.studyProgress).foregroundStyle(.secondary)
                 }
             }
             #else

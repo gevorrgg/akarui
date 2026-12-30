@@ -290,7 +290,7 @@ private struct HomeContent: View {
     #if os(iOS)
     private var dailyGoal: some View {
         let title = Text("Today").font(.subheadline.weight(.medium))
-        let count = Text(home.goalText).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+        let count = Text(home.goalText).font(.studyProgress).foregroundStyle(.secondary)
         let line = ProgressView(value: home.goalProgress).progressViewStyle(.linear)
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 14) {

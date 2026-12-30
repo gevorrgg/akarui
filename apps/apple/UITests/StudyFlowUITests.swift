@@ -1,5 +1,14 @@
 import XCTest
 
+extension XCUIApplication {
+    /// The system search toolbar exposes a search field, not the legacy text
+    /// field. Its prompt also changes when the iPad toolbar has room for it.
+    @MainActor var wordSearchField: XCUIElement {
+        if #available(iOS 26, *) { return searchFields.firstMatch }
+        return textFields["Writing, reading or meaning"].firstMatch
+    }
+}
+
 /// The learner's main paths through the iPhone and iPad app, driven as a learner would: start from
 /// nothing, study a whole session, end one early, and open every page. Screenshots of each kind of
 /// screen are kept with the results, to look at every layout on every device the tests run on.
@@ -202,8 +211,12 @@ final class StudyFlowUITests: XCTestCase {
     }
 
     private func searchWords(for prefix: String) {
-        app.buttons["Search"].firstMatch.tap()
-        let search = app.textFields["Writing, reading or meaning"].firstMatch
+        let search = app.wordSearchField
+        if search.exists && search.isHittable {
+            search.tap()
+        } else {
+            app.buttons["Search"].firstMatch.tap()
+        }
         XCTAssertTrue(search.waitForExistence(timeout: 8))
         search.typeText(prefix + "\n")
     }
@@ -254,8 +267,9 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertTrue(word.waitForExistence(timeout: 8))
         XCTAssertTrue(saved.isSelected)
         XCTAssertFalse(app.buttons["Collections"].exists)
-        let field = app.textFields["Writing, reading or meaning"].firstMatch
+        let field = app.wordSearchField
         if !field.exists { app.buttons["Search"].firstMatch.tap() }
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertEqual(field.value as? String, searchTerm)
         keepScreenshot("saved-word-search")
         app.buttons["Start Exam"].firstMatch.tap()
@@ -572,7 +586,10 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Kanji"].exists)
         let startFrame = app.buttons["Start Learning"].firstMatch.frame
         XCTAssertGreaterThanOrEqual(startFrame.height, 48)
-        XCTAssertLessThanOrEqual(startFrame.width, 241)
+        XCTAssertTrue(app.frame.contains(startFrame))
+        if UIDevice.current.userInterfaceIdiom == .phone && app.frame.height > app.frame.width {
+            XCTAssertEqual(startFrame.width, min(app.frame.width, 554) - 32, accuracy: 2)
+        }
         keepScreenshot("first-start")
         for script in ["hiragana", "katakana"] {
             let known = app.buttons["I already know \(script)"]
@@ -607,8 +624,9 @@ final class StudyFlowUITests: XCTestCase {
         openPage("Learn")
         let resume = app.buttons["Continue Learning"].firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: 8))
-        XCTAssertGreaterThanOrEqual(resume.frame.height, 56)
-        XCTAssertGreaterThan(resume.frame.width, startFrame.width)
+        // Both states use the same full-width action in the lesson column.
+        XCTAssertEqual(resume.frame.height, startFrame.height, accuracy: 1)
+        XCTAssertEqual(resume.frame.width, startFrame.width, accuracy: 1)
         XCTAssertEqual(resume.frame.midX, startFrame.midX, accuracy: 1)
         keepScreenshot("continue-learning")
         resume.tap()
