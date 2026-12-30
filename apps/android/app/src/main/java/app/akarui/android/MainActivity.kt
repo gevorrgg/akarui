@@ -1,20 +1,25 @@
 package app.akarui.android
 
+import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.lifecycleScope
 import app.akarui.android.ui.AkaruiApp
 import app.akarui.android.ui.LocalFirstFrame
 import app.akarui.android.ui.keepLaunchWindow
+import app.akarui.android.ui.styleSystemBars
+import app.akarui.android.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -22,12 +27,20 @@ class MainActivity : ComponentActivity() {
         get() = (application as AkaruiApplication).state
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The native starting window already owns the brush. Do not leave a second
-        // one behind the activity on older devices, or during a later rotation.
+        // The brush belongs only to the launch surface, never to the page behind it.
         setTheme(R.style.Theme_Akarui)
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        val firstFrame = if (state.startup.value == StartupState.Opening) keepLaunchWindow(state) else null
+        val windowIsDark = isSystemDark(resources.configuration)
+        // The process can outlive the activity and miss a system change while no window exists.
+        state.useDeviceDarkMode(windowIsDark)
+        val launchIsDark = state.appearance.value?.colors?.isDark ?: if (Build.VERSION.SDK_INT >= 31) {
+            windowIsDark
+        } else {
+            ThemeMode.fromSetting(state.preferences.launchColorMode).isDark(windowIsDark)
+        }
+        styleSystemBars(launchIsDark)
+        val firstFrame = if (state.startup.value == StartupState.Opening) keepLaunchWindow(state, launchIsDark) else null
+        followLaunchTheme()
 
         // In debug builds, `--es AkaruiStartPage Reading` and `--es AkaruiOpenReadingText <uid>` open a
         // page or a text at launch, so that they can be looked at in checks (as on the Mac and iPhone).
@@ -40,6 +53,22 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CompositionLocalProvider(LocalFirstFrame provides firstFrame) { AkaruiApp(state) }
+        }
+    }
+
+    /** Observe the authoritative setting, including imports and sync. Android 12+ persists
+     * this for the system splash before our process starts. Never change the device theme.
+     */
+    private fun followLaunchTheme() {
+        lifecycleScope.launch {
+            state.settings.mapNotNull { it?.appearance?.colorMode }.distinctUntilChanged().collect { colorMode ->
+                if (Build.VERSION.SDK_INT >= 31) {
+                    val mode = ThemeMode.fromSetting(colorMode)
+                    getSystemService(UiModeManager::class.java)?.setApplicationNightMode(mode.applicationNightMode)
+                } else {
+                    state.preferences.launchColorMode = colorMode
+                }
+            }
         }
     }
 

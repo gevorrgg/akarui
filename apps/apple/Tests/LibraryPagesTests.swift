@@ -45,6 +45,16 @@ final class LibraryPagesTests: XCTestCase {
 }
 
 extension LibraryPagesTests {
+    func testFoldingLevelsDoesNotInvalidateStatistics() {
+        var choices = StatisticsChoices()
+        let initialKey = choices.reloadKey
+        let request = choices.engineRequest
+        XCTAssertTrue(choices.levelsExpanded)
+        choices.levelsExpanded = false
+        XCTAssertEqual(choices.reloadKey, initialKey)
+        XCTAssertEqual(choices.engineRequest, request)
+    }
+
     func testWarmFirstVisitIsAtomicAndInvalidatedOnWrites() async throws {
         let database = try ProgressDatabase.open(at: TestFolder.make().appendingPathComponent("progress.sqlite"))
         let engine = try await EngineConnection.start(progress: database, hasAudio: false)

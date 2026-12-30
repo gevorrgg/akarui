@@ -20,6 +20,7 @@ public sealed partial class ProfileView(AppState app, INavigator navigator) : Ap
     private static string range = "week";
     private static ChartDays? chartDays;
     private static int? squaresYear;
+    private static bool levelsExpanded = true;
 
     private (long Revision, long Minute)? prepared;
     private int latestRequest;
@@ -220,9 +221,10 @@ public sealed partial class ProfileView(AppState app, INavigator navigator) : Ap
 
     // Levels, forecast, skills
 
-    private static Gtk.Box CreateLevels(IReadOnlyList<LevelProgress> levels)
+    private static Gtk.Expander CreateLevels(IReadOnlyList<LevelProgress> levels)
     {
         var rows = Ui.Column(10);
+        rows.SetMarginTop(10);
 
         foreach (var level in levels)
         {
@@ -232,7 +234,20 @@ public sealed partial class ProfileView(AppState app, INavigator navigator) : Ap
             rows.Append(CreateBarRow(level.Name, learnedShare, detail));
         }
 
-        return CreateSection("By script and JLPT level", rows);
+        var section = Gtk.Expander.New("Scripts and JLPT levels");
+        section.GetLabelWidget()?.AddCssClass("body-large");
+        section.GetLabelWidget()?.AddCssClass("heading");
+        section.SetChild(rows);
+        section.SetExpanded(levelsExpanded);
+        section.OnNotify += (_, args) =>
+        {
+            if (args.Pspec.GetName() == "expanded")
+            {
+                levelsExpanded = section.GetExpanded();
+            }
+        };
+
+        return section;
     }
 
     private static Gtk.Box CreateBarRow(string name, double share, string detail)

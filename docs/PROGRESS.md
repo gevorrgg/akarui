@@ -3,6 +3,16 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Unreleased
+
+- Erase all progress restarts the automatic Hiragana → Katakana → Kanji course
+  even after reaching kanji or choosing a manual script. Other preferences stay intact.
+- Profile's **Scripts and JLPT levels** disclosure starts open on every platform.
+  Folding the breakdown does not request new statistics or alter learning progress.
+- Mobile launch artwork follows the saved appearance where the platform permits.
+  On Android 12+ the system learns the per-app choice when the updated app first
+  opens. On iOS the initial system snapshot still follows the device.
+
 ## Akarui 3.6.1 — offline word search and practice fixes (30 December 2026)
 
 Cards → Words and the custom lesson editor now search 17,773 additional common

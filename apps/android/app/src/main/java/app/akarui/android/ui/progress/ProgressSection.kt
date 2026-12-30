@@ -74,6 +74,8 @@ internal fun ProgressSection(
     var range by rememberSaveable { mutableStateOf("week") }
     var chartDays by rememberSaveable(stateSaver = ChartDaysSaver) { mutableStateOf<ChartDays?>(null) }
     var squaresYear by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Retain the disclosure across loading states without changing the statistics request.
+    var levelsExpanded by rememberSaveable { mutableStateOf(true) }
     val choices = StatisticsChoices(metric, range, chartDays, squaresYear)
 
     val statistics = rememberProjection(projection, choices to state.marks.difficultyVersion) {
@@ -98,6 +100,8 @@ internal fun ProgressSection(
                 range = if (chartDays == null) range else "",
                 chartDays = chartDays,
                 squaresYear = squaresYear,
+                levelsExpanded = levelsExpanded,
+                toggleLevels = { levelsExpanded = !levelsExpanded },
                 chooseMetric = { metric = it },
                 chooseRange = {
                     range = it
@@ -123,6 +127,8 @@ private fun StatisticsContent(
     range: String,
     chartDays: ChartDays?,
     squaresYear: Int?,
+    levelsExpanded: Boolean,
+    toggleLevels: () -> Unit,
     chooseMetric: (String) -> Unit,
     chooseRange: (String) -> Unit,
     chooseChartDays: (ChartDays?) -> Unit,
@@ -149,7 +155,7 @@ private fun StatisticsContent(
             }
         }
         ActivitySection(statistics.chart, metric, range, chartDays, chooseMetric, chooseRange, chooseChartDays)
-        LevelsSection(statistics.levels)
+        LevelsSection(statistics.levels, levelsExpanded, toggleLevels)
         TomorrowsReviewsLine(statistics)
         SkillsSection(statistics.skills) { navigator.startSession(focus = SessionFocus(quickId = it)) }
         DifficultCharactersSection(statistics.difficultCharacters, open = navigator::openCharacter)

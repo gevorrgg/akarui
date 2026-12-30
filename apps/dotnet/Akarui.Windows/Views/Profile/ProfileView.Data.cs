@@ -83,7 +83,7 @@ public sealed partial class ProfileView
     private Flyout CreateEraseConfirmation()
     {
         var flyout = new Flyout();
-        var message = Ui.Text("All study progress on this computer is removed. Your settings are kept. Export a backup first if you might want your progress back.", Theme);
+        var message = Ui.Text("This removes all study progress on this device and restarts the course with hiragana, then katakana and kanji. Export a backup first if you might want your progress back.", Theme);
         message.MaxWidth = 320;
         var eraseButton = Ui.PrimaryButton("Erase everything", async (_, _) =>
         {

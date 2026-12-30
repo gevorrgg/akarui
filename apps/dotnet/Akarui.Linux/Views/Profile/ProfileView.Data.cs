@@ -111,7 +111,7 @@ public sealed partial class ProfileView
 
     private async Task EraseProgressAsync()
     {
-        var body = "All study progress on this computer is removed. Your settings are kept. Export a backup first if you might want your progress back.";
+        var body = "This removes all study progress on this device and restarts the course with hiragana, then katakana and kanji. Export a backup first if you might want your progress back.";
         var isConfirmed = await Navigator.ConfirmAsync("Erase all progress?", body, "Erase everything", isDestructive: true);
 
         if (isConfirmed)

@@ -1,5 +1,14 @@
 package app.akarui.android.ui.progress
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -8,13 +17,25 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.protocol.ActivityChart
@@ -136,18 +157,54 @@ internal fun ActivitySection(
     ActivityBarChart(chart)
 }
 
-/** How much of each JLPT level is learned. */
+/** One disclosure for the full breakdown of kanji, kana and words. */
 @Composable
-internal fun LevelsSection(levels: List<LevelProgress>) {
-    if (levels.isEmpty()) {
-        return
+internal fun LevelsSection(levels: List<LevelProgress>, expanded: Boolean, toggle: () -> Unit) {
+    if (levels.isEmpty()) return
+
+    val animate = Akarui.appearance.usesAnimations
+    val gap = Akarui.appearance.gap
+    Column {
+        LevelsHeading(expanded, toggle)
+        AnimatedVisibility(
+            visible = expanded,
+            enter = if (animate) expandVertically(tween(200), expandFrom = Alignment.Top) else EnterTransition.None,
+            exit = if (animate) shrinkVertically(tween(200), shrinkTowards = Alignment.Top) else ExitTransition.None,
+        ) {
+            Column(Modifier.padding(top = gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                for (level in levels) {
+                    val share = if (level.totalCount == 0) 0.0 else level.learnedCount.toDouble() / level.totalCount
+                    val detail = "${level.learnedCount} learned · ${level.startedCount} started · ${level.totalCount} in all"
+                    ShareRow(level.name, share, detail)
+                }
+            }
+        }
     }
+}
 
-    Heading("Scripts and JLPT levels")
-
-    for (level in levels) {
-        val share = if (level.totalCount == 0) 0.0 else level.learnedCount.toDouble() / level.totalCount
-        ShareRow(level.name, share, "${level.learnedCount} learned · ${level.startedCount} started · ${level.totalCount} in all")
+@Composable
+private fun LevelsHeading(expanded: Boolean, toggle: () -> Unit) {
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+    val rotation by animateFloatAsState(
+        if (expanded) 90f * direction else 0f,
+        if (Akarui.appearance.usesAnimations) tween(150) else snap(),
+        label = "levels disclosure",
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse" else "Expand", onClick = toggle)
+            .semantics {
+                heading()
+                stateDescription = if (expanded) "Expanded" else "Collapsed"
+            },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null,
+            tint = Akarui.colors.muted, modifier = Modifier.size(20.dp).rotate(rotation),
+        )
+        Heading("Scripts and JLPT levels", Modifier.weight(1f))
     }
 }
 

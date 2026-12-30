@@ -161,7 +161,7 @@ internal fun YourDataSection(state: AppState) {
     if (isConfirmingErase) {
         ConfirmationDialog(
             title = "Erase all progress?",
-            text = "Every learned character and every review on this phone is removed. Export a backup first if you may want it back.",
+            text = "This removes all study progress on this device and restarts the course with hiragana, then katakana and kanji. Export a backup first if you might want your progress back.",
             confirmLabel = "Erase",
             confirm = {
                 isConfirmingErase = false

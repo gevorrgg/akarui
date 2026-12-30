@@ -153,12 +153,15 @@ The cover must not cancel a page transition or remain visible after capture fail
 Check both directions of a theme change with a pushed destination, in a window and
 in full screen. An end-state screenshot cannot reveal a late glass colour change.
 
-Mobile startup is presentation state, not another study request. On iOS the same
-launch storyboard is used by the system and while the requested first snapshot
-is prepared. Android keeps the starting window until the destination commits its
-first usable Compose frame. A failure exposes the error instead. Neither system
-waits for a minimum display time, reloads the course on resume, or starts a second
-copy of the logo animation.
+Mobile startup is presentation state, not another study request. Android 12+
+mirrors the engine's theme choice to the system's per-app night mode so the next
+splash uses it before the process starts. Android 8–11 draws the native launch
+artwork in the activity instead of showing a system-only preview. iOS owns its
+pre-process snapshot; the app then reuses the same storyboard. Both app-drawn
+surfaces use a local copy of the last theme choice while the database opens,
+not a cached light/dark result for device mode. The engine remains authoritative.
+The first usable destination or an error replaces the artwork without a minimum
+display time or replay on resume.
 
 `engine/interface/commands/customLessons.ts` parses
 symbols for creation and editing, including complete combined kana. Native clients send text

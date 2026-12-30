@@ -6,7 +6,7 @@ export type ColorMode = 'device' | 'light' | 'dark';
 
 export interface StudySettings extends ReviewPolicy {
   script: Script;
-  /** Only a new learner follows both alphabets automatically. Older settings are manual. */
+  /** New and explicitly restarted courses follow both alphabets. Older settings stay manual. */
   followsKanaCourse?: boolean;
   levels: KanjiLevel[];
   kanaGroups: KanaGroup[];
@@ -71,6 +71,11 @@ export interface Settings {
   sound: SoundSettings;
   card: CardSettings;
   drawing: DrawingSettings;
+}
+
+/** Start at the first enabled hiragana row, without changing the learner's filters or limits. */
+export function startKanaCourse(study: StudySettings): StudySettings {
+  return { ...study, script: 'hiragana', followsKanaCourse: true };
 }
 
 export const DEFAULT_SETTINGS: Settings = {

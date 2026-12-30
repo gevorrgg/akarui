@@ -47,6 +47,13 @@ class DevicePreferences(context: Context) {
     val hasSyncFolder: Boolean
         get() = !syncFolder.isNullOrEmpty()
 
+    /** Before Android 12 only: mirror the engine preference for the window shown before the database opens. */
+    var launchColorMode: String?
+        get() = preferences.getString(KEY_LAUNCH_COLOR_MODE, null)
+        set(value) {
+            if (value != launchColorMode) preferences.edit().putString(KEY_LAUNCH_COLOR_MODE, value).apply()
+        }
+
     /** A missing choice follows the current section; manual folds belong to this device, not a backup. */
     fun pathSectionChoice(section: Int): Boolean? {
         val key = "path.expanded.$section"
@@ -64,5 +71,6 @@ class DevicePreferences(context: Context) {
         const val KEY_DEVICE_ID = "deviceId"
         const val KEY_SYNC_FOLDER = "syncFolder"
         const val KEY_LAST_SYNCED = "lastSyncedAt"
+        const val KEY_LAUNCH_COLOR_MODE = "launchColorMode"
     }
 }

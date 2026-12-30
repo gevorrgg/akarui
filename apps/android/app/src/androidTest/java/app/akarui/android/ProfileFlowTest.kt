@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.ExifInterface
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -60,6 +61,28 @@ class ProfileFlowTest {
         assertEquals(before.quickPractice.map { it.id }, after.quickPractice.map { it.id })
         assertEquals(before.today, after.today)
         assertEquals(before.profile, after.profile)
+    }
+
+    @Test
+    fun levelsDisclosureSurvivesRecreationAndRestoresTheEntireBreakdown() = TestLearner().use { learner ->
+        learner.state.launchPage = "Profile"
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { AkaruiApp(learner.state) }
+        val header = hasText("Scripts and JLPT levels") and hasClickAction()
+        val expanded = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded")
+        val collapsed = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed")
+        await(header and expanded).performScrollTo().performClick()
+        await(header and collapsed)
+        compose.waitForIdle()
+        compose.onNodeWithText("Everyday words").assertDoesNotExist()
+        compose.onNodeWithText("Study Days").assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        await(header and collapsed).performScrollTo().performClick()
+        await(header and expanded)
+        compose.waitForIdle()
+        compose.onNodeWithText("Everyday words").assertExists()
+        compose.onNodeWithText("Words with kanji").assertExists()
+        assertEquals(1, compose.onAllNodes(header).fetchSemanticsNodes().size)
     }
 
     @Test

@@ -73,7 +73,7 @@ granting credit. The engine does not infer a study choice from a library request
 
 When all signs of the current enabled rows have a learning date, the course advances to the
 next incomplete script or to kanji. A session keeps its script through the last answer. Refresh
-cached settings and home after a summary or close, marking known, sync or import. A change to
+cached settings and home after a summary or close, marking known, sync, import or erase. A change to
 `study.kanaGroups` can also move the course forward; use the returned settings.
 
 Home also returns the optional `lessonId`, `lessonName`, `lessonPreview`, `lessonProgress` (0–1), `sessionText`,
@@ -512,7 +512,7 @@ are rejected before replacing progress.
 | `backup.export` | | `{ fileName, text, characterCount }` |
 | `backup.inspect` | `text` | what the backup holds, and the question to ask before restoring |
 | `backup.import` | `text` | home; reports `replace-everything` |
-| `progress.erase` | | home; reports `replace-everything` |
+| `progress.erase` | | home; reports `replace-everything`. Restarts the automatic course at hiragana even for a manual or completed plan. Keeps kana groups, kanji levels and other preferences. |
 | `sync.merge` | `texts`: the other devices' sync files | `{ hasChanges, deviceFileText, … }`; write `deviceFileText` as this device's file |
 
 Inspection and restore validate the same file contents. An invalid backup returns `invalid-backup`

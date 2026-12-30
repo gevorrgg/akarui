@@ -23,6 +23,7 @@ import app.akarui.android.protocol.arguments
 import app.akarui.android.sync.FolderSync
 import app.akarui.android.ui.theme.DesignTokens
 import app.akarui.android.ui.theme.AkaruiAppearance
+import app.akarui.android.ui.theme.ThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -235,11 +236,7 @@ class AppState(
 
     private fun createAppearance(settings: Settings): AkaruiAppearance {
         val appearance = settings.appearance
-        val isDark = when (appearance.colorMode) {
-            "dark" -> true
-            "light" -> false
-            else -> deviceIsDark
-        }
+        val isDark = ThemeMode.fromSetting(appearance.colorMode).isDark(deviceIsDark)
 
         val characterFont = if (appearance.characterFont == "gothic") FontFamily.Default else textbookFont
 

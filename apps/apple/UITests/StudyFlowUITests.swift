@@ -904,6 +904,36 @@ final class StudyFlowUITests: XCTestCase {
         XCTAssertEqual(Set(positions).count, labels.count)
     }
 
+    func testProfileRemembersFoldedLevelsAcrossTabs() {
+        openPage("Profile")
+        let levels = app.buttons["profile.levels"].firstMatch
+        XCTAssertTrue(scrollTo(levels))
+        XCTAssertEqual(levels.value as? String, "Expanded")
+        levels.tap()
+        XCTAssertTrue(app.staticTexts["Everyday words"].firstMatch.waitForNonExistence(timeout: 3))
+        // A minimised iPhone bar only exposes its selected tab. Tap it to
+        // restore the other destinations, without relying on a scroll distance.
+        let learn = app.tabBars.buttons["Learn"].firstMatch
+        let profile = app.tabBars.buttons["Profile"].firstMatch
+        if !learn.exists, profile.exists, profile.isHittable {
+            profile.tap()
+        }
+        if !learn.exists, !app.buttons["Learn"].exists {
+            // Some OS versions expose the compact bar as a single control.
+            let bar = app.tabBars.firstMatch
+            if bar.exists && bar.isHittable { bar.tap() }
+            for _ in 0..<3 where !learn.exists && !app.buttons["Learn"].exists {
+                app.swipeDown(velocity: .fast)
+            }
+        }
+        openPage("Learn")
+        openPage("Profile")
+        XCTAssertTrue(scrollTo(levels))
+        XCTAssertEqual(levels.value as? String, "Collapsed")
+        levels.tap()
+        XCTAssertTrue(app.staticTexts["Everyday words"].firstMatch.waitForExistence(timeout: 3))
+    }
+
     /// The Profile tab owns both destinations; neither gear may open the other's settings.
     func testProfileEditorAndNestedNavigation() {
         openPage("Profile")

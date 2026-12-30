@@ -6,9 +6,19 @@ import UIKit
 /// Reusing the storyboard centres exactly the same artwork in the full window,
 /// regardless of the current orientation or unequal safe areas.
 struct MobileLaunchScreen: UIViewControllerRepresentable {
+    let colorMode: String?
+
     func makeUIViewController(context: Context) -> UIViewController {
         let storyboard = UIStoryboard(name: "LaunchScreen", bundle: .main)
-        return storyboard.instantiateInitialViewController()!
+        let controller = storyboard.instantiateInitialViewController()!
+        // iOS owns the pre-process snapshot. Scope the saved override to our launch
+        // artwork so the window can still observe changes to the device appearance.
+        switch colorMode {
+        case "light": controller.overrideUserInterfaceStyle = .light
+        case "dark": controller.overrideUserInterfaceStyle = .dark
+        default: controller.overrideUserInterfaceStyle = .unspecified
+        }
+        return controller
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}

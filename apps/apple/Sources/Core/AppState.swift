@@ -110,6 +110,11 @@ final class AppState {
         if settings?.study.script != newSettings.study.script {
             libraryScript = newSettings.study.script
         }
+        #if os(iOS)
+        if preferences.launchColorMode != newSettings.appearance.colorMode {
+            preferences.launchColorMode = newSettings.appearance.colorMode
+        }
+        #endif
         settings = newSettings
         show(createAppearance(newSettings))
     }

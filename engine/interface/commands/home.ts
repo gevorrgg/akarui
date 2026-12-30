@@ -10,7 +10,8 @@ import {
   completeCharacterProgress, completeGeneralData, completeWordProgress, createGeneralData, DATA_VERSION, type CharacterProgress,
   type SavedGeneralData, type WordProgress,
 } from '../../core/learnerData.ts';
-import { advanceStudyRoute, beginnerStudySettings } from '../../training/studyRoute.ts';
+import { startKanaCourse } from '../../core/settings.ts';
+import { advanceStudyRoute } from '../../training/studyRoute.ts';
 import { courseFocus } from './homePreview.ts';
 import { practiceMenu } from './quickPractice.ts';
 import { homeLesson } from './decks.ts';
@@ -54,7 +55,7 @@ function open(context: EngineContext, request: EngineRequest): unknown {
   const isEmptyStore = savedGeneral === null && savedCharacters.length === 0 && savedWords.length === 0
     && context.storage.loadReviewsNow().length === 0;
   if (isEmptyStore) {
-    general.settings.study = beginnerStudySettings(general.settings.study);
+    general.settings.study = startKanaCourse({ ...general.settings.study, kanaGroups: ['basic', 'voiced', 'combined'] });
   }
 
   const characters = new Map(savedCharacters.map(progress => [progress.symbol, completeCharacterProgress(progress)]));

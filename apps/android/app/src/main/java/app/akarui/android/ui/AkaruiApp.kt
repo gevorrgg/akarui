@@ -111,7 +111,7 @@ interface Navigator {
     fun openCharacter(symbol: String)
 }
 
-/** Keep the system launch surface until the engine and the selected page are ready. */
+/** Keep the launch surface until the engine and the selected page are ready. */
 @Composable
 fun AkaruiApp(state: AppState) {
     val startup by state.startup.collectAsStateWithLifecycle()
@@ -284,11 +284,14 @@ private fun ProblemDialog(state: AppState) {
 private fun SystemBarsFollowTheApp(isDark: Boolean) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
 
-    LaunchedEffect(activity, isDark) {
-        val transparent = android.graphics.Color.TRANSPARENT
-        val style = if (isDark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
-        activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-    }
+    LaunchedEffect(activity, isDark) { activity.styleSystemBars(isDark) }
+}
+
+/** Use the same icon contrast during startup and after Compose takes over. */
+internal fun ComponentActivity.styleSystemBars(isDark: Boolean) {
+    val transparent = android.graphics.Color.TRANSPARENT
+    val style = if (isDark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
+    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
 }
 
 /** Pages slide by their order in the bar; a session comes from the right and leaves to it. */

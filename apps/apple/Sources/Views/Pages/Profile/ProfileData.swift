@@ -127,7 +127,7 @@ struct DataSection: View {
             Button("Erase", role: .destructive) { Task { await eraseProgress() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Every learned character and every review on this device is removed. Export a backup first if you may want it back.")
+            Text("This removes all study progress on this device and restarts the course with hiragana, then katakana and kanji. Export a backup first if you might want your progress back.")
         }
     }
 

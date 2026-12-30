@@ -96,14 +96,7 @@ function importBackup(context: EngineContext, request: EngineRequest): unknown {
 
 function eraseProgress(context: EngineContext): unknown {
   const learner = context.requireLearner();
-  const erased = learner.createErasedFile(context.now);
-  const { study } = erased.general.settings;
-  if (study.followsKanaCourse) {
-    // Restart the same course from the beginning. A manually chosen script stays put.
-    erased.general.settings = { ...erased.general.settings, study: { ...study, script: 'hiragana' } };
-  }
-
-  return adoptFile(context, erased).home;
+  return adoptFile(context, learner.createErasedFile(context.now)).home;
 }
 
 /**

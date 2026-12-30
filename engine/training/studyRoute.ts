@@ -1,12 +1,6 @@
 /** The starting course is a way to choose the next script, not a second progress tracker. */
 import { getStudyKanaRows, type KanaScript } from '../content/kanaRows.ts';
 import type { Learner } from '../core/Learner.ts';
-import type { StudySettings } from '../core/settings.ts';
-
-/** Used only for an empty store, never to fill gaps in an existing learner's settings. */
-export function beginnerStudySettings(defaults: StudySettings): StudySettings {
-  return { ...defaults, script: 'hiragana', kanaGroups: ['basic', 'voiced', 'combined'], followsKanaCourse: true };
-}
 
 /**
  * Move forward at a session boundary, never during an introduction. Use the same learned

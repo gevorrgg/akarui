@@ -214,7 +214,9 @@ no script switcher or separate skip button. To try kanji without claiming any ka
 kanji lesson in Lessons. Launching a lesson or an exam does not choose a different course.
 The saved plan survives restart and backup restore.
 Stored plans without a course flag stay manual, even if their first card has not been opened.
-Erasing progress preserves manual choices; an active course starts over at hiragana.
+Only an explicit **Erase all progress** restarts the automatic Hiragana → Katakana → Kanji
+course, including after reaching kanji or choosing a script manually. The first lesson uses
+the enabled kana groups. Level filters, study limits and other preferences are kept.
 
 ## Lessons
 

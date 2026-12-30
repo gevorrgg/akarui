@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 8–11 keep this starting window until Compose draws its first useful frame. -->
+    <!-- Android 8–11 cannot apply an app-local theme to the OS preview. The activity
+         draws launch_window with the saved preference instead, from its first frame. -->
     <style name="Theme.Akarui.Launch" parent="Theme.Akarui">
+        <item name="android:windowDisablePreview">true</item>
         <item name="android:windowBackground">@drawable/launch_window</item>
     </style>
 </resources>

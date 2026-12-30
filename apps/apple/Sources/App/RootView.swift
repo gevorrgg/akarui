@@ -30,7 +30,7 @@ struct RootView: View {
                         .transition(.identity)
                 }
                 if state.startup == .opening {
-                    MobileLaunchScreen()
+                    MobileLaunchScreen(colorMode: state.preferences.launchColorMode)
                         .ignoresSafeArea()
                         .accessibilityHidden(true)
                         .transition(.opacity)

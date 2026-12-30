@@ -170,17 +170,46 @@ struct ActivityChartSection: View {
     }
 }
 
-/// Progress through each JLPT level.
+/// One disclosure for the full breakdown of kanji, kana and words.
 struct LevelsSection: View {
+    @Environment(\.akarui) private var akarui
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let levels: [LevelProgress]
+    @Binding var isExpanded: Bool
 
     var body: some View {
         if !levels.isEmpty {
-            Heading("By JLPT level")
-            ForEach(levels, id: \.name) { level in
-                ShareRow(name: level.name, share: learnedShare(of: level), detail: detail(of: level))
+            VStack(alignment: .leading, spacing: akarui.spacing) {
+                disclosure
+                if isExpanded {
+                    ForEach(levels, id: \.name) { level in
+                        ShareRow(name: level.name, share: learnedShare(of: level), detail: detail(of: level))
+                    }
+                }
             }
         }
+    }
+
+    private var disclosure: some View {
+        Button {
+            let animate = akarui.usesAnimations && !reduceMotion
+            withAnimation(animate ? .easeInOut(duration: 0.2) : nil) { isExpanded.toggle() }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "chevron.forward")
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Heading("Scripts and JLPT levels").multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("profile.levels")
+        .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func learnedShare(of level: LevelProgress) -> Double {

@@ -24,6 +24,14 @@ final class DevicePreferences: @unchecked Sendable {
         prefix = ""
     }
 
+    #if os(iOS)
+    /// Just the last display choice for the frames before the engine opens, never a resolved system colour.
+    var launchColorMode: String? {
+        get { defaults.string(forKey: prefix + "launchColorMode") }
+        set { defaults.set(newValue, forKey: prefix + "launchColorMode") }
+    }
+    #endif
+
     var deviceId: String {
         if let savedId = defaults.string(forKey: prefix + "deviceId") {
             return savedId

@@ -15,7 +15,7 @@ import { isKanji } from './kana.ts';
 import { LearnedWords, type WordReview, type WordStorage } from './LearnedWords.ts';
 import { isBuiltInProfile, MY_LIST_ID, type TrainingProfile } from './profiles.ts';
 import { recordEdit, recordListChanges } from './collectionEdits.ts';
-import type { Settings } from './settings.ts';
+import { startKanaCourse, type Settings } from './settings.ts';
 import type { Skill } from './skills.ts';
 import type { PreferredReadings } from '../content/ContentLibrary.ts';
 
@@ -744,11 +744,12 @@ export class Learner {
     this.announceChange();
   }
 
-  /** Starts over, but keeps settings and session types. */
+  /** Restarts the automatic course, keeping other preferences and session types. */
   async eraseProgress(now: number): Promise<void> {
     await this.importEverything(this.createErasedFile(now));
   }
 
+  /** A completed kana course and a manual kanji plan both have the automatic flag off. */
   createErasedFile(now: number): ExportFile {
     const { settings, profiles, activeProfileId, profileChangedAt, listChanges } = this.general;
 
@@ -758,7 +759,8 @@ export class Learner {
       exportedAt: new Date(now).toISOString(),
       characters: [],
       words: [],
-      general: { ...createGeneralData(), settings, profiles, activeProfileId, profileChangedAt, listChanges,
+      general: { ...createGeneralData(), settings: { ...settings, study: startKanaCourse(settings.study) },
+        profiles, activeProfileId, profileChangedAt, listChanges,
         practicePins: this.practicePins, examPreferences: this.general.examPreferences, identity: this.identity },
       reviews: [],
     };

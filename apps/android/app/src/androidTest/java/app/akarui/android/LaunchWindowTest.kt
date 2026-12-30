@@ -13,6 +13,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.akarui.android.ui.AkaruiApp
 import app.akarui.android.ui.FirstFrame
 import app.akarui.android.ui.LocalFirstFrame
+import app.akarui.android.ui.legacyLaunchDrawable
+import app.akarui.android.ui.theme.DesignTokens
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -42,6 +44,33 @@ class LaunchWindowTest {
         val configuration = Configuration(context.resources.configuration)
         configuration.uiMode = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or mode
         context.createConfigurationContext(configuration)
+    }
+
+    @Test fun launchFollowsTheAppEvenWhenTheDeviceUsesTheOppositeTheme() {
+        val (light, dark) = launchContexts()
+        val tokens = DesignTokens.load(context.assets)
+        for (isDark in listOf(false, true)) {
+            val device = if (isDark) light else dark
+            val app = if (isDark) dark else light
+            val page = app.getColor(R.color.page)
+            assertNotEquals(device.getColor(R.color.page), page)
+            assertEquals(tokens.colors("blue", isDark).page, androidx.compose.ui.graphics.Color(page))
+
+            val bitmap = Bitmap.createBitmap(400, 800, Bitmap.Config.ARGB_8888)
+            val launch = device.legacyLaunchDrawable(isDark)
+            launch.setBounds(0, 0, bitmap.width, bitmap.height)
+            launch.draw(Canvas(bitmap))
+            assertEquals(page, bitmap.getPixel(0, 0))
+
+            val theme = app.resources.newTheme().apply { applyStyle(R.style.Theme_Akarui_Launch, true) }
+            val attribute = TypedValue()
+            assertTrue(theme.resolveAttribute(android.R.attr.windowDisablePreview, attribute, true))
+            assertEquals(Build.VERSION.SDK_INT < 31, attribute.data != 0)
+            if (Build.VERSION.SDK_INT >= 31) {
+                assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenBackground, attribute, true))
+                assertEquals(page, attribute.data)
+            }
+        }
     }
 
     @Test fun launchBrandingIsCentredAndVisibleInBothThemes() {

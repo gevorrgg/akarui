@@ -10,6 +10,8 @@ struct StatisticsChoices: Equatable {
     var chosenChartDays: ChartDays?
     /// The calendar year the study-day squares show; nil shows the past year up to today.
     var studyDaysYear: Int?
+    /// A window-local disclosure choice, not a reason to reload statistics.
+    var levelsExpanded = true
 
     /// Changes whenever the engine must be asked again.
     var reloadKey: String {
@@ -48,7 +50,7 @@ struct StatisticsContent: View {
         }
         StudyDaysSection(statistics: statistics, year: $choices.studyDaysYear)
         ActivityChartSection(chart: statistics.chart, choices: $choices)
-        LevelsSection(levels: statistics.levels)
+        LevelsSection(levels: statistics.levels, isExpanded: $choices.levelsExpanded)
         TomorrowsReviewsLine(forecast: statistics.forecast)
         SkillsSection(skills: statistics.skills)
         DifficultCharactersSection(characters: statistics.difficultCharacters)

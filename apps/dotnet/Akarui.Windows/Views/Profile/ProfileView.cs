@@ -25,6 +25,7 @@ public sealed partial class ProfileView(AppState app, INavigator navigator) : Ap
     private static string range = "week";
     private static ChartDays? chartDays;
     private static int? squaresYear;
+    private static bool levelsExpanded = true;
 
     private (long Revision, long Minute)? prepared;
     private int latestRequest;
@@ -261,7 +262,7 @@ public sealed partial class ProfileView(AppState app, INavigator navigator) : Ap
 
     // Levels, forecast, skills
 
-    private Grid CreateLevels(IReadOnlyList<LevelProgress> levels)
+    private Expander CreateLevels(IReadOnlyList<LevelProgress> levels)
     {
         var rows = Ui.Column(10);
 
@@ -272,7 +273,22 @@ public sealed partial class ProfileView(AppState app, INavigator navigator) : Ap
             rows.Children.Add(CreateBarRow(level.Name, learnedShare, detail));
         }
 
-        return CreateSection("By script and JLPT level", rows, Theme);
+        const string title = "Scripts and JLPT levels";
+        var section = new Expander
+        {
+            Header = Ui.Heading(title, Theme, Ui.BodyLargeSize),
+            Content = rows,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            IsExpanded = levelsExpanded,
+        };
+        AutomationProperties.SetName(section, title);
+        section.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, static (sender, _) =>
+        {
+            levelsExpanded = ((Expander)sender).IsExpanded;
+        });
+
+        return section;
     }
 
     private Grid CreateBarRow(string name, double share, string detail)

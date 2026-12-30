@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="page">#FBFCFF</color>
+    <color name="page">#FAFCFF</color>
     <color name="accent">#1259E0</color>
     <color name="launch_ink">#1259E0</color>
     <color name="launch_wordmark">#55637A</color>

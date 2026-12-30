@@ -181,14 +181,46 @@ describe('the first Start Learning', () => {
     expect(app.saved.characters.size).toBe(1);
   });
 
-  test('erasing progress restarts an active course but preserves a manual plan and the group filter', () => {
+  test('erasing progress after reaching kanji restarts Learn, My Path and the first session together', () => {
+    const app = openApp();
+    const firstLesson = app.call('home').lessonId;
+    app.call('kana.mark-known', { script: 'hiragana' });
+    app.call('kana.mark-known', { script: 'katakana' });
+    expect(app.call('home')).toMatchObject({ script: 'kanji', automaticRoute: null });
+
+    const beginning = {
+      script: 'hiragana', nextSymbol: 'あ', lessonId: firstLesson, hasStarted: false,
+      automaticRoute: { description: 'Automatic: Hiragana → Katakana → Kanji' },
+    };
+    expect(app.call('progress.erase')).toMatchObject(beginning);
+    expect(app.saved.characters.size).toBe(0);
+    const restarted = openApp(app);
+    expect(restarted.call('home')).toMatchObject(beginning);
+    const path = restarted.call<{ levels: { decks: { id: string; isCurrent: boolean }[] }[] }>('decks', { script: 'path' });
+    const current = path.levels.flatMap(section => section.decks).filter(lesson => lesson.isCurrent);
+    expect(current.map(lesson => lesson.id)).toEqual([firstLesson]);
+    expect(restarted.call('session.start', { seed: 7 })).toMatchObject({
+      kind: 'introduction', card: { script: 'hiragana', symbol: 'あ' },
+    });
+    restarted.call('session.close');
+    expect(restarted.call('kana.mark-known', { script: 'hiragana' }).script).toBe('katakana');
+    expect(restarted.call('kana.mark-known', { script: 'katakana' }).script).toBe('kanji');
+  });
+
+  test('erasing progress restarts automatic and manual plans without losing the group filter', () => {
     const app = openApp();
     app.call('settings.change', { group: 'study', key: 'kanaGroups', value: ['combined'] });
     app.call('kana.mark-known', { script: 'hiragana' });
     expect(app.call('home').script).toBe('katakana');
     expect(app.call('progress.erase')).toMatchObject({ script: 'hiragana', nextSymbol: 'きゃ', hasStarted: false });
-    selectScript(app, 'katakana');
-    expect(app.call('progress.erase')).toMatchObject({ script: 'katakana', nextSymbol: 'キャ', automaticRoute: null });
+    for (const script of ['katakana', 'kanji']) {
+      selectScript(app, script);
+      const previous = structuredClone(app.saved.general!.settings);
+      expect(app.call('progress.erase')).toMatchObject({ script: 'hiragana', nextSymbol: 'きゃ' });
+      expect(app.saved.general!.settings).toEqual({
+        ...previous, study: { ...previous.study, script: 'hiragana', followsKanaCourse: true },
+      });
+    }
   });
 
   test('changing script cannot change existing memories, review history, or daily counts', () => {
