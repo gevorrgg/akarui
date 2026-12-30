@@ -82,6 +82,10 @@ struct LessonList: View {
 
 /// Keep scroll observations local: moving down the list does not rebuild its outline.
 private struct LessonViewport: View {
+    @Environment(\.akarui) private var akarui
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    #endif
     let outline: LessonOutline
     let shelf: String
     let positions: LessonPositions
@@ -170,8 +174,13 @@ private struct LessonViewport: View {
                         }
                 }
             }
+            #if os(iOS)
+            .frame(maxWidth: 840)
+            .padding(.horizontal, widthClass == .regular ? 20 : 16)
+            #else
             .frame(maxWidth: 700)
             .padding(.horizontal, 16)
+            #endif
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
@@ -201,20 +210,30 @@ private struct LessonViewport: View {
                 toggle(level)
             }
         case .heading(_, let title):
-            Text(title)
-                .font(.studySection)
-                .padding(.leading, 10)
+            #if os(iOS)
+            let heading = Heading(outline.searching ? "Search Results" : title).padding(.leading, 4)
+            #else
+            let heading = Text(title).font(.studySection).padding(.leading, 10)
+            #endif
+            heading
                 .padding(.top, 20)
                 .padding(.bottom, 10)
                 .accessibilityAddTraits(.isHeader)
         case .topic(let firstLesson, let title, let firstInStage):
             Text(verbatim: title)
+                #if os(iOS)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+                #else
                 .font(.lessonTopic)
-                .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 34)
                 .padding(.trailing, 12)
-                .padding(.top, firstInStage ? 8 : 22)
                 .padding(.bottom, 5)
+                #endif
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, firstInStage ? 8 : 22)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("path.topic." + firstLesson)
         case .note(_, let text):
@@ -224,11 +243,25 @@ private struct LessonViewport: View {
                 .padding(.horizontal, 10)
                 .padding(.top, 10)
         case .lesson(let deck, let first, let last):
-            let shape = UnevenRoundedRectangle(topLeadingRadius: first ? 12 : 0, bottomLeadingRadius: last ? 12 : 0,
-                                             bottomTrailingRadius: last ? 12 : 0, topTrailingRadius: first ? 12 : 0)
+            // Round only the group's outer corners. Each row remains an independent
+            // lazy scroll target, including during disclosure and search.
+            #if os(iOS)
+            let radius: CGFloat = 20
+            let inset: CGFloat = 12
+            #else
+            let radius: CGFloat = 12
+            let inset: CGFloat = 9
+            #endif
+            let shape = UnevenRoundedRectangle(topLeadingRadius: first ? radius : 0, bottomLeadingRadius: last ? radius : 0,
+                                             bottomTrailingRadius: last ? radius : 0, topTrailingRadius: first ? radius : 0,
+                                             style: .continuous)
             DeckRow(deck: deck, showsLevel: outline.searching,
-                    insets: EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 12), open: open)
+                    insets: EdgeInsets(top: inset, leading: 12, bottom: inset, trailing: 12), open: open)
+                #if os(iOS)
+                .background(akarui.colors.surface, in: shape)
+                #else
                 .clipShape(shape)
+                #endif
                 .overlay(alignment: .bottom) {
                     if !last { Divider().padding(.horizontal, 12) }
                 }
@@ -273,7 +306,11 @@ private struct PathHeading: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 14)
                 Text(level.name)
+                    #if os(iOS)
+                    .font(.title3.bold())
+                    #else
                     .font(.studySection)
+                    #endif
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -286,7 +323,11 @@ private struct PathHeading: View {
                 }
             }
             .frame(minHeight: 44)
+            #if os(iOS)
+            .padding(.horizontal, 4)
+            #else
             .padding(.horizontal, 10)
+            #endif
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

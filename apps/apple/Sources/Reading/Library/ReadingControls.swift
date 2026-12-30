@@ -1,5 +1,17 @@
 import SwiftUI
 
+#if os(iOS)
+extension View {
+    /// A solid reading surface stays legible as it scrolls behind the glass navigation.
+    func readingCard(verticalInset: CGFloat = 16) -> some View {
+        padding(.vertical, verticalInset)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .mobileContentCard()
+    }
+}
+#endif
+
 #if os(macOS)
 extension View {
     /// AppKit leaves the last control focused when a click lands on empty scroll content.
@@ -52,7 +64,7 @@ struct FilterMenu<Value: Hashable>: View {
             }
         }
         .accessibilityLabel(title)
-        .accessibilityValue(shownText)
+        .accessibilityValue(options.first { $0.value == selection }?.name ?? shownText)
     }
 
     private var picker: some View {
@@ -80,7 +92,7 @@ struct FilterMenu<Value: Hashable>: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 6)
         }
-        .font(.subheadline)
+        .font(.body)
         .foregroundStyle(akarui.colors.ink)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
@@ -88,7 +100,7 @@ struct FilterMenu<Value: Hashable>: View {
 
     private var settingValue: some View {
         HStack(spacing: 6) {
-            Text(shownText).foregroundStyle(akarui.colors.controlTint)
+            Text(shownText).foregroundStyle(.secondary)
             Image(systemName: "chevron.up.chevron.down")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(akarui.colors.muted)

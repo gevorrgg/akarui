@@ -12,12 +12,20 @@ struct ExerciseSection<Content: View>: View {
             if !title.isEmpty {
                 Heading(title).accessibilityAddTraits(.isHeader).padding(.bottom, 6)
             }
-            Group(subviews: content) { rows in
-                ForEach(rows) { row in
-                    if row.id != rows.first?.id { Divider().padding(.leading, 46) }
-                    row.padding(.vertical, 6)
+            VStack(alignment: .leading, spacing: 0) {
+                Group(subviews: content) { rows in
+                    ForEach(rows) { row in
+                        if row.id != rows.first?.id { Divider().padding(.leading, 46) }
+                        row.padding(.vertical, 6)
+                    }
                 }
             }
+            #if os(iOS)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            .mobileContentCard()
+            #endif
             if !footer.isEmpty {
                 Text(footer).font(.footnote).foregroundStyle(.secondary).padding(.top, 6)
             }

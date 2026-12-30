@@ -23,6 +23,15 @@ struct DeckRow: View {
 
     private var isStarted: Bool { deck.learnedCount > 0 || deck.learningCount > 0 }
 
+    // Leave room for the lesson name between the Japanese preview and count on phones.
+    #if os(iOS)
+    private let columnSpacing: CGFloat = 8
+    private let previewWidth: CGFloat = 64
+    #else
+    private let columnSpacing: CGFloat = 12
+    private let previewWidth: CGFloat = 72
+    #endif
+
     var body: some View {
         Button {
             if peek?.shouldOpen(.deck(deck.detailId)) ?? true {
@@ -51,21 +60,27 @@ struct DeckRow: View {
                     Spacer(minLength: 0)
                     progress
                 }
-                RowLabel(title: deck.name, detail: detail, detailLineLimit: captionLines)
-                    .fixedSize(horizontal: false, vertical: true)
+                lessonLabel
             }
             .multilineTextAlignment(.leading)
         } else {
-            HStack(spacing: 12) {
+            HStack(spacing: columnSpacing) {
                 status
-                preview.frame(width: 72, alignment: .leading)
-                RowLabel(title: deck.name, detail: detail, detailLineLimit: captionLines)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                preview.frame(width: previewWidth, alignment: .leading)
+                lessonLabel
                     .frame(maxWidth: .infinity, alignment: .leading)
                 progress
             }
         }
+    }
+
+    private var lessonLabel: some View {
+        RowLabel(title: deck.name, detail: detail, detailLineLimit: captionLines)
+            #if os(iOS)
+            .font(.callout.weight(.semibold))
+            #endif
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var status: some View {

@@ -40,14 +40,43 @@ struct StatisticsChoices: Equatable {
 struct StatisticsContent: View {
     let statistics: StatisticsState
     @Binding var choices: StatisticsChoices
+    #if os(iOS)
+    @Environment(\.akarui) private var appearance
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @ScaledMetric(relativeTo: .body) private var minimumOverviewWidth: CGFloat = 760
+    #endif
 
     var body: some View {
+        #if os(iOS)
+        if widthClass == .regular, let coverage = statistics.coverage {
+            // A floating sidebar or a narrower window can leave less space than the
+            // size class suggests. Fit both summaries without changing scroll views.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    totalsCard
+                    coverageCard(coverage).frame(width: 320)
+                }
+                .frame(minWidth: minimumOverviewWidth, idealWidth: minimumOverviewWidth, maxWidth: .infinity)
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: appearance.spacing) {
+                    totalsCard
+                    coverageCard(coverage)
+                }
+            }
+        } else {
+            totalsCard
+            if let coverage = statistics.coverage {
+                coverageCard(coverage)
+            }
+        }
+        #else
         TotalsSection(totals: statistics.totals)
         Text(statistics.streakText).font(.callout).foregroundStyle(.secondary)
         Text("\(statistics.knownWordCount) words recalled on different days").foregroundStyle(.secondary)
         if let coverage = statistics.coverage {
             CoverageSection(coverage: coverage)
         }
+        #endif
         StudyDaysSection(statistics: statistics, year: $choices.studyDaysYear)
         ActivityChartSection(chart: statistics.chart, choices: $choices)
         LevelsSection(levels: statistics.levels, isExpanded: $choices.levelsExpanded)
@@ -56,4 +85,28 @@ struct StatisticsContent: View {
         DifficultCharactersSection(characters: statistics.difficultCharacters)
         CommonMixUpsSection(mixUps: statistics.traps)
     }
+
+    #if os(iOS)
+    private var totalsCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            TotalsSection(totals: statistics.totals, recalledWords: statistics.knownWordCount)
+            if !statistics.streakText.isEmpty {
+                Divider()
+                Label(statistics.streakText, systemImage: "flame.fill")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .mobileContentCard()
+    }
+
+    private func coverageCard(_ coverage: StatisticsCoverage) -> some View {
+        CoverageSection(coverage: coverage)
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .mobileContentCard()
+    }
+    #endif
 }

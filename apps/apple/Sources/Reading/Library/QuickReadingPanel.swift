@@ -4,17 +4,12 @@ import SwiftUI
 /// further press skips previous suggestions until all matching texts have been shown. Topic,
 /// difficulty, length and script are optional and start automatic.
 struct QuickReadingPanel: View {
-    #if os(macOS)
-    private static let padding: CGFloat = 24
-    #else
-    private static let padding: CGFloat = 16
-    #endif
-
     @Environment(AppState.self) private var state
     @IsShownPage private var isShown: Bool
     @Environment(ReadingState.self) private var reading
     @Environment(\.akarui) private var akarui
     let openText: (String, Bool) -> Void
+    var pairedSettings = false
 
     @AppStorage("reading.quick.category") private var topic = ""
     @AppStorage("reading.quick.level") private var difficulty = -1
@@ -24,27 +19,33 @@ struct QuickReadingPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: ReadingPageLayout.usesMobileControls ? 12 : 16) {
-            if ReadingPageLayout.usesMobileControls {
-                QuickReadingHeading()
-            } else {
-                headingWithAction
+            #if os(iOS)
+            HStack(spacing: 12) {
+                Text("Quick Reading")
+                    .font(ReadingPageLayout.sectionFont)
+                    .accessibilityAddTraits(.isHeader)
+                if pairedSettings {
+                    Spacer(minLength: 0)
+                    findButton.modifier(LearningActionStyle()).frame(width: 222)
+                }
             }
-
-            QuickReadingSettingsMenus(topic: $topic, difficulty: $difficulty, length: $length, script: $script)
-                .onChange(of: settings, initial: true) { suggestions.use(settings) }
-
-            if ReadingPageLayout.usesMobileControls {
-                findButton
-                    .buttonStyle(PrimaryButtonStyle(usesMobileGlass: true))
-                    .frame(maxWidth: 360)
-                    .frame(maxWidth: .infinity)
-            }
+            settingsMenus.readingCard(verticalInset: 4)
+            if !pairedSettings { findButton.modifier(LearningActionStyle()) }
+            #else
+            headingWithAction
+            settingsMenus
+            #endif
 
             if let pickedText = suggestions.choice {
+                #if os(macOS)
                 Divider()
+                #endif
                 QuickReadingResult(choice: pickedText, categoryName: reading.categoryName(pickedText.text.primaryCategory)) {
                     openText(pickedText.text.uid, pickedText.text.isHiraganaEdition)
                 }
+                #if os(iOS)
+                .readingCard()
+                #endif
                 .disabled(suggestions.isChoosing)
                 .opacity(suggestions.isChoosing ? 0.5 : 1)
                 .id(pickedText.text.uid)
@@ -54,11 +55,20 @@ struct QuickReadingPanel: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(Self.padding)
+        #if os(macOS)
+        .padding(24)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(akarui.colors.surface))
+        #endif
         .animation(akarui.animation(.easeOut(duration: 0.2)), value: suggestions.choice?.text.uid)
     }
 
+    private var settingsMenus: some View {
+        QuickReadingSettingsMenus(topic: $topic, difficulty: $difficulty, length: $length, script: $script,
+                                  pairedSettings: pairedSettings)
+            .onChange(of: settings, initial: true) { suggestions.use(settings) }
+    }
+
+    #if os(macOS)
     private var headingWithAction: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 16) {
@@ -74,6 +84,7 @@ struct QuickReadingPanel: View {
         .prominentAction()
         .controlSize(.large)
     }
+    #endif
 
     private var findButton: some View {
         let isFirstPick = suggestions.choice == nil
@@ -82,8 +93,12 @@ struct QuickReadingPanel: View {
             Task { await pickText(for: filters) }
         } label: {
             Label(isFirstPick ? "Find a Text" : "Another Text", systemImage: isFirstPick ? "text.magnifyingglass" : "arrow.clockwise")
+                #if os(iOS)
+                .font(.body.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 22)
+                #else
                 .padding(.horizontal, 6)
-                .frame(maxWidth: ReadingPageLayout.usesMobileControls ? .infinity : nil)
+                #endif
         }
         .keyboardShortcut(isShown ? KeyboardShortcut("g", modifiers: .command) : nil)
         .help(isFirstPick ? "Pick a text for you from the library (⌘G)" : "Pick the next best text for you (⌘G)")
@@ -113,6 +128,7 @@ struct QuickReadingPanel: View {
     }
 }
 
+#if os(macOS)
 private struct QuickReadingHeading: View {
     @Environment(\.akarui) private var akarui
 
@@ -121,13 +137,13 @@ private struct QuickReadingHeading: View {
             Text("Quick Reading")
                 .font(.librarySection)
                 .foregroundStyle(akarui.colors.ink)
-            Text(ReadingPageLayout.usesMobileControls ? "Find a text that fits your level." : "Picks a text from the library that suits what you know now.")
-                .font(ReadingPageLayout.usesMobileControls ? .subheadline : nil)
+            Text("Picks a text from the library that suits what you know now.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
+#endif
 
 /// Each mobile setting has a full touch target. Mac adapts the menus to the window.
 private struct QuickReadingSettingsMenus: View {
@@ -136,9 +152,16 @@ private struct QuickReadingSettingsMenus: View {
     @Binding var difficulty: Int
     @Binding var length: String
     @Binding var script: String
+    let pairedSettings: Bool
 
     var body: some View {
-        if ReadingPageLayout.usesMobileControls {
+        if pairedSettings {
+            VStack(spacing: 0) {
+                menuPair { topicMenu } second: { difficultyMenu }
+                Divider()
+                menuPair { lengthMenu } second: { scriptMenu }
+            }
+        } else if ReadingPageLayout.usesMobileControls {
             VStack(spacing: 0) {
                 topicMenu
                 Divider()
@@ -150,6 +173,15 @@ private struct QuickReadingSettingsMenus: View {
             }
         } else {
             adaptiveMenus
+        }
+    }
+
+    /// Equal-width columns keep the controls aligned even if a longer option wraps.
+    private func menuPair(@ViewBuilder first: () -> some View, @ViewBuilder second: () -> some View) -> some View {
+        HStack(spacing: 16) {
+            first().frame(maxWidth: .infinity)
+            Divider().frame(height: 22)
+            second().frame(maxWidth: .infinity)
         }
     }
 
@@ -278,6 +310,10 @@ private struct QuickReadingResult: View {
 
             Button("Read", action: read)
                 .buttonStyle(.bordered)
+                #if os(iOS)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                #endif
                 .keyboardShortcut(isShown ? .defaultAction : nil)
                 .padding(.top, 4)
         }

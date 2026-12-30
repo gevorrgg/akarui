@@ -22,6 +22,16 @@ struct ChartDaysPicker: View {
     }
 
     var body: some View {
+        #if os(iOS)
+        ScrollView {
+            VStack(spacing: 16) {
+                month
+                CommonSpansList(chosenDays: chosenDays, choose: choose)
+            }
+            .padding(.vertical, 16)
+        }
+        .frame(idealWidth: 320, idealHeight: 550)
+        #else
         HStack(alignment: .top, spacing: 0) {
             CommonSpansList(chosenDays: chosenDays, choose: choose)
                 .frame(width: 150)
@@ -29,16 +39,21 @@ struct ChartDaysPicker: View {
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 12) {
-                MonthHeader(shownMonth: $shownMonth)
-                MonthGrid(month: shownMonth, markedDays: markedDays, hoveredDay: $hoveredDay, click: click)
-                Divider()
-                footer
-            }
-            .padding(16)
-            .frame(width: DayCell.size * 7 + 32)
+            month
         }
         .fixedSize()
+        #endif
+    }
+
+    private var month: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            MonthHeader(shownMonth: $shownMonth)
+            MonthGrid(month: shownMonth, markedDays: markedDays, hoveredDay: $hoveredDay, click: click)
+            Divider()
+            footer
+        }
+        .padding(16)
+        .frame(width: DayCell.size * 7 + 32)
     }
 
     /// The days marked now: from the clicked first day to the pointer, or else the chosen days.
@@ -57,10 +72,18 @@ struct ChartDaysPicker: View {
                 .monospacedDigit()
                 .lineLimit(1)
 
-            Text(firstClickedDay == nil ? "Click the first day, then the last." : "Now click the last day.")
+            Text(instruction)
                 .font(.caption)
                 .foregroundStyle(akarui.colors.muted)
         }
+    }
+
+    private var instruction: String {
+        #if os(iOS)
+        firstClickedDay == nil ? "Tap the first day, then the last." : "Now tap the last day."
+        #else
+        firstClickedDay == nil ? "Click the first day, then the last." : "Now click the last day."
+        #endif
     }
 
     private var markedDaysText: String {

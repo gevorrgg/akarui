@@ -107,7 +107,7 @@ struct PagesTabView: View {
     private func content(for page: AppPage) -> some View {
         PageNavigation(page: page, browsers: browsers)
             .modifier(PageEntrance(page: page))
-            .background(TabControllerReader(sidebar: sidebar))
+            .background(TabControllerReader(sidebar: sidebar, muted: akarui.colors.muted))
     }
     #endif
 }
@@ -132,38 +132,52 @@ private extension View {
 /// dismiss a transient overlay itself, without collapsing a pinned wide sidebar.
 @MainActor @Observable
 private final class TabletSidebar {
-    @ObservationIgnored weak var controller: UITabBarController? {
-        didSet {
-            if let controller, controller !== oldValue {
-                styleMobileTabs(controller.tabBar)
+    @ObservationIgnored private weak var controller: UITabBarController?
+    @ObservationIgnored private var appliedTint: Color?
+
+    func attach(_ controller: UITabBarController, muted: Color) {
+        if controller !== self.controller || appliedTint != muted {
+            self.controller = controller
+            appliedTint = muted
+            // iPadOS switches between a top strip, a sidebar and compact tabs.
+            // Its layout-specific system fonts and tints already adapt to each mode.
+            if controller.traitCollection.userInterfaceIdiom == .phone {
+                styleMobileTabs(controller.tabBar, muted: UIColor(muted))
             }
-            updateProfileTab()
         }
+        if #available(iOS 26, *), controller.traitCollection.userInterfaceIdiom == .phone {
+            PhoneTabIcon.configureSelection(in: controller)
+        }
+        updateProfileTab()
     }
 
     var showingHeader = false {
         didSet { updateProfileTab() }
     }
 
-    /// Keep the active tint and the glass itself under UIKit's control. Glass can
-    /// override the resting colour for contrast, so reduce the font weight as well.
-    private func styleMobileTabs(_ bar: UITabBar) {
+    /// Only the resting tint belongs to the palette. UIKit owns the moving selection.
+    private func styleMobileTabs(_ bar: UITabBar, muted: UIColor) {
         func styled(_ appearance: UITabBarAppearance) -> UITabBarAppearance {
             let layouts = [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance,
                            appearance.compactInlineLayoutAppearance]
             for layout in layouts {
                 let size: CGFloat = layout === appearance.stackedLayoutAppearance ? 11 : 12
-                layout.normal.iconColor = .secondaryLabel
-                layout.normal.titleTextAttributes[.foregroundColor] = UIColor.secondaryLabel
+                layout.normal.iconColor = muted
+                layout.normal.titleTextAttributes[.foregroundColor] = muted
                 layout.normal.titleTextAttributes[.font] = UIFont.systemFont(ofSize: size, weight: .light)
                 layout.selected.titleTextAttributes[.font] = UIFont.systemFont(ofSize: size, weight: .medium)
+                if layout === appearance.stackedLayoutAppearance, bar.traitCollection.userInterfaceIdiom == .phone {
+                    let inset = UIOffset(horizontal: 0, vertical: -1)
+                    layout.normal.titlePositionAdjustment = inset
+                    layout.selected.titlePositionAdjustment = inset
+                }
             }
             return appearance
         }
 
         bar.standardAppearance = styled(bar.standardAppearance)
         if let edge = bar.scrollEdgeAppearance { bar.scrollEdgeAppearance = styled(edge) }
-        bar.unselectedItemTintColor = .secondaryLabel
+        bar.unselectedItemTintColor = muted
     }
 
     /// SwiftUI's customization is a default preference rather than a live presentation
@@ -195,6 +209,7 @@ private final class TabletSidebar {
 /// view-hierarchy search, gesture recognizer or interception of the system delegate.
 private struct TabControllerReader: UIViewControllerRepresentable {
     let sidebar: TabletSidebar
+    let muted: Color
 
     func makeUIViewController(context: Context) -> Reader {
         let reader = Reader()
@@ -202,19 +217,27 @@ private struct TabControllerReader: UIViewControllerRepresentable {
         return reader
     }
 
-    func updateUIViewController(_ controller: Reader, context: Context) {}
+    func updateUIViewController(_ controller: Reader, context: Context) {
+        controller.muted = muted
+        controller.applyAppearance()
+    }
 
     final class Reader: UIViewController {
         weak var sidebar: TabletSidebar?
+        var muted: Color = .secondary
+
+        func applyAppearance() {
+            if let tabBarController { sidebar?.attach(tabBarController, muted: muted) }
+        }
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            if let tabBarController { sidebar?.controller = tabBarController }
+            applyAppearance()
         }
 
         override func viewSafeAreaInsetsDidChange() {
             super.viewSafeAreaInsetsDidChange()
-            if let tabBarController { sidebar?.controller = tabBarController }
+            applyAppearance()
         }
     }
 }

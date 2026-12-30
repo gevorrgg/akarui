@@ -29,6 +29,7 @@ struct CourseProgressButton: View {
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .foregroundStyle(akarui.colors.ink)
             #if os(iOS)
+            .fixedSize(horizontal: true, vertical: false)
             .frame(minWidth: 44, minHeight: 44)
             #else
             .frame(minHeight: 28)

@@ -42,8 +42,9 @@ struct ProfileEditor: View {
         #else
         NavigationStack {
             ScrollView {
-                fields.padding(24)
+                fields.padding(20)
             }
+            .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Edit Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -92,7 +93,15 @@ struct ProfileEditor: View {
                 Text("Name").font(.subheadline.weight(.medium))
                 HStack {
                     TextField("Name", text: $draft.name)
+                        #if os(iOS)
+                        .textFieldStyle(.plain)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 48)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground),
+                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        #else
                         .textFieldStyle(.roundedBorder)
+                        #endif
                         .accessibilityIdentifier("profile.name")
                     Button { Task { await suggestName() } } label: {
                         Image(systemName: "die.face.5").font(.title3)

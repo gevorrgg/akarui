@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,7 +46,6 @@ import app.akarui.android.ui.components.primaryButtonColors
 import app.akarui.android.ui.components.PageHeader
 import app.akarui.android.ui.components.Heading
 import app.akarui.android.ui.components.ShowLoaded
-import app.akarui.android.ui.components.Title
 import app.akarui.android.ui.PageProjection
 import app.akarui.android.ui.rememberProjection
 import app.akarui.android.ui.theme.Akarui
@@ -93,27 +93,27 @@ private fun StreakButton(activity: ActivitySquares, openStudyDays: () -> Unit) {
     }
 }
 
-/** Compact the course before resorting to scrolling. Large text and short windows can still scroll. */
+/** Keep the lesson and its shortcuts in view together on short, wide screens. */
 @Composable
 private fun Home(state: AppState, navigator: Navigator, home: HomeState) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val sideBySide = maxWidth >= 610.dp && maxHeight < 500.dp
         val compact = maxHeight < 630.dp || Akarui.appearance.isCompact
-        val spacing = if (compact) 8.dp else 16.dp
-        val content = Modifier.widthIn(max = if (sideBySide) 900.dp else 554.dp)
-            .fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = spacing)
+        val shortPhone = maxHeight < 514.dp && maxWidth >= 310.dp && LocalDensity.current.fontScale <= 1.15f
+        val content = Modifier.widthIn(max = if (sideBySide) 960.dp else 554.dp)
+            .fillMaxWidth().verticalScroll(rememberScrollState())
         if (sideBySide) {
-            // Centre each column in the viewport, not in the taller neighbour's scrollable
-            // height. Otherwise an extra course action pushes Today behind the bottom bar.
-            val visibleHeight = (maxHeight - spacing * 2).coerceAtLeast(0.dp)
-            Row(content, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            val visibleHeight = maxHeight
+            Row(content, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val column = Modifier.weight(1f).heightIn(min = visibleHeight)
-                Box(column, contentAlignment = Alignment.Center) { Course(state, navigator, home, compact) }
+                Box(column, contentAlignment = Alignment.Center) {
+                    Course(state, navigator, home, compact, inlineSymbol = true)
+                }
                 Box(column, contentAlignment = Alignment.Center) { Practice(state, navigator, home, compact) }
             }
         } else {
-            Column(content, verticalArrangement = Arrangement.spacedBy(spacing)) {
-                Course(state, navigator, home, compact)
+            Column(content, verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp)) {
+                Course(state, navigator, home, compact, inlineSymbol = shortPhone)
                 Practice(state, navigator, home, compact)
             }
         }
@@ -121,73 +121,119 @@ private fun Home(state: AppState, navigator: Navigator, home: HomeState) {
 }
 
 @Composable
-private fun Course(state: AppState, navigator: Navigator, home: HomeState, compact: Boolean) {
-    Column(
-        Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 8.dp),
-    ) {
-        if (home.nextSymbol.isNotEmpty()) {
-            BoxWithConstraints(contentAlignment = Alignment.Center) {
-                val size = with(LocalDensity.current) {
-                    val preferred = if (compact) 50.sp else 72.sp
-                    val fitted = maxWidth.toPx() * 0.95f / home.nextSymbol.length
-                    fitted.coerceIn(24.sp.toPx(), preferred.toPx()).toSp()
-                }
-                val open = home.nextWordId?.let { id ->
-                    Modifier.clickable(onClickLabel = "Open word") { navigator.openWord(id) }
-                } ?: Modifier
-                JapaneseText(home.nextSymbol, fontSize = size, modifier = open)
+private fun Course(
+    state: AppState, navigator: Navigator, home: HomeState, compact: Boolean, inlineSymbol: Boolean,
+) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (inlineSymbol && home.nextSymbol.isNotEmpty()) {
+            // Keep both actions above the navigation bar on short screens.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                LessonSymbol(home, navigator, compact, Modifier.weight(0.46f))
+                LessonDetails(home, compact, Modifier.weight(0.54f))
             }
+        } else {
+            if (home.nextSymbol.isNotEmpty()) LessonSymbol(home, navigator, compact, Modifier.fillMaxWidth())
+            LessonDetails(home, compact, Modifier.padding(horizontal = 20.dp))
         }
-        Title(home.lessonName.ifEmpty { home.workText }, textAlign = TextAlign.Center)
-        if (home.lessonPreview.isNotEmpty()) {
-            val size = if (compact) 19.sp else 23.sp
+        Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (home.canStartSession) {
+                Spacer(Modifier.height(if (compact) 8.dp else 18.dp))
+                StartLesson(home, navigator, compact)
+            }
+            home.kanaToConfirm?.let { kana -> KnownAlphabetButton(state, kana) }
+        }
+    }
+}
+
+@Composable
+private fun LessonDetails(home: HomeState, compact: Boolean, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            home.lessonName.ifEmpty { home.workText },
+            color = Akarui.colors.ink,
+            textAlign = TextAlign.Center,
+            fontSize = if (compact) 20.sp else 25.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.45).sp,
+        )
+        if (home.lessonPreview.isNotEmpty() && home.lessonPreview != home.nextSymbol) {
+            Spacer(Modifier.height(if (compact) 2.dp else 6.dp))
+            val size = if (compact) 18.sp else 23.sp
             if (home.nextWordId != null) WordPreview(home.lessonPreview, size, Alignment.CenterHorizontally)
-            else JapaneseText(home.lessonPreview, fontSize = size)
+            else JapaneseText(home.lessonPreview, fontSize = size, color = Akarui.colors.muted)
         }
-        if (home.lessonName.isNotEmpty()) ProgressLine(home.lessonProgress)
+        if (home.lessonName.isNotEmpty() && home.lessonProgress > 0) {
+            Spacer(Modifier.height(8.dp))
+            ProgressLine(home.lessonProgress, Modifier.width(136.dp))
+        }
+        Spacer(Modifier.height(if (compact) 3.dp else 8.dp))
         MutedText(home.sessionText.ifEmpty { home.workText }, textAlign = TextAlign.Center)
         if (home.hasReachedLimit) MutedText(home.limitText, textAlign = TextAlign.Center)
-        if (home.canStartSession) {
-            val focus = if (home.practiceOnly) SessionFocus(extraPractice = true) else null
-            val firstLesson = !home.hasStarted && !home.practiceOnly
-            val action = when {
-                home.practiceOnly -> "Extra Practice"
-                home.hasStarted -> "Continue Learning"
-                else -> "Start Learning"
-            }
-            Button(
-                onClick = { navigator.startSession(focus = focus) },
-                colors = primaryButtonColors(),
-                modifier = Modifier.widthIn(max = if (firstLesson) 240.dp else 304.dp)
-                    .fillMaxWidth().heightIn(min = if (firstLesson) 48.dp else 56.dp),
-            ) {
-                Text(action, fontSize = if (firstLesson) 16.sp else 18.sp,
-                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            }
+    }
+}
+
+/** Scale the symbol and the space above the lesson together in both layouts. */
+@Composable
+private fun LessonSymbol(home: HomeState, navigator: Navigator, compact: Boolean, modifier: Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
+        val height = (maxWidth * 0.46f).coerceIn(88.dp, if (compact) 138.dp else 230.dp)
+        val symbol = home.nextSymbol
+        val size = with(LocalDensity.current) {
+            val available = maxWidth.toPx() * 0.56f / symbol.codePointCount(0, symbol.length)
+            minOf(available, height.toPx() * 0.47f, 98.sp.toPx()).coerceAtLeast(20.sp.toPx()).toSp()
         }
-        home.kanaToConfirm?.let { kana -> KnownAlphabetButton(state, kana) }
+        val open = home.nextWordId?.let { id ->
+            Modifier.clickable(onClickLabel = "Open word") { navigator.openWord(id) }
+        } ?: Modifier
+        Spacer(Modifier.height(height))
+        Box(Modifier.heightIn(min = height * 0.91f), contentAlignment = Alignment.Center) {
+            JapaneseText(symbol, fontSize = size, modifier = open)
+        }
+    }
+}
+
+@Composable
+private fun StartLesson(home: HomeState, navigator: Navigator, compact: Boolean) {
+    val focus = if (home.practiceOnly) SessionFocus(extraPractice = true) else null
+    val action = when {
+        home.practiceOnly -> "Extra Practice"
+        home.hasStarted -> "Continue Learning"
+        else -> "Start Learning"
+    }
+    Button(
+        onClick = { navigator.startSession(focus = focus) },
+        colors = primaryButtonColors(),
+        modifier = Modifier.widthIn(max = if (home.hasStarted) 300.dp else 262.dp)
+            .fillMaxWidth().heightIn(min = if (compact) 48.dp else 52.dp),
+    ) {
+        Text(action, Modifier.weight(1f, fill = false), fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Spacer(Modifier.width(10.dp))
+        Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(19.dp))
     }
 }
 
 @Composable
 private fun Practice(state: AppState, navigator: Navigator, home: HomeState, compact: Boolean) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         QuickPractice(state, home.quickPracticeLibrary, navigator, compact)
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Heading("Today", Modifier.weight(1f))
-            MutedText(home.goalText)
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = if (compact) 14.dp else 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text("Today", color = Akarui.colors.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            ProgressLine(home.goalProgress, Modifier.weight(1f))
+            MutedText(home.goalText, fontSize = 14.sp)
         }
-        ProgressLine(home.goalProgress)
     }
 }
 
 @Composable
-private fun ProgressLine(value: Double) {
+private fun ProgressLine(value: Double, modifier: Modifier) {
     LinearProgressIndicator(
         progress = { value.toFloat().coerceIn(0f, 1f) },
-        modifier = Modifier.fillMaxWidth().height(5.dp),
+        modifier = modifier.height(3.dp),
         color = Akarui.colors.accent,
         trackColor = Akarui.colors.ghost,
         drawStopIndicator = {},

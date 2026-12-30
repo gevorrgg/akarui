@@ -3,6 +3,9 @@ import SwiftUI
 /// A scrolling page whose content stays at a readable width on iPad and Mac.
 struct Page<Content: View>: View {
     @Environment(\.akarui) private var akarui
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    #endif
     var maximumWidth: CGFloat = 680
     @ViewBuilder let content: Content
 
@@ -12,7 +15,12 @@ struct Page<Content: View>: View {
                 content
             }
             .frame(maxWidth: maximumWidth)
+            #if os(iOS)
+            .padding(.horizontal, widthClass == .regular ? 20 : 16)
+            .padding(.vertical, 16)
+            #else
             .padding(20)
+            #endif
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
@@ -40,7 +48,7 @@ struct Heading: View {
 
     var body: some View {
         #if os(iOS)
-        Text(text).scaledFont(16, weight: .semibold).foregroundStyle(akarui.colors.ink)
+        Text(text).font(.title3.bold()).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
         #else
         Text(text).scaledFont(18, weight: .semibold).foregroundStyle(akarui.colors.ink)
         #endif
@@ -159,7 +167,24 @@ extension ButtonStyle where Self == TextActionButtonStyle {
     static var textAction: TextActionButtonStyle { TextActionButtonStyle() }
 }
 
-/// A quiet raised area: the palette's surface colour with a hairline edge, no shadow.
+extension View {
+    /// Content stays opaque below the floating navigation controls. Shadow only the
+    /// background shape so that text and interactive elements don't get their own shadows.
+    @ViewBuilder
+    func mobileContentCard(radius: CGFloat = 20) -> some View {
+        #if os(iOS)
+        background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                .shadow(color: .black.opacity(0.045), radius: 5, y: 2)
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+/// A grouped content surface on mobile, with a hairline edge on the Mac.
 struct SurfaceBox<Content: View>: View {
     @Environment(\.akarui) private var akarui
     var radius: CGFloat = Radius.option
@@ -172,8 +197,12 @@ struct SurfaceBox<Content: View>: View {
         }
         .padding(padding)
         .frame(maxWidth: .infinity, alignment: .leading)
+        #if os(iOS)
+        .mobileContentCard(radius: radius)
+        #else
         .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(akarui.colors.surface))
         .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(akarui.colors.ghost, lineWidth: 1))
+        #endif
     }
 }
 
@@ -258,8 +287,19 @@ extension View {
     /// the system's soft edge alone is faint over the app's pages, and on the Mac it does not show in
     /// full screen.
     /// - Parameter color: The colour of what lies under the haze; nil for the app's page colour.
+    @ViewBuilder
     func toolbarHaze(color: Color? = nil) -> some View {
+        #if os(iOS)
+        // The system's scroll edge already separates a glass toolbar from the page.
+        // A second overlay also fades the large navigation title at rest.
+        if #available(iOS 26, *) {
+            self
+        } else {
+            overlay(alignment: .top) { ToolbarHaze(color: color) }
+        }
+        #else
         overlay(alignment: .top) { ToolbarHaze(color: color) }
+        #endif
     }
 }
 

@@ -1,15 +1,34 @@
 import SwiftUI
 
+#if os(iOS)
+extension View {
+    /// A regular iPad window already has a tab strip or sidebar. Let the system
+    /// put the title in the toolbar instead of reserving a third navigation row.
+    func mobileRootTitle() -> some View {
+        modifier(MobileRootTitle())
+    }
+}
+
+private struct MobileRootTitle: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var widthClass
+
+    func body(content: Content) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            content.toolbarTitleDisplayMode(widthClass == .regular ? .inlineLarge : .large)
+        } else {
+            content.navigationBarTitleDisplayMode(.large)
+        }
+    }
+}
+#endif
+
 extension View {
     /// The top of a page whose content scrolls (Cards, Decks, Reading): its title, its search and
     /// the page's own controls (levels, filters) in one bar, with one haze of the page's colour
     /// behind it, so whatever scrolls under the bar fades away instead of being cut off at an edge.
     ///
-    /// The Mac uses the window toolbar. On iOS the same actions sit in a title line above
-    /// the filters. Both budget space from the centre of the content outwards.
-    ///
-    /// The search is a round glass magnifying glass that grows into a field when tapped or clicked
-    /// (or with ⌘F), and shrinks back when the learner taps or clicks anywhere else.
+    /// iOS 26 owns the collapsing title, toolbar materials and search presentation.
+    /// Earlier versions keep the expanding search field in the custom title line.
     ///
     /// - Parameters:
     ///   - title: The page's name, for the title line.
@@ -28,7 +47,7 @@ extension View {
     ) -> some View {
         modifier(PageHeader(
             title: title, search: search, prompt: prompt,
-            leading: leading(), trailing: trailing(), controls: controls()
+            leading: leading(), leadingIsStatus: true, trailing: trailing(), controls: controls()
         ))
     }
 
@@ -39,7 +58,7 @@ extension View {
     ) -> some View {
         modifier(PageHeader(
             title: title, search: search, prompt: prompt,
-            leading: leading(), trailing: EmptyView(), controls: controls()
+            leading: leading(), leadingIsStatus: false, trailing: EmptyView(), controls: controls()
         ))
     }
 
@@ -54,6 +73,7 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
     @Binding var search: String
     let prompt: String
     let leading: Leading
+    let leadingIsStatus: Bool
     let trailing: Trailing
     let controls: Controls
     @Environment(\.akarui) private var akarui
@@ -87,6 +107,8 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
     private var searchBelowTitle: Bool { searchOpen.wrappedValue && fieldWidth < 112 }
     #else
     @State private var tapsElsewhere = 0
+    @Environment(\.horizontalSizeClass) private var widthClass
+    private var wideToolbar: Bool { widthClass == .regular && UIDevice.current.userInterfaceIdiom == .pad }
     #endif
 
     func body(content: Content) -> some View {
@@ -111,19 +133,40 @@ private struct PageHeader<Leading: View, Trailing: View, Controls: View>: ViewMo
                 }
             }
         #else
-        content
+        let library = content
             .modifier(TabBodyMotion())
-            .simultaneousGesture(TapGesture().onEnded { tapsElsewhere += 1 })
             .scrollDismissesKeyboard(.immediately)
-            .toolbarVisibility(.hidden, for: .navigationBar)
-            .headerBar(appearance: akarui) {
-                VStack(spacing: 0) {
-                    LibraryTitleLine(title: title, search: $search, prompt: prompt, closeRequests: tapsElsewhere,
-                                     leading: leading, trailing: trailing)
-                    controls
+        if #available(iOS 26, *) {
+            library
+                .mobileRootTitle()
+                .searchable(text: $search, placement: .toolbar,
+                            prompt: wideToolbar ? "Search \(title.lowercased())" : prompt)
+                .searchToolbarBehavior(wideToolbar ? .automatic : .minimize)
+                .toolbar {
+                    if Leading.self != EmptyView.self {
+                        // An inline large title sends leading actions into overflow.
+                        ToolbarItem(placement: wideToolbar ? .topBarTrailing : .topBarLeading) { leading }
+                            .sharedBackgroundVisibility(leadingIsStatus ? .hidden : .automatic)
+                    }
+                    DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
+                    if Trailing.self != EmptyView.self {
+                        ToolbarItem(placement: .topBarTrailing) { trailing }
+                    }
                 }
-                .background(PageHaze(color: akarui.colors.page).ignoresSafeArea(edges: .top))
-            }
+                .headerBar(appearance: akarui) { controls }
+        } else {
+            library
+                .simultaneousGesture(TapGesture().onEnded { tapsElsewhere += 1 })
+                .toolbarVisibility(.hidden, for: .navigationBar)
+                .headerBar(appearance: akarui) {
+                    VStack(spacing: 0) {
+                        LibraryTitleLine(title: title, search: $search, prompt: prompt, closeRequests: tapsElsewhere,
+                                         leading: leading, trailing: trailing)
+                        controls
+                    }
+                    .background(PageHaze(color: akarui.colors.page).ignoresSafeArea(edges: .top))
+                }
+        }
         #endif
     }
 
@@ -193,11 +236,14 @@ private extension View {
     /// Either way the bar follows a new theme at once, without animating its colours.
     /// - Parameter appearance: The app's look, whose changes the bar follows at once.
     @ViewBuilder
-    func headerBar(appearance: AkaruiAppearance, @ViewBuilder _ bar: () -> some View) -> some View {
+    func headerBar<Bar: View>(appearance: AkaruiAppearance, @ViewBuilder _ bar: () -> Bar) -> some View {
         #if os(macOS)
         safeAreaInset(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }
         #else
-        if #available(iOS 26, *) {
+        // An empty safeAreaBar can reserve the full proposed height above a scroll view.
+        if Bar.self == EmptyView.self {
+            self
+        } else if #available(iOS 26, *) {
             safeAreaBar(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }
         } else {
             safeAreaInset(edge: .top, spacing: 0) { bar().animation(nil, value: appearance) }

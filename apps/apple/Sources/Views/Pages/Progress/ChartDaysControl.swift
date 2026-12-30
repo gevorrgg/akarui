@@ -44,6 +44,17 @@ struct ChartDaysControl: View {
     }
 
     var body: some View {
+        #if os(iOS)
+        VStack(alignment: .leading, spacing: 8) {
+            openCalendarButton
+            if let chosenDays {
+                HStack {
+                    Button("Latest") { self.chosenDays = nil }
+                    EarlierLaterButtons(days: chosenDays) { self.chosenDays = $0 }
+                }
+            }
+        }
+        #else
         HStack(spacing: 8) {
             if let chosenDays {
                 Button("Latest") { self.chosenDays = nil }
@@ -56,6 +67,7 @@ struct ChartDaysControl: View {
             openCalendarButton
         }
         .fixedSize()
+        #endif
     }
 
     private var openCalendarButton: some View {
@@ -72,6 +84,9 @@ struct ChartDaysControl: View {
                 chosenDays = picked
                 isCalendarOpen = false
             }
+            #if os(iOS)
+            .presentationDetents([.medium, .large])
+            #endif
         }
         #if DEBUG
         // `-AkaruiOpenChartCalendar YES` opens the calendar at launch, so that it can be looked at in checks.

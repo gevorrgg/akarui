@@ -70,6 +70,7 @@ struct CardsPage: View {
                         .inspectorColumnWidth(min: 320, ideal: 400, max: 560)
                 }
             }
+            .background(akarui.colors.page.ignoresSafeArea())
             #endif
     }
 
@@ -78,6 +79,9 @@ struct CardsPage: View {
     private var cardsWithControls: some View {
         cardGrid
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            #if os(iOS)
+            .background(akarui.colors.page)
+            #endif
             .balancedPageHeader(title: "Cards", search: $browser.typedSearch, prompt: state.libraryScript == "words" ? "Writing, reading or meaning" : "Meaning, reading or kanji") {
                 ExamLauncher(open: showExam).disabled(!canOpenExam)
             } controls: {
@@ -101,11 +105,7 @@ struct CardsPage: View {
             }
             .softWindowTop()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            #if os(iOS)
-            .background(akarui.colors.isDark ? akarui.colors.page : akarui.colors.page.mix(with: akarui.colors.ghost, by: 0.19))
-            #else
             .background(akarui.colors.page)
-            #endif
             .task(id: isShown ? reloadKey : nil) {
                 if isShown { await loadCards() }
             }

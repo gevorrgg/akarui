@@ -1,11 +1,23 @@
 import SwiftUI
 
-/// Same glass and hit height as the search field across the title. Measure the actual
-/// label (including Dynamic Type) before falling back to the accessible compact button.
+/// Use the navigation bar's own glass where available, never a second capsule inside it.
 struct ExamLauncher: View {
     let open: () -> Void
 
     var body: some View {
+        #if os(iOS)
+        if #available(iOS 26, *) {
+            Button("Start Exam", systemImage: "checklist.checked", action: open)
+                .labelStyle(.titleAndIcon)
+        } else {
+            compactButton
+        }
+        #else
+        compactButton
+        #endif
+    }
+
+    private var compactButton: some View {
         Button(action: open) {
             ViewThatFits(in: .horizontal) {
                 Label("Start Exam", systemImage: "checklist.checked")

@@ -40,26 +40,15 @@ struct DataSection: View {
     private var actions: some View {
         VStack(alignment: .leading, spacing: 0) {
             Heading("Data").accessibilityAddTraits(.isHeader).padding(.bottom, 6)
-            dataAction("Backup", symbol: "square.and.arrow.up", label: "Export a Backup") {
-                Task { await exportBackup() }
-            }
-            Divider()
-            dataAction("Restore", symbol: "square.and.arrow.down", label: "Restore from a Backup") {
-                isPickingBackup = true
-            }
-            Divider()
-            dataAction("Sync", symbol: "arrow.triangle.2.circlepath", detail: syncDetail,
-                       label: state.preferences.hasSyncFolder ? "Choose Another Sync Folder" : "Sync Through a Folder") {
-                isPickingFolder = true
-            }
-            if state.preferences.hasSyncFolder {
-                Button("Stop Syncing") {
-                    state.forgetSyncFolder()
-                    message = "This device no longer syncs."
-                }
-                .buttonStyle(.borderless)
-                .padding(.vertical, 8)
-            }
+            #if os(iOS)
+            VStack(alignment: .leading, spacing: 0) { transferActions }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+                .mobileContentCard()
+                .padding(.top, 6)
+            #else
+            transferActions
+            #endif
             if let syncProblem = state.syncProblem {
                 Label("The last sync did not work: \(syncProblem)", systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.secondary)
@@ -69,7 +58,35 @@ struct DataSection: View {
             Button("Erase All Progress…", role: .destructive) { isConfirmingErase = true }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Erase All Progress")
+                #if os(iOS)
+                .frame(minHeight: 44)
+                #else
                 .padding(.vertical, 8)
+                #endif
+        }
+    }
+
+    @ViewBuilder
+    private var transferActions: some View {
+        dataAction("Backup", symbol: "square.and.arrow.up", label: "Export a Backup") {
+            Task { await exportBackup() }
+        }
+        Divider()
+        dataAction("Restore", symbol: "square.and.arrow.down", label: "Restore from a Backup") {
+            isPickingBackup = true
+        }
+        Divider()
+        dataAction("Sync", symbol: "arrow.triangle.2.circlepath", detail: syncDetail,
+                   label: state.preferences.hasSyncFolder ? "Choose Another Sync Folder" : "Sync Through a Folder") {
+            isPickingFolder = true
+        }
+        if state.preferences.hasSyncFolder {
+            Button("Stop Syncing") {
+                state.forgetSyncFolder()
+                message = "This device no longer syncs."
+            }
+            .buttonStyle(.borderless)
+            .padding(.vertical, 8)
         }
     }
 
@@ -83,7 +100,11 @@ struct DataSection: View {
                 RowLabel(title: title, detail: detail).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right").font(.footnote.weight(.medium)).foregroundStyle(.tertiary)
             }
+            #if os(iOS)
+            .frame(minHeight: 44)
+            #else
             .frame(minHeight: 38)
+            #endif
             .contentShape(Rectangle())
         }
         .buttonStyle(HoverRowStyle())

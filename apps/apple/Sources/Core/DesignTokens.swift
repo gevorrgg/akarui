@@ -95,9 +95,9 @@ struct DesignTokens {
         // (in light the window background is already white, the same as controlBackgroundColor).
         let surface = Color(white: isDark ? 0.17 : 0.955)
         #else
-        // Keep the dark canvas black across palettes. Raised surfaces stay distinct.
-        let page = isDark ? Color.black : paletteColor("page")
-        let surface = isDark ? Color(white: 0.095) : paletteColor("surface")
+        // Resolve both surfaces in the presenting view's traits, including elevated sheets.
+        let page = Color(uiColor: .systemGroupedBackground)
+        let surface = Color(uiColor: .secondarySystemGroupedBackground)
         #endif
 
         return AkaruiColors(

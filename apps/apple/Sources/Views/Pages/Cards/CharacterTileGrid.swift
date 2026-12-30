@@ -12,7 +12,12 @@ struct CharacterTileGrid: View {
     let chosenSymbol: String?
     let open: (String) -> Void
     let viewport: PageViewport
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    private var sideMargin: CGFloat { widthClass == .regular ? 20 : 16 }
+    #else
     private let sideMargin: CGFloat = 16
+    #endif
 
     var body: some View {
         GeometryReader { space in
@@ -42,14 +47,20 @@ struct CharacterTileGrid: View {
         }
     }
 
-    /// Fixed columns leave the spare width in the margins, not between the cards.
+    /// Fit an integral number of columns while keeping the same gutters as the filters.
     private func kanjiGrid(width: CGFloat) -> some View {
         let gap = CharacterTile.gap
+        #if os(iOS)
+        let count = max(1, Int(((width + gap) / (CharacterTile.size + gap)).rounded()))
+        let side = max(1, (width + gap) / CGFloat(count) - gap)
+        #else
         let count = max(1, Int((width + gap) / (CharacterTile.size + gap)))
-        let column = GridItem(.fixed(CharacterTile.size), spacing: gap)
+        let side = CharacterTile.size
+        #endif
+        let column = GridItem(.fixed(side), spacing: gap)
         return LazyVGrid(columns: Array(repeating: column, count: count), spacing: gap) {
             ForEach(tiles) { tile in
-                CharacterTileButton(tile: tile, isChosen: tile.symbol == chosenSymbol, open: open)
+                CharacterTileButton(tile: tile, isChosen: tile.symbol == chosenSymbol, open: open, size: side)
             }
         }
     }
@@ -64,39 +75,78 @@ private struct KanaCardChart: View {
     let open: (String) -> Void
 
     private let gap = CharacterTile.gap
-    private let columns: CGFloat = 5
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Each five-sound family is an indivisible reading unit. Add another column of
+    /// families only if every tile would still be a comfortable target.
+    private var familyColumns: Int {
+        #if os(iOS)
+        guard UIDevice.current.userInterfaceIdiom == .pad, !typeSize.isAccessibilitySize else { return 1 }
+        let minimumFamilyWidth: CGFloat = 5 * 63 + 4 * gap
+        return max(1, min(3, Int((width + columnGap) / (minimumFamilyWidth + columnGap))))
+        #else
+        return 1
+        #endif
+    }
+
+    private let columnGap: CGFloat = 28
 
     var body: some View {
         let bySymbol = Dictionary(uniqueKeysWithValues: tiles.map { ($0.symbol, $0) })
-        let spaceForTiles = width - gap * (columns - 1)
-        let tileWidth = max(1, min(CharacterTile.size, floor(spaceForTiles / columns)))
-        let chartWidth = columns * tileWidth + gap * (columns - 1)
+        let count = familyColumns
+        let available = (width - CGFloat(count - 1) * columnGap) / CGFloat(count)
+        let tileWidth = max(1, min(CharacterTile.size, floor((available - gap * 4) / 5)))
+        let familyWidth = tileWidth * 5 + gap * 4
+        let chartWidth = familyWidth * CGFloat(count) + CGFloat(count - 1) * columnGap
+        let columns = Array(repeating: GridItem(.fixed(familyWidth), spacing: columnGap, alignment: .top), count: count)
 
-        LazyVStack(spacing: 16) {
-            ForEach(rows.indices, id: \.self) { index in
-                let row = rows[index]
-                if index == 0 || rows[index - 1].groupName != row.groupName {
+        LazyVGrid(columns: columns, spacing: 16) {
+            ForEach(rows.chunkedBySection, id: \.startIndex) { section in
+                Section {
+                    ForEach(section.indices, id: \.self) { index in
+                        family(rows[index], bySymbol: bySymbol, tileWidth: tileWidth)
+                    }
+                } header: {
                     HStack(spacing: 12) {
-                        Heading(row.groupName).accessibilityAddTraits(.isHeader)
+                        Heading(rows[section.startIndex].groupName).accessibilityAddTraits(.isHeader)
+                        #if os(iOS)
+                        Spacer(minLength: 0)
+                        #else
                         Rectangle().fill(.separator).frame(height: 1)
+                        #endif
                     }
-                    .padding(.top, index == 0 ? 4 : 12)
+                    .padding(.top, section.startIndex == 0 ? 4 : 12)
                 }
-                VStack(alignment: .leading, spacing: 5) {
-                    MutedText(row.name, size: 13)
-                    HStack(spacing: gap) {
-                        ForEach(row.symbols, id: \.self) { symbol in
-                            if let tile = bySymbol[symbol] {
-                                CharacterTileButton(tile: tile, isChosen: symbol == chosenSymbol, open: open, size: tileWidth)
-                            }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity)
             }
         }
         .frame(width: chartWidth)
         .frame(maxWidth: .infinity)
+    }
+
+    private func family(_ row: KanaCardRow, bySymbol: [String: CharacterTile], tileWidth: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            #if os(iOS)
+            Text(row.name).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+            #else
+            MutedText(row.name, size: 13)
+            #endif
+            HStack(spacing: gap) {
+                ForEach(row.symbols, id: \.self) { symbol in
+                    if let tile = bySymbol[symbol] {
+                        CharacterTileButton(tile: tile, isChosen: symbol == chosenSymbol, open: open, size: tileWidth)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private extension Array where Element == KanaCardRow {
+    /// Preserve the engine's order and original indices even when filters hide entire families.
+    var chunkedBySection: [ArraySlice<Element>] {
+        let starts = indices.filter { $0 == startIndex || self[$0 - 1].groupName != self[$0].groupName }
+        return zip(starts, starts.dropFirst() + [endIndex]).map { self[$0..<$1] }
     }
 }
 
@@ -143,7 +193,11 @@ private struct CharacterTileButton: View {
                 }
             }
             .frame(width: size, height: size)
+            #if os(iOS)
+            .mobileContentCard(radius: cornerRadius)
+            #else
             .background(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(akarui.colors.surface))
+            #endif
             .hoverHighlight(radius: cornerRadius, isChosen: isChosen)
             #if os(iOS)
             .overlay { if isChosen { border } }

@@ -28,6 +28,9 @@ struct ReadingLibraryList: View {
     @Environment(ReadingState.self) private var reading
     @Environment(\.akarui) private var akarui
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(iOS)
+    @Environment(\.dynamicTypeSize) private var typeSize
+    #endif
     @Bindable var browser: ReadingBrowser
     let openText: (String, Bool) -> Void
 
@@ -65,15 +68,65 @@ struct ReadingLibraryList: View {
         }
     }
 
+    @ViewBuilder
     private var list: some View {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            GeometryReader { space in
+                tabletLibrary(width: space.size.width)
+            }
+            .background(akarui.colors.page)
+        } else {
+            libraryColumn()
+        }
+        #else
+        libraryColumn()
+        #endif
+    }
+
+    #if os(iOS)
+    /// Use the width remaining after the native sidebar, not the device orientation.
+    /// The catalogue keeps the same scroll view as the window changes size. A wide
+    /// window gives suggestions an independent viewport, never a nested scroll view.
+    private func tabletLibrary(width: CGFloat) -> some View {
+        let split = !isSearching && width >= 860 && typeSize <= .xLarge
+        let pairedSettings = !split && width >= 640 && typeSize <= .xLarge
+        return HStack(alignment: .top, spacing: 0) {
+            if split {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        suggestions(pairedSettings: false)
+                    }
+                    .padding(.horizontal, ReadingPageLayout.pageMargin)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
+                }
+                .pageViewport(browser.suggestionsViewport)
+                .frame(width: min(372, max(332, width * 0.34)))
+            }
+            libraryColumn(showsSuggestions: !split, pairedSettings: pairedSettings)
+        }
+        .frame(maxWidth: 1192)
+        .frame(maxWidth: .infinity)
+    }
+    #endif
+
+    @ViewBuilder
+    private func suggestions(pairedSettings: Bool) -> some View {
+        QuickReadingPanel(openText: openText, pairedSettings: pairedSettings)
+            .padding(.bottom, ReadingPageLayout.sectionSpacing - 6)
+        #if os(macOS)
+        Text(reading.completionText).font(.callout).foregroundStyle(.secondary)
+            .opacity(reading.historyVersion == 0 ? 0 : 1)
+        #endif
+        ContinueReadingSection(openText: openText)
+    }
+
+    private func libraryColumn(showsSuggestions: Bool = true, pairedSettings: Bool = false) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 6) {
-                if !isSearching {
-                    QuickReadingPanel(openText: openText)
-                        .padding(.bottom, ReadingPageLayout.sectionSpacing - 6)
-                    Text(reading.completionText).font(.callout).foregroundStyle(.secondary)
-                        .opacity(reading.historyVersion == 0 ? 0 : 1)
-                    ContinueReadingSection(openText: openText)
+                if showsSuggestions && !isSearching {
+                    suggestions(pairedSettings: pairedSettings)
                 }
 
                 LibraryHeader(
@@ -99,6 +152,9 @@ struct ReadingLibraryList: View {
                     ) {
                         openText(text.uid, text.isHiraganaEdition)
                     }
+                    #if os(iOS)
+                    .padding(.bottom, 6)
+                    #endif
                     .onAppear {
                         if isShown, text.id == texts.last?.id {
                             Task { await loadMoreTexts() }
@@ -112,8 +168,12 @@ struct ReadingLibraryList: View {
             }
             .frame(maxWidth: 820)
             .padding(.horizontal, ReadingPageLayout.pageMargin)
+            #if os(iOS)
+            .padding(.top, 8)
+            #else
             // Clear of the haze under the toolbar while nothing has scrolled.
             .padding(.top, 20)
+            #endif
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
             #if os(macOS)
@@ -218,22 +278,37 @@ private struct LibraryHeader: View {
     @Binding var savedScript: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: ReadingPageLayout.usesMobileControls ? 6 : 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text(isSearching ? "Search Results" : "Library")
-                    .font(.librarySection)
+                    .font(ReadingPageLayout.sectionFont)
                     .foregroundStyle(akarui.colors.ink)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let totalTextCount {
                     Text(totalTextCount == 1 ? "1 text" : "\(totalTextCount.formatted()) texts")
+                        #if os(iOS)
+                        .font(.subheadline)
+                        #endif
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
             }
 
+            #if os(iOS)
+            if !isSearching {
+                Text(reading.completionText)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .opacity(reading.historyVersion == 0 ? 0 : 1)
+            }
+            #endif
+
             filters
 
-            Text("Levels are AKARUI's estimates from the kanji, words, grammar and sentence length of each text, not official JLPT classifications.")
+            Text(ReadingPageLayout.usesMobileControls
+                 ? "Levels are Akarui estimates, not official JLPT ratings."
+                 : "Levels are AKARUI's estimates from the kanji, words, grammar and sentence length of each text, not official JLPT classifications.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -247,7 +322,8 @@ private struct LibraryHeader: View {
                 FilterMenu(
                     title: "Level",
                     selection: $savedLevel,
-                    options: [(-1, "All Levels")] + ReadingLevel.allCases.map { ($0.rawValue, $0.name) }
+                    options: [(-1, "All Levels")] + ReadingLevel.allCases.map { ($0.rawValue, $0.name) },
+                    buttonText: { ReadingLevel(rawValue: $0)?.name ?? "Level" }
                 )
                 filterMenus
             }
@@ -287,14 +363,21 @@ private struct LibraryHeader: View {
             title: "Category",
             selection: $savedCategory,
             options: [("", "All Categories")] + reading.categories.map { ($0.id, "\($0.name) (\($0.textCount))") },
-            buttonText: { value in value.isEmpty ? "All Categories" : reading.categoryName(value) ?? value }
+            buttonText: { value in
+                if value.isEmpty { return ReadingPageLayout.usesMobileControls ? "Category" : "All Categories" }
+                return reading.categoryName(value) ?? value
+            }
         )
         .help("Show only texts of one category")
 
         FilterMenu(
             title: "Script",
             selection: $savedScript,
-            options: ReadingScript.allCases.map { ($0.rawValue, $0.name) }
+            options: ReadingScript.allCases.map { ($0.rawValue, $0.name) },
+            buttonText: { value in
+                let script = ReadingScript(rawValue: value) ?? .any
+                return ReadingPageLayout.usesMobileControls && script == .any ? "Script" : script.name
+            }
         )
         .help("Hiragana Only includes offline reading editions. The level badge refers to the original.")
     }
@@ -304,6 +387,7 @@ private struct LibraryHeader: View {
 /// learner can read.
 private struct ReadingTextRow: View {
     @Environment(\.akarui) private var akarui
+    @Environment(\.dynamicTypeSize) private var typeSize
     let text: ReadingTextSummary
     let knownKanjiShare: Double?
     let historyEntry: ReadingHistory.Entry?
@@ -314,13 +398,17 @@ private struct ReadingTextRow: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(alignment: .top, spacing: 14) {
+            rowLayout {
                 titleAndDetails
                     .frame(maxWidth: .infinity, alignment: .leading)
                 levelAndProgress
             }
+            #if os(iOS)
+            .readingCard()
+            #else
             .padding(.vertical, 12)
             .padding(.horizontal, 16)
+            #endif
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -328,8 +416,33 @@ private struct ReadingTextRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var stacked: Bool { ReadingPageLayout.usesMobileControls && typeSize.isAccessibilitySize }
+
+    private var rowLayout: AnyLayout {
+        if stacked { return AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) }
+        return AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+    }
+
     private var titleAndDetails: some View {
         VStack(alignment: .leading, spacing: 4) {
+            #if os(iOS)
+            Text(text.title)
+                .font(akarui.characterFont(size: 18).weight(.semibold))
+                .lineLimit(stacked ? nil : 2)
+            if let titleEnglish = text.titleEnglish {
+                Text(titleEnglish)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(stacked ? nil : 2)
+            }
+            Text(text.excerpt)
+                .font(akarui.characterFont(size: 15))
+                .lineLimit(2)
+                .padding(.vertical, 3)
+            Text(details)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            #else
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(text.title)
                     .font(akarui.characterFont(size: 18))
@@ -351,11 +464,12 @@ private struct ReadingTextRow: View {
                 .font(akarui.characterFont(size: 13))
                 .foregroundStyle(akarui.colors.muted)
                 .lineLimit(1)
+            #endif
         }
     }
 
     private var levelAndProgress: some View {
-        VStack(alignment: .trailing, spacing: 4) {
+        VStack(alignment: stacked ? .leading : .trailing, spacing: 4) {
             LevelBadge(level: text.level)
 
             if text.isHiraganaEdition {
@@ -407,34 +521,48 @@ private struct ContinueReadingSection: View {
         if let firstEntry = entries.first {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Continue Reading")
-                    .font(.librarySection)
+                    .font(ReadingPageLayout.sectionFont)
                     .foregroundStyle(akarui.colors.ink)
-                    .padding(.bottom, 6)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, ReadingPageLayout.usesMobileControls ? 12 : 6)
 
-                ForEach(entries, id: \.uid) { entry in
-                    if entry.uid != firstEntry.uid {
-                        Divider()
+                VStack(spacing: 0) {
+                    ForEach(entries, id: \.uid) { entry in
+                        if entry.uid != firstEntry.uid { Divider() }
+                        resumeButton(for: entry)
                     }
-                    Button { openText(entry.uid, entry.hiraganaOnly) } label: {
-                        HStack {
-                            Text(entry.title)
-                                .font(akarui.characterFont(size: 16))
-                                .foregroundStyle(akarui.colors.ink)
-                            Spacer()
-                            Text(entry.lastOpenedAt.formatted(.relative(presentation: .named)))
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 10)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
                 }
+                #if os(iOS)
+                .readingCard(verticalInset: 4)
+                #endif
             }
             // Inside, so that no space is left when there is nothing to continue.
             .padding(.bottom, ReadingPageLayout.sectionSpacing - 6)
         }
+    }
+
+    private func resumeButton(for entry: ReadingHistory.Entry) -> some View {
+        Button { openText(entry.uid, entry.hiraganaOnly) } label: {
+            HStack {
+                Text(entry.title)
+                    .font(akarui.characterFont(size: 16))
+                    .foregroundStyle(akarui.colors.ink)
+                Spacer()
+                Text(entry.lastOpenedAt.formatted(.relative(presentation: .named)))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                #if os(iOS)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+                #endif
+            }
+            .padding(.vertical, 10)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

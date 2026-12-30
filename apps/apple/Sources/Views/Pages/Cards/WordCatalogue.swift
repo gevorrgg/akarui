@@ -109,7 +109,7 @@ private struct CatalogueWordRow: View {
         .padding(.leading, 14)
         .padding(.trailing, 6)
         .padding(.vertical, 10)
-        .background(akarui.colors.surface, in: RoundedRectangle(cornerRadius: Radius.option, style: .continuous))
+        .mobileContentCard()
         #else
         .padding(.vertical, 6)
         #endif

@@ -8,6 +8,9 @@ final class ReadingBrowser {
     var listing = ReadingLibraryList.Listing()
     var typedSearch = ""
     let viewport = PageViewport()
+    #if os(iOS)
+    let suggestionsViewport = PageViewport()
+    #endif
     #if DEBUG
     @ObservationIgnored fileprivate var checkedLaunchText = false
     #endif
@@ -105,11 +108,13 @@ enum ReadingPageLayout {
 
     /// The space between the page's sections (Quick Reading, Continue Reading, the library), less
     /// the list's own spacing where they sit in it.
-    static let sectionSpacing: CGFloat = 32
-
     #if os(macOS)
+    static let sectionSpacing: CGFloat = 32
+    static let sectionFont = Font.librarySection
     static let pageMargin: CGFloat = 24
     #else
+    static let sectionSpacing: CGFloat = 24
+    static let sectionFont = Font.title3.bold()
     static let pageMargin: CGFloat = 16
     #endif
 }

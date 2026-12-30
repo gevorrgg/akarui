@@ -114,8 +114,8 @@ private enum KeyboardFocus {
     }
 }
 
-/// One kanji, without a box: the character, its meaning and its kun reading (or its on reading when
-/// it has none). A thin outline appears once it is being learned, green when learned.
+/// The character, its meaning and its kun reading (or its on reading when it has none).
+/// A thin outline appears once it is being learned, green when learned.
 private struct DeckKanjiButton: View {
     @Environment(\.akarui) private var akarui
     let kanji: DeckKanji
@@ -163,7 +163,11 @@ private struct DeckKanjiButton: View {
 
     private var hoverBackground: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            #if os(iOS)
+            .fill(akarui.colors.surfaceTinted(by: isHovered ? 0.06 : 0))
+            #else
             .fill(Color.primary.opacity(isHovered ? 0.06 : 0))
+            #endif
     }
 
     @ViewBuilder

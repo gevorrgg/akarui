@@ -17,7 +17,11 @@ struct TotalFigure: View {
                 .foregroundStyle(akarui.colors.muted)
 
             Text(isUnknown ? "—" : value)
+                #if os(iOS)
+                .font(.title2.bold())
+                #else
                 .font(.system(size: 24, weight: .semibold))
+                #endif
                 .monospacedDigit()
                 .foregroundStyle(isUnknown ? akarui.colors.muted : akarui.colors.ink)
                 .lineLimit(1)
@@ -26,12 +30,20 @@ struct TotalFigure: View {
             Text(detail)
                 .font(.caption)
                 .foregroundStyle(akarui.colors.muted)
+                #if os(macOS)
                 .lineLimit(2)
+                #endif
                 .fixedSize(horizontal: false, vertical: true)
 
+            #if os(macOS)
             Spacer(minLength: 0)
+            #endif
         }
+        #if os(iOS)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        #else
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        #endif
         .accessibilityElement(children: .combine)
     }
 }
@@ -125,10 +137,24 @@ struct ShareRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            #if os(iOS)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(name).font(.body.weight(.medium))
+                    Spacer(minLength: 8)
+                    Text(detail).font(.footnote).foregroundStyle(.secondary)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.body.weight(.medium))
+                    Text(detail).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            #else
             HStack {
                 Text(name).foregroundStyle(akarui.colors.ink).frame(width: 72, alignment: .leading)
                 MutedText(detail, size: 13)
             }
+            #endif
             ShareBar(share: share)
                 .frame(height: 6)
         }
@@ -189,14 +215,17 @@ struct ActivityBarChart<Accessory: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(chart.totalText).scaledFont(22, weight: .semibold).foregroundStyle(akarui.colors.ink)
-                    MutedText(chart.caption, size: 13)
+            #if os(iOS)
+            ViewThatFits(in: .horizontal) {
+                chartHeader
+                VStack(alignment: .leading, spacing: 10) {
+                    summary
+                    accessory
                 }
-                Spacer(minLength: 12)
-                accessory
             }
+            #else
+            chartHeader
+            #endif
 
             Canvas { context, size in
                 drawBars(in: &context, size: size)
@@ -205,6 +234,21 @@ struct ActivityBarChart<Accessory: View>: View {
             .accessibilityLabel(spokenBars)
 
             axisLabels
+        }
+    }
+
+    private var chartHeader: some View {
+        HStack(alignment: .top) {
+            summary
+            Spacer(minLength: 12)
+            accessory
+        }
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(chart.totalText).scaledFont(22, weight: .semibold).foregroundStyle(akarui.colors.ink)
+            MutedText(chart.caption, size: 13)
         }
     }
 

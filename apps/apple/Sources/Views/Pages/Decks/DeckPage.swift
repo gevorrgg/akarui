@@ -71,7 +71,12 @@ struct DeckPage: View {
                 }
             }
             .frame(maxWidth: deck.script == "words" ? 710 : .infinity, alignment: .leading)
+            #if os(iOS)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 20)
+            #else
             .padding(24)
+            #endif
             .frame(maxWidth: .infinity)
         }
     }
@@ -157,6 +162,9 @@ private struct DeckDescription: View {
                     .foregroundStyle(akarui.colors.ink)
             }
             Text(summary)
+                #if os(iOS)
+                .font(.subheadline)
+                #endif
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }
@@ -270,9 +278,17 @@ private struct LessonVocabulary: View {
                     HStack {
                         WordPeekButton(word: preview, open: { open(id) }) {
                             VStack(alignment: .leading, spacing: 4) {
+                                #if os(iOS)
+                                JapaneseText(word.text, size: 20)
+                                #else
                                 Text(verbatim: word.text).font(.title3)
+                                #endif
                                 if !word.reading.isEmpty, word.reading != word.text {
-                                    Text(verbatim: word.reading).foregroundStyle(.secondary)
+                                    Text(verbatim: word.reading)
+                                        #if os(iOS)
+                                        .font(.subheadline)
+                                        #endif
+                                        .foregroundStyle(.secondary)
                                 }
                                 Text(verbatim: word.meaning)
                             }
@@ -284,10 +300,18 @@ private struct LessonVocabulary: View {
                         .accessibilityIdentifier("lesson.word." + word.text)
                         if let mark = word.mark { CardMarkButtons(mark: mark, spacing: 8) }
                     }
+                    #if os(iOS)
+                    if index + 1 < deck.words.count { Divider() }
+                    #else
                     Divider()
+                    #endif
                 }
             }
         }
+        #if os(iOS)
+        .padding(16)
+        .mobileContentCard()
+        #endif
     }
 }
 
@@ -299,11 +323,24 @@ private struct LessonWords: View {
     var body: some View {
         if !words.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
+                #if os(iOS)
+                Text("Words").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                VStack(spacing: 8) {
+                    ForEach(words.indices, id: \.self) { index in
+                        if index > 0 { Divider() }
+                        WordRow(word: words[index], speak: state.speakIfAvailable)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .mobileContentCard()
+                #else
                 Heading("Words")
 
                 ForEach(words, id: \.self) { word in
                     WordRow(word: word, speak: state.speakIfAvailable)
                 }
+                #endif
             }
         }
     }

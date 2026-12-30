@@ -90,6 +90,10 @@ struct DeckLibraryPage: View {
     /// The decks, scrolling softly away under the page's header.
     private var listWithControls: some View {
         deckList
+            #if os(iOS)
+            .frame(maxWidth: .infinity)
+            .background(akarui.colors.page)
+            #endif
             .softWindowTop()
             .task(id: isShown ? reloadKey : nil) {
                 if isShown { await loadLibrary() }
@@ -305,7 +309,7 @@ struct DeckLibraryPage: View {
     }
 }
 
-/// New Deck: a round glass button right of the search in the window's corner.
+/// The iOS toolbar supplies its own glass, including when the action opens a menu.
 private struct NewDeckButton: View {
     let categories: [Choice]
     let choose: (String) -> Void
@@ -314,7 +318,12 @@ private struct NewDeckButton: View {
     var body: some View {
         Group {
             if categories.isEmpty {
+                #if os(iOS)
+                Button("New Lesson", systemImage: "plus", action: action)
+                    .labelStyle(.iconOnly)
+                #else
                 GlassCircleButton(systemImage: "plus", action: action)
+                #endif
             } else {
                 // Do not present an editor sheet while a modal confirmation is dismissing.
                 Menu {
@@ -323,10 +332,16 @@ private struct NewDeckButton: View {
                             .accessibilityIdentifier("new-lesson." + category.valueText)
                     }
                 } label: {
+                    #if os(iOS)
+                    Label("New Lesson", systemImage: "plus").labelStyle(.iconOnly)
+                    #else
                     GlassCircleLabel(systemImage: "plus")
+                    #endif
                 }
+                #if os(macOS)
                 .menuStyle(.button)
                 .buttonStyle(.plain)
+                #endif
                 .menuIndicator(.hidden)
                 .menuOrder(.fixed)
             }

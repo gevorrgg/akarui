@@ -4,12 +4,17 @@ import SwiftUI
 struct QuickPracticeGrid: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let pins: [PracticePin]
+    var compact = false
 
     var body: some View {
-        PracticeGridLayout(columns: typeSize.isAccessibilitySize ? 1 : 2) {
-            ForEach(pins) { PracticeButton(pin: $0) }
+        #if os(iOS)
+        let gap: CGFloat = compact ? 10 : 12
+        #else
+        let gap: CGFloat = 12
+        #endif
+        PracticeGridLayout(columns: typeSize.isAccessibilitySize ? 1 : 2, gap: gap) {
+            ForEach(pins) { PracticeButton(pin: $0, compact: compact) }
         }
-        .mobileGlassGroup()
     }
 }
 
@@ -17,7 +22,7 @@ struct QuickPracticeGrid: View {
 /// grid, this also gives the second row the height needed by a long name in the first.
 struct PracticeGridLayout: Layout {
     let columns: Int
-    private let gap: CGFloat = 12
+    var gap: CGFloat = 12
     private var columnGaps: CGFloat { CGFloat(columns - 1) * gap }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -51,19 +56,57 @@ struct PracticeGridLayout: Layout {
 private struct PracticeButton: View {
     @Environment(Navigator.self) private var navigator
     let pin: PracticePin
+    let compact: Bool
 
     var body: some View {
         Button {
             navigator.startSession(focus: SessionFocus(quickId: pin.id))
         } label: {
+            #if os(iOS)
+            MobilePracticeShortcut(pin: pin, compact: compact)
+            #else
             PracticeTile(pin: pin)
+            #endif
         }
-        .buttonStyle(PracticePress())
-        .iPadPointerHighlight(radius: Radius.card)
+        .buttonStyle(PracticePress(usesGlass: false))
+        .iPadPointerHighlight(radius: Radius.option)
         .disabled(!pin.available)
         .help(pin.available ? pin.name : "Requires a compatible script or Japanese voice")
     }
 }
+
+#if os(iOS)
+/// Shortcuts are part of the scrolling content, below the floating glass controls.
+private struct MobilePracticeShortcut: View {
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 23
+    @Environment(\.horizontalSizeClass) private var widthClass
+    let pin: PracticePin
+    let compact: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            Image(systemName: pin.icon)
+                .font(.system(size: iconSize, weight: .medium))
+                .foregroundStyle(.blue)
+                .frame(height: iconSize + 2)
+                .accessibilityHidden(true)
+            Spacer(minLength: compact ? 6 : 12)
+            Text(pin.name)
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, compact ? 10 : 14)
+        .frame(maxWidth: .infinity, minHeight: compact ? 72 : (widthClass == .regular ? 112 : 90),
+               maxHeight: .infinity, alignment: .leading)
+        .mobileContentCard()
+        .contentShape(shape)
+    }
+}
+#endif
 
 /// Share the visual tile, not its activation: no session can start from the editor.
 struct PracticeTile: View {
@@ -79,10 +122,8 @@ struct PracticeTile: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var compact: Bool { sizeClass == .compact }
-    private var centersContent: Bool { !editable }
     #else
     private let compact = false
-    private let centersContent = false
     #endif
 
     var body: some View {
@@ -94,7 +135,7 @@ struct PracticeTile: View {
             Text(pin.name)
                 .font((compact ? Font.subheadline : Font.body).weight(.medium))
                 .minimumScaleFactor(0.88)
-                .multilineTextAlignment(centersContent ? .center : .leading)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             if editable {
                 Spacer(minLength: 0)
@@ -107,7 +148,7 @@ struct PracticeTile: View {
         .padding(.horizontal, compact ? 10 : 14)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: minimumHeight, maxHeight: .infinity,
-               alignment: centersContent ? .center : .leading)
+               alignment: .leading)
         .mobileGlass(in: Self.shape) {
             $0.background(akarui.colors.surfaceTinted(by: hovered ? 0.08 : 0), in: Self.shape)
         }
@@ -124,12 +165,13 @@ struct PracticeTile: View {
 }
 
 struct PracticePress: ButtonStyle {
+    var usesGlass = true
     @Environment(\.akarui) private var akarui
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        if MobileGlass.enabled {
+        if usesGlass && MobileGlass.enabled {
             configuration.label.opacity(isEnabled ? 1 : 0.5)
         } else {
             configuration.label

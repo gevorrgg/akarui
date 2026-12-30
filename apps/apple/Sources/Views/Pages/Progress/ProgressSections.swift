@@ -1,28 +1,23 @@
 import SwiftUI
 
-/// The five overall figures: learned, answers, retention, accuracy and study time.
-///
-/// Five even columns where there is room (always on the Mac). On a phone, three above and two
-/// below, each figure under its name, the rows lined up at the top.
+/// Keep the Mac's five figures in one line. On mobile, recalled words is the sixth
+/// figure so each row has the same rhythm, even as Dynamic Type changes the column count.
 struct TotalsSection: View {
     let totals: StatisticsTotals
+    #if os(iOS)
+    let recalledWords: Int
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var columns: [GridItem] {
+        let useThreeColumns = widthClass == .regular && typeSize <= .xxLarge
+        let count = typeSize.isAccessibilitySize ? 1 : (useThreeColumns ? 3 : 2)
+        return Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .topLeading), count: count)
+    }
+    #endif
 
     var body: some View {
         #if os(macOS)
-        fiveColumns
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, 4)
-        #else
-        ViewThatFits(in: .horizontal) {
-            fiveColumns.frame(minWidth: 560)
-            threeAboveTwo
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, 4)
-        #endif
-    }
-
-    private var fiveColumns: some View {
         HStack(alignment: .top, spacing: 16) {
             learned
             answers
@@ -30,23 +25,18 @@ struct TotalsSection: View {
             accuracy
             studyTime
         }
-    }
-
-    /// Six narrow columns: three figures two columns wide above, the other two in the middle below.
-    private var threeAboveTwo: some View {
-        Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 16) {
-            GridRow {
-                learned.gridCellColumns(2)
-                answers.gridCellColumns(2)
-                retention.gridCellColumns(2)
-            }
-            GridRow {
-                EmptyGridCell()
-                accuracy.gridCellColumns(2)
-                studyTime.gridCellColumns(2)
-                EmptyGridCell()
-            }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 4)
+        #else
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
+            learned
+            answers
+            retention
+            accuracy
+            studyTime
+            TotalFigure(value: recalledWords.formatted(), label: "Words", detail: "recalled on different days")
         }
+        #endif
     }
 
     private var learned: TotalFigure { TotalFigure(value: String(totals.learnedCount), label: "Learned", detail: "\(totals.startedCount) started") }
@@ -54,13 +44,6 @@ struct TotalsSection: View {
     private var retention: TotalFigure { TotalFigure(value: totals.retentionText, label: "Retention", detail: "remembered when due") }
     private var accuracy: TotalFigure { TotalFigure(value: totals.accuracyText, label: "Accuracy", detail: "of all answers") }
     private var studyTime: TotalFigure { TotalFigure(value: totals.timeText, label: "Study Time", detail: "all time") }
-}
-
-/// A grid cell that takes up a column and nothing else.
-private struct EmptyGridCell: View {
-    var body: some View {
-        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-    }
 }
 
 /// How much of the whole library is learned: two rings, side by side where there is room and one
@@ -77,7 +60,6 @@ struct CoverageSection: View {
             HStack(alignment: .top, spacing: 24) { rings }
             VStack(alignment: .leading, spacing: 16) { rings }
         }
-        .padding(.top, 4)
         #endif
     }
 
@@ -109,19 +91,34 @@ struct StudyDaysSection: View {
         .id(Self.anchor)
 
         calendar
+            #if os(iOS)
+            .padding(16)
+            .mobileContentCard()
+            #else
             .padding(.bottom, 8)
+            #endif
     }
 
     private var periodName: String {
         year.map(String.init) ?? "the past year"
     }
 
-    private var calendar: ActivityCalendar {
+    @ViewBuilder
+    private var calendar: some View {
         #if os(macOS)
         ActivityCalendar(activity: statistics.activity, periodName: periodName)
         #else
-        // On a phone the year is wider than the screen and scrolls sideways.
-        ActivityCalendar(activity: statistics.activity, periodName: periodName, scrolls: sizeClass == .compact)
+        // Resizable iPad windows can be narrower than a whole year of tappable days.
+        let scrollingCalendar = ActivityCalendar(activity: statistics.activity, periodName: periodName, scrolls: true)
+        if sizeClass == .regular {
+            ViewThatFits(in: .horizontal) {
+                ActivityCalendar(activity: statistics.activity, periodName: periodName)
+                    .frame(minWidth: 540, idealWidth: 540, maxWidth: .infinity)
+                scrollingCalendar
+            }
+        } else {
+            scrollingCalendar
+        }
         #endif
     }
 }
@@ -142,9 +139,30 @@ struct ActivityChartSection: View {
 
     let chart: ActivityChart
     @Binding var choices: StatisticsChoices
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    #endif
 
     var body: some View {
         Heading("Activity")
+        #if os(iOS)
+        VStack(alignment: .leading, spacing: 14) {
+            if widthClass == .regular && typeSize <= .xLarge {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { chartPickers }
+                        .frame(minWidth: 600, idealWidth: 600, maxWidth: .infinity)
+                    VStack(spacing: 14) { chartPickers }
+                }
+            } else {
+                chartPickers
+            }
+            chartView
+        }
+        .pickerStyle(.segmented)
+        .padding(16)
+        .mobileContentCard()
+        #else
         // Side by side when they fit, one under the other with large text.
         WrappingRow(spacing: 10, lineSpacing: 10) {
             SegmentedChoice(choices: Self.measures, chosenValue: choices.chartMeasure) { choices.chartMeasure = $0 }
@@ -154,6 +172,26 @@ struct ActivityChartSection: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
 
+        chartView
+        #endif
+    }
+
+    #if os(iOS)
+    @ViewBuilder
+    private var chartPickers: some View {
+        Picker("Measure", selection: $choices.chartMeasure) {
+            ForEach(Self.measures, id: \.valueText) { Text($0.label).tag($0.valueText) }
+        }
+        Picker("Period", selection: selectedPeriod) {
+            ForEach(Self.periods, id: \.valueText) { Text($0.label).tag($0.valueText) }
+            if choices.chosenChartDays != nil {
+                Text("Custom").tag("")
+            }
+        }
+    }
+    #endif
+
+    private var chartView: some View {
         ActivityBarChart(chart: chart) {
             ChartDaysControl(period: choices.chartPeriod, chosenDays: $choices.chosenChartDays)
         }
@@ -161,13 +199,23 @@ struct ActivityChartSection: View {
 
     /// Chosen days take the place of the latest week, month or year, which then shows none of them
     /// chosen, until one is chosen again.
-    private var periodChoice: some View {
-        let shownPeriod = choices.chosenChartDays == nil ? choices.chartPeriod : ""
-        return SegmentedChoice(choices: Self.periods, chosenValue: shownPeriod) { chosen in
+    private var selectedPeriod: Binding<String> {
+        Binding {
+            choices.chosenChartDays == nil ? choices.chartPeriod : ""
+        } set: { chosen in
+            guard !chosen.isEmpty else { return }
             choices.chartPeriod = chosen
             choices.chosenChartDays = nil
         }
     }
+
+    #if os(macOS)
+    private var periodChoice: some View {
+        SegmentedChoice(choices: Self.periods, chosenValue: selectedPeriod.wrappedValue) {
+            selectedPeriod.wrappedValue = $0
+        }
+    }
+    #endif
 }
 
 /// One disclosure for the full breakdown of kanji, kana and words.
@@ -187,6 +235,11 @@ struct LevelsSection: View {
                     }
                 }
             }
+            #if os(iOS)
+            .padding(.horizontal, 16)
+            .padding(.vertical, isExpanded ? 12 : 6)
+            .mobileContentCard()
+            #endif
         }
     }
 
@@ -241,6 +294,22 @@ struct TomorrowsReviewsLine: View {
     }
 }
 
+/// Related rows share one surface on a grouped phone page; Mac retains its flat layout.
+private struct ProgressRows<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        #if os(iOS)
+        VStack(alignment: .leading, spacing: 12) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .mobileContentCard()
+        #else
+        content
+        #endif
+    }
+}
+
 /// How strong each skill is: reading, meaning, writing and so on.
 struct SkillsSection: View {
     @Environment(Navigator.self) private var navigator
@@ -249,13 +318,19 @@ struct SkillsSection: View {
     var body: some View {
         if !skills.isEmpty {
             Heading("Skills")
-            ForEach(skills, id: \.skill) { skill in
-                HStack {
-                    ShareRow(name: skill.name, share: skill.strength, detail: "\(Int(skill.strength * 100))%")
-                    if !skill.quickId.isEmpty {
-                        Button { navigator.startSession(focus: SessionFocus(quickId: skill.quickId)) } label: {
-                            Image(systemName: "play.circle").font(.title3)
-                        }.buttonStyle(.borderless).accessibilityLabel("Practise " + skill.name)
+            ProgressRows {
+                ForEach(skills, id: \.skill) { skill in
+                    HStack {
+                        ShareRow(name: skill.name, share: skill.strength, detail: "\(Int(skill.strength * 100))%")
+                        if !skill.quickId.isEmpty {
+                            Button { navigator.startSession(focus: SessionFocus(quickId: skill.quickId)) } label: {
+                                Image(systemName: "play.circle").font(.title3)
+                                    #if os(iOS)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
+                                    #endif
+                            }.buttonStyle(.borderless).accessibilityLabel("Practise " + skill.name)
+                        }
                     }
                 }
             }
@@ -288,12 +363,14 @@ struct CommonMixUpsSection: View {
     var body: some View {
         if !mixUps.isEmpty {
             Heading("Common mix-ups")
-            ForEach(mixUps, id: \.trap) { mixUp in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(mixUp.name) · \(mixUp.count)").foregroundStyle(akarui.colors.ink)
-                    MutedText(mixUp.advice, size: 13)
+            ProgressRows {
+                ForEach(mixUps, id: \.trap) { mixUp in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(mixUp.name) · \(mixUp.count)").foregroundStyle(akarui.colors.ink)
+                        MutedText(mixUp.advice, size: 13)
+                    }
+                    .padding(.vertical, 4)
                 }
-                .padding(.vertical, 4)
             }
         }
     }

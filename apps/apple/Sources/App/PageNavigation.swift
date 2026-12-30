@@ -180,7 +180,7 @@ private struct PageContent: View {
                 #if os(iOS)
                 .pageTitle("Learn")
                 .modifier(TabBodyMotion())
-                .toolbarTitleDisplayMode(.inline)
+                .mobileRootTitle()
                 #endif
         case .cards:
             CardsPage(browser: browsers.cards)

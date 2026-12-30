@@ -61,11 +61,9 @@ struct ProfileSidebarButton: View {
     }
 }
 
-/// Editing targets only the identity. The adjacent gear goes to app settings, never
-/// exercise settings. On Mac that command belongs to the application menu.
+/// The identity is an editing target. Settings belongs to the navigation bar or Mac app menu.
 struct ProfileHeader: View {
     @Environment(AppState.self) private var state
-    @Environment(Navigator.self) private var navigator
     @State private var editing = false
 
     var body: some View {
@@ -90,18 +88,6 @@ struct ProfileHeader: View {
                     ProfileEditor(identity: identity)
                 }
                 Spacer(minLength: 0)
-                #if os(iOS)
-                Button {
-                    navigator.profilePath.append(.generalSettings)
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Settings")
-                .accessibilityIdentifier("profile.settings")
-                #endif
             }
             .padding(.bottom, 6)
         }

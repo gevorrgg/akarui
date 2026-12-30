@@ -20,6 +20,9 @@ final class ProfileBrowser {
 struct ProfilePage: View {
     @Environment(AppState.self) private var state
     @Environment(Navigator.self) private var navigator
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    #endif
     @IsShownPage private var isShown: Bool
     @Bindable var browser: ProfileBrowser
 
@@ -36,15 +39,31 @@ struct ProfilePage: View {
         .modifier(TabBodyMotion())
         #if os(iOS)
         .pageTitle("Profile")
-        .toolbarTitleDisplayMode(.inline)
+        .mobileRootTitle()
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Settings", systemImage: "gearshape") {
+                    navigator.profilePath.append(.generalSettings)
+                }
+                .accessibilityIdentifier("profile.settings")
+            }
+        }
         #endif
         .task(id: isShown ? statisticsKey : nil) {
             if isShown { await loadStatistics() }
         }
     }
 
+    private var contentWidth: CGFloat {
+        #if os(iOS)
+        widthClass == .regular ? 960 : 680
+        #else
+        680
+        #endif
+    }
+
     private var profileSections: some View {
-        Page {
+        Page(maximumWidth: contentWidth) {
             ProfileHeader()
             Heading("Progress").accessibilityAddTraits(.isHeader)
             switch browser.statistics {
