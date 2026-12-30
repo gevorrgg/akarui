@@ -170,7 +170,7 @@ private struct HomeContent: View {
         VStack(spacing: 0) {
             MobileLessonOverview(home: home, width: width, compact: compact, inline: inline)
             if home.canStartSession {
-                LearningButton(hasStarted: home.hasStarted, practiceOnly: home.practiceOnly)
+                LearningButton(hasStarted: home.hasStarted)
                     .padding(.top, compact ? 12 : 18)
             }
             if let kana = home.kanaToConfirm {
@@ -215,7 +215,7 @@ private struct HomeContent: View {
                 MutedText(home.limitText, size: 13).multilineTextAlignment(.center)
             }
             if home.canStartSession {
-                LearningButton(hasStarted: home.hasStarted, practiceOnly: home.practiceOnly)
+                LearningButton(hasStarted: home.hasStarted)
                     .padding(.top, 4)
             }
             if let kana = home.kanaToConfirm {
@@ -358,9 +358,8 @@ private struct LearningButton: View {
     @State private var hovered = false
     #endif
     let hasStarted: Bool
-    let practiceOnly: Bool
 
-    private var title: String { practiceOnly ? "Extra Practice" : (hasStarted ? "Continue Learning" : "Start Learning") }
+    private var title: String { hasStarted ? "Continue Learning" : "Start Learning" }
 
     var body: some View {
         #if os(iOS)
@@ -388,6 +387,6 @@ private struct LearningButton: View {
     }
 
     private func start() {
-        navigator.startSession(focus: practiceOnly ? SessionFocus(extraPractice: true) : nil)
+        navigator.startSession()
     }
 }

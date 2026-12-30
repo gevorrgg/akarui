@@ -135,7 +135,7 @@ function planAroundExactCounts(options: SessionPlanOptions, exactCounts: Planned
 }
 
 function planByNeed(options: SessionPlanOptions, questionCount: number, mostTypes: number, excluded: Exercise[] = []): PlannedCount[] {
-  const favourite = options.waitingOnly ? null : chooseFavourite(options, excluded);
+  const favourite = options.waitingOnly || options.scope.isConsolidating ? null : chooseFavourite(options, excluded);
   const favouriteCount = favourite ? Math.max(1, Math.round(questionCount * FAVOURITE_BLOCK_SHARE)) : 0;
   const mostOtherTypes = favourite ? mostTypes - 1 : mostTypes;
   const exercises = chooseExercises(options, mostOtherTypes, favourite ? [...excluded, favourite] : excluded);
@@ -240,7 +240,8 @@ function scoreExercise(options: SessionPlanOptions, exercise: Exercise, entries:
   const isExtra = selection.extras.includes(exercise);
   const needs = isExtra
     ? picker.listNeeds(exercise)
-    : entries.filter(entry => entry.choices.some(({ exerciseId }) => exerciseId === exercise.id)).map(({ need }) => need);
+    : entries.filter(entry => entry.choices.some(({ exerciseId }) => exerciseId === exercise.id))
+      .map(({ need }) => options.scope.isConsolidating ? Math.max(need, 0.5) : need);
   const expectedNeeds = Array.from({ length: countExpectedQuestions(options, exercise) }, () => NEED_OF_NEW_MATERIAL);
 
   const mostUrgent = [...needs, ...expectedNeeds].toSorted((first, second) => second - first).slice(0, MOST_COUNTED_ENTRIES);

@@ -7,6 +7,7 @@ import { getAllReadings } from '../../exercises/readings.ts';
 import { isPassed } from '../../questions/evaluateAnswer.ts';
 import type { Evaluation, Question } from '../../questions/types.ts';
 import type { QuestionStep, Session } from '../../training/Session.ts';
+import { describeKanaContrast, recentKanaContrast } from '../../training/kanaContrast.ts';
 import { DifficultPractice } from '../../training/DifficultPractice.ts';
 import { WordPractice } from '../../training/WordPractice.ts';
 import { Exam } from '../../training/Exam.ts';
@@ -54,13 +55,14 @@ export function presentStep(context: EngineContext, running: RunningSession): un
   if (step.kind === 'introduction') {
     // Whatever the card hides later, everything that will be asked must be seen here once.
     const card = { ...presentCardToStudy(context.library, learner, step.character), showsMeaning: true, showsReadings: true };
+    const contrast = running.automatic ? recentKanaContrast(context.library, learner, step.character, context.now) : undefined;
 
     return {
       kind: 'introduction',
       mark: markState(learner, 'character', step.character.symbol),
       progress,
       label: `New ${step.character.script}`,
-      title: 'Take a good look',
+      title: contrast ? describeKanaContrast(step.character, contrast) : 'Take a good look',
       card,
       ...introductionSpeech(playsAutomatically && !step.repeatsCheck, card.mainSound),
     };
@@ -161,6 +163,13 @@ export function presentFeedback(context: EngineContext, running: RunningSession,
 
 /** The one line below the right answer: what went wrong, or else what helps to remember it. */
 function explainMiss(context: EngineContext, question: Question, evaluation: Evaluation): string {
+  const [confusion] = evaluation.confusions;
+  if (context.running?.automatic && confusion && question.kind === 'choice' && !question.wordText) {
+    const target = context.library.find(confusion.expected);
+    const contrast = target && recentKanaContrast(context.library, context.requireLearner(), target, context.now);
+    if (target && contrast?.symbol === confusion.given) return describeKanaContrast(target, contrast);
+  }
+
   return evaluation.note || describeConfusion(context, evaluation) || describeTrapAdvice(evaluation.traps) || question.note || '';
 }
 

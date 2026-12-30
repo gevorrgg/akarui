@@ -103,13 +103,19 @@ export class SessionScope {
   }
 
   get allowsNewCharacters(): boolean {
+    if (this.options.practiceTargets) return false;
     const { source } = this.options.profile;
 
     return this.isAboutChosenSymbols || (source !== 'known' && source !== 'missed');
   }
 
+  get courseRhythm() { return this.options.courseRhythm; }
+
+  get isConsolidating() { return this.options.practiceTargets !== undefined; }
+
   /** Everyday words belong to studying kanji in general, not to a chosen list or a single level. */
   get includesEverydayWords(): boolean {
+    if (this.isConsolidating) return false;
     const { onlyLevel, profile } = this.options;
     const isGeneral = profile.source === 'new-and-known' || profile.source === 'known';
 
@@ -147,7 +153,8 @@ export class SessionScope {
   private listKnownCharacters(): Character[] {
     const { library, learner, profile } = this.options;
     const introduced = learner.introducedSymbols.flatMap(symbol => library.find(symbol) ?? []);
-    const inScope = introduced.filter(character => this.includes(character));
+    const focus = this.options.practiceTargets;
+    const inScope = introduced.filter(character => this.includes(character) && (!focus || focus.has(character.symbol)));
 
     if (this.isAboutChosenSymbols) {
       return inScope;
@@ -216,7 +223,7 @@ export class SessionScope {
         return unseen.filter(symbol => findKanaRow(symbol) === nextRow).slice(0, remaining).map(symbol => library.get(symbol));
       }
 
-      return listNewKanaToday(library, learner, this.script, now);
+      return listNewKanaToday(library, learner, this.script, now, this.courseRhythm?.newCharacters);
     }
 
     const inOrder = this.listUnseenCharacters();

@@ -2,6 +2,7 @@
 import type { ExamEntry, ExamPreferences } from './exams.ts';
 import type { LearnerIdentity } from './identity.ts';
 import { afterPractice } from './flagRecovery.ts';
+import { afterCourseAnswer, type CourseAttempt } from './coursePractice.ts';
 import type { WordLesson } from './wordCourse.ts';
 import { clamp, sum } from './numbers.ts';
 import { DAY, toDayKey } from './dates.ts';
@@ -41,6 +42,7 @@ export interface SkillReview {
 }
 
 export interface AnswerRecord {
+  courseAttempt?: CourseAttempt;
   usedHint?: boolean;
   exerciseId: string;
   reviews: SkillReview[];
@@ -490,6 +492,8 @@ export class Learner {
     this.announceChange();
   }
 
+  get coursePractice() { return this.general.coursePractice; }
+
   recordAnswer(record: AnswerRecord, countApplicableSkills: (symbol: string) => number): void {
     const { exerciseId, reviews, isCorrect, answeredAt } = record;
     const changedSymbols = new Set<string>();
@@ -546,6 +550,11 @@ export class Learner {
     this.storage.addReviews(log);
     this.updateExerciseStatistics(record);
     this.countMistakes(record);
+    if (record.courseAttempt) {
+      const coursePractice = afterCourseAnswer(this.coursePractice, record.courseAttempt, answeredAt,
+        this.getDay(answeredAt).introducedCount, isCorrect);
+      this.general = { ...this.general, coursePractice };
+    }
     this.changeDay(answeredAt, day => ({
       answerCount: day.answerCount + 1,
       correctCount: day.correctCount + (isCorrect ? 1 : 0),

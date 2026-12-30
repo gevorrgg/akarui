@@ -87,6 +87,7 @@ export interface ReviewRecord {
 /** Small data that is saved as one record. */
 export interface GeneralData {
   version: typeof DATA_VERSION;
+  coursePractice?: import('./coursePractice.ts').CoursePractice;
   /** Optional for pre-Profile saves. The home command installs the default once at open. */
   identity?: LearnerIdentity;
   days: Record<string, DayActivity>;

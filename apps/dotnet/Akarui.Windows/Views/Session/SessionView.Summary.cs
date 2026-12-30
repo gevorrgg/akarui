@@ -79,7 +79,7 @@ public sealed partial class SessionView
         }
 
         var doneButton = Ui.QuietButton("Done", (_, _) => Navigator.ShowPageNamed(sourcePage));
-        continueButton = Ui.PrimaryButton("Continue learning", (_, _) => Navigator.StartSession());
+        continueButton = Ui.PrimaryButton("Continue Learning", (_, _) => Navigator.StartSession());
         continueButton.Visibility = summary.IsEmpty || !summary.CanContinue ? Visibility.Collapsed : Visibility.Visible;
         var buttons = Ui.Row(10, doneButton, continueButton);
         buttons.HorizontalAlignment = HorizontalAlignment.Center;

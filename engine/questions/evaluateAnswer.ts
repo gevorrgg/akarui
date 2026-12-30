@@ -146,7 +146,8 @@ function evaluateDrawing(drawing: AnswerByKind['drawing']): Evaluation {
   ];
   const relevantNotes = notes.filter(note => note !== null);
 
-  return createEvaluation({ score: clamp(score, 0, 1), traps, note: relevantNotes.join(', ') });
+  return createEvaluation({ score: clamp(score, 0, 1), traps, note: relevantNotes.join(', '),
+    ...(drawing.hintCount > 0 && { usedDrawingHint: true }) });
 }
 
 /** The word is as good as its weakest kanji, but each kanji keeps its own result. */
@@ -160,6 +161,7 @@ function evaluateWordDrawing(question: WordDrawingQuestion, { drawings, hasSeenR
   return createEvaluation({
     score: scores[weakest],
     ...(hasSeenReading ? { hasSeenReading } : {}),
+    ...(evaluations.some(result => result.usedDrawingHint) && { usedDrawingHint: true }),
     traps: evaluations[weakest].traps,
     note: evaluations[weakest].note,
     characterResults: drawnSymbols.map((symbol, index) => ({ symbol, skill: question.skill, score: scores[index] })),

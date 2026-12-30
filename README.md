@@ -184,7 +184,10 @@ release to return to the same spot.
   </tr>
 </table>
 
-- **New in 3.7.0:** Choose a lesson shelf or filter [Cards on iPhone](docs/screenshots/iphone-cards.png)
+- **New in 3.8.0:** Keep learning after your daily goal. **Continue Learning** mixes recent
+  and older material, adapts the next batch to your recall and helps you tell similar kana
+  like ウ and ク apart. Set **New characters a day** to zero to pause introductions.
+- **Library controls:** Choose a lesson shelf or filter [Cards on iPhone](docs/screenshots/iphone-cards.png)
   with compact menus. On [iPad](docs/screenshots/ipad-cards.png), the choices appear side by side
   where they fit. On narrow screens, [Start Exam moves beside the filters](docs/screenshots/iphone-search-exam.png)
   as you type, so you can practise the matching cards without clearing your search.
@@ -212,11 +215,11 @@ release to return to the same spot.
   Japanese voice when available. See the voice menu on [iPhone](docs/screenshots/iphone-voices.png),
   [iPad](docs/screenshots/ipad-voices.png), [Android phones](docs/screenshots/android-voices.png)
   and [Android tablets](docs/screenshots/android-tablet-voices.png).
-- **Your next lesson.** Learn distinguishes due reviews from the next row. If similar kana
-  need a day apart, choose [Extra Practice](docs/screenshots/android-next-row.png) or come back tomorrow.
-  When the [next row is ready](docs/screenshots/android-row-ready.png), Continue Learning opens
-  [its first new card](docs/screenshots/android-row-start.png). The counter includes the cards
-  and checks you actually see, not unused space in the question budget.
+- **Your next lesson.** Reaching today's goal doesn't end the course. Choose **Continue Learning**
+  to practise recent and older material or meet new characters as your recall improves.
+  Learn previews what comes next. When it shows [a new row](docs/screenshots/android-row-ready.png),
+  the button opens [its first card](docs/screenshots/android-row-start.png). Each session ends
+  with a chance to stop. The [daily plan](docs/LEARNING.md#a-day) explains how pacing works.
 - **Your study streak.** Tap the flame at the top of Learn on a phone or tablet to open
   the full calendar in Profile. Learn keeps just the daily goal below your shortcuts.
 - **Native controls.** Use a pen, finger, mouse or keyboard. Choose a light or [dark appearance](docs/screenshots/mac-profile-dark.png)

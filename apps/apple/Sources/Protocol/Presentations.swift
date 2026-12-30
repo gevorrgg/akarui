@@ -206,7 +206,6 @@ struct HomeState: Codable, Hashable, Sendable {
     let today: TodaySummary
     let activity: ActivitySquares
     let hasStarted: Bool
-    @DefaultFalse var practiceOnly: Bool = false
     @DefaultTrue var canStartSession: Bool = true
     let automaticRoute: AutomaticRoute?
     let kanaToConfirm: KanaToConfirm?

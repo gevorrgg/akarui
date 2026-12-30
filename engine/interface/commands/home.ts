@@ -104,11 +104,14 @@ export function describeHome(context: EngineContext, learner = context.requireLe
   const minutes = Math.max(1, Math.round((questions * secondsPerAnswer + sessionNew * 36 + plan.wordCount * (8 + secondsPerAnswer)) / 60));
   const lesson = turn ? undefined : homeLesson(context, nextSymbol, script, learner);
   if (lesson && !questions && pause) lesson.lessonName = 'Next: ' + lesson.lessonName;
-  if (lesson && script !== 'kanji' && sessionNew) lesson.lessonPreview = plan.symbols.join(' ');
+  if (lesson && sessionNew) lesson.lessonPreview = plan.symbols.join(' ');
+  if (lesson && plan.consolidating) lesson.lessonPreview = plan.reviewSymbols.slice(0, 5).join(' ');
   const reviewLabel = reviews + (reviews === 1 ? ' review' : ' reviews');
   const sessionText = questions
-    ? [sessionNew || plan.wordCount ? newLabel : '', reviews ? reviewLabel : '', '~' + minutes + ' min', pause].filter(Boolean).join(' · ')
-    : pause || (plan.practiceOnly ? 'All caught up. Extra practice is optional.' : 'No matching practice right now.');
+    ? [sessionNew || plan.wordCount ? newLabel : '', plan.consolidating ? 'Mixed practice' : reviews ? reviewLabel : '',
+      '~' + minutes + ' min', pause].filter(Boolean).join(' · ')
+    : pause || (profile.source === 'custom' ? 'Choose characters in Exercise Settings.'
+      : profile.source === 'missed' ? 'No weak spots right now.' : 'Choose a lesson or try Quick Practice.');
 
   return {
     script,
@@ -119,8 +122,8 @@ export function describeHome(context: EngineContext, learner = context.requireLe
       lessonPreview: (turn.newCount ? turn.texts.slice(0, turn.newCount) : turn.texts.slice(0, 5)).join(' '),
       lessonProgress: membership ? membership.filter(text => learner.isWordShown(text) && isWordKnown(learner.getWordProgress(text)!)).length / membership.length : 0,
     } : lesson),
-    practiceOnly: plan.practiceOnly,
-    canStartSession: questions > 0 || plan.practiceOnly,
+    practiceOnly: false,
+    canStartSession: questions > 0,
     sessionText,
     goalProgress: Math.min(1, today.answerCount / Math.max(1, questionsPerDay)),
     goalText: today.answerCount + ' / ' + questionsPerDay + ' questions',
@@ -131,11 +134,11 @@ export function describeHome(context: EngineContext, learner = context.requireLe
     nextSymbol,
     dueCount: turn?.reviews ?? dueCount,
     newCount: turn?.newCount ?? sessionNew,
-    workText: !questions ? sessionText : turn ? newLabel + ' · ' + reviewLabel
+    workText: !questions || plan.consolidating ? sessionText : turn ? newLabel + ' · ' + reviewLabel
       : describeWork(dueCount, sessionNew, isReviewOnly),
     profile: { id: profile.id, name: profile.name, description: profile.description },
     hasReachedLimit,
-    limitText: describeLimit(hasReachedLimit, questionsPerDay),
+    limitText: hasReachedLimit ? 'Daily goal reached!' : '',
     today: {
       answerCount: today.answerCount,
       learnedCount: today.learnedCount,
@@ -181,12 +184,4 @@ function markKanaAsKnown(context: EngineContext, request: EngineRequest): unknow
 
   advanceStudyRoute(learner, script);
   return describeHome(context);
-}
-
-function describeLimit(hasReachedLimit: boolean, questionsPerDay: number): string {
-  if (!hasReachedLimit) {
-    return '';
-  }
-
-  return `Daily goal reached: ${questionsPerDay} questions. You can still practise.`;
 }

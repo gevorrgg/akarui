@@ -208,6 +208,8 @@ export interface Evaluation {
   score: number;
   /** A word written after revealing its reading is not unaided recall. */
   hasSeenReading?: boolean;
+  /** Used only to distinguish assisted practice from independent course attempts. */
+  usedDrawingHint?: boolean;
   traps: Trap[];
   /** Which character was mistaken for which. */
   confusions: { expected: string; given: string }[];

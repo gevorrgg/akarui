@@ -71,6 +71,7 @@ export function chooseOtherCharacters(
   const peerSymbols = library.getPeers(character).map(peer => peer.symbol);
 
   const candidates = new Set([
+    ...(context.kanaContrast && isKnown(context.kanaContrast) ? [context.kanaContrast] : []),
     ...getPastConfusions(context, character.symbol).filter(isKnown),
     ...knownLookAlikes,
     ...random.shuffle(getKnownOfSameScript(context, character)),

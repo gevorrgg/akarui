@@ -152,12 +152,12 @@ function chooseCharacters(options: NewMaterialOptions): Character[] {
   const { learner, scope, now } = options;
   const spareQuestions = countSpareQuestions(options);
 
-  // Reviews can postpone a row, but the length of the session never divides one.
+  // Reviews can postpone a row. Its size follows the course pace, not the question budget.
   if (scope.script !== 'kanji') {
     return spareQuestions > 0 ? scope.listNewCharacters(now) : [];
   }
 
-  const remainingToday = remainingIntroductions(learner, now);
+  const remainingToday = scope.courseRhythm?.newCharacters ?? remainingIntroductions(learner, now);
   const comfortableCount = Math.floor(spareQuestions / QUESTIONS_PER_NEW_CHARACTER);
   const slowdown = Math.ceil(countShakyKanji(options) / 2);
 
@@ -177,9 +177,9 @@ function countShakyKanji({ learner, scope, selection }: NewMaterialOptions): num
   return [...scope.pool].filter(({ symbol }) => !hasBeenRecalled(learner.getMemory(symbol, 'meaning'))).length;
 }
 
-/** Characters that look alike would blur into each other when met on the same day, so one of them waits. */
+/** Separate look-alikes within a batch. After consolidation an earlier batch no longer blocks them. */
 function chooseWithoutLookAlikes({ library, learner, scope, now }: NewMaterialOptions, count: number): Character[] {
-  const metToday = listCharactersMetToday(library, learner, now);
+  const metToday = scope.courseRhythm?.continued ? [] : listCharactersMetToday(library, learner, now);
   const chosen: Character[] = [];
 
   for (const candidate of scope.listNewCharacters(now)) {
@@ -206,7 +206,7 @@ function chooseWords(options: NewMaterialOptions, newCharacters: Character[] = [
     return [];
   }
 
-  const remainingToday = Math.max(0, learner.settings.study.newPerDay - learner.getDay(now).introducedWordCount);
+  const remainingToday = scope.courseRhythm?.newWords ?? Math.max(0, learner.settings.study.newPerDay - learner.getDay(now).introducedWordCount);
   const allowedToday = scope.isAboutChosenSymbols ? MOST_NEW_WORDS_PER_SESSION : remainingToday;
   const spareCount = Math.floor(countSpareQuestions(options) / QUESTIONS_PER_NEW_WORD);
   const fewest = selection.asksOnlyAboutWords ? 1 : 0;

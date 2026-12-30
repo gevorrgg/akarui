@@ -14,7 +14,6 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
     public override string Title => "Learn";
 
     private Gtk.Button? startButton;
-    private SessionFocus? startFocus;
     private readonly LearnDay day = new();
     private int homeRequest;
 
@@ -95,7 +94,6 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
             hero.Append(Ui.Centered(Ui.Muted(home.LimitText)));
         }
 
-        startFocus = home.PracticeOnly ? new SessionFocus(ExtraPractice: true) : null;
         startButton = home.CanStartSession ? CreateStartButton(home) : null;
         if (startButton is not null)
         {
@@ -127,7 +125,7 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
     /// <summary>Use the saved course profile; only Exercise Settings changes it.</summary>
     private Gtk.Button CreateStartButton(HomeState home)
     {
-        var button = Ui.PrimaryButton(home.StartLabel, () => Navigator.StartSession(focus: startFocus));
+        var button = Ui.PrimaryButton(home.StartLabel, () => Navigator.StartSession());
         button.SetHalign(Gtk.Align.Center);
         button.AddCssClass("start-button");
         button.SetTooltipText($"{home.StartLabel} (Enter)");
@@ -166,7 +164,7 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
 
         if (isEnter && startButton is not null && !IsEnterForFocusedControl(startButton))
         {
-            Navigator.StartSession(focus: startFocus);
+            Navigator.StartSession();
 
             return true;
         }

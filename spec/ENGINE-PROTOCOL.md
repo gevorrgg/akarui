@@ -57,12 +57,32 @@ transition. Only if `general` is absent or null and characters, words and saved 
 does the engine start the beginner course. An existing plan without `study.followsKanaCourse`
 is manual. This optional boolean is persisted in settings, not exposed as a writable control.
 
-Read `home.sessionText` even when no session is available: it distinguishes a daily limit or
-a similar-row wait from reviews and from optional practice. When `canStartSession` is false,
-omit the primary start action. When `practiceOnly` is true, label it **Extra Practice** and send
-`session.start {extraPractice: true}` to opt into known targets without changing the active profile.
-Never send that flag on an ordinary start. A summary with `canContinue: false` offers Done but
-no automatic continuation. Refresh this projection on a local day change.
+Show `home.sessionText` for the next session, even when it explains why one is unavailable.
+If `hasReachedLimit` is true, also show `limitText` (“Daily goal reached!”). This is a
+milestone, not an availability flag. Hide the primary action only when
+`canStartSession` is false. Otherwise use `hasStarted` for **Start Learning** or
+**Continue Learning**. Refresh the projection when the local calendar date changes.
+
+Both the Learn action and **Continue Learning** on a non-empty study summary send
+`session.start` without a focus. Never start another session automatically. Omitted
+`summary.canContinue` means true; false leaves Done available without a continuation.
+Only the engine decides whether the next session introduces material, covers due
+reviews or revisits recently studied targets. Do not turn the preview into a list
+of explicit `symbols`: that would launch a manual lesson instead.
+
+For compatibility, `home.practiceOnly` is false. Older clients can still request
+`session.start {extraPractice: true}` for known targets only. New clients do not send
+that flag or expose a separate mode after the goal.
+
+For automatic `new-and-known` sessions with no prescribed exercise counts, a positive
+`study.newPerDay` is a planned allocation; zero pauses new material. Neither that
+setting nor `study.questionsPerDay` changes when the learner continues. Explicit
+lesson, drill, exam and restricted-source requests retain their own rules. See
+[the daily plan](../docs/LEARNING.md#a-day) for the engine's pacing policy.
+
+When a custom practice set is empty, `nextSymbol` and the lesson fields can still
+show the saved course position shared with My Path. This is a preview, not a
+practice target. If there is no course position, an empty symbol has no lesson.
 
 All home results include `automaticRoute`: either null or `{ description }` for the
 automatic Hiragana → Katakana → Kanji course. The only confirmation action is
@@ -80,7 +100,7 @@ Home also returns the optional `lessonId`, `lessonName`, `lessonPreview`, `lesso
 `goalText`, `goalProgress` (0–1), `streakText` and `quickPractice` (four distinct ordered pins).
 `quickPracticeLibrary` contains the corresponding `quick.list` response. Seed the editor
 from this same home revision. Only Done sends `quick.save`; never replace a live draft on reload.
-Use `hasStarted` for Start/Continue and keep library selections independent of this object.
+Keep library selections independent of this object.
 
 ### Card Deck widget
 
@@ -221,6 +241,11 @@ Show that label once, even if it is also in `meaning`. The old `counterpart` and
 `counterpartLabel` fields are gone. Examples in the other alphabet are omitted. Audio-only
 fields (`speech`, `speakNow`, `mainSound`) are pronunciation hints for the synthesizer, not
 visible spellings: even hiragana particles may be pronounced using katakana.
+
+Render the introduction's supplied `title`: it can explain how to distinguish two
+similar kana encountered today. The comparison can also appear in the ordinary
+single-choice check and in `feedback.explanation` after a confusion. It is not a
+new step kind or an additional graded question.
 
 A `question` step may have `introductionCheck`. Use the existing views, answer, feedback and
 continue commands. Consecutive questions can be drawings of the **same** symbol: start a fresh pad
@@ -518,6 +543,16 @@ are rejected before replacing progress.
 Inspection and restore validate the same file contents. An invalid backup returns `invalid-backup`
 without interrupting the current session or replacing progress. Sync skips invalid files and reports
 their number in `unreadableFileCount`. A file with no new progress does not trigger a replacement.
+
+Version 4 can include one optional `general.coursePractice` record:
+`{script, profileId, answeredAt, introducedCount, practiceCount, recall}`.
+It is saved with normal course answers, not by previews. The engine uses it only
+for the matching local day, script and training profile. `introducedCount` anchors
+the spacing counter `practiceCount` to the latest batch of new characters.
+`recall` holds at most 20 independent first attempts, oldest first, as a string
+of `1` (correct) and `0` (missed). A new batch resets spacing, not accuracy.
+Sync keeps the newer record by `answeredAt`; never concatenate two windows or
+replay them as reviews. Older files without this field need no migration.
 
 The optional version 4 `general.wordRepeatMarks` and `general.savedMarks` use the same
 `{isMarked, changedAt}` records as `general.repeatMarks`. The first is keyed by canonical word

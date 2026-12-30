@@ -17,17 +17,11 @@ public sealed record SessionFocus(
     string? Search = null,
     string? WordId = null,
     string? WordDeckId = null,
-    bool DifficultOnly = false,
-    bool ExtraPractice = false)
+    bool DifficultOnly = false)
 {
     /// <summary>The fields of "session.start" that say so; only those given are sent.</summary>
     public void AddTo(IDictionary<string, object?> request)
     {
-        if (ExtraPractice)
-        {
-            request["extraPractice"] = true;
-        }
-
         if (Level is int level)
         {
             request["level"] = level;

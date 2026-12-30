@@ -13,6 +13,8 @@ export interface ExerciseContext {
   library: ContentLibrary;
   random: RandomSource;
   knownSymbols: Set<string>;
+  /** A recently taught look-alike to include if this exercise accepts it. */
+  kanaContrast?: string;
   levels: KanjiLevel[];
   /** confusions[待][持] counts how often 持 was given for 待. */
   confusions: Record<string, Record<string, number>>;

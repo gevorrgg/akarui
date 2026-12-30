@@ -119,11 +119,16 @@ their own rows. If an old backup lacks an anchor, the engine derives it from the
 spelling without rewriting the backup.
 
 The character queue competes with overdue words. A crowded queue stops new admissions;
-a shorter word turn can use space left after reviews. New words have a daily ceiling
-based on the new-material setting. During kana study, introduce at most one automatic
-cohort per day. The profile question budget still applies, and explicit exercises
-and custom profiles are not replaced with a Smart session. For a learner who
-only opens one session per day, yesterday's vocabulary must not indefinitely
+a shorter word turn can use space left after reviews. Smart counts new words
+separately from new signs. A positive daily allocation sets the initial pace;
+zero pauses new material. **Continue Learning** can offer another short word
+turn after new signs become familiar, even on the same day. It never bypasses
+spelling prerequisites or treats a familiar character as a remembered word.
+The [daily plan](LEARNING.md#a-day) adjusts the pace, not the saved settings.
+The profile question budget still applies, and explicit exercises and custom
+profiles are not replaced with a Smart session.
+
+For a learner who only opens one session per day, yesterday's vocabulary must not indefinitely
 postpone the next row. At the first session of a new day, give the signs a turn
 if no new signs have been introduced since the last vocabulary cohort. When the
 last row has been introduced, give due unfinished kana the same protection.

@@ -115,7 +115,7 @@ internal fun PagesWithNavigation(state: AppState, navigator: Navigator, screen: 
                             maxLines = 1,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             autoSize = TextAutoSize.StepBased(
-                                minFontSize = 7.sp, maxFontSize = 12.sp, stepSize = 0.5.sp,
+                                minFontSize = 6.sp, maxFontSize = 12.sp, stepSize = 0.5.sp,
                             ),
                         )
                     },

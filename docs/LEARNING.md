@@ -3,8 +3,8 @@
 The goal: with 15 to 30 minutes a day, start reading Japanese as soon as possible. Writing by hand is
 part of it because it helps to remember, but trouble with writing never holds reading back.
 
-The plan lives only in the engine (`engine/training/`). The thresholds below are the constants of
-`engine/training/learningPlan.ts`; change them there and here together.
+The plan lives only in the engine (`engine/training/`). Keep the rules below in sync with
+[`learningPlan.ts`](../engine/training/learningPlan.ts) and [`courseRhythm.ts`](../engine/training/courseRhythm.ts).
 
 ## The first rule: shown before asked
 
@@ -102,8 +102,8 @@ The main button follows the active session type. Its preview uses an unstarted s
 private seed, not the number of unseen signs in the library. It shows a row within a family,
 the learned share of the family, the new material and scheduled reviews. Time is an estimate:
 recent active time per graded question (bounded to 4–45 seconds; 9 before any answers today)
-plus 36 seconds per character introduction. There is no timer. Today's question setting
-doubles as a goal; it does not close practice. Activity counts local calendar days, not groups
+plus 36 seconds per character introduction. There is no timer. Reaching the [daily goal](#a-day)
+does not close practice or start another session. Activity counts local calendar days, not groups
 of 24 hours. An unfinished today does not break a run that included yesterday. The full calendar
 lives in Profile → Progress. The streak shortcut on Learn opens that calendar.
 
@@ -198,7 +198,7 @@ The same order starts again with ア in katakana. A dedicated alphabet lesson us
 script. Smart vocabulary turns can revisit earlier scripts without mixing the alphabets
 on a board. Recent introductions, due work and the available question budget determine
 when the next word cohort fits. The first session of the day protects an unfinished alphabet
-from being displaced by yesterday's vocabulary. The usual daily limit spans script changes.
+from being displaced by yesterday's vocabulary. Today's counts carry across script changes.
 
 A row is ready to give way to the next once **shown**. An alphabet is finished when every
 sign in its **enabled** rows counts as **learned** in Lessons, including signs explicitly
@@ -327,17 +327,18 @@ the same chart in `engine/content/kanaRows.ts`. No second list of kana lessons i
 - “Up next” is the family containing the first enabled row with an unseen character. The fraction is **learned** out of
   total, not merely shown. Marking a sound or the whole alphabet known counts as learned too.
 - An ordinary session introduces at most one row. It finishes a partially shown row first and never
-  fills the gap with the next row. Reviews can leave no room for a new row; otherwise its 3–5 cards
-  stay together even in short sessions. Only the remaining daily allowance can split a row. For a
-  limit of three, the first two batches are あいう and えお, not あいう and えおか.
+  fills the gap with the next row. Reviews can leave no room for a new row. A smaller introduction
+  budget can split it: after あいう, the rest of that row is えお, not えおか.
 - On a manual plan, if yesterday had about one session's worth of answers (including its retry
   allowance) and brought new words but no new signs, today's first available row comes before
-  another batch of new words. Due reviews and the daily limit still come first. Longer days
+  another batch of new words. Due reviews still take priority. Longer days
   allow more room for the ordinary vocabulary queue.
-- Look-alikes **in** a row are met together on purpose, for instance あ and お. If another row met
-  today contains a look-alike (い and こ), the next row waits intact rather than dropping a sound or
-  skipping ahead. A row is complete once all its cards have been confirmed, not when all are mastered.
-- **Start Lesson** overrides the automatic order, group filter and look-alike check, but not
+- Look-alikes **in** a row are met together on purpose, for instance あ and お.
+  In Learn, a similar shape from another row need not block the next row until tomorrow.
+  If the learner met ウ today, the card for ク can point out the difference and the
+  single-choice check can ask the learner to distinguish them. This replaces a check;
+  it is not an extra review. An alphabet marked known is not a row introduced today.
+- **Start Lesson** overrides the automatic order and group filter, but not
   the daily new-character allowance. It introduces at most one row and can review familiar signs
   from the same family. Start the same lesson again to continue: は → ば → ぱ takes at least
   three sessions. At the limit, reviews still work; a completely new lesson explains why it
@@ -353,7 +354,7 @@ the order of the lessons, easiest level first. The lesson the next kanji belongs
   The Elements, Joy and Love, Crime. N1 and beyond hold thousands of kanji, up to 12 to a lesson. They are grouped by topic, and what
   fits no topic by its radical or another part it shares: "Hand 手". Only kanji without a common part are in "More Kanji".
 - "Add to Study" puts a lesson next: its kanji go on My list, and ordinary sessions introduce those first, whatever their
-  level. The number of new kanji a day and the look-alike rule still hold.
+  level. The same pacing and kanji look-alike rules apply.
 - "Start Lesson" studies only that lesson, at once and without the daily number.
 - A lesson also lists common words that use its kanji, compounds first.
 - Learners can make lessons of their own. They are not part of the plan until they are added to study.
@@ -398,7 +399,7 @@ of two N5 or N4 kanji, such as 水力 and 海水 (`tools/data/elementaryCompound
 
 A new word gets one easy question before it is typed, not two. Completing it and also choosing its reading cost the medium
 learner 37 words in 90 days. The reading is chosen for words of a single kanji, for words without a kanji the learner could
-mix up, and for words that were missed. Extra practice, which fills a session when nothing else is left, may complete any word.
+mix up, and for words that were missed. A drill on familiar material may ask the learner to complete any eligible word.
 
 ## Stars
 
@@ -442,14 +443,44 @@ The card and the page of such a kanji show its parts with their names, and a lin
 
 ## A day
 
-1. What is due comes first. Only the room that due reviews leave in a session is used for new material,
-   so the more has piled up, the less is new. Characters whose meaning was never recalled slow new ones down too.
-2. At most 5 new characters or 5 new words in one session, and no more a day than "New characters a day"
-   allows (counted separately for characters and words). A session brings one or the other: words when 3 or
-   more characters wait for their first word, or when there are fewer than 2 words with kanji for each kanji met,
-   otherwise characters.
-3. In the automatic plan, look-alikes wait for different days except within a kana row. Once both are known, they appear as
-   each other's wrong options, and their questions follow one another.
+**Questions a day** is a goal. Learn shows **Daily goal reached!** when the learner
+gets there. Stop with Done or choose **Continue Learning** for another session.
+Nothing starts on its own. The same button on Learn follows the same plan.
+
+For profiles that study both new and familiar material (`new-and-known`), a positive
+**New characters a day** setting plans the day's introductions. It is not a lock
+until midnight. Zero explicitly pauses new material; due reviews stay available.
+The learner can continue beyond the plan without editing settings. This does not
+expand a custom set, introduce unseen signs in a known-only drill or change the
+rules for starting a lesson directly.
+
+Due reviews have priority. A typical session introduces at most five new
+characters or five new words, counted separately. In character study, words
+take priority when three or more signs are ready for their first word or there
+are fewer than two words with kanji per kanji met. [Smart vocabulary turns](WORDS.md#smart-session)
+also account for unfinished lessons and word reviews.
+
+After a new batch, Learn can revisit recent signs and mix in older material,
+especially previous misses and flagged characters. An alphabet marked known
+does not supply a whole set of practice questions. There is no fixed sequence
+of repeated lessons. A profile with exact exercise counts keeps that prescription.
+
+The engine looks at up to 20 recent independent first attempts in the current
+script and training profile on the current local day. Retries, tracing, hints
+and ungraded introduction checks cannot inflate that score. It starts at the
+steady pace, then adapts after at least five independent attempts:
+
+| First attempts correct | Pace for continued study |
+| --- | --- |
+| At least 90% | Move on sooner. |
+| 75% to under 90% | Keep a steady mix of reviews and new material. |
+| 60% to under 75% | Consolidate first, then introduce a smaller batch. |
+| Below 60% | Spend longer on difficult material, then reintroduce new signs gradually. |
+
+The engine saves this short history and the amount of practice since the last
+batch with ordinary answers. It is a pacing signal, not a mastery score. Previewing
+a session or reaching a goal cannot earn credit, change a due date or manufacture
+a correct answer. Graded answers still use the usual FSRS rules.
 
 ## A session
 
@@ -506,11 +537,10 @@ targets, allocates overlapping reviews once and removes unusable slots. An expli
 repeat a target with spacing; ordinary Learn does not pad a completed row with random practice.
 The planner counts word checks and mixed boards using the same rounds that will present them.
 
-Learn and My Path use the same course projection as an automatic start. A row held until the
-next local day is an upcoming lesson, not current work. Due reviews can still launch. With no
-work left, Learn explains the hold and offers Extra Practice only when eligible known material
-exists. An explicit start from the library is independent of this hold. Neither preview records
-a review or changes the active profile.
+Learn and My Path use the same course projection as an automatic start. If the next
+session revisits earlier material, do not promise a new row. A custom set with no
+eligible targets can still show the learner's course position without offering a
+session. Neither preview records a review or changes the active profile.
 
 About 20 questions of at most 3 kinds, in blocks from easy to hard.
 
@@ -539,7 +569,7 @@ About 20 questions of at most 3 kinds, in blocks from easy to hard.
 ### Recommended settings
 
 Every slider shows its current value and a separate **Recommended** value from the engine.
-For the daily limits and retention these are the original settings, not the last saved values.
+For daily goals and retention these are the original settings, not the last saved values.
 For recall and category weights a built-in session type uses its own original mix, and a custom
 type uses the balanced mix. Category recommendations are shares of that reference mix, not
 percentages recalculated with the learner's other weights. A recommended 0% means off by default.

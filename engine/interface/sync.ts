@@ -195,8 +195,11 @@ function fillIn<Value>(local: Record<string, Value>, other: Record<string, Value
 }
 
 function mergeGeneral(local: GeneralData, other: GeneralData): GeneralData {
+  // The rolling window is one observation. Merging bits or counters would duplicate attempts.
+  const latest = other.coursePractice;
   return {
     ...local,
+    ...(latest && (!local.coursePractice || latest.answeredAt > local.coursePractice.answeredAt) && { coursePractice: latest }),
     ...(other.identity && { identity: local.identity ? mergeIdentity(local.identity, other.identity) : other.identity }),
     days: mergeRecords<DayActivity>(local.days, other.days),
     exercises: mergeRecords<ExerciseStatistics>(local.exercises, other.exercises),

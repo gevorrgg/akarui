@@ -19,7 +19,6 @@ namespace Akarui.Windows.Views;
 public sealed partial class LearnView(AppState app, INavigator navigator) : AppView(app, navigator)
 {
     private Button? startButton;
-    private SessionFocus? startFocus;
     private readonly LearnDay day = new();
     private int homeRequest;
 
@@ -109,7 +108,6 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
             hero.Children.Add(limit);
         }
 
-        startFocus = home.PracticeOnly ? new SessionFocus(ExtraPractice: true) : null;
         startButton = home.CanStartSession ? CreateStartButton(home) : null;
         if (startButton is not null)
         {
@@ -140,7 +138,7 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
     /// <summary>Use the saved course profile; only Exercise Settings changes it.</summary>
     private Button CreateStartButton(HomeState home)
     {
-        var button = Ui.PrimaryButton(home.StartLabel, (_, _) => Navigator.StartSession(focus: startFocus));
+        var button = Ui.PrimaryButton(home.StartLabel, (_, _) => Navigator.StartSession());
         button.FontSize = Ui.BodyLargeSize;
         button.FontWeight = FontWeights.SemiBold;
         button.HorizontalAlignment = HorizontalAlignment.Center;
@@ -181,7 +179,7 @@ public sealed partial class LearnView(AppState app, INavigator navigator) : AppV
         if (isEnter && startButton is not null && !args.Handled && !IsEnterForFocusedControl(args, startButton))
         {
             args.Handled = true;
-            Navigator.StartSession(focus: startFocus);
+            Navigator.StartSession();
         }
     }
 }

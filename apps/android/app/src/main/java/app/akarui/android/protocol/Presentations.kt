@@ -160,7 +160,6 @@ data class HomeState(
     val today: TodaySummary,
     val activity: ActivitySquares,
     val hasStarted: Boolean,
-    val practiceOnly: Boolean = false,
     val canStartSession: Boolean = true,
     val lessonName: String = "",
     val lessonPreview: String = "",

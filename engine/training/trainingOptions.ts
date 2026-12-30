@@ -22,7 +22,9 @@ export interface TrainingOptions {
   includesExtraExercises?: boolean;
   /** Smart Learn handles new vocabulary as its own short turn. */
   characterTurn?: boolean;
-  /** Learn stops when its work is complete. Manual practice may draw on familiar cards. */
+  /** Learn uses scheduled work first. A voluntary mixed turn has a bounded practice pool. */
   automatic?: boolean;
+  courseRhythm?: import('./courseRhythm.ts').CourseRhythm;
+  practiceTargets?: ReadonlySet<string>;
   getNow?: () => number;
 }

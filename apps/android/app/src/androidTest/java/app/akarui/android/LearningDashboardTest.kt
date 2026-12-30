@@ -23,10 +23,12 @@ import app.akarui.android.engine.EngineConnection
 import app.akarui.android.ui.AkaruiApp
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
+import org.json.JSONObject
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.LocalDate
 
 /** Fresh in-memory databases, including reading history. Screenshots contain only these test sessions. */
 @RunWith(AndroidJUnit4::class)
@@ -51,6 +53,82 @@ class LearningDashboardTest {
 
     @After
     fun close() = learner.close()
+
+    @Test
+    fun todayStaysAtTheBottomWhenLessonActionsDisappear() {
+        val title = compose.onNodeWithTag("Learn lesson title")
+        val practice = compose.onNodeWithText("Quick Practice")
+        val titleTop = title.getUnclippedBoundsInRoot().top
+        val today = compose.onNodeWithTag("Daily goal")
+        val practiceToGoal = today.getUnclippedBoundsInRoot().top - practice.getUnclippedBoundsInRoot().top
+
+        fun checkDashboard(name: String, symbol: String) {
+            compose.onNodeWithTag("Learn lesson symbol").assertTextEquals(symbol).performScrollTo().assertIsDisplayed()
+            val goalOffset = today.getUnclippedBoundsInRoot().top - practice.getUnclippedBoundsInRoot().top
+            assertEquals("$name: Quick Practice moved away from Today", practiceToGoal.value, goalOffset.value, 1f)
+            assertEquals("$name: lesson title moved", titleTop.value, title.getUnclippedBoundsInRoot().top.value, 1f)
+            today.performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Today").assertIsDisplayed()
+            val viewport = compose.onNodeWithTag("Learn viewport").getBoundsInRoot()
+            val gap = viewport.bottom - today.getBoundsInRoot().bottom
+            assertTrue("$name: unused space below Today: $gap", gap.value in -0.5f..22.5f)
+            screenshot(name)
+        }
+
+        compose.onNodeWithText("Start Learning").assertHasClickAction()
+        checkDashboard("first-lesson", "あ")
+        runBlocking {
+            for (script in listOf("hiragana", "katakana")) {
+                state.engine.send("kana.mark-known", arguments("script" to script))
+            }
+            for (symbol in listOf("日", "月", "山", "川")) {
+                state.engine.send("character.mark-known", arguments("symbol" to symbol))
+            }
+            state.reloadAfterProgressChange()
+        }
+        waitFor(hasText("Words · Mountains and valleys"))
+        compose.onNodeWithText("Continue Learning").assertHasClickAction()
+        checkDashboard("word-lesson", "山川")
+
+        val emptyProfile = runBlocking {
+            state.changeSetting("study", "newPerDay", JsonPrimitive(0))
+            state.engine.send("profile.save", arguments("profile" to arguments(
+                "id" to "smart", "source" to "custom", "customSymbols" to "",
+            )))
+            state.reloadAfterProgressChange()
+            state.home()
+        }
+        assertFalse(emptyProfile.canStartSession)
+        waitFor(hasText(emptyProfile.sessionText.ifEmpty { emptyProfile.workText }))
+        waitFor(hasTestTag("Learn lesson symbol") and hasText("一"))
+        compose.onNodeWithText("Continue Learning").assertDoesNotExist()
+        compose.onNodeWithText("Start Learning").assertDoesNotExist()
+        checkDashboard("no-practice", "一")
+    }
+
+    @Test
+    fun reachingTheDailyGoalKeepsTheSameCourseAction() {
+        val next = runBlocking {
+            state.engine.send("kana.mark-known", arguments("script" to "hiragana"))
+            state.changeSetting("study", "questionsPerDay", JsonPrimitive(20))
+            val backup = state.engine.send("backup.export", arguments(), BackupExport.serializer())
+            val snapshot = JSONObject(backup.text)
+            val today = JSONObject().put("answerCount", 20).put("correctCount", 20)
+                .put("activeMilliseconds", 60_000).put("introducedCount", 0)
+                .put("introducedWordCount", 0).put("learnedCount", 0)
+            snapshot.getJSONObject("general").getJSONObject("days").put(LocalDate.now().toString(), today)
+            state.engine.send("backup.import", arguments("text" to snapshot.toString()))
+            state.reloadAfterImport()
+            state.home()
+        }
+        assertTrue(next.hasReachedLimit && next.canStartSession)
+        assertEquals("ア", next.nextSymbol)
+        waitFor(hasText(next.limitText))
+        compose.onNodeWithText("Extra Practice").assertDoesNotExist()
+        screenshot("daily-goal")
+        tap("Continue Learning")
+        waitFor(hasText("New katakana"))
+    }
 
     @Test
     fun dashboardPinsAndCourseSettings() {

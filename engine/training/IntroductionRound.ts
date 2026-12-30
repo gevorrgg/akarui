@@ -5,6 +5,7 @@ import type { Evaluation } from '../questions/types.ts';
 import type { CardsToShow, CardStep } from './CardsToShow.ts';
 import { createIntroductionDrawing } from './introductionDrawing.ts';
 import { choosePairLabels, createIntroductionCheck, createIntroductionMix } from './introductionQuestions.ts';
+import { createKanaContrastCheck } from './kanaContrast.ts';
 import type { ChosenQuestion } from './QuestionPicker.ts';
 import type { QuestionStep, SessionStep } from './Session.ts';
 import type { TrainingOptions } from './trainingOptions.ts';
@@ -95,7 +96,8 @@ export class IntroductionRound {
       }
     }
 
-    const choice = createIntroductionCheck(this.options, character, studying);
+    const choice = createKanaContrastCheck(this.options, character)
+      ?? createIntroductionCheck(this.options, character, studying);
 
     if (choice) {
       this.pending.push(checkStep(choice, 'single'));

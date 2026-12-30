@@ -118,6 +118,20 @@ describe('My Path is the Learn projection', () => {
     expect(current(app).id).toBe('lesson-5-2');
   });
 
+  test('empty custom practice keeps the course preview without offering a session', () => {
+    const app = beginner();
+    app.call('settings.change', { group: 'study', key: 'script', value: 'kanji' });
+    know(app, '一二三四五');
+    app.call('settings.change', { group: 'study', key: 'newPerDay', value: 0 });
+    app.call('profile.save', { profile: { id: 'smart', source: 'custom', customSymbols: '' } });
+    expect(app.call('home')).toMatchObject({
+      nextSymbol: '六', lessonId: 'lesson-5-2', newCount: 0, canStartSession: false, practiceOnly: false,
+    });
+    expect(current(app).id).toBe('lesson-5-2');
+    app.call('profile.save', { profile: { id: 'smart', source: 'custom', customSymbols: '仙' } });
+    expect(app.call('home')).toMatchObject({ nextSymbol: '仙' });
+  });
+
   test('whole alphabets and known kanji update section and lesson counts without granting vocabulary credit', () => {
     const app = beginner();
     app.call('kana.mark-known', { script: 'hiragana' });

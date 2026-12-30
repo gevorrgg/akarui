@@ -47,7 +47,8 @@ export class ExerciseSelection {
     });
   }
 
-  private get allCandidates(): Exercise[] {
+  /** The available mix after applying the learner's restrictions and any explicit counts. */
+  get allCandidates(): Exercise[] {
     const exact = this.exactCounts.map(({ exercise }) => exercise);
 
     return exact.length > 0 ? exact : [...this.planned, ...this.favourites, ...this.extras];
@@ -84,6 +85,11 @@ export class ExerciseSelection {
 
   private isUsable(exercise: Exercise): boolean {
     const { profile, hasAudio, learner } = this.options;
+    // Only a character check can advance this short consolidation turn. Leave tracing
+    // and vocabulary to normal scheduled work, even in a writing-only profile.
+    if (this.options.practiceTargets && (exercise.needsWords || exercise.isAboutEverydayWords || exercise.id === 'trace')) {
+      return false;
+    }
     // This comparison exercise deliberately uses both scripts. A kana lesson never does,
     // even when the learner has made the comparison a favourite or a required exercise.
     if (exercise.id === 'kana-pairs' && this.options.onlySymbols) {

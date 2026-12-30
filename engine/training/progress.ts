@@ -82,10 +82,10 @@ export function lookAlike(first: Character, second: Character): boolean {
   return first.similar.includes(second.symbol) || second.similar.includes(first.symbol);
 }
 
-/** One row per session, even inside a longer lesson. Only the daily limit can split it. Similar shapes within it are
- * taught together; a conflict with another row met today postpones the row instead of skipping ahead. */
-export function listNewKanaToday(library: ContentLibrary, learner: Learner, script: KanaScript, now: number): Character[] {
-  const remaining = remainingIntroductions(learner, now);
+/** One row per turn. Continuous Learn teaches a contrast after spaced practice; other
+ * callers retain the ordinary daily allowance and separation between similar rows. */
+export function listNewKanaToday(library: ContentLibrary, learner: Learner, script: KanaScript, now: number, allowance?: number): Character[] {
+  const remaining = allowance ?? remainingIntroductions(learner, now);
   const row = getNextKanaRow(script, learner.settings.study.kanaGroups, symbol => learner.isIntroduced(symbol));
 
   if (!row || remaining === 0) {
@@ -93,6 +93,7 @@ export function listNewKanaToday(library: ContentLibrary, learner: Learner, scri
   }
 
   const unseen = row.symbols.filter(symbol => !learner.isIntroduced(symbol)).map(symbol => library.get(symbol));
+  if (allowance !== undefined) return unseen.slice(0, remaining);
   const otherRowsToday = listCharactersMetToday(library, learner, now).filter(character => !row.symbols.includes(character.symbol));
   const conflictsWithEarlierRow = unseen.some(candidate => otherRowsToday.some(met => lookAlike(met, candidate)));
 

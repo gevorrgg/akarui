@@ -5,7 +5,7 @@ import { getTodaysWork, listStudiedKanji } from '../../training/progress.ts';
 import type { Learner } from '../../core/Learner.ts';
 import { RandomSource } from '../../core/random.ts';
 import { toDayKey } from '../../core/dates.ts';
-import { extraPractice, planCourse, type VocabularyTurn } from '../../training/automaticCourse.ts';
+import { planCourse, type VocabularyTurn } from '../../training/automaticCourse.ts';
 import { Session } from '../../training/Session.ts';
 import type { EngineContext } from '../EngineContext.ts';
 
@@ -16,7 +16,7 @@ interface Preview {
   turn?: VocabularyTurn;
   questionCount: number;
   reviewSymbols: string[];
-  practiceOnly: boolean;
+  consolidating: boolean;
 }
 
 const previews = new WeakMap<Learner, Preview>();
@@ -37,7 +37,7 @@ function previewCourse(context: EngineContext, learner: Learner, questionCount: 
   const plan = planCourse(options, questionCount);
   if (!(plan instanceof Session)) {
     const preview = { key, symbols: [], wordCount: plan.newCount, questionCount: plan.questions, turn: plan,
-      reviewSymbols: [], practiceOnly: false };
+      reviewSymbols: [], consolidating: false };
     previews.set(learner, preview);
     return preview;
   }
@@ -48,7 +48,7 @@ function previewCourse(context: EngineContext, learner: Learner, questionCount: 
     wordCount: hasWork ? words.length + everydayWords.length : 0,
     questionCount: plan.progress.totalCount,
     reviewSymbols: hasWork && !characters.length ? plan.reviewSymbols : [],
-    practiceOnly: !hasWork && options.profile.source === 'new-and-known' && extraPractice(options).progress.totalCount > 0,
+    consolidating: plan.isConsolidating,
   };
   previews.set(learner, preview);
   return preview;
@@ -59,22 +59,14 @@ function previewCourse(context: EngineContext, learner: Learner, questionCount: 
  */
 function coursePosition(context: EngineContext, learner: Learner) {
   const { script, kanaGroups } = learner.settings.study;
-  const signs = script === 'kanji'
-    ? selectedKanji(context) ?? listStudiedKanji(context.library, learner)
-    : getStudyKanaRows(script, kanaGroups).flatMap(row => row.symbols);
+  // An empty custom practice set has no position of its own. Show the saved
+  // course position in Learn and My Path without expanding the session pool.
+  const selection = script === 'kanji' ? selectedKanji(context) : undefined;
+  const signs = script !== 'kanji'
+    ? getStudyKanaRows(script, kanaGroups).flatMap(row => row.symbols)
+    : selection?.length ? selection : listStudiedKanji(context.library, learner);
   return signs.find(symbol => !learner.isIntroduced(symbol))
     ?? signs.find(symbol => learner.getProgress(symbol)?.learnedAt == null) ?? signs.at(-1) ?? '';
-}
-
-/** Use the same row availability as dispatch. There is no tomorrow promise
- * for a disabled setting, a review-only profile or a completed course. */
-function describePause(learner: Learner, now: number, upcoming: string, hasNew: boolean) {
-  const { study } = learner.settings;
-  if (hasNew || !upcoming || learner.isIntroduced(upcoming) || learner.activeProfile.source !== 'new-and-known') return '';
-  if (!study.newPerDay) return 'New characters are paused in Settings.';
-  if (learner.getDay(now).introducedCount >= study.newPerDay) return 'Daily introduction limit reached. New characters tomorrow.';
-  if (study.script !== 'kanji') return 'Next row tomorrow. Similar kana need a day apart.';
-  return '';
 }
 
 /** Learn and My Path read the same next turn, including review-only and daily-limit fallbacks.
@@ -86,8 +78,9 @@ export function courseFocus(context: EngineContext, learner = context.requireLea
   const remaining = questionsPerDay - learner.getDay(context.now).answerCount;
   const budget = learner.activeProfile.questionCount;
   const plan = previewCourse(context, learner, remaining > 0 ? Math.min(remaining, budget) : budget);
-  const upcoming = work.newSymbols[0] ?? coursePosition(context, learner);
-  const pause = describePause(learner, context.now, upcoming, work.newSymbols.length > 0);
+  const upcoming = plan.symbols[0] ?? work.newSymbols[0] ?? coursePosition(context, learner);
+  const paused = !learner.settings.study.newPerDay && learner.activeProfile.source === 'new-and-known';
+  const pause = paused && upcoming && !learner.isIntroduced(upcoming) ? 'New characters are paused in Settings.' : '';
   const character = plan.symbols[0] ?? plan.reviewSymbols[0] ?? upcoming;
   return { work, plan, character, upcoming, pause, nextSymbol: plan.turn?.texts[0] ?? character };
 }

@@ -47,10 +47,15 @@ export function readLibrary(context: EngineContext): LessonLibrary {
   return library;
 }
 
+/** An empty course has no lesson: every string would otherwise match the empty string. */
+function findKanjiLesson(context: EngineContext, symbol: string) {
+  if (!symbol) return;
+  return readLibrary(context).lessons.find(candidate => candidate.symbols.includes(symbol));
+}
+
 /** The same lesson as on the page, without constructing every deck summary for each new card. */
 export function getKanjiLesson(context: EngineContext, symbol: string): string[] {
-  const lesson = readLibrary(context).lessons.find(candidate => candidate.symbols.includes(symbol));
-
+  const lesson = findKanjiLesson(context, symbol);
   return lesson ? [...lesson.symbols] : [];
 }
 
@@ -59,7 +64,7 @@ export function homeLesson(context: EngineContext, symbol: string, script: Scrip
   const row = findKanaRow(symbol);
   const lesson = row
     ? findKanaLesson(context.library, 'kana-' + script + '-' + context.library.get(row.symbols[0]).romaji)
-    : readLibrary(context).lessons.find(candidate => candidate.symbols.includes(symbol));
+    : findKanjiLesson(context, symbol);
   const symbols = [...(lesson?.symbols ?? [])];
   const learned = symbols.filter(sign => learner.getProgress(sign)?.learnedAt != null).length;
   const name = script[0].toUpperCase() + script.slice(1);

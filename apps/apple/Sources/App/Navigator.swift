@@ -59,7 +59,6 @@ struct SessionFocus: Equatable, Sendable {
     var exam: [String: JSONValue]?
     var retake = false
     var examMistakes = false
-    var extraPractice = false
     var profileId: String?
     var category: String?
     var exerciseId: String?
@@ -77,7 +76,6 @@ struct SessionFocus: Equatable, Sendable {
         if let compare { request["compare"] = JSONValue(compare) }
         if let exam { request["exam"] = .object(exam) }
         if retake { request["retake"] = .bool(true) }
-        if extraPractice { request["extraPractice"] = .bool(true) }
         if examMistakes { request["examMistakes"] = .bool(true) }
         if let level { request["level"] = JSONValue(level) }
         if let profileId { request["profileId"] = .string(profileId) }

@@ -50,39 +50,47 @@ function finish(app: HarnessApp, seed: number, options: Record<string, unknown> 
 }
 
 describe('Automatic course availability', () => {
-  it.each([28, 20])('does not loop the vowels while Ka + Ga is deferred (budget %i)', questionCount => {
+  it.each([28, 20])('consolidates, then teaches Ka + Ga on the same day (budget %i)', questionCount => {
     const app = startKatakana(questionCount);
+    app.call('settings.change', { group: 'study', key: 'newPerDay', value: 5 });
+    app.call('settings.change', { group: 'study', key: 'questionsPerDay', value: 20 });
     const vowels = finish(app, 3);
     const words = finish(app, 4);
-    const home = app.call('home');
-    const blocked = finish(app, 5);
     expect(vowels.summary.newSymbols).toEqual([...'アイウエオ']);
     expect(words.summary.newWords.length).toBeGreaterThan(0);
-    expect(words.summary.canContinue).toBe(false);
-    expect({ lesson: home.lessonName, new: home.newCount, reviews: home.dueCount,
-      automatic: blocked.last?.label }).toEqual({ lesson: 'Next: Katakana · Ka + Ga', new: 0, reviews: 0, automatic: undefined });
-    expect(blocked.summary.isEmpty).toBe(true);
-    expect(home).toMatchObject({ practiceOnly: true, canStartSession: true, nextSymbol: 'カ' });
-    expect(home.sessionText).toMatch(/tomorrow/i);
+    expect(words.summary.canContinue).not.toBe(false);
+    expect(app.open(true)).toMatchObject({ practiceOnly: false, canStartSession: true, newCount: 0 });
+    const mixed = finish(app, 5);
+    expect(mixed.graded).toBeGreaterThan(0);
+    expect(mixed.summary.newSymbols).toEqual([]);
+    expect(mixed.summary.canContinue).not.toBe(false);
+
+    const home = app.call('home');
+    expect(home).toMatchObject({ lessonName: 'Katakana · Ka + Ga', newCount: 5, nextSymbol: 'カ',
+      lessonPreview: 'カ キ ク ケ コ', hasReachedLimit: true, limitText: 'Daily goal reached!', canStartSession: true });
+    expect(home.sessionText).not.toMatch(/tomorrow|extra practice/i);
     const path = app.call('decks', { script: 'path', search: 'Ka + Ga' });
-    expect(path.results).toContainEqual(expect.objectContaining({ id: home.lessonId, isCurrent: true, description: home.sessionText }));
-    expect(app.open(true)).toMatchObject({ practiceOnly: true, sessionText: home.sessionText });
-    app.now = new Date(2026, 0, 6, 9).getTime();
-    expect(app.call('home')).toMatchObject({ practiceOnly: false, nextSymbol: 'カ' });
+    expect(path.results).toContainEqual(expect.objectContaining({ id: home.lessonId, isCurrent: true }));
+    expect(app.open(true)).toMatchObject({ nextSymbol: 'カ', sessionText: home.sessionText });
     const nextRow = finish(app, 6);
     expect(nextRow.first).toMatchObject({ kind: 'introduction', card: { symbol: 'カ' } });
+    expect(nextRow.summary.newSymbols).toEqual([...'カキクケコ']);
     expect(nextRow.first.progress.totalCount).toBe(nextRow.visible);
+    expect(app.saved.general!.settings.study).toMatchObject({ newPerDay: 5, questionsPerDay: 20 });
+    expect(app.saved.general!.days['2026-01-05'].introducedCount).toBe(10);
+    app.now = new Date(2026, 0, 6, 9).getTime();
+    expect(app.open(true)).toMatchObject({ hasReachedLimit: false, canStartSession: true });
   });
 
-  it('keeps optional practice separate from a deliberate early lesson launch', () => {
+  it('keeps the legacy familiar-only request separate from a deliberate early lesson launch', () => {
     const app = startKatakana(28);
     finish(app, 3);
     finish(app, 4);
     const practice = finish(app, 5, { extraPractice: true });
     expect(practice.first.progress.totalCount).toBe(practice.visible);
-    expect(practice.summary.canContinue).toBe(false);
+    expect(practice.summary.canContinue).not.toBe(false);
     expect(new Set(practice.tested)).toEqual(new Set([...'アイウエオ']));
-    expect(app.call('home')).toMatchObject({ practiceOnly: true, nextSymbol: 'カ', profile: { id: 'smart' } });
+    expect(app.call('home')).toMatchObject({ practiceOnly: false, canStartSession: true, profile: { id: 'smart' } });
     expect(app.call('session.start', { symbols: [...'カキクケコ'] })).toMatchObject({ kind: 'introduction', card: { symbol: 'カ' } });
   });
 
@@ -93,20 +101,20 @@ describe('Automatic course availability', () => {
     app.call('settings.change', { group: 'study', key: 'newPerDay', value: 2 });
     expect(finish(app, 3).summary.newSymbols).toEqual(['ア', 'イ']);
     finish(app, 4);
-    expect(app.open(true)).toMatchObject({ practiceOnly: true, nextSymbol: 'ウ', sessionText: expect.stringMatching(/limit reached/i) });
+    expect(app.open(true)).toMatchObject({ practiceOnly: false, newCount: 0, sessionText: expect.stringMatching(/practice/i) });
     app.now = new Date(2026, 0, 6).getTime();
     expect(app.call('home')).toMatchObject({ newCount: 2, practiceOnly: false, nextSymbol: 'ウ', lessonPreview: 'ウ エ' });
     expect(finish(app, 6).summary.newSymbols).toEqual(['ウ', 'エ']);
   });
 
-  it('still asks for an outstanding review when a miss defers the next row', () => {
+  it('gives the outstanding miss priority over both new words and the next row', () => {
     const app = startKatakana(28);
     const vowels = finish(app, 3, {}, { missAt: 15 });
-    finish(app, 4);
-    expect(app.call('home')).toMatchObject({ practiceOnly: false, newCount: 0, sessionText: expect.stringMatching(/1 review.*tomorrow/i) });
-    const review = finish(app, 5);
+    expect(app.call('home')).toMatchObject({ practiceOnly: false, newCount: 0, sessionText: expect.stringMatching(/1 review/i) });
+    const review = finish(app, 4);
     expect(review.tested).toEqual([vowels.tested.at(-1)]);
     expect(review.first.progress.totalCount).toBe(1);
+    expect(finish(app, 5).summary.newWords.length).toBeGreaterThan(0);
   });
 
   it('counts a retry and removes known character and word checks without fake reviews', () => {
@@ -140,14 +148,18 @@ describe('Automatic course availability', () => {
     expect(result.tested).not.toContain('イ');
   });
 
-  it.each(['reader', 'writer', 'listener', 'five-way'])('respects the same row boundary for %s', id => {
+  it.each(['reader', 'writer', 'listener', 'five-way'])('provides consolidation and continued progress without changing the %s profile', id => {
     const app = startKatakana(28);
     app.call('profile.save', { profile: { id, questionCount: 28 } });
     app.call('profile.activate', { id });
     const session = finish(app, 3);
     expect(session.first.progress.totalCount).toBe(session.visible);
-    expect(app.call('home')).toMatchObject({ practiceOnly: true, nextSymbol: 'カ' });
-    expect(finish(app, 4).summary.isEmpty).toBe(true);
+    expect(app.call('home')).toMatchObject({ practiceOnly: false, canStartSession: true, profile: { id } });
+    for (let seed = 4; seed < 10 && app.call('home').nextSymbol !== 'カ'; seed++) {
+      expect(finish(app, seed).summary.isEmpty).not.toBe(true);
+    }
+    expect(app.call('home')).toMatchObject({ profile: { id }, nextSymbol: 'カ' });
+    expect(finish(app, 10).summary.newSymbols).toContain('カ');
   });
 
   it.each([28, 20])('plans only real visible steps for a new row (budget %i)', questionCount => {

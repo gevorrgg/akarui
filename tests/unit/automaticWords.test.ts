@@ -3,7 +3,10 @@ import type { ContentLibrary } from '../../engine/content/ContentLibrary.ts';
 import { RandomSource } from '../../engine/core/random.ts';
 import { evaluateAnswer, getPerfectAnswer } from '../../engine/questions/evaluateAnswer.ts';
 import { createAutomaticSession, nextWordLesson, vocabularyTurn } from '../../engine/training/automaticCourse.ts';
+import { ExerciseSelection } from '../../engine/training/ExerciseSelection.ts';
+import { SessionScope } from '../../engine/training/SessionScope.ts';
 import type { TrainingOptions } from '../../engine/training/trainingOptions.ts';
+import { WordPractice } from '../../engine/training/WordPractice.ts';
 import { listSpellingSymbols } from '../../engine/training/wordSymbols.ts';
 import { createLearner, loadLibrary, START } from './helpers.ts';
 
@@ -18,6 +21,31 @@ function course(script: 'hiragana' | 'katakana' | 'kanji', signs: string[]): Tra
 }
 
 describe('Smart vocabulary turns', () => {
+  test('reviews a previous alphabet without changing the pace of the current one', () => {
+    const options = course('katakana', [...'あいうえお']);
+    const { learner } = options;
+    learner.showWord('いいえ', START);
+    const review = new WordPractice(options, 1, ['いいえ'], 'course');
+    const step = review.getNextStep();
+    if (step.kind !== 'question' || step.introductionCheck) throw Error('Expected a scheduled word review.');
+    expect(review.script).toBe('hiragana');
+    review.recordAnswer(step, evaluateAnswer(step.question, getPerfectAnswer(step.question)), 'good', 3000);
+    expect(learner.getDay(START).answerCount).toBe(1);
+    expect(learner.coursePractice).toBeUndefined();
+  });
+
+  test('reserves voluntary character checks for skills that can advance the next cohort', () => {
+    const options = course('kanji', []);
+    options.learner.introduce('日', START);
+    const practice = { ...options, practiceTargets: new Set(['日']) };
+    const scope = new SessionScope(practice);
+    const selection = new ExerciseSelection(practice, scope.script);
+    expect(scope.includesEverydayWords).toBe(false);
+    expect(selection.allCandidates.length).toBeGreaterThan(0);
+    expect(selection.allCandidates.some(exercise => exercise.needsWords || exercise.isAboutEverydayWords || exercise.id === 'trace')).toBe(false);
+    expect(new ExerciseSelection(options, 'kanji').canPlan('trace')).toBe(true);
+  });
+
   test('takes a useful early word, not a made-up kana spelling of a kanji', () => {
     expect(nextWordLesson(course('hiragana', []))).toBeUndefined();
     const options = course('hiragana', [...'あいうえお']);

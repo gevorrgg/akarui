@@ -107,8 +107,8 @@ android {
         applicationId = "app.akarui.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 30700
-        versionName = "3.7.0"
+        versionCode = 30800
+        versionName = "3.8.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

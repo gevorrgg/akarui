@@ -3,6 +3,46 @@
 What exists, what has been checked, and what is still open. Update this file with every change that
 moves a platform forward.
 
+## Akarui 3.8.0 — Continue Learning after the daily goal (30 December 2026)
+
+- Learn and the session summary use the same **Continue Learning** action on
+  Apple, Android, Linux and Windows. Reaching the goal does not start another
+  session or switch the learner to a different exercise profile.
+- The [course planner](LEARNING.md#a-day) uses recent first attempts to space
+  new characters between reviews. Similar kana from different rows can appear
+  on the same day, with a comparison such as ウ versus ク. Zero new characters
+  still pauses introductions. Explicit drills retain their own scope.
+- One optional [practice record](../spec/ENGINE-PROTOCOL.md#the-learners-data)
+  travels with progress. It does not replace or reschedule FSRS memories.
+  Android regression coverage includes a learner at the daily goal and a
+  custom profile with no eligible material.
+- In a one-hour scripted check, all 12 original profiles ran out of automatic
+  work after 7–18 minutes. With continued learning, 49 runs across hiragana,
+  katakana and kanji completed the hour (1,199 sessions, 496 restarts).
+  No completed session ended short of its last displayed total. At simulated
+  first-answer success rates of 100%, 82%, 68% and 48%, learners met 29–35,
+  23–30, 17–19 and 10 new signs respectively. These are pacing checks,
+  not estimates of long-term retention.
+- Checked the goal and the next start on an Android emulator, and a full
+  session and both alphabet transitions on an iPhone simulator. The macOS
+  and Linux builds passed. Windows managed code compiled separately; a full
+  WinUI build still needs the Windows XAML compiler.
+
+### Android Learn spacing
+
+- Learn keeps Today 22 dp above the navigation bar or safe edge (14 dp in
+  compact layouts). The lesson title and Quick Practice are anchored to the
+  viewport, not the number of available actions. When text grows, the page
+  scrolls and the progress track can move below its labels.
+- Empty custom practice now previews the learner's actual course position in
+  Learn and My Path without enabling a session or changing the selection.
+  An empty symbol no longer matches the first kanji lesson.
+- Compared 3.7.0 and the updated build on the same 1080 × 2340 Android emulator
+  and word lesson: the gap fell from 51 to 22 dp. Checked eight phone and
+  tablet layouts, both orientations, gesture and three-button navigation,
+  and 180% and 200% text. A focused UI test covers the first lesson, a word
+  lesson and no available practice.
+
 ## Akarui 3.7.0 — iPhone and iPad library controls (30 December 2026)
 
 - Lessons and Cards use drop-down menus on iPhone in either orientation and in

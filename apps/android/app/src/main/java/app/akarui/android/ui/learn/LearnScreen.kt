@@ -28,13 +28,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.akarui.android.AppState
 import app.akarui.android.protocol.ActivitySquares
 import app.akarui.android.protocol.HomeState
 import app.akarui.android.protocol.KanaToConfirm
-import app.akarui.android.protocol.SessionFocus
 import app.akarui.android.protocol.arguments
 import app.akarui.android.ui.Navigator
 import app.akarui.android.ui.components.WordPreview
@@ -96,25 +96,42 @@ private fun StreakButton(activity: ActivitySquares, openStudyDays: () -> Unit) {
 /** Keep the lesson and its shortcuts in view together on short, wide screens. */
 @Composable
 private fun Home(state: AppState, navigator: Navigator, home: HomeState) {
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().navigationBarsPadding().testTag("Learn viewport"),
+        contentAlignment = Alignment.Center,
+    ) {
+        val visibleHeight = maxHeight
         val sideBySide = maxWidth >= 610.dp && maxHeight < 500.dp
         val compact = maxHeight < 630.dp || Akarui.appearance.isCompact
         val shortPhone = maxHeight < 514.dp && maxWidth >= 310.dp && LocalDensity.current.fontScale <= 1.15f
         val content = Modifier.widthIn(max = if (sideBySide) 960.dp else 554.dp)
             .fillMaxWidth().verticalScroll(rememberScrollState())
         if (sideBySide) {
-            val visibleHeight = maxHeight
             Row(content, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val column = Modifier.weight(1f).heightIn(min = visibleHeight)
-                Box(column, contentAlignment = Alignment.Center) {
+                Box(column.padding(vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
                     Course(state, navigator, home, compact, inlineSymbol = true)
                 }
-                Box(column, contentAlignment = Alignment.Center) { Practice(state, navigator, home, compact) }
+                // A long lesson can outgrow the viewport. Align both columns
+                // with the same scroll end even when their heights differ.
+                Column(column.align(Alignment.Bottom)) {
+                    Spacer(Modifier.weight(1f))
+                    Practice(state, navigator, home, compact)
+                }
             }
         } else {
-            Column(content, verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp)) {
-                Course(state, navigator, home, compact, inlineSymbol = shortPhone)
-                Practice(state, navigator, home, compact)
+            // Anchor both sections to the viewport rather than the number of
+            // lesson actions. On tall screens share the extra room with the
+            // symbol and the gap below the shortcuts instead of one large gap.
+            val extraSpacing = (visibleHeight - 680.dp).coerceAtLeast(0.dp) / 4
+            val symbolArea = visibleHeight * 0.29f + extraSpacing
+            Column(content.heightIn(min = visibleHeight)) {
+                Course(state, navigator, home, compact, inlineSymbol = shortPhone, symbolArea = symbolArea)
+                Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
+                // Only this gap flexes. The shortcuts stay with Today and
+                // scroll with the lesson if the content needs more height.
+                Spacer(Modifier.weight(1f))
+                Practice(state, navigator, home, compact, belowShortcuts = extraSpacing)
             }
         }
     }
@@ -123,16 +140,21 @@ private fun Home(state: AppState, navigator: Navigator, home: HomeState) {
 @Composable
 private fun Course(
     state: AppState, navigator: Navigator, home: HomeState, compact: Boolean, inlineSymbol: Boolean,
+    symbolArea: Dp = 0.dp,
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (inlineSymbol && home.nextSymbol.isNotEmpty()) {
             // Keep both actions above the navigation bar on short screens.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 LessonSymbol(home, navigator, compact, Modifier.weight(0.46f))
                 LessonDetails(home, compact, Modifier.weight(0.54f))
             }
         } else {
-            if (home.nextSymbol.isNotEmpty()) LessonSymbol(home, navigator, compact, Modifier.fillMaxWidth())
+            if (home.nextSymbol.isNotEmpty()) {
+                Box(Modifier.heightIn(min = symbolArea), contentAlignment = Alignment.Center) {
+                    LessonSymbol(home, navigator, compact, Modifier.fillMaxWidth())
+                }
+            }
             LessonDetails(home, compact, Modifier.padding(horizontal = 20.dp))
         }
         Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -150,6 +172,7 @@ private fun LessonDetails(home: HomeState, compact: Boolean, modifier: Modifier)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             home.lessonName.ifEmpty { home.workText },
+            modifier = Modifier.testTag("Learn lesson title"),
             color = Akarui.colors.ink,
             textAlign = TextAlign.Center,
             fontSize = if (compact) 20.sp else 25.sp,
@@ -187,21 +210,16 @@ private fun LessonSymbol(home: HomeState, navigator: Navigator, compact: Boolean
         } ?: Modifier
         Spacer(Modifier.height(height))
         Box(Modifier.heightIn(min = height * 0.91f), contentAlignment = Alignment.Center) {
-            JapaneseText(symbol, fontSize = size, modifier = open)
+            JapaneseText(symbol, fontSize = size, modifier = open.testTag("Learn lesson symbol"))
         }
     }
 }
 
 @Composable
 private fun StartLesson(home: HomeState, navigator: Navigator, compact: Boolean) {
-    val focus = if (home.practiceOnly) SessionFocus(extraPractice = true) else null
-    val action = when {
-        home.practiceOnly -> "Extra Practice"
-        home.hasStarted -> "Continue Learning"
-        else -> "Start Learning"
-    }
+    val action = if (home.hasStarted) "Continue Learning" else "Start Learning"
     Button(
-        onClick = { navigator.startSession(focus = focus) },
+        onClick = { navigator.startSession() },
         colors = primaryButtonColors(),
         modifier = Modifier.widthIn(max = if (home.hasStarted) 300.dp else 262.dp)
             .fillMaxWidth().heightIn(min = if (compact) 48.dp else 52.dp),
@@ -214,17 +232,33 @@ private fun StartLesson(home: HomeState, navigator: Navigator, compact: Boolean)
 }
 
 @Composable
-private fun Practice(state: AppState, navigator: Navigator, home: HomeState, compact: Boolean) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+private fun Practice(
+    state: AppState, navigator: Navigator, home: HomeState, compact: Boolean, belowShortcuts: Dp = 0.dp,
+) {
+    val section = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+    Column(section.padding(bottom = belowShortcuts)) {
         QuickPractice(state, home.quickPracticeLibrary, navigator, compact)
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = if (compact) 14.dp else 22.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text("Today", color = Akarui.colors.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            ProgressLine(home.goalProgress, Modifier.weight(1f))
-            MutedText(home.goalText, fontSize = 14.sp)
+    }
+    TodayProgress(home, section.padding(vertical = if (compact) 14.dp else 22.dp))
+}
+
+/** Move the track below the labels before large text squeezes it out of view. */
+@Composable
+private fun TodayProgress(home: HomeState, modifier: Modifier) {
+    BoxWithConstraints(modifier) {
+        val separateTrack = maxWidth < 268.dp * LocalDensity.current.fontScale
+        Column(Modifier.testTag("Daily goal"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text("Today", color = Akarui.colors.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                if (separateTrack) Spacer(Modifier.weight(1f))
+                else ProgressLine(home.goalProgress, Modifier.weight(1f))
+                MutedText(home.goalText, fontSize = 14.sp, textAlign = TextAlign.End)
+            }
+            if (separateTrack) ProgressLine(home.goalProgress, Modifier.fillMaxWidth())
         }
     }
 }

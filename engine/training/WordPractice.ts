@@ -167,6 +167,11 @@ export class WordPractice {
     const missed = wordReviews.filter(answer => answer.rating === 'again');
     const isCorrect = rating !== 'again';
     learner.recordAnswer({
+      courseAttempt: this.focus === 'course' && this.script === learner.settings.study.script
+        && !isRetry && !evaluation.hasSeenReading && !evaluation.usedDrawingHint ? {
+        script: this.script, profileId: this.options.profile.id,
+        independent: exercise.answerMode === 'recall', consolidating: false,
+      } : undefined,
       usedHint: evaluation.hasSeenReading, exerciseId: exercise.id, reviews: [], wordReviews, isCorrect, milliseconds, answeredAt: this.now,
       traps: evaluation.traps, confusions: evaluation.confusions,
     }, () => 0);

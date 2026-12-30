@@ -109,8 +109,10 @@ export function describeSettings(): SettingsSection[] {
           atLeastOne: true,
           choices: [{ value: 'basic', label: 'Basic あ' }, { value: 'voiced', label: 'Voiced が ぱ' }, { value: 'combined', label: 'Combined きゃ' }],
         }, 'Choose rows for regular sessions. Lessons group related rows and let you start any family.'),
-        slider('study', 'newPerDay', 'New characters a day', { minimum: 0, maximum: 50, step: 1, format: 'count' }),
-        slider('study', 'questionsPerDay', 'Questions a day', { minimum: 20, maximum: 500, step: 10, format: 'count' }, 'Sessions stop here, and Learn suggests a rest'),
+        slider('study', 'newPerDay', 'New characters a day', { minimum: 0, maximum: 50, step: 1, format: 'count' },
+          'Your planned amount. Continue Learning can add more after practice. Set to zero to pause introductions.'),
+        slider('study', 'questionsPerDay', 'Questions a day', { minimum: 20, maximum: 500, step: 10, format: 'count' },
+          'A daily goal. You can keep learning after reaching it.'),
       ],
     },
     {

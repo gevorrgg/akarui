@@ -111,6 +111,12 @@ function isCustomDeck(deck: CustomDeck): boolean {
 
 /** Fields added over time are checked after migration, so older files can omit them. */
 export function validateGeneral(general: GeneralData): void {
+  const practice = general.coursePractice;
+  if (practice !== undefined) {
+    requireValid(isRecord(practice) && isKey(practice.profileId) && ['kanji', 'hiragana', 'katakana'].includes(practice.script)
+      && isTimestamp(practice.answeredAt) && isCount(practice.introducedCount) && isCount(practice.practiceCount)
+      && typeof practice.recall === 'string' && /^[01]{0,20}$/.test(practice.recall), 'course practice');
+  }
   const { identity } = general;
   if (identity !== undefined) {
     requireValid(isRecord(identity) && isDisplayName(identity.name) && isAvatarId(identity.avatarId)

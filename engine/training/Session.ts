@@ -93,7 +93,8 @@ export class Session {
       learner,
       pool: this.scope.pool,
       canUse: exerciseId => this.selection.canPlan(exerciseId),
-      isPractised: (character, skill, wordText) => this.scope.getPracticedSkills(character).includes(skill)
+      isPractised: (character, skill, wordText) => (!this.scope.isConsolidating || !wordText)
+        && this.scope.getPracticedSkills(character).includes(skill)
         && (wordText !== undefined ? this.scope.canReviewWord(wordText) : this.scope.canReviewCharacter(character, skill)),
       includesEverydayWords: this.scope.includesEverydayWords,
       prefersShortWriting: profile.adaptsToWeakSkills && !options.includesExtraExercises && !this.selection.exactCounts.length,
@@ -104,7 +105,7 @@ export class Session {
     const { scope, selection, agenda, picker } = this;
     const newMaterial = chooseNewMaterial({ library, learner, characterTurn: options.characterTurn, scope, selection, agenda, questionCount, now: this.now });
     this.newMaterial = newMaterial;
-    this.waitingOnly = Boolean(options.automatic && profile.source === 'new-and-known'
+    this.waitingOnly = Boolean(options.automatic && !options.practiceTargets && profile.source === 'new-and-known'
       && !selection.exactCounts.length && !newMaterial.characters.length && !newMaterial.words.length && !newMaterial.everydayWords.length);
     const { favorsLiked } = learner.settings.exercises;
     this.blocks = planSession({ profile, scope, selection, agenda, picker, newMaterial, random, favorsLiked, questionCount,
@@ -145,12 +146,19 @@ export class Session {
     return this.blocks.map(({ exercise }) => exercise);
   }
 
+  get isConsolidating() { return this.scope.isConsolidating; }
+
+  /** Reuse the eligible pool rather than selecting a second, potentially different route. */
+  get practicePool(): ReadonlySet<Character> { return this.scope.pool; }
+
   /** The actual practice targets for a session without new material, in block order. */
   get reviewSymbols(): string[] {
     const entries = this.agenda.entries.filter(entry => !this.waitingOnly || entry.isWaiting);
-    return [...new Set(this.exercises.flatMap(exercise => entries
+    const symbols = [...new Set(this.exercises.flatMap(exercise => entries
       .filter(entry => entry.choices.some(choice => choice.exerciseId === exercise.id))
       .map(entry => entry.character.symbol)))];
+    const focus = this.options.practiceTargets;
+    return focus ? [...focus].filter(symbol => symbols.includes(symbol)) : symbols;
   }
 
   get introducedCharacters(): Character[] {
@@ -300,9 +308,9 @@ export class Session {
   }
 
   /** Something from this session's kinds of exercise that was not asked yet. Tracing again would teach nothing new. */
-  private pickExtraPractice(): ChosenQuestion | null {
+  private pickExtraPractice(avoid?: PendingRetry): ChosenQuestion | null {
     for (const exercise of this.exercises.toReversed()) {
-      const chosen = exercise.id === 'trace' ? null : this.picker.pickAnything(exercise, 1);
+      const chosen = exercise.id === 'trace' ? null : this.picker.pickAnything(exercise, 1, avoid);
 
       if (chosen) {
         return chosen;
@@ -368,7 +376,8 @@ export class Session {
       return null;
     }
 
-    const practice = this.pickExtraPractice();
+    // The intervening question must not show the very answer we are waiting to test.
+    const practice = this.pickExtraPractice(this.pendingRetries[0]);
 
     if (practice) {
       this.additionalCount += 1;
@@ -426,6 +435,12 @@ export class Session {
     const { exercise, question } = step;
     const { learner, library } = this.options;
     const record = createAnswerRecord(learner, library, { exercise, question, evaluation, rating, milliseconds, answeredAt: this.now });
+    if (this.options.courseRhythm && !step.isRetry && !record.usedHint && !evaluation.usedDrawingHint && exercise.id !== 'trace') {
+      record.courseAttempt = {
+        profileId: this.options.profile.id, script: this.script, independent: exercise.answerMode === 'recall',
+        consolidating: !this.newMaterial.characters.length && !question.wordText,
+      };
+    }
 
     learner.recordAnswer(record, symbol => this.scope.countSkillsForLearning(library.get(symbol)));
     this.agenda.refresh(new Set([question.symbol, ...record.reviews.map(({ symbol }) => symbol)]), question.wordText);

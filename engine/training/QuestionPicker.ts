@@ -6,6 +6,7 @@ import { getStrength, isDue } from '../core/memory.ts';
 import type { Skill } from '../core/skills.ts';
 import type { Exercise, ExerciseContext } from '../exercises/types.ts';
 import type { Question } from '../questions/types.ts';
+import { recentKanaContrast } from './kanaContrast.ts';
 import { isOnlyTraced, MOST_MARKED_SHARE, MOST_TRACES } from './learningPlan.ts';
 import type { NewMaterial } from './NewMaterial.ts';
 import type { SessionScope } from './SessionScope.ts';
@@ -112,9 +113,16 @@ export class QuestionPicker {
   }
 
   /** A question about anything the learner was shown, whatever its stage. For extra exercises and extra practice. */
-  pickAnything(exercise: Exercise, mostTimes: number): ChosenQuestion | null {
+  pickAnything(exercise: Exercise, mostTimes: number, avoid?: RetryRequest): ChosenQuestion | null {
+    // A word may be generated from different anchor characters. Check its actual identity.
+    const eligible = (question: Question) => {
+      if (question.wordText && this.countAsked(exercise, question.symbol, question.wordText) >= mostTimes) return false;
+      if (!avoid) return true;
+      return avoid.wordText ? question.wordText !== avoid.wordText
+        : question.symbol !== avoid.symbol && !question.wordText?.includes(avoid.symbol);
+    };
     if (exercise.isAboutEverydayWords) {
-      return this.pickFrom(exercise, this.listEverydayWords().filter(({ wordText }) => this.countAsked(exercise, '', wordText) < mostTimes));
+      return this.pickFrom(exercise, this.listEverydayWords(), eligible);
     }
 
     const candidates = this.listNeedyCharacters(exercise).flatMap(({ character, skill, need }): Candidate[] => {
@@ -127,7 +135,7 @@ export class QuestionPicker {
       return [{ character, symbols: [symbol], skill, suitability: this.getSuitability(need, [symbol]) }];
     });
 
-    return this.pickFrom(exercise, candidates);
+    return this.pickFrom(exercise, candidates, eligible);
   }
 
   /** Asks again about something that was missed, with one of the given exercises. */
@@ -279,7 +287,7 @@ export class QuestionPicker {
 
   // Choosing among them
 
-  private pickFrom(exercise: Exercise, candidates: Candidate[]): ChosenQuestion | null {
+  private pickFrom(exercise: Exercise, candidates: Candidate[], eligible?: (question: Question) => boolean): ChosenQuestion | null {
     const { random } = this.options;
     const context = this.createContext();
     const remaining = this.keepApart(candidates).toSorted((first, second) => second.suitability - first.suitability);
@@ -290,7 +298,7 @@ export class QuestionPicker {
       remaining.splice(remaining.indexOf(chosen), 1);
       const question = this.generate(exercise, chosen, context);
 
-      if (question) {
+      if (question && (!eligible || eligible(question))) {
         return { exercise, question };
       }
     }
@@ -352,8 +360,12 @@ export class QuestionPicker {
 
   private generate(exercise: Exercise, { character, skill, wordText }: Candidate, context: ExerciseContext): Question | null {
     const difficulty = exercise.isAboutEverydayWords ? this.getWordDifficulty(wordText!) : this.getQuestionDifficulty(character.symbol, skill);
+    const { automatic, learner, getNow = Date.now } = this.options;
+    const kanaContrast = automatic && character.script !== 'kanji' && exercise.answerMode === 'choosing' && !exercise.needsWords
+      ? recentKanaContrast(context.library, learner, character, getNow())?.symbol
+      : undefined;
 
-    const question = exercise.generate({ ...context, onlyWordText: wordText }, character, { skill, difficulty });
+    const question = exercise.generate({ ...context, onlyWordText: wordText, kanaContrast }, character, { skill, difficulty });
     return question && !this.scope.excludes(question, exercise.id) ? question : null;
   }
 

@@ -8,6 +8,7 @@ import { isKanji } from '../core/kana.ts';
 import { isDue } from '../core/memory.ts';
 import type { Learner } from '../core/Learner.ts';
 import { selectTopic } from './topicTurn.ts';
+import { courseRhythm, practiceTargets } from './courseRhythm.ts';
 import { placementAfter } from './coursePlacement.ts';
 import { MOST_NEW_WORDS_PER_SESSION } from './learningPlan.ts';
 import { asPracticeWord, isStandaloneKanji, vocabulary, WORD_SKILLS, type PracticeWord } from './practiceWords.ts';
@@ -103,11 +104,12 @@ export interface VocabularyTurn {
 
 /** Take a short vocabulary turn after a new cohort of signs or when reviews need attention.
  * Defer to the character queue when it is longer; an overdue skill is not a reason to
- * introduce a new batch. With a full day of new signs, finish only the outstanding work.
+ * introduce a new batch. Another cohort of signs can unlock another short vocabulary turn.
  */
 export function vocabularyTurn(options: TrainingOptions, count: number): VocabularyTurn | undefined {
   const { learner, library, profile, hasAudio } = options;
-  if (profile.id !== DEFAULT_PROFILE_ID || options.onlySymbols || options.onlyLevel !== undefined || options.includesExtraExercises) return;
+  if (profile.id !== DEFAULT_PROFILE_ID || profile.source !== 'new-and-known' || options.onlySymbols
+    || options.onlyLevel !== undefined || options.includesExtraExercises || Object.values(profile.exactQuestionCounts).some(count => count > 0)) return;
   const now = (options.getNow ?? Date.now)();
   const day = learner.getDay(now);
   const work = getTodaysWork(library, learner, now, hasAudio);
@@ -135,10 +137,11 @@ export function vocabularyTurn(options: TrainingOptions, count: number): Vocabul
   const studyingKana = learner.settings.study.script !== 'kanji';
   const free = count - due.length;
   const openings = studyingKana ? (free - outstanding) / 3 : free / 2;
-  const capacity = Math.min(learner.settings.study.newPerDay - day.introducedWordCount,
+  const allowance = options.courseRhythm?.newWords ?? learner.settings.study.newPerDay - day.introducedWordCount;
+  const capacity = Math.min(allowance,
     Math.max(1, Math.floor(openings)));
-  const hasRoomForNewWords = outstanding < count && due.length < count;
-  const finishedRow = unlockedSince && (!studyingKana || !day.introducedWordCount);
+  const hasRoomForNewWords = outstanding < count && due.length < count && (!options.courseRhythm?.continued || !outstanding);
+  const finishedRow = unlockedSince && (options.courseRhythm?.continued || !studyingKana || !day.introducedWordCount);
   const catchingUp = !work.newSymbols.length && !day.introducedWordCount;
   const canIntroduce = capacity > 0 && hasRoomForNewWords && (finishedRow || catchingUp);
   const lesson = canIntroduce ? nextWordLesson(options) : undefined;
@@ -182,12 +185,26 @@ export function hasPendingWordWork(options: TrainingOptions): boolean {
 
 /** The same planner for Learn, My Path and launch. A preview never persists a cohort. */
 export function planCourse(options: TrainingOptions, count: number) {
-  return vocabularyTurn(options, count) ?? new Session({
-    ...options, automatic: true, characterTurn: options.profile.id === DEFAULT_PROFILE_ID,
-  }, count);
+  const rhythm = courseRhythm(options);
+  const course = { ...options, automatic: true, characterTurn: options.profile.id === DEFAULT_PROFILE_ID, courseRhythm: rhythm };
+  const words = vocabularyTurn(course, count);
+  if (words) return words;
+  const scheduled = new Session(course, count);
+  if (!rhythm || scheduled.progress.totalCount) return scheduled;
+
+  // No due work. Revisit the current cohort alongside earlier signs before opening the
+  // next one. A short recall turn must not repeat a target merely to fill the budget.
+  const targets = practiceTargets(options.learner, scheduled.practicePool, rhythm.recovering);
+  const practice = new Session({ ...course, practiceTargets: targets }, Math.min(count, rhythm.practiceLeft || count, 12));
+  if (practice.progress.totalCount || !rhythm.practiceLeft) return practice;
+
+  // Restricted skills or explicitly known cards can leave nothing to consolidate.
+  // Do not turn a spacing preference into a dead end.
+  const newCharacters = Math.min(1, options.learner.settings.study.newPerDay);
+  return new Session({ ...course, courseRhythm: { ...rhythm, newCharacters } }, count);
 }
 
-/** Voluntary practice cannot admit the next row or change the saved session type. */
+/** Older clients explicitly request a familiar-only session. Learn no longer sends this flag. */
 export function extraPractice(options: TrainingOptions) {
   const profile = { ...options.profile, source: 'known' as const };
   return new Session({ ...options, profile }, profile.questionCount);
